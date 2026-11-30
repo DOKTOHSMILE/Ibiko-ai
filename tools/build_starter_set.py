@@ -4,8 +4,8 @@ conversation, so a trained adapter learns to talk as well as to know.
 
     python3 tools/build_starter_set.py <dir with ibiko-training.jsonl and ibiko-training-encyclopedia-cc-by-sa.jsonl> <out.jsonl>
 
-Mix: built-in facts 15,000 (every kind), common dictionary words 9,000, synonyms/opposites of common words 4,000,
-encyclopedia openings 9,000, every saying, phrasal verb, figure, percentage and correction, and conversation
+Mix: built-in facts 6,000 (every kind), common dictionary words 3,500, synonyms/opposites of common words 1,500,
+encyclopedia openings 6,000, every saying, phrasal verb, figure, percentage and correction, and conversation
 (greetings, how are you, thanks, feelings, what Ibiko can do), each conversation example six times.
 Held-back test lines are never used. Seeded: the same file each time."""
 import collections, json, random, re, sys
@@ -52,16 +52,16 @@ def common(pairs, n):
 by_kind = collections.defaultdict(list)
 for q, a in groups["facts"]:
     by_kind[" ".join(q.split()[:3])].append((q, a))
-facts, share = [], 15000 // max(1, len(by_kind))
+facts, share = [], 6000 // max(1, len(by_kind))
 for k, v in sorted(by_kind.items(), key=lambda kv: len(kv[1])):
     rnd.shuffle(v)
     facts += v[:share]
 rest = [p for v in by_kind.values() for p in v[share:]]
 rnd.shuffle(rest)
-facts += rest[:15000 - len(facts)]
+facts += rest[:6000 - len(facts)]
 
 rnd.shuffle(ency)
-ency = [p for p in ency if 60 <= len(p[1]) <= 400][:9000]
+ency = [p for p in ency if 60 <= len(p[1]) <= 400][:6000]
 
 # conversation: what a person says, and a warm, short answer
 CHAT = [
@@ -121,8 +121,8 @@ for a1 in CHAT[1][0]:
 
 parts = {
     "built-in facts": facts,
-    "dictionary (common words)": common(groups["dictionary"], 9000),
-    "synonyms and opposites (common words)": common(groups["synonyms"], 4000),
+    "dictionary (common words)": common(groups["dictionary"], 3500),
+    "synonyms and opposites (common words)": common(groups["synonyms"], 1500),
     "encyclopedia (CC BY-SA)": ency,
     "sayings": groups["sayings"], "phrasal verbs": groups["phrasal"], "figures of speech": groups["figures"],
     "percentages": groups["percent"], "truth corrections": groups["corrections"],

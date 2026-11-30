@@ -122,8 +122,6 @@ public final class SmallTalk {
                 "That's exciting! What kind of business? I can help you think through the idea, the costs, your customers and a simple plan."));
         EARLY.add(new Rule("(?:really|seriously|are you serious|is that so|is that true|for real)",
                 "Yes, really. Want me to explain more?"));
-        EARLY.add(new Rule("why",
-                "Good question. Which part should I explain more?"));
         EARLY.add(new Rule("(?:i don'?t believe you|i doubt (?:it|that)|that can'?t be (?:true|right)|you'?re lying|liar)",
                 "Fair enough: check me. Tap the steps above my answer to see where it came from, or tell me what you know and I'll compare."));
 
