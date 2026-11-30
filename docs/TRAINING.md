@@ -88,3 +88,13 @@ percentages 240), 666 of them held back as a test set.
 On a computer: `IBIKO_TRAINING_OUT=out ./gradlew :app:testDebugUnitTest --tests '*TrainingSetTest*'` writes
 `train.jsonl`, `test.jsonl` (about 1 in 20, never trained on) and `report.txt`. The data stays plain text: the
 trainer tokenizes it with the model's own tokenizer, and the `.ibk` stores are decoded, not rewritten.
+
+## Mixing in a ready-made dataset (Colab)
+
+Section 2 of the notebook has `MIX`, `MIX_CONFIG`, `MIX_SPLIT` and `MIX_SIZE`. With `MIX = "HuggingFaceTB/smoltalk"`
+(the default, made for 1–2B models) the notebook streams `MIX_SIZE` chats from Hugging Face, converts them to Ibiko's
+format and adds them to the training examples only, never to the held-back or evaluation questions. It reads
+`messages` (smoltalk, UltraChat, Tulu), ShareGPT `conversations`, Dolly's `instruction`/`response` and GSM8K's
+`question`/`answer`. Keep Ibiko's own file the larger part (about 60–70%), check each dataset's licence on its page, and
+never train on test benchmarks. Set `MIX = ""` to train on Ibiko's file alone. Upload `ibiko-eval.jsonl` with the
+training file to see whether the mix helped.
