@@ -438,6 +438,30 @@ public final class BuiltIn {
             }
             return false;
         });
+        if (named.size() > 1) {
+            // "The capital of France is Berlin" names two places: the claim is about the one it is "of" (or whose
+            // capital it is), the other is what is said of it. Two countries ("Accra is the capital of Ghana, next to
+            // Togo") may be two claims: not judged
+            int countries = 0;
+            for (String n : named) {
+                List<String> cap = facts.get(n).get(About.CAPITAL);
+                countries += cap != null && !cap.isEmpty() ? 1 : 0;
+            }
+            if (countries > 1) {
+                return unknown;
+            }
+            List<String> about = new ArrayList<String>();
+            for (String n : named) {
+                if (q.contains(" of " + n + " ") || q.contains(" of the " + n + " ") || q.contains(" " + n + " capital ")
+                        || q.contains(" " + n + "s capital ") || q.contains(" " + n + " s capital ")) {
+                    about.add(n);
+                }
+            }
+            if (about.size() != 1) {
+                return unknown;
+            }
+            named.retainAll(about);
+        }
         if (named.size() != 1) {
             return unknown;
         }

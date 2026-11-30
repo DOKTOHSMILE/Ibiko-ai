@@ -99,6 +99,10 @@ Rules check whatever they can against the facts, **without a model**:
 - **Accurate:** every amount and code the response states agrees with the facts. "$150" against "paid $120" fails. So does ORD-102 against ORD-101.
 - **Supported:** every amount, code and name it states is found in the facts. "Mary approved…" fails when the facts don't mention Mary.
 
+**What Ibiko already knows also counts** (`Judge.Known`, `Truth.question` over Ibiko's trusted sources):
+- A sentence Truth finds FALSE fails "accurate", with the correction and its source. For example, "The capital of Nigeria is Lagos" fails even when the facts given never mention Nigeria.
+- A sentence Truth finds TRUE counts as supported.
+
 Only criteria rules can't check (clear, polite, relevant, complete…) go to a **model judge**:
 - It is the selected model, asked through `Host.askModel` with a strict prompt: one criterion, reply PASS or FAIL plus one reason.
 - An answer that isn't PASS/FAIL is ignored.

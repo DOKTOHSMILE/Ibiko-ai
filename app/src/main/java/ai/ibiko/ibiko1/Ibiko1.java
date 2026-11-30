@@ -574,6 +574,15 @@ public final class Ibiko1 {
             }
 
             @Override
+            public List<String[]> known(String text) {
+                List<String[]> out = new ArrayList<String[]>();
+                for (ai.ibiko.ibiko1.formulas.Truth.Checked c : ai.ibiko.ibiko1.formulas.Truth.question(text, witnesses())) {
+                    out.add(new String[]{c.verdict.name(), c.sentence, c.correction, c.source});
+                }
+                return out;
+            }
+
+            @Override
             public String judge(String criterion, String facts, String response) {
                 try {
                     return host == null ? null : host.askModel(JUDGE_SYSTEM, "Criterion: " + criterion + "\nFacts: " + facts + "\nResponse: " + response);

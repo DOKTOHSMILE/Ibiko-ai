@@ -46,6 +46,11 @@ public final class Capabilities {
         default String judge(String criterion, String facts, String response) {
             return null;
         }
+
+        /** What Ibiko knows for certain about each sentence of a text ({@link Judge.Known}); empty by default. */
+        default List<String[]> known(String text) {
+            return new ArrayList<String[]>();
+        }
     }
 
     private static final Pattern PERCENT = Pattern.compile("(-?\\d+(?:\\.\\d+)?)\\s*(?:%|percent|per cent)\\s*(?:of\\s+)?(-?\\d+(?:[.,]\\d+)*)",
@@ -117,7 +122,8 @@ public final class Capabilities {
                 facts.append(facts.length() == 0 ? "" : " • ").append(Ibl.show(w));
             }
             Object criteria = a.using != null ? a.using : a.forWhat;
-            return Judge.judge(Ibl.show(a.subject), facts.toString(), criteria == null ? null : String.valueOf(criteria), brain::judge);
+            return Judge.judge(Ibl.show(a.subject), facts.toString(), criteria == null ? null : String.valueOf(criteria), brain::judge,
+                    brain::known);
         });
         r.add("MODEL", Level.READ, a -> {
             String request = a.forWhat != null ? String.valueOf(a.forWhat) : String.valueOf(a.subject);
