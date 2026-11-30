@@ -5115,6 +5115,10 @@ public final class Ibiko1 {
             host.learnTalk(q, formed);
             return "Got it. When you ask “" + q + "”, I'll answer: " + formed;
         }
+        String chat = smallTalk(said);
+        if (chat != null) {
+            return chat; // "I'm good, thanks": answered as a person would, not kept as a fact
+        }
         // talk before the statement ("Well, ", "So ", "Oh ") is not part of what it says
         said = said.replaceFirst("(?i)^(well|so|oh|um+|hmm+|ok|okay|yes|no|and|but|like|now)\\b[,!.]?\\s+(?=\\S)", "");
         if (said.isEmpty()) {
@@ -5193,6 +5197,37 @@ public final class Ibiko1 {
                             + differs.replaceFirst("^A correction to what I just said: ", "") + " I'll go with yours unless you say not to.");
         }
         return "Noted.";
+    }
+
+    private static final Pattern FEEL_GOOD = Pattern.compile("(?i)^(?:i'?m|i am|am|i'?ve been|i feel|feeling|doing|all)?\\s*(?:very |really |pretty |so |quite )?"
+            + "(good|fine|great|well|ok|okay|alright|all right|cool|excellent|fantastic|wonderful|happy|not bad|doing well|doing good|"
+            + "doing great|doing fine|good too|fine too|well too|i dey|i dey fine|i dey kampe|we move|we dey|no wahala|blessed)\\b[\\s\\S]{0,40}$");
+    private static final Pattern FEEL_BAD = Pattern.compile("(?i)^(?:i'?m|i am|am|i feel|feeling)?\\s*(?:very |really |so |a bit |quite |kind of |kinda )?"
+            + "(tired|sad|sick|ill|bored|stressed|exhausted|not (?:so |too |very )?(?:good|great|well|fine|okay|ok)|unwell|down|upset|angry|"
+            + "frustrated|worried|lonely|sleepy|hungry)\\b[\\s\\S]{0,40}$");
+    private static final Pattern THANKS = Pattern.compile("(?i)^(thanks?|thank you|thank u|thx|ty|many thanks|thanks a lot|thank you so much|"
+            + "e ?se|daalu|nagode|i appreciate (it|that))[\\s\\S]{0,20}$");
+
+    /**
+     * Small talk a person answers rather than stores: how the pilot is ("I'm good, thanks" after "How about you?"), or a
+     * thank-you. Null when it is not small talk.
+     */
+    static String smallTalk(String said) {
+        String t = said == null ? "" : said.trim().replaceAll("[.!,…]+$", "").trim();
+        if (t.isEmpty() || t.length() > 60 || t.contains("?")) {
+            return null;
+        }
+        boolean thanked = t.toLowerCase(Locale.ROOT).matches(".*\\b(thanks?|thank you|thank u|thx)\\b.*");
+        if (FEEL_BAD.matcher(t).matches()) {
+            return "Sorry to hear that. Do you want to talk about it, or shall I help with something to take your mind off it?";
+        }
+        if (FEEL_GOOD.matcher(t).matches()) {
+            return (thanked ? "Glad to hear it, and thanks for asking." : "Glad to hear it!") + " What would you like to do today?";
+        }
+        if (THANKS.matcher(t).matches()) {
+            return "You're welcome! Anything else I can help with?";
+        }
+        return null;
     }
 
     /** A message it couldn't answer because something inside it failed: said plainly, and logged, instead of a crash. */
