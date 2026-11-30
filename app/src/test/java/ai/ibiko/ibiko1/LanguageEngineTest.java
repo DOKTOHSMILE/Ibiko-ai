@@ -99,6 +99,13 @@ public class LanguageEngineTest {
             assertTrue(capital, capital.contains("Abuja"));
             String judged = ask(brain, chat, "ibl judge: Response: Full refund of $150 issued. Facts: order ORD-101, paid $120. Criteria: accurate, supported");
             assertTrue(judged, judged.startsWith("Fail") && judged.contains("150"));
+            // the built-in check judges a sentence that names two places ("the capital of France is Berlin")
+            assertTrue(Ibiko1.builtIn().check("The capital of France is Berlin.").verdict == ai.ibiko.ibiko1.formulas.Truth.Verdict.FALSE);
+            assertTrue(Ibiko1.builtIn().check("Lagos is the capital of Nigeria.").verdict == ai.ibiko.ibiko1.formulas.Truth.Verdict.FALSE);
+            assertTrue(Ibiko1.builtIn().check("Paris is the capital of France.").verdict == ai.ibiko.ibiko1.formulas.Truth.Verdict.TRUE);
+            assertTrue(Ibiko1.builtIn().check("The capital of Nigeria is Abuja.").verdict == ai.ibiko.ibiko1.formulas.Truth.Verdict.TRUE);
+            String lagos = ask(brain, chat, "ibl judge: Response: The capital of Nigeria is Lagos. Facts: order ORD-101. Criteria: accurate");
+            assertTrue(lagos, lagos.startsWith("Fail") && lagos.contains("Abuja"));
             String broken = ask(brain, chat, "run this ibl:\nPROGRAM P\n IF x\n ANSWER x\n");
             assertTrue(broken, broken.contains("doesn't compile"));
 

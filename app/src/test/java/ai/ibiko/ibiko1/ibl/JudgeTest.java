@@ -72,4 +72,29 @@ public class JudgeTest {
         assertEquals(Boolean.TRUE, r.answer);
         assertFalse(r.trace.isEmpty());
     }
+
+    @Test
+    public void whatIbikoKnowsCountsToo() {
+        Judge.Known known = text -> {
+            List<String[]> out = new ArrayList<String[]>();
+            if (text.contains("Lagos")) {
+                out.add(new String[]{"FALSE", "The capital of Nigeria is Lagos.", "The capital of Nigeria is Abuja.", "built-in reference"});
+            }
+            if (text.contains("Abuja")) {
+                out.add(new String[]{"TRUE", "Abuja is the capital of Nigeria.", null, "built-in reference"});
+            }
+            return out;
+        };
+        // the facts given say nothing of Nigeria; what Ibiko knows does
+        Map<String, Object> wrong = Judge.judge("Refund of $120 sent to our Lagos office. The capital of Nigeria is Lagos.", "paid $120",
+                "accurate", null, known);
+        assertEquals(Boolean.FALSE, wrong.get("pass"));
+        assertTrue(String.valueOf(wrong.get("reason")), String.valueOf(wrong.get("reason")).contains("Abuja"));
+        assertEquals("checked against what Ibiko knows", crit(wrong, "accurate").get("how"));
+        // a name the facts don't give, but Ibiko knows to be true: supported
+        Map<String, Object> ok = Judge.judge("Abuja is the capital of Nigeria.", "paid $120", "supported", null, known);
+        assertEquals(Boolean.TRUE, ok.get("pass"));
+        // without what Ibiko knows, the same answer is unsupported (Abuja and Nigeria aren't in the facts)
+        assertEquals(Boolean.FALSE, Judge.judge("Abuja is the capital of Nigeria.", "paid $120", "supported", null, null).get("pass"));
+    }
 }

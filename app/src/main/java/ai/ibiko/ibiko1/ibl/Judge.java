@@ -31,6 +31,14 @@ public final class Judge {
         String judge(String criterion, String facts, String response);
     }
 
+    /**
+     * What Ibiko already knows for certain (formulas/Truth over its trusted sources): each sentence of a text as
+     * {verdict TRUE/FALSE/UNKNOWN, sentence, correction, source}. Empty when nothing is known about it.
+     */
+    public interface Known {
+        List<String[]> check(String text);
+    }
+
     /** One criterion judged: pass (true/false, or null when it couldn't be judged), how, and why. */
     public static final class Verdict {
         public final String criterion, how, reason;
@@ -74,10 +82,26 @@ public final class Judge {
 
     /** Judges a response against facts on the criteria ("clear? accurate? supported?"). */
     public static Map<String, Object> judge(String response, String facts, String criteria, ModelJudge model) {
+        return judge(response, facts, criteria, model, null);
+    }
+
+    /**
+     * As {@link #judge(String, String, String, ModelJudge)}, and against what Ibiko knows for certain too: a sentence
+     * Truth finds FALSE fails "accurate" (with the correction and its source), one it finds TRUE counts as supported.
+     */
+    public static Map<String, Object> judge(String response, String facts, String criteria, ModelJudge model, Known known) {
         String r = response == null ? "" : response, f = facts == null ? "" : facts;
+        List<String[]> truth = new ArrayList<String[]>();
+        if (known != null && !r.isEmpty()) {
+            try {
+                truth = known.check(r);
+            } catch (RuntimeException ignored) {
+                // what Ibiko knows can't be read now: the given facts alone
+            }
+        }
         List<Verdict> verdicts = new ArrayList<Verdict>();
         for (String c : criteria(criteria)) {
-            verdicts.add(one(c, r, f, model));
+            verdicts.add(one(c, r, f, model, truth));
         }
         int judged = 0, passed = 0;
         Map<String, Object> each = new LinkedHashMap<String, Object>();
@@ -117,12 +141,24 @@ public final class Judge {
         return out;
     }
 
-    private static Verdict one(String criterion, String response, String facts, ModelJudge model) {
-        if (criterion.matches("accura\\w*|correct\\w*|factual\\w*|consistent\\w*|right")) {
+    private static Verdict one(String criterion, String response, String facts, ModelJudge model, List<String[]> truth) {
+        if (criterion.matches("accura\\w*|correct\\w*|factual\\w*|consistent\\w*|right|true")) {
+            for (String[] t : truth) {
+                if ("FALSE".equals(t[0])) {
+                    return new Verdict(criterion, false, "checked against what Ibiko knows", "“" + t[1] + "” is wrong"
+                            + (t[2] == null ? "" : ": " + t[2].replaceAll("[.]+$", "")) + (t[3] == null ? "" : " (" + t[3] + ")"));
+                }
+            }
             return accurate(criterion, response, facts);
         }
         if (criterion.matches("support\\w*|grounded|faithful\\w*|evidence\\w*|backed")) {
-            return supported(criterion, response, facts);
+            StringBuilder confirmed = new StringBuilder(facts);
+            for (String[] t : truth) {
+                if ("TRUE".equals(t[0])) {
+                    confirmed.append(" • ").append(t[1]); // a sentence Ibiko knows is true backs itself
+                }
+            }
+            return supported(criterion, response, confirmed.toString());
         }
         String said = model == null ? null : model.judge(criterion, facts, response);
         if (said == null || !said.trim().toUpperCase(Locale.ROOT).matches("^(PASS|FAIL)\\b.*")) {
