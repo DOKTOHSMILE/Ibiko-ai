@@ -85,6 +85,14 @@ public final class Ibiko1Model {
         }
     }
 
+    /**
+     * How long a scheduled step really waits with no screen: a step's short pause is cut (at most 5 ms), but a real
+     * wait (the device model's time limit, 10 s and more) is kept, or the fallback would always beat the model's answer.
+     */
+    static long paced(long ms) {
+        return ms >= 10_000 ? ms : Math.min(ms, 5);
+    }
+
     /** Answers one message, waiting at most {@code timeoutMs}. The text is null when it ran out of time. */
     public Reply reply(final String message, long timeoutMs) {
         final Run run = new Run();
@@ -260,7 +268,7 @@ public final class Ibiko1Model {
         public void later(Runnable r, long ms) {
             // no screen to pace the steps for: a step's short pause is cut, but a real wait (the device model's time
             // limit, tens of seconds) is kept, or the fallback would always beat the model's answer
-            thread.schedule(r, ms >= 10_000 ? ms : Math.min(ms, 5), TimeUnit.MILLISECONDS);
+            thread.schedule(r, paced(ms), TimeUnit.MILLISECONDS);
         }
 
         @Override

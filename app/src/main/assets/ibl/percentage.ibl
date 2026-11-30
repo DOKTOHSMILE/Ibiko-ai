@@ -1,0 +1,25 @@
+PROGRAM CalculatePercentage
+    INPUT user_question
+    UNDERSTAND user_question
+        INTO task
+    EXTRACT task.percentage
+        INTO percentage
+    EXTRACT task.base_value
+        INTO base_value
+    EXECUTE MATH.PERCENTAGE
+        WITH percentage, base_value
+        INTO result
+    VERIFY result
+        USING MATH.RECALCULATE
+    IF result.verified == TRUE
+        GENERATE EXPLANATION
+            USING percentage, base_value, result
+            INTO explanation
+        ANSWER result WITH explanation
+    ELSE
+        CALL MODEL
+            FOR "Explain and solve percentage calculation"
+            INTO reply
+        ANSWER reply
+    END
+END PROGRAM
