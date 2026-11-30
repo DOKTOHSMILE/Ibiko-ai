@@ -58,6 +58,15 @@ public final class Expressions {
         return sayings.size();
     }
 
+    /** Every saying known: phrase, meaning, note (for the training file). */
+    public synchronized List<String[]> all() {
+        List<String[]> out = new ArrayList<String[]>();
+        for (Saying s : sayings) {
+            out.add(new String[]{s.phrase, s.meaning, s.note});
+        }
+        return out;
+    }
+
     /** Lower case, "&" as "and", marks gone, one space: "Me, myself & I!" is "me myself and i". */
     static String plain(String s) {
         return " " + s.toLowerCase(Locale.ROOT).replace('’', '\'').replace("&", " and ").replaceAll("[^\\p{L}\\p{N}' -]", " ")

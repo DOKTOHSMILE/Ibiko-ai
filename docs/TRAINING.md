@@ -68,3 +68,23 @@ Status: the device side (export, install, load, take back, refusing a wrong file
 in a desktop build of the engine. The notebook is checked here (valid notebook, every code cell compiles, the cleaning
 step on lines shaped as Ibiko exports them) but was not run: there is no GPU here, and its downloads (the base model,
 llama.cpp's converter) were not fetched. The first run on Colab is its real test.
+
+## A training set from what Ibiko knows (`TrainingSet`)
+
+Export no longer waits on your chats alone. It also writes examples built from Ibiko's own checked knowledge
+(`ibiko1/TrainingSet.java`), and it runs off the main thread:
+
+- built-in facts: each question is asked of the real reader, and kept only when it answers with the fact;
+- sayings (Nigerian and Pidgin too), phrasal verbs, figures of speech;
+- percentages worked out exactly, with the working;
+- truth corrections ("Is it true that the capital of X is Y?" → "No. The capital of X is Z."), kept only when the
+  built-in facts judge them so.
+
+Every answer is checked by Truth before it is kept; one it finds false is dropped. No question appears twice.
+
+Last build: 13,132 examples (built-in facts 11,991, truth corrections 226, figures 211, sayings 319, phrasal verbs 145,
+percentages 240), 666 of them held back as a test set.
+
+On a computer: `IBIKO_TRAINING_OUT=out ./gradlew :app:testDebugUnitTest --tests '*TrainingSetTest*'` writes
+`train.jsonl`, `test.jsonl` (about 1 in 20, never trained on) and `report.txt`. The data stays plain text: the
+trainer tokenizes it with the model's own tokenizer, and the `.ibk` stores are decoded, not rewritten.

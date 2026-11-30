@@ -193,6 +193,15 @@ public final class PhrasalVerbs {
         return w;
     }
 
+    /** Every phrasal verb and its meaning ("give up" → "stop trying, or quit something"). */
+    public static Map<String, String> all() {
+        Map<String, String> out = new LinkedHashMap<String, String>();
+        for (Map.Entry<String, String> e : TABLE.entrySet()) {
+            out.put(e.getKey().replace("*", ""), e.getValue());
+        }
+        return out;
+    }
+
     static final java.util.Set<String> TABLE_VERBS = new java.util.HashSet<String>();
 
     /** The phrasal verbs as plain units ("give up", "look forward to"), for the tokenizer. */
