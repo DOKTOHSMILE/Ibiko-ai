@@ -119,6 +119,34 @@ public class TaughtTest {
         }
     }
 
+    @Test(timeout = 300000)
+    public void aJokeDoesNotSpillIntoTheNextQuestion() throws Exception {
+        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
+        Plug.asset = p -> {
+            try {
+                return new java.io.FileInputStream(new File("src/main/assets/" + p));
+            } catch (java.io.IOException e) {
+                return null;
+            }
+        };
+        Plug.web = Plug.NONE;
+        try {
+            Store.reset();
+            File files = Files.createTempDirectory("jokebrain").toFile();
+            Ibiko1.warm(files);
+            Chat chat = new Chat();
+            Ibiko1 brain = new Ibiko1(chat, files);
+            brain.knowledge().confirm("Who looks after the school garden?", "Mr Okafor looks after the school garden on weekdays.");
+            System.out.println("JOKE: " + ask(brain, chat, "Tell me a joke"));
+            String r = ask(brain, chat, "Who looks after the school garden?");
+            System.out.println("AFTER JOKE: " + r);
+            assertTrue(r, r.contains("Mr Okafor"));
+        } finally {
+            Plug.asset = was;
+            Store.reset();
+        }
+    }
+
     /** The real training file, when given (IBIKO_TAUGHT_FILE): how many are taught, and how fast a question is found. */
     @Test(timeout = 600000)
     public void theRealFile() throws Exception {
