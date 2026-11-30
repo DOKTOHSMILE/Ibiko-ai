@@ -64,6 +64,20 @@ public final class Expressions {
                 .replaceAll("\\s+", " ").trim() + " ";
     }
 
+    /**
+     * A saying learned in the conversation ("“chop life” means enjoy life to the full"): kept with the rest, so it is read
+     * whole from now on. A saying already known is given its new meaning. False when it is not a saying (one word).
+     */
+    public synchronized boolean learn(String phrase, String meaning) {
+        if (phrase == null || meaning == null || plain(phrase).trim().split(" ").length < 2 || meaning.trim().isEmpty()) {
+            return false;
+        }
+        String words = plain(phrase);
+        sayings.removeIf(x -> x.words.equals(words));
+        sayings.add(new Saying(phrase.trim().toLowerCase(Locale.ROOT), meaning.trim(), ""));
+        return true;
+    }
+
     /** The longest saying in a text as {phrase, meaning, note}; null when none. */
     public String[] sayingIn(String text) {
         Saying s = text == null ? null : find(text);

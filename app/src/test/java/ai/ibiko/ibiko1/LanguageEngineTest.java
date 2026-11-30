@@ -82,6 +82,14 @@ public class LanguageEngineTest {
             String metaphor = ask(brain, chat, "Is \"My boss is a dragon\" a metaphor?");
             assertTrue(metaphor, metaphor.startsWith("Yes"));
 
+            String taught = ask(brain, chat, "\u201cChop life\u201d means enjoy life to the full.");
+            assertTrue(taught, taught.startsWith("Noted"));
+            String chop = ask(brain, chat, "What does chop life mean?");
+            assertTrue(chop, chop.contains("enjoy life"));
+            Ibiko1 later = new Ibiko1(chat, new File(files, "brain")); // the next start: the saying was kept
+            String again = ask(later, chat, "What does chop life mean?");
+            assertTrue("kept for next time: " + again, again.contains("enjoy life"));
+
             String brief = brain.premeditate("Can you open the door? It's raining cats and dogs.");
             assertTrue(brief, brief.contains("Ibiko's reading of the language"));
             assertTrue(brief, brief.contains("idiom") && brief.contains("request"));

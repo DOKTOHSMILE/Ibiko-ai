@@ -36,67 +36,170 @@ public final class TextCode {
         if (in == null) {
             return null;
         }
-        try (InputStream src = in) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream(1 << 16);
-            decode(src, out);
-            return new ByteArrayInputStream(out.toByteArray());
+        try {
+            return new Decoding(in); // decoded as it is read: only the vocabulary is held, never the whole text
         } catch (IOException | RuntimeException e) {
+            try {
+                in.close();
+            } catch (IOException ignored) {
+                // nothing more to do
+            }
             return null;
         }
     }
 
     /** Decodes a coded file to {@code out}. */
     public static void decode(InputStream in, OutputStream out) throws IOException {
-        byte[] b = readAll(in);
-        if (b.length < 5 || b[0] != 'I' || b[1] != 'B' || b[2] != 'K' || b[3] != '1' || b[4] != 'T') {
-            throw new IOException("not an IBK1T file");
-        }
-        int[] p = {5};
-        int count = Encyclopedia.varint(b, p);
-        byte[][] words = new byte[count][];
-        String[] text = new String[count];
-        for (int i = 0; i < count; i++) {
-            int n = Encyclopedia.varint(b, p);
-            words[i] = java.util.Arrays.copyOfRange(b, p[0], p[0] + n);
-            p[0] += n;
-        }
-        java.io.BufferedOutputStream o = new java.io.BufferedOutputStream(out, 1 << 16);
-        while (p[0] < b.length) {
-            int code = Encyclopedia.varint(b, p);
-            int v = code >>> 3, kase = (code >>> 1) & 3;
-            if ((code & 1) != 0) {
-                o.write(' ');
+        try (Decoding d = new Decoding(in)) {
+            byte[] buf = new byte[1 << 15];
+            int n;
+            while ((n = d.read(buf, 0, buf.length)) > 0) {
+                out.write(buf, 0, n);
             }
+        }
+        out.flush();
+    }
+
+    /** The most words a vocabulary may hold, and the longest a word or written-out token may be: a damaged file is refused. */
+    static final int MOST_WORDS = 4_000_000, LONGEST = 1 << 20;
+
+    /**
+     * A coded file read as its plain bytes, one token at a time: the vocabulary is read first and kept; each token is
+     * decoded when the reader gets to it. Lengths and word numbers are checked, so a damaged or cut-off file is an
+     * IOException, never a huge allocation or a read past the end.
+     */
+    static final class Decoding extends InputStream {
+        private final InputStream in;
+        private final byte[][] words;
+        private final String[] text;
+        private byte[] pending = new byte[0];
+        private int at;
+
+        Decoding(InputStream raw) throws IOException {
+            in = raw instanceof java.io.BufferedInputStream ? raw : new java.io.BufferedInputStream(raw, 1 << 16);
+            byte[] magic = new byte[5];
+            if (readFully(magic) < 5 || magic[0] != 'I' || magic[1] != 'B' || magic[2] != 'K' || magic[3] != '1' || magic[4] != 'T') {
+                throw new IOException("not an IBK1T file");
+            }
+            int count = varint(true);
+            if (count < 0 || count > MOST_WORDS) {
+                throw new IOException("a vocabulary of " + count + " words: a damaged file");
+            }
+            words = new byte[count][];
+            text = new String[count];
+            for (int i = 0; i < count; i++) {
+                words[i] = bytes(varint(true));
+            }
+        }
+
+        private int readFully(byte[] b) throws IOException {
+            int got = 0;
+            while (got < b.length) {
+                int n = in.read(b, got, b.length - got);
+                if (n < 0) {
+                    break;
+                }
+                got += n;
+            }
+            return got;
+        }
+
+        private byte[] bytes(int n) throws IOException {
+            if (n < 0 || n > LONGEST) {
+                throw new IOException("a token of " + n + " bytes: a damaged file");
+            }
+            byte[] b = new byte[n];
+            if (readFully(b) < n) {
+                throw new IOException("the file ends inside a token: cut off");
+            }
+            return b;
+        }
+
+        /** A varint (7 bits a byte, low first, at most 5 bytes); -1 at a clean end when {@code required} is false. */
+        private int varint(boolean required) throws IOException {
+            int v = 0;
+            for (int shift = 0; shift < 35; shift += 7) {
+                int c = in.read();
+                if (c < 0) {
+                    if (shift == 0 && !required) {
+                        return -1;
+                    }
+                    throw new IOException("the file ends inside a number: cut off");
+                }
+                v |= (c & 0x7f) << shift;
+                if ((c & 0x80) == 0) {
+                    return v;
+                }
+            }
+            throw new IOException("a number longer than five bytes: a damaged file");
+        }
+
+        /** The next token's bytes, or false at the end. */
+        private boolean next() throws IOException {
+            int code = varint(false);
+            if (code < 0) {
+                return false;
+            }
+            int v = code >>> 3, kase = (code >>> 1) & 3;
+            byte[] word;
             if (v == 0) {
-                int n = Encyclopedia.varint(b, p);
-                o.write(b, p[0], n);
-                p[0] += n;
-            } else if (v - 1 < count) {
+                word = bytes(varint(true));
+            } else if (v - 1 < words.length) {
                 if (kase == 0) {
-                    o.write(words[v - 1]);
+                    word = words[v - 1];
                 } else {
                     String w = text[v - 1];
                     if (w == null) {
                         w = new String(words[v - 1], StandardCharsets.UTF_8);
                         text[v - 1] = w;
                     }
-                    w = kase == 1 ? Encyclopedia.capital(w) : w.toUpperCase(Locale.ROOT);
-                    o.write(w.getBytes(StandardCharsets.UTF_8));
+                    word = (kase == 1 ? Encyclopedia.capital(w) : w.toUpperCase(Locale.ROOT)).getBytes(StandardCharsets.UTF_8);
                 }
             } else {
                 throw new IOException("a word number past the vocabulary: a damaged file");
             }
+            if ((code & 1) != 0) {
+                byte[] spaced = new byte[word.length + 1];
+                spaced[0] = ' ';
+                System.arraycopy(word, 0, spaced, 1, word.length);
+                word = spaced;
+            }
+            pending = word;
+            at = 0;
+            return true;
         }
-        o.flush();
-    }
 
-    private static byte[] readAll(InputStream in) throws IOException {
-        ByteArrayOutputStream o = new ByteArrayOutputStream(1 << 16);
-        byte[] buf = new byte[1 << 15];
-        int n;
-        while ((n = in.read(buf)) > 0) {
-            o.write(buf, 0, n);
+        @Override
+        public int read() throws IOException {
+            while (at >= pending.length) {
+                if (!next()) {
+                    return -1;
+                }
+            }
+            return pending[at++] & 0xff;
         }
-        return o.toByteArray();
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            if (len == 0) {
+                return 0;
+            }
+            int done = 0;
+            while (done < len) {
+                if (at >= pending.length && !next()) {
+                    break;
+                }
+                int n = Math.min(len - done, pending.length - at);
+                System.arraycopy(pending, at, b, off + done, n);
+                at += n;
+                done += n;
+            }
+            return done == 0 ? -1 : done;
+        }
+
+        @Override
+        public void close() throws IOException {
+            in.close();
+        }
     }
 }

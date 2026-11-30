@@ -158,7 +158,7 @@ public final class Figures {
         metaphor(sentence, out);
         personification(sentence, out);
         irony(plain, out);
-        sarcasm(plain, previous == null ? "" : plain(previous), out);
+        sarcasm(plain, previous == null ? "" : plain(previous), out, Prosody.forText(sentence));
         oxymoron(plain, out);
         alliteration(sentence, out);
         onomatopoeia(plain, out);
@@ -354,7 +354,7 @@ public final class Figures {
             "like that's going to happen", "like that will happen", "nice going", "well done genius", "big surprise", "shocker",
             "because that worked so well last time", "good luck with that", "tell me something i don't know", "you don't say");
 
-    private void sarcasm(String plain, String previous, List<Figure> out) {
+    private void sarcasm(String plain, String previous, List<Figure> out, Prosody.Delivery said) {
         String marker = null;
         for (String p : sarcasm.isEmpty() ? PRAISE : sarcasm) {
             if (contains(plain, p) && (marker == null || p.length() > marker.length())) {
@@ -374,6 +374,11 @@ public final class Figures {
             bad = badIn(previous);
         }
         boolean always = ALWAYS_SARCASTIC.contains(marker);
+        if (bad == null && !always && said != null && said.deadpan()) {
+            out.add(new Figure(Kind.SARCASM, marker, "the opposite: it's bad, not good", "praise said flatly and slowly, the way"
+                    + " sarcasm sounds (a hint from the voice, not the words)", 0.6));
+            return;
+        }
         if (bad == null && !always) {
             return; // "Oh great!" about good news is just glad
         }
