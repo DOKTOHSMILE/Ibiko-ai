@@ -47,8 +47,11 @@ public final class Language {
         public final List<Figures.Figure> figures;
         /** Level 3, comprehension: the act, intent, tone, implications and open ambiguities. */
         public final Pragmatics.Reading meaning;
+        /** The phrasal verbs, read as units ("gave up": stop trying). */
+        public final List<PhrasalVerbs.Found> phrasal;
 
-        Reading(String words, SentenceForm.Form form, List<Figures.Figure> figures, Pragmatics.Reading meaning) {
+        Reading(String words, SentenceForm.Form form, List<Figures.Figure> figures, Pragmatics.Reading meaning, List<PhrasalVerbs.Found> phrasal) {
+            this.phrasal = phrasal;
             this.words = words;
             this.form = form;
             this.figures = figures;
@@ -77,6 +80,9 @@ public final class Language {
             if (!meaning.ambiguities.isEmpty()) {
                 out.add("It can mean two things: using the conversation to choose");
             }
+            for (PhrasalVerbs.Found p : phrasal) {
+                out.add("“" + p.written + "” read as one verb: " + p.meaning);
+            }
             return out;
         }
 
@@ -101,6 +107,9 @@ public final class Language {
             for (String a : meaning.ambiguities) {
                 b.append("\n- ").append(a);
             }
+            for (PhrasalVerbs.Found p : phrasal) {
+                b.append("\n- ").append(p.said()).append('.');
+            }
             return b.toString();
         }
     }
@@ -116,7 +125,7 @@ public final class Language {
         }
         SentenceForm.Form form = SentenceForm.read(s, verbBase);
         List<Figures.Figure> found = s.length() > 600 ? new ArrayList<Figures.Figure>() : figures.find(s, previous);
-        return new Reading(words.toString(), form, found, Pragmatics.read(s, previous, figures));
+        return new Reading(words.toString(), form, found, Pragmatics.read(s, previous, figures), PhrasalVerbs.in(s.length() > 600 ? "" : s));
     }
 
     /** The note every brain gets with a request: what the language means when it isn't literal; "" when it is. */
@@ -158,7 +167,10 @@ public final class Language {
     private static final Pattern AMBIGUOUS = Pattern.compile("(?i)^\\s*(?:is|why is) [\"“'‘](.+?)[\"”'’] ambiguous\\s*\\??\\s*$");
     private static final Pattern LEVELS = Pattern.compile("(?i)^\\s*(?:read|understand|interpret) (?:this|the message)(?: for me)?\\s*:\\s*" + Q);
 
-    private static final Pattern[] ALL = {FIGURE, IS_FIGURE, SARCASTIC, TENSE, TENSE_OF, VOICE, KIND, ANALYSE, WORD_IN, RECORD, BETWEEN,
+    private static final Pattern PHRASAL = Pattern.compile("(?i)^\\s*(?:what (?:is|are) the phrasal verbs? in|find the phrasal verbs? in|"
+            + "what does the phrasal verb)\\s*:?\\s*[\"“'‘]?(.+?)[\"”'’]?(?:\\s+mean)?\\s*[?.!]*\\s*$");
+
+    private static final Pattern[] ALL = {PHRASAL, FIGURE, IS_FIGURE, SARCASTIC, TENSE, TENSE_OF, VOICE, KIND, ANALYSE, WORD_IN, RECORD, BETWEEN,
         RELATION_OF, IS_RELATION, MEANT, AMBIGUOUS, LEVELS};
 
     /** Whether a message asks about language this engine answers. */
@@ -180,6 +192,17 @@ public final class Language {
             return null;
         }
         Matcher m;
+        if ((m = PHRASAL.matcher(message)).matches()) {
+            List<PhrasalVerbs.Found> f = PhrasalVerbs.in(m.group(1));
+            if (f.isEmpty()) {
+                return "I don't find a phrasal verb in “" + m.group(1) + "”.";
+            }
+            StringBuilder b = new StringBuilder();
+            for (PhrasalVerbs.Found x : f) {
+                b.append(b.length() == 0 ? "" : "\n").append(f.size() > 1 ? "• " : "").append(x.said()).append('.');
+            }
+            return b.toString();
+        }
         if ((m = IS_FIGURE.matcher(message)).matches()) {
             String asked = m.group(2).toLowerCase(Locale.ROOT).replace("ironic", "irony").replace("sarcastic", "sarcasm");
             List<Figures.Figure> found = figures.find(m.group(1), previous);
@@ -293,6 +316,9 @@ public final class Language {
         }
         for (Figures.Figure f : r.figures) {
             b.append("• Figure of speech: ").append(f.said()).append('\n');
+        }
+        for (PhrasalVerbs.Found p : r.phrasal) {
+            b.append("• Phrasal verb: ").append(p.said()).append('\n');
         }
         b.append("• In context: ").append(r.meaning.said());
         return b.toString().trim();

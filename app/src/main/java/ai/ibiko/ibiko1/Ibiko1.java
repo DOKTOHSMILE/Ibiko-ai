@@ -974,6 +974,12 @@ public final class Ibiko1 {
         if (pasted == null && snippet == null && ambitionTurn(who, t)) {
             return;
         }
+        // a saying taught ("“chop life” means enjoy life"): kept, and read whole from now on
+        final String taught = pasted == null && snippet == null ? learnSaying(message) : null;
+        if (taught != null) {
+            think(Arrays.asList("Reading your message", "That's a saying and what it means: keeping it"), () -> saysPlain(who, taught));
+            return;
+        }
         // a question about language itself ("what tense is …", "is that sarcastic?", "what figure of speech is …"):
         // the language engine reads the sentence at its three levels (ibiko1/language)
         if (pasted == null && snippet == null && ai.ibiko.ibiko1.language.Language.asks(message)) {
@@ -2924,8 +2930,60 @@ public final class Ibiko1 {
                 // none shipped here
             }
             expressions = new ai.ibiko.ibiko1.formulas.Expressions(in);
+            for (String[] learned : learnedSayings()) {
+                expressions.learn(learned[0], learned[1]);
+            }
         }
         return expressions;
+    }
+
+    /** The sayings the pilot taught (brain/sayings_learned.tsv: phrase, meaning). */
+    private List<String[]> learnedSayings() {
+        List<String[]> out = new ArrayList<String[]>();
+        File f = new File(dir, "sayings_learned.tsv");
+        try {
+            if (f.isFile()) {
+                for (String line : java.nio.file.Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+                    String[] c = line.split("\t", -1);
+                    if (c.length >= 2 && !c[0].isEmpty()) {
+                        out.add(c);
+                    }
+                }
+            }
+        } catch (java.io.IOException | RuntimeException ignored) {
+            // none kept
+        }
+        return out;
+    }
+
+    /** "“chop life” means enjoy life", "the saying X means Y": a saying taught, in quotes or named as one. */
+    private static final java.util.regex.Pattern TEACH_SAYING = java.util.regex.Pattern.compile("(?i)^\\s*(?:(?:in pidgin|in nigeria|here),?\\s+)?"
+            + "(?:the (?:saying|idiom|expression|phrase)\\s+)?[\"“‘']([^\"”’']{3,60})[\"”’']\\s+(?:means|is (?:a saying|an idiom|an expression) "
+            + "(?:for|that means|meaning)|is used to (?:mean|say))\\s+(.{3,200}?)\\s*[.!]?\\s*$");
+
+    /** A saying the pilot just taught, kept and read whole from now on; null when the message doesn't teach one. */
+    String learnSaying(String message) {
+        java.util.regex.Matcher m = message == null ? null : TEACH_SAYING.matcher(message);
+        if (m == null || !m.matches()) {
+            return null;
+        }
+        String phrase = m.group(1).trim(), meaning = m.group(2).trim();
+        if (!expressions().learn(phrase, meaning)) {
+            return null;
+        }
+        try {
+            File f = new File(dir, "sayings_learned.tsv");
+            f.getParentFile().mkdirs();
+            java.nio.file.Files.write(f.toPath(), (phrase.toLowerCase(Locale.ROOT).replace('\t', ' ') + "\t" + meaning.replace('\t', ' ')
+                    .replace('\n', ' ') + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            learningRecords().learn(ai.ibiko.ibiko1.cognition.LearningRecords.Category.definition, "saying:" + phrase.toLowerCase(Locale.ROOT),
+                    "“" + phrase + "” means " + meaning, "user_statement", "chat", 0.9, System.currentTimeMillis(), false);
+        } catch (java.io.IOException | RuntimeException ignored) {
+            // read whole for now; not kept for next time
+        }
+        return "Noted: “" + phrase + "” means " + Character.toLowerCase(meaning.charAt(0)) + meaning.substring(1).replaceAll("[.]$", "")
+                + ". I'll read it that way from now on, not word for word.";
     }
 
     public synchronized ai.ibiko.ibiko1.formulas.QuestionTypes questionTypes() {

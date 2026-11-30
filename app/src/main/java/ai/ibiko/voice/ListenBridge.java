@@ -234,13 +234,23 @@ public final class ListenBridge implements RecognitionListener {
     public void onReadyForSpeech(Bundle params) {
     }
 
+    /** The loudness heard while the person spoke, and when they began: how it was said (language/Prosody). */
+    private final java.util.List<Float> levels = java.util.Collections.synchronizedList(new java.util.ArrayList<Float>());
+    private long speechStart, speechEnd;
+
     @Override
     public void onBeginningOfSpeech() {
         heardSomething = true;
+        levels.clear();
+        speechStart = System.currentTimeMillis();
+        speechEnd = 0;
     }
 
     @Override
     public void onRmsChanged(float rmsdB) {
+        if (speechStart > 0 && levels.size() < 2000) {
+            levels.add(level(rmsdB));
+        }
         ListenCallback cb = callback;
         if (cb != null && listening) {
             cb.onLevel(level(rmsdB));
@@ -258,6 +268,7 @@ public final class ListenBridge implements RecognitionListener {
 
     @Override
     public void onEndOfSpeech() {
+        speechEnd = System.currentTimeMillis();
     }
 
     @Override
@@ -335,6 +346,10 @@ public final class ListenBridge implements RecognitionListener {
             String text = said.isEmpty() ? partial : said;
             if (!text.isEmpty()) {
                 strikes = 0;
+                long ms = (speechEnd > speechStart ? speechEnd : System.currentTimeMillis()) - speechStart;
+                ai.ibiko.ibiko1.language.Prosody.heard(text, speechStart <= 0 ? null : ai.ibiko.ibiko1.language.Prosody.of(
+                        new java.util.ArrayList<Float>(levels), ms, text.trim().split("\\s+").length));
+                speechStart = 0;
             }
             callback.onResult(text);
         }
