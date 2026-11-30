@@ -139,7 +139,26 @@ Checked in this checkout, 30 Nov 2026:
 | PR #277 | — | knowledge in Ibiko v1 codes | — | merged |
 | **IBL** | `ibiko1/ibl/` | this document, including JUDGE | IblTest (6), JudgeTest (3), LanguageEngineTest (real brain) | **v1 implemented**; not yet in the main route |
 
-**Next vertical slice (Phase 1/2):**
+## In the main route (Phase 1/2)
+
+`Ibiko1.iblRoute` tries a shipped procedure first. It sits after the conversation's own follow-ups (a pasted text's
+questions, links, "tell me more") and before the maths and fact readers. It answers only when the program's answer was
+**verified**, and it never calls a model. Anything it can't answer goes on down the usual readers unchanged.
+
+It is measured by `IblRoutingBenchTest`: the same questions, with the route on and off, on the real brain. A type
+stays routed only if it is at least as right **and** faster. Last run:
+
+| type | usual: right, ms | IBL: right, ms | kept? |
+|---|---|---|---|
+| plain percentage ("What is 15% of 840?") | 4/4, 6 | 4/4, 7 | no: as right, not faster (within noise) |
+| definition | 4/4, 11 | 4/4, 5 | no: faster, but the word readers say more (a plain word, the other senses) |
+| simple fact ("capital of X", "who wrote X") | 4/4, 84 | 4/4, 69 (capitals 35 → 4 ms) | **yes** |
+
+The first try routed every question. It broke 12 benchmark questions that need working out ("how many years ago did
+Mandela die", "is the sun a star", word problems with a percentage). So only the plain, one-step forms route now, and
+the full suite, including the benchmark ratchet and the routing audit, passes.
+
+**Earlier plan for this slice:**
 - Let `Ibiko1.answer` try a shipped IBL procedure first, for the task types it covers (percentage, definition, known fact).
 - Log each route's time, then compare against the current chain on RoutingAuditTest and IqProbeTest.
 - Keep the change only if it is as accurate and faster.

@@ -95,7 +95,9 @@ public final class Capabilities {
             Object k = a.using != null ? a.using : a.subject;
             Map<String, Object> m = new LinkedHashMap<String, Object>();
             m.put("answer", k instanceof Map ? ((Map<?, ?>) k).get("answer") : k);
-            m.put("source", "reasoned from what was retrieved");
+            // the conclusion keeps where its evidence came from, so VERIFY can say how sure it is
+            Object from = k instanceof Map ? ((Map<?, ?>) k).get("source") : null;
+            m.put("source", from != null ? from : "reasoned from what was retrieved");
             return m;
         });
         r.add("INFER", Level.READ, a -> a.using != null ? a.using : a.subject);
@@ -171,6 +173,11 @@ public final class Capabilities {
     @SuppressWarnings("unchecked")
     private static Map<String, Object> cast(Object o) {
         return (Map<String, Object>) o;
+    }
+
+    /** What a question is, for the main route to pick a procedure. */
+    public static Map<String, Object> understandForRoute(String text) {
+        return understand(text);
     }
 
     /** What a question is, and the parts a program asks for. */
@@ -327,9 +334,19 @@ public final class Capabilities {
         }
         Object p = a.vars.get("percentage"), base = a.vars.get("base_value"), r = a.vars.get("result");
         if (p != null && base != null && r != null) {
-            return Ibl.show(p) + "% of " + Ibl.show(base) + ": " + Ibl.show(p) + " ÷ 100 × " + Ibl.show(base) + " = " + Ibl.show(r) + ".";
+            return grouped(p) + "% of " + grouped(base) + ": " + grouped(p) + " ÷ 100 × " + grouped(base) + " = " + grouped(r) + ".";
         }
         return Ibl.show(using);
+    }
+
+    /** A number as people write it: 1,250 and 87.5, not 1250.0. */
+    static String grouped(Object o) {
+        Double d = num(o);
+        if (d == null) {
+            return Ibl.show(o);
+        }
+        java.text.DecimalFormat f = new java.text.DecimalFormat("#,##0.##########", java.text.DecimalFormatSymbols.getInstance(Locale.US));
+        return f.format(d);
     }
 
     static Double num(Object o) {
