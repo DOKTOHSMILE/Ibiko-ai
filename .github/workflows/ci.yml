@@ -13,6 +13,8 @@ name: CI
 #     * unit tests  - blocking. These are the ones that fail on a bad change.
 #     * debug build - blocking. Kotlin + the llama.cpp native compile.
 #     * release build - blocking. The same with R8 shrinking (app/proguard-rules.pro), which debug never runs.
+#     * device check - blocking. The release APK installed and opened on an Android emulator; a crash stops the release.
+#     * publish - on main only, after the device check: the GitHub release with Ibiko.apk.
 #     * Android lint - advisory (continue-on-error) while the report on main
 #       is not proven clean; it uploads its HTML report either way, so a new
 #       problem can be read without stopping every push.
@@ -158,8 +160,8 @@ jobs:
     # this run (it installs, but an update over it needs the app uninstalled first).
     # A push to main (and a manual run) publishes it as a GitHub release with Ibiko.apk attached, the newest marked
     # Latest: https://github.com/<owner>/<repo>/releases/latest/download/Ibiko.apk is always the newest build.
-    permissions:
-      contents: write
+    outputs:
+      key: ${{ steps.key.outputs.kind }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -224,7 +226,6 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk dist/Ibiko.apk
           APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
           "$APKSIGNER" verify --print-certs dist/Ibiko.apk | head -3
-          echo "VERSION=0.99.${{ github.run_number }}" >> "$GITHUB_ENV"
           ls -la dist/Ibiko.apk
 
       - name: Upload release APK
@@ -234,8 +235,85 @@ jobs:
           path: dist/Ibiko.apk
           retention-days: 7
 
+      - name: Upload R8 mapping
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r8-mapping
+          path: app/build/outputs/mapping/release/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  device-check:
+    name: Start the APK on an Android emulator
+    needs: release-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # Unit tests run on the desktop JVM, which accepts things Android doesn't (0.99.726 crashed at start on every
+    # phone from a regex flag Android rejects). Here the very APK that would be released is installed on an Android 14
+    # emulator (x86_64, which runs Ibiko's arm64 code through Android's ARM translation), opened, and must still be
+    # running, with no crash of ai.ibiko in the log. Releases are published only after this passes.
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Get the release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: ibiko-release-apk
+          path: dist
+
+      - name: Install and open it on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096
+          script: |
+            adb install -r dist/Ibiko.apk
+            adb logcat -c
+            adb shell monkey -p ai.ibiko -c android.intent.category.LAUNCHER 1
+            sleep 45
+            adb shell am start -n ai.ibiko/.MainActivity || true
+            sleep 30
+            adb logcat -d > logcat.txt || true
+            if grep -A30 "FATAL EXCEPTION" logcat.txt | grep -q "Process: ai.ibiko"; then echo "::error::Ibiko crashed on the emulator"; grep -A40 "FATAL EXCEPTION" logcat.txt; exit 1; fi
+            if [ -z "$(adb shell pidof ai.ibiko)" ]; then echo "::error::Ibiko is not running after start"; tail -200 logcat.txt; exit 1; fi
+            echo "Ibiko started and is still running"
+
+      - name: Keep the emulator log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-logcat
+          path: logcat.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publish:
+    name: Publish the release
+    needs: [release-build, device-check]
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Get the release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: ibiko-release-apk
+          path: dist
+
+      - name: Version
+        run: echo "VERSION=0.99.${{ github.run_number }}" >> "$GITHUB_ENV"
+
       - name: Publish as a GitHub release
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
@@ -249,13 +327,6 @@ jobs:
             **Install:** open this page on the phone, tap **Ibiko.apk**, then open the download and allow installs from your browser if Android asks.
             The newest build is always at `releases/latest/download/Ibiko.apk`.
 
-            Signed with ${{ steps.key.outputs.kind == 'saved' && 'the saved release key: it updates the installed app in place.' || 'a key made for this build only (no signing secret is set): uninstall the app before installing it.' }}
+            Signed with ${{ needs.release-build.outputs.key == 'saved' && 'the saved release key: it updates the installed app in place.' || 'a key made for this build only (no signing secret is set): uninstall the app before installing it.' }}
 
-      - name: Upload R8 mapping
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: r8-mapping
-          path: app/build/outputs/mapping/release/
-          if-no-files-found: ignore
-          retention-days: 7
+
