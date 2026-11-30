@@ -136,3 +136,15 @@ answer closest; unrelated questions reached at most 0.708. The cut-off is 0.75, 
 and about half the reworded ones are, the rest going on to the usual readers; numbers, names and the kind of question
 must still match. Ibiko's older averaged word vectors are not used for this: they put "I'm feeling really down" closest
 to "I'm so happy today".
+
+### Understanding by meaning (Intents) and the confirmed answers
+
+`ibiko1/Intents.java`: a short message (8 words or fewer, no numbers) that is close in meaning to an example of
+something Ibiko v1 answers well is read as that plain form before anything else reads it ("what's today?" → "what
+time is it", "much appreciated" → "thank you", "know any good jokes?" → "tell me a joke"). Measured
+(`SentenceEncoderTest.intents`): real questions reached at most 0.527 against the examples, paraphrases mostly
+0.67–0.98; the cut-off is 0.65. It is skipped while Ibiko waits for an answer to its own question. The answers the pilot
+confirmed are found by meaning too (`Knowledge.byMeaning`, same 0.75 cut-off as taught answers).
+
+The engine library in `app/src/main/jniLibs/arm64-v8a/` is the one packed into the APK (`pickFirst`): it must be
+rebuilt and replaced whenever `app/src/main/cpp` changes, or the APK keeps the old engine.

@@ -214,6 +214,8 @@ jobs:
           fi
 
       - name: Build release APK (R8 + llama.cpp via CMake)
+        env:
+          IBIKO_BUILD: ${{ github.run_number }} # the version is 0.99.<build>, newer every release
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Check the signature and name the APK
@@ -222,7 +224,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk dist/Ibiko.apk
           APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
           "$APKSIGNER" verify --print-certs dist/Ibiko.apk | head -3
-          echo "VERSION=$(sed -nE 's/^ *versionName "([^"]+)".*/\1/p' app/build.gradle | head -1)" >> "$GITHUB_ENV"
+          echo "VERSION=0.99.${{ github.run_number }}" >> "$GITHUB_ENV"
           ls -la dist/Ibiko.apk
 
       - name: Upload release APK
@@ -236,8 +238,8 @@ jobs:
         if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.VERSION }}-build${{ github.run_number }}
-          name: Ibiko ${{ env.VERSION }} (build ${{ github.run_number }})
+          tag_name: v${{ env.VERSION }}
+          name: Ibiko ${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
           make_latest: true
           files: dist/Ibiko.apk

@@ -107,6 +107,78 @@ public class SentenceEncoderTest {
         }
     }
 
+    @Test(timeout = 900000)
+    public void ibikoV1UnderstandsByMeaningAndNeverHijacksAQuestion() throws Exception {
+        encoder();
+        Intents.reset();
+        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
+        Plug.asset = p -> {
+            try {
+                return new java.io.FileInputStream(new File("src/main/assets/" + p));
+            } catch (java.io.IOException e) {
+                return null;
+            }
+        };
+        Plug.web = Plug.NONE;
+        try {
+            Store.reset();
+            File files = Files.createTempDirectory("intentbrain").toFile();
+            Ibiko1.warm(files);
+            Chat chat = new Chat();
+            Ibiko1 brain = new Ibiko1(chat, files);
+            brain.knowledge().confirm("Who looks after the school garden?", "Mr Okafor looks after the school garden on weekdays.");
+            brain.knowledge().warmMeaning();
+            String garden = ask(brain, chat, "Who takes care of the school's garden?");
+            System.out.println("MEANT memory -> " + garden);
+            assertTrue(garden, garden.contains("Mr Okafor"));
+            String thanks = ask(brain, chat, "Much appreciated!");
+            System.out.println("MEANT thanks -> " + thanks);
+            assertTrue(thanks, thanks.toLowerCase().contains("welcome"));
+            String joke = ask(brain, chat, "Know any good jokes?");
+            System.out.println("MEANT joke -> " + joke);
+            // real questions answered as before: never taken for small talk or a command
+            for (String q : new String[]{"What time does the bank open?", "When is Christmas?", "What is the capital of Ghana?",
+                    "Translate hello to French", "What day was Nnamdi Azikiwe born?"}) {
+                String r = ask(brain, chat, q);
+                System.out.println("REAL " + q + " -> " + (r == null ? null : r.substring(0, Math.min(90, r.length()))));
+                assertTrue(q + " -> " + r, r == null || !(r.startsWith("You're welcome") || r.startsWith("Bye") || r.startsWith("Good night")
+                        || r.matches("(?s)^It's \\d.*on this device's clock.*")));
+            }
+        } finally {
+            Plug.asset = was;
+            Store.reset();
+        }
+    }
+
+    /** Where the cut-off for understanding by meaning belongs: paraphrases above it, real questions below. */
+    @Test
+    public void intents() {
+        SentenceEncoder e = encoder();
+        Intents.reset();
+        String[] should = {"how you doing", "what's going on with you", "hey hey", "thanks heaps", "ta very much", "later, I'm off",
+                "know any good jokes?", "what is today", "what's today", "what day is today", "what's the current time",
+                "begin a new chat", "open the settings", "say that again", "i feel so low today", "i'm knackered", "nothing to do here",
+                "i'm off to sleep", "teach me a fun fact", "give me motivation", "i need a hand", "how have things been"};
+        String[] never = {"what is the capital of ghana", "who wrote things fall apart", "how do i make jollof rice", "what does serendipity mean",
+                "explain photosynthesis", "how does a vpn work", "is the sun a star", "why is the sky blue", "what is inflation",
+                "how far is lagos from abuja", "who is the president of nigeria", "what time does the bank open", "when is christmas",
+                "what is a black hole", "translate hello to french", "how do i reset my password", "what is the date of independence day",
+                "tell me about lagos", "what is love", "how are vaccines made", "can you write a poem", "search the web for news",
+                "what day was i born", "open the pdf", "i love you", "you are wrong", "what's the weather like", "what happened today in history"};
+        double minShould = 1, maxNever = -1;
+        for (String q : should) {
+            Object[] n = Intents.nearest(e, q);
+            minShould = Math.min(minShould, (Double) n[1]);
+            System.out.printf("  SHOULD %.3f %s -> %s%n", (Double) n[1], q, n[0]);
+        }
+        for (String q : never) {
+            Object[] n = Intents.nearest(e, q);
+            maxNever = Math.max(maxNever, (Double) n[1]);
+            System.out.printf("  NEVER  %.3f %s -> %s%n", (Double) n[1], q, n[0]);
+        }
+        System.out.printf("INTENTS: lowest paraphrase %.3f, highest real question %.3f%n", minShould, maxNever);
+    }
+
     @Test
     public void meaningsAreToldApart() {
         SentenceEncoder e = encoder();

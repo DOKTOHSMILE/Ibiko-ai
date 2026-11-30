@@ -271,7 +271,66 @@ public final class Knowledge {
         }
         // said another way: the guarded gate (the dictionary and the word vectors, names, numbers and "not" the same)
         Fact again = sameAsked(question, k, true);
-        return again;
+        return again != null ? again : byMeaning(question, k);
+    }
+
+    /** The confirmed answers' meaning vectors (the sentence encoder), made in the background by {@link #warmMeaning}. */
+    private final Map<Fact, float[]> meanings = new java.util.IdentityHashMap<Fact, float[]>();
+
+    /**
+     * An answer the pilot confirmed, to a question that means the same in other words: the sentence encoder's vectors
+     * close (as in Taught, 0.75), and the numbers, names and kind of question the same. Null without the encoder.
+     */
+    private Fact byMeaning(String question, Kind k) {
+        ai.ibiko.ibiko1.neural.SentenceEncoder e = ai.ibiko.ibiko1.neural.SentenceEncoder.get();
+        if (e == null || meanings.isEmpty()) {
+            return null;
+        }
+        float[] q = e.encode(question);
+        if (q == null) {
+            return null;
+        }
+        String nums = Taught.numbers(question);
+        List<String> names = Taught.names(question);
+        Fact best = null;
+        double top = 0;
+        for (Map.Entry<Fact, float[]> m : meanings.entrySet()) {
+            Fact f = m.getKey();
+            if (!f.sure || !f.right || !compatible(k, f.kind) || !Taught.numbers(f.question).equals(nums)) {
+                continue;
+            }
+            double s = ai.ibiko.ibiko1.neural.SentenceEncoder.cosine(q, m.getValue());
+            String lq = f.question.toLowerCase(java.util.Locale.ROOT);
+            if (s > top && names.stream().allMatch(lq::contains)) {
+                top = s;
+                best = f;
+            }
+        }
+        return top >= Taught.MEANING ? best : null;
+    }
+
+    /** Makes the meaning vectors of the confirmed answers that haven't one yet. Off the main thread. */
+    public void warmMeaning() {
+        ai.ibiko.ibiko1.neural.SentenceEncoder e = ai.ibiko.ibiko1.neural.SentenceEncoder.get();
+        if (e == null) {
+            return;
+        }
+        List<Fact> todo = new ArrayList<Fact>();
+        synchronized (this) {
+            for (Fact f : facts) {
+                if (f.sure && f.right && !meanings.containsKey(f)) {
+                    todo.add(f);
+                }
+            }
+        }
+        for (Fact f : todo) {
+            float[] v = e.encode(f.question);
+            if (v != null) {
+                synchronized (this) {
+                    meanings.put(f, v);
+                }
+            }
+        }
     }
 
     /**

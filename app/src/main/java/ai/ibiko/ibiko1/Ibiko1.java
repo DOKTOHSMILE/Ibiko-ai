@@ -179,6 +179,8 @@ public final class Ibiko1 {
         Thread neural = new Thread(() -> {
             // the sentence encoder out of the APK (once), then what it was taught from a training file
             ai.ibiko.ibiko1.neural.SentenceEncoder.install(Plug.asset);
+            Intents.warm(); // the examples' meanings, before the first message
+            knowledge().warmMeaning(); // the confirmed answers' meanings, to find them when asked in other words
             Taught.ready(brain);
         }, "ibiko-neural");
         neural.setDaemon(true);
@@ -985,7 +987,14 @@ public final class Ibiko1 {
      * answered; otherwise it researches, answers in the sources' words and asks whether that was right. Nothing is made
      * up.
      */
-    public void answer(final String typed) {
+    public void answer(final String asIs) {
+        // the same said another way ("what's today?", "much appreciated"): understood by meaning with the sentence
+        // encoder and read as the plain form Ibiko v1 already answers well (Intents), before anything else reads it,
+        // so the conversation sees only the plain form; real questions never match, and an answer to Ibiko's own
+        // question is read as said
+        final String meant = inquiry == null && disputed == null && ratingQuestion == null && asIs != null && !asIs.contains("\n")
+                ? Intents.canonical(asIs) : null;
+        final String typed = meant != null ? meant : asIs;
         thinkingSince = System.currentTimeMillis(); // Stop shows until it answers, or is stopped
         understood = null; // worked out again for this message
         final String message = typosFixed(asQuestion(person().fillIn(typed))); // "the country I live in": the country they said // "capital of france", typed as a search: "What is the capital of france?"
