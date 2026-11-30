@@ -236,8 +236,12 @@ public final class ResearchAnswer {
     }
 
     /** Adult words: a line with one is never used unless the question itself is about that. */
-    static final String ADULT = "(?s).*\\b(fetish\\w*|porn\\w*|xxx|nsfw|erotic\\w*|bdsm|bondage|sex toys?|sexual(ly)?|nude|nudity|naked|"
-            + "onlyfans|escort service\\w*|strip ?club\\w*|stripper\\w*|genital\\w*|hentai|kink\\w*)\\b.*";
+    /**
+     * Words that only ever mean adult content. Words with everyday meanings are left out on purpose: "bondage" (slavery,
+     * in Nelson Mandela's article), "naked eye", "sexual harassment laws".
+     */
+    static final String ADULT = "(?s).*\\b(fetish(es|ism|ist)?|porn\\w*|xxx|nsfw|erotica|erotic|bdsm|sex toys?|onlyfans|hentai|"
+            + "strip ?clubs?|escort services?|camgirls?)\\b.*";
     static final String ADULT_ASKED = "(?is).*\\b(fetish\\w*|porn\\w*|erotic\\w*|bdsm|bondage|sex|sexual\\w*|nude|nudity|naked|kink\\w*)\\b.*";
 
     /** Web text as prose: citation marks ("[citation needed]", "[2]", "[ 2 ]") and stray spaces before punctuation out. */
