@@ -3,6 +3,7 @@
 #include "llama.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace ibiko {
@@ -377,6 +378,102 @@ std::string ThinkFilter::feed(const std::string & piece) {
         if (first == std::string::npos) return std::string();
         out.erase(0, first);
         started_ = true;
+    }
+    return out;
+}
+
+
+Embedder::~Embedder() {
+    if (batch_) llama_batch_ext_free(batch_);
+    if (ctx_) llama_free(ctx_);
+    if (model_) llama_model_free(model_);
+}
+
+bool Embedder::load(const std::string & path, int n_threads) {
+    if (!backend_ready) {
+        llama_log_set([](enum ggml_log_level, const char *, void *) {}, nullptr);
+        llama_backend_init();
+        backend_ready = true;
+    }
+    llama_model_params mp = llama_model_default_params();
+    mp.n_gpu_layers = 0;
+    mp.load_mode = LLAMA_LOAD_MODE_MMAP;
+    model_ = llama_model_load_from_file(path.c_str(), mp);
+    if (!model_) {
+        error_ = "the encoder file could not be read";
+        return false;
+    }
+    if (n_threads > 2) n_threads = 2;
+    if (n_threads < 1) n_threads = 1;
+    llama_context_params cp = llama_context_default_params();
+    cp.n_ctx = n_ctx_;
+    cp.n_batch = n_ctx_;
+    cp.n_ubatch = n_ctx_; // an encoder reads the whole text in one pass
+    cp.n_threads = n_threads;
+    cp.n_threads_batch = n_threads;
+    cp.n_seq_max = 1;
+    cp.no_perf = true;
+    cp.embeddings = true;
+    cp.pooling_type = LLAMA_POOLING_TYPE_MEAN; // how all-MiniLM-L6-v2 was trained to be read
+    cp.offload_kqv = false;
+    cp.op_offload = false;
+    ctx_ = llama_init_from_model(model_, cp);
+    if (!ctx_) {
+        error_ = "the encoder could not start";
+        return false;
+    }
+    batch_ = llama_batch_ext_init(ctx_);
+    dims_ = llama_model_n_embd(model_);
+    return batch_ != nullptr && dims_ > 0;
+}
+
+std::vector<float> Embedder::embed(const std::string & text) {
+    std::vector<float> out;
+    if (!ctx_) {
+        return out;
+    }
+    const llama_vocab * vocab = llama_model_get_vocab(model_);
+    int n = -llama_tokenize(vocab, text.c_str(), (int32_t) text.size(), nullptr, 0, true, true);
+    if (n <= 0) {
+        return out;
+    }
+    std::vector<llama_token> toks(n);
+    if (llama_tokenize(vocab, text.c_str(), (int32_t) text.size(), toks.data(), n, true, true) < 0) {
+        return out;
+    }
+    if ((int) toks.size() > n_ctx_) {
+        llama_token last = toks.back(); // keep the closing [SEP]
+        toks.resize(n_ctx_);
+        toks.back() = last;
+    }
+    llama_memory_t mem = llama_get_memory(ctx_);
+    if (mem) {
+        llama_memory_clear(mem, true);
+    }
+    llama_batch_ext_clear(batch_);
+    for (size_t k = 0; k < toks.size(); ++k) {
+        int32_t idx = llama_batch_ext_add_token(batch_, 0, toks[k]);
+        if (idx < 0) {
+            return out;
+        }
+        llama_pos pos = (llama_pos) k;
+        llama_batch_ext_set_pos(batch_, idx, &pos);
+        llama_batch_ext_set_output_embd(batch_, idx, true);
+    }
+    if (llama_process(ctx_, LLAMA_PROCESS_TYPE_DECODE, batch_) != 0) {
+        error_ = "the encoder could not read the text";
+        return out;
+    }
+    const float * e = llama_get_embeddings_seq(ctx_, 0);
+    if (!e) {
+        return out;
+    }
+    out.assign(e, e + dims_);
+    double norm = 0;
+    for (float x : out) norm += (double) x * x;
+    norm = std::sqrt(norm);
+    if (norm > 0) {
+        for (float & x : out) x = (float) (x / norm);
     }
     return out;
 }

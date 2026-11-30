@@ -20,8 +20,8 @@ import java.util.regex.Pattern;
  * confirmed (Knowledge), which always win. Found by meaning, as Knowledge does, through a word index, so tens of
  * thousands stay fast; a question with numbers only matches one with the very same numbers ("4,385 × 27" never gets the
  * answer to "1,234 × 56"). Lines that operate the app (a function code) and multi-turn chats are not taken: Ibiko v1
- * runs the app by its own rules. When the words differ, the meaning decides: each question has a vector from Ibiko's
- * attention encoder (neural/Attention), made once in the background, and a question means the same as a taught one when
+ * runs the app by its own rules. When the words differ, the meaning decides: each question has a vector from the trained
+ * sentence encoder (neural/SentenceEncoder, all-MiniLM-L6-v2), made once in the background, and a question means the same as a taught one when
  * their vectors are close enough and the numbers, names and kind of question match. Kept in brain/taught.ibk (IBK1T,
  * TextCode) and brain/taught.vec. Pure Java.
  */
@@ -36,7 +36,7 @@ public final class Taught {
         final Knowledge.Kind kind;
         final List<String> meaning;
         final String numbers;
-        /** The question's meaning vector (Ibiko's attention encoder, 8 bits a dimension), or null until it is made. */
+        /** The question's meaning vector (the sentence encoder's, 8 bits a dimension), or null until it is made. */
         byte[] vector;
         float scale;
 
@@ -159,15 +159,19 @@ public final class Taught {
     }
 
     /** How close in meaning (cosine of the encoder's vectors) a question must be to a taught one, found by meaning alone. */
-    static final double MEANING = 0.86;
+    static final double MEANING = 0.75; // measured: every unrelated question below 0.71, half the reworded ones above
 
     /**
-     * Whether answers are found by meaning at all. Off: measured on the real training file (TaughtTest.theRealFile), the
-     * averaged word vectors put "I'm feeling really down" closest to "I'm so happy today" (0.889) and unrelated questions
-     * as close as reworded ones (0.68–0.82 against 0.73–0.89), so they would give wrong answers with confidence. It goes
-     * on with a trained sentence encoder that tells meanings apart; until then the word match alone answers.
+     * Whether answers are found by meaning at all. Only with the trained sentence encoder (all-MiniLM-L6-v2): measured on
+     * the real training file, Ibiko's averaged word vectors put "I'm feeling really down" closest to "I'm so happy today"
+     * (0.889) and unrelated questions as close as reworded ones, so they are never used for this.
      */
-    public static volatile boolean byMeaningOn = false;
+    public static volatile boolean byMeaningOn = true;
+
+    /** The trained sentence encoder (neural/SentenceEncoder), or null: without it nothing is found by meaning. */
+    private static ai.ibiko.ibiko1.neural.SentenceEncoder encoder() {
+        return byMeaningOn ? ai.ibiko.ibiko1.neural.SentenceEncoder.get() : null;
+    }
 
     /**
      * The taught answer whose question means the same as this one though the words differ ("How can I stop scammers
@@ -175,11 +179,11 @@ public final class Taught {
      * question; null when nothing is close enough or the vectors aren't made yet.
      */
     private Answer byMeaning(String question, Knowledge.Kind k, String nums) {
-        ai.ibiko.ibiko1.neural.Neural n = ai.ibiko.ibiko1.neural.Neural.get();
-        if (!byMeaningOn || n == null || !vectorsReady) {
+        ai.ibiko.ibiko1.neural.SentenceEncoder n = encoder();
+        if (n == null || !vectorsReady) {
             return null;
         }
-        float[] q = n.attention.encode(question);
+        float[] q = n.encode(question);
         if (q == null) {
             return null;
         }
@@ -209,8 +213,8 @@ public final class Taught {
 
     /** The closest taught question by meaning and how close it is, for tuning ({@link #MEANING}); null when none. */
     synchronized Object[] closestByMeaning(String question) {
-        ai.ibiko.ibiko1.neural.Neural n = ai.ibiko.ibiko1.neural.Neural.get();
-        float[] q = n == null ? null : n.attention.encode(question);
+        ai.ibiko.ibiko1.neural.SentenceEncoder n = ai.ibiko.ibiko1.neural.SentenceEncoder.get();
+        float[] q = n == null ? null : n.encode(question);
         if (q == null) {
             return null;
         }
@@ -244,12 +248,9 @@ public final class Taught {
 
     /** {@code always}: made even while finding by meaning is off (to measure it). */
     void makeVectors(boolean always) {
-        if (!byMeaningOn && !always) {
-            return; // nothing would use them: no time or battery spent
-        }
-        ai.ibiko.ibiko1.neural.Neural n = ai.ibiko.ibiko1.neural.Neural.get();
+        ai.ibiko.ibiko1.neural.SentenceEncoder n = always ? ai.ibiko.ibiko1.neural.SentenceEncoder.get() : encoder();
         if (n == null) {
-            return;
+            return; // no encoder: nothing would use them, so no time or battery spent
         }
         List<Answer> todo;
         synchronized (this) {
@@ -261,7 +262,7 @@ public final class Taught {
             }
         }
         for (Answer a : todo) {
-            float[] v = n.attention.encode(a.question);
+            float[] v = n.encode(a.question);
             if (v == null) {
                 continue;
             }
@@ -299,7 +300,7 @@ public final class Taught {
         File tmp = new File(vectorFile().getPath() + ".tmp");
         try (java.io.DataOutputStream d = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(tmp)))) {
             d.writeBytes("IBKV");
-            d.writeByte(1);
+            d.writeByte(2); // 2: all-MiniLM-L6-v2 vectors (1 was the averaged word vectors, never used)
             int dims = 0;
             for (Answer a : all.values()) {
                 if (a.vector != null) {
@@ -329,7 +330,7 @@ public final class Taught {
         try (java.io.DataInputStream d = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(f)))) {
             byte[] magic = new byte[4];
             d.readFully(magic);
-            if (!"IBKV".equals(new String(magic, StandardCharsets.US_ASCII)) || d.readByte() != 1) {
+            if (!"IBKV".equals(new String(magic, StandardCharsets.US_ASCII)) || d.readByte() != 2) {
                 return;
             }
             int count = d.readInt(), dims = d.readInt();

@@ -174,7 +174,15 @@ public final class Ibiko1 {
     public Ibiko1(Host host, File filesDir) {
         this.host = host;
         this.dir = new File(filesDir, "brain");
-        Taught.ready(this.dir); // what it was taught from a training file, read in the background
+        ai.ibiko.ibiko1.neural.SentenceEncoder.at(filesDir);
+        final File brain = this.dir;
+        Thread neural = new Thread(() -> {
+            // the sentence encoder out of the APK (once), then what it was taught from a training file
+            ai.ibiko.ibiko1.neural.SentenceEncoder.install(Plug.asset);
+            Taught.ready(brain);
+        }, "ibiko-neural");
+        neural.setDaemon(true);
+        neural.start();
     }
 
     public synchronized Knowledge knowledge() {
