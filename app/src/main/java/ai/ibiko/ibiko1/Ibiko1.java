@@ -2237,8 +2237,20 @@ public final class Ibiko1 {
             Plug.workers.end(worker, true);
             worker = null;
         }
-        host.say(who, text);
+        host.say(who, suitable(text));
         answeredNow(how);
+    }
+
+    /**
+     * The last guard before a reply is shown: adult text (from the web or the encyclopedia) never answers a question
+     * that wasn't about that ("what can you do about clothes?" once brought back an article on fetish fashion).
+     */
+    String suitable(String text) {
+        String asked = (asking != null ? asking : current == null ? "" : current);
+        if (text != null && !asked.matches(ResearchAnswer.ADULT_ASKED) && text.toLowerCase(Locale.ROOT).matches(ResearchAnswer.ADULT)) {
+            return "What I found on that wasn't suitable to show, so I've left it out. Could you tell me a bit more about what you need?";
+        }
+        return text;
     }
 
     private void saysPlain(String who, String text) {
@@ -4791,7 +4803,7 @@ public final class Ibiko1 {
             Plug.workers.end(worker, true);
             worker = null;
         }
-        host.say(who, text);
+        host.say(who, suitable(text));
         answeredNow(how);
     }
 

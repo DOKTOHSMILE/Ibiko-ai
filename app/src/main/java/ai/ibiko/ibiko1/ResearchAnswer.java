@@ -144,9 +144,12 @@ public final class ResearchAnswer {
             if (l.startsWith("Web results for")) {
                 continue;
             }
-            for (String s : l.split("(?<=[.!?])\\s+(?=[A-Z\"“])")) {
+            if (!question.matches(ADULT_ASKED) && l.toLowerCase(java.util.Locale.ROOT).matches(ADULT)) {
+                continue; // adult text never answers an ordinary question ("what can you do about clothes?")
+            }
+            for (String s : clean(l).split("(?<=[.!?])\\s+(?=[A-Z\"“])")) {
                 String t = s.replaceAll("\\s+", " ").replaceAll("\\s*…$", "").trim();
-                if (t.length() < 25 || t.length() > 400) {
+                if (t.length() < 25 || t.length() > 400 || broken(t)) {
                     continue;
                 }
                 double score = score(want, kind, t);
@@ -230,6 +233,37 @@ public final class ResearchAnswer {
             }
         }
         return new ResearchAnswer(String.join(" ", picked), new ArrayList<String>(sources));
+    }
+
+    /** Adult words: a line with one is never used unless the question itself is about that. */
+    /**
+     * Words that only ever mean adult content. Words with everyday meanings are left out on purpose: "bondage" (slavery,
+     * in Nelson Mandela's article), "naked eye", "sexual harassment laws".
+     */
+    static final String ADULT = "(?s).*\\b(fetish(es|ism|ist)?|porn\\w*|xxx|nsfw|erotica|erotic|bdsm|sex toys?|onlyfans|hentai|"
+            + "strip ?clubs?|escort services?|camgirls?)\\b.*";
+    static final String ADULT_ASKED = "(?is).*\\b(fetish\\w*|porn\\w*|erotic\\w*|bdsm|bondage|sex|sexual\\w*|nude|nudity|naked|kink\\w*)\\b.*";
+
+    /** Web text as prose: citation marks ("[citation needed]", "[2]", "[ 2 ]") and stray spaces before punctuation out. */
+    static String clean(String line) {
+        return line.replaceAll("\\[\\s*(citation needed|clarification needed|when\\?|who\\?|according to whom\\?|by whom\\?|"
+                + "which\\?|dubious\\s*[–-]\\s*discuss|better source needed|\\d+|[a-z])\\s*]", "")
+                .replaceAll("\\s+([.,;:!?])", "$1").replaceAll("\\s{2,}", " ").trim();
+    }
+
+    /** Words that never start a new sentence in the middle of one: "…spaghetti tongs In Italy" is two pieces glued. */
+    private static final Pattern GLUED = Pattern.compile("\\b\\p{Ll}+ (In|Of|For|On|With|And|To|At|By|From|Stainless|Instead)\\b");
+
+    /**
+     * A sentence that isn't whole: a bracket opened and never closed ("al dente (lit."), page pieces glued together
+     * ("…tongs In Italy"), or too few words to say anything ("Once cooked, the flesh.").
+     */
+    static boolean broken(String t) {
+        int open = 0;
+        for (char c : t.toCharArray()) {
+            open += c == '(' ? 1 : c == ')' ? -1 : 0;
+        }
+        return open != 0 || GLUED.matcher(t).find() || t.split("\\s+").length < 6;
     }
 
     /** How well a sentence answers: the share of the question's meaning it carries, plus the kind of thing asked. */
