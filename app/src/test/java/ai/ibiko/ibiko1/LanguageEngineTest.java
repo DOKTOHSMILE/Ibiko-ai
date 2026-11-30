@@ -97,6 +97,8 @@ public class LanguageEngineTest {
             assertTrue(def, def.toLowerCase().contains("chance") || def.toLowerCase().contains("fortunate") || def.toLowerCase().contains("luck"));
             String capital = ask(brain, chat, "ibl router: What is the capital of Nigeria?");
             assertTrue(capital, capital.contains("Abuja"));
+            String judged = ask(brain, chat, "ibl judge: Response: Full refund of $150 issued. Facts: order ORD-101, paid $120. Criteria: accurate, supported");
+            assertTrue(judged, judged.startsWith("Fail") && judged.contains("150"));
             String broken = ask(brain, chat, "run this ibl:\nPROGRAM P\n IF x\n ANSWER x\n");
             assertTrue(broken, broken.contains("doesn't compile"));
 

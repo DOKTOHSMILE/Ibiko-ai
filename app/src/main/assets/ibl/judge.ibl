@@ -1,0 +1,9 @@
+PROGRAM JudgeResponse
+    INPUT user_question
+    UNDERSTAND user_question INTO task
+    JUDGE task.response
+        WITH task.facts
+        USING task.criteria
+        INTO verdict
+    ANSWER verdict
+END PROGRAM

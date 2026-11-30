@@ -91,11 +91,35 @@ Other limits:
   - checked against facts;
   - otherwise **unverified**. A model's answer alone is never counted as verified.
 
+## JUDGE
+
+`JUDGE response WITH facts USING "clear, accurate, supported" INTO verdict` (`ibl/Judge.java`)
+
+Rules check whatever they can against the facts, **without a model**:
+- **Accurate:** every amount and code the response states agrees with the facts. "$150" against "paid $120" fails. So does ORD-102 against ORD-101.
+- **Supported:** every amount, code and name it states is found in the facts. "Mary approved…" fails when the facts don't mention Mary.
+
+Only criteria rules can't check (clear, polite, relevant, complete…) go to a **model judge**:
+- It is the selected model, asked through `Host.askModel` with a strict prompt: one criterion, reply PASS or FAIL plus one reason.
+- An answer that isn't PASS/FAIL is ignored.
+- With no model to ask, the criterion is left **not judged** rather than passed.
+
+The verdict:
+- `pass` is true only if at least one criterion was judged and every judged criterion passed.
+- `score` is the share of judged criteria that passed. `criteria` gives each one's pass, how and reason.
+- `method` says whether a model was involved. A model's PASS is evidence, not proof.
+
+On a phone there is only one model, so the judge can be the same model that wrote the answer. That is weaker than a separate judge, so rule checks are always run first.
+
+In the chat: `ibl judge: Response: Full refund of $150 issued. Facts: order ORD-101, paid $120. Criteria: accurate, supported`
+→ `Fail (score 0%): accurate: it says 150, but the facts give 120; supported: not in the facts: 150 [checked by rules against the facts]`
+
 ## Trying it in the chat
 
 - `ibl percentage: What is 15% of 840?` → `126`, `15% of 840: 15 ÷ 100 × 840 = 126.`, and each step. No model is used.
 - `ibl definition: What does serendipity mean?` → from the dictionary.
 - `ibl router: What is the capital of Nigeria?` → the built-in facts are checked first, with the model only as the last step.
+- `ibl judge: Response: … Facts: … Criteria: …` → a pass/fail verdict with the reasons.
 - `run this ibl:` followed by a program on the next lines runs that program.
 
 ## Status against the handoff (Ibiko_Cognitive_Architecture_Handoff.md)
@@ -113,7 +137,7 @@ Checked in this checkout, 30 Nov 2026:
 | IBK encyclopedia | `Encyclopedia` | 512 shards, article-level decode | EncyclopediaTest | — |
 | Model-wait fix | `Ibiko1Model.paced` | waits of 10 s or more are kept | Ibiko1ModelTest (`aRealWaitIsKeptAndOnlyShortPausesAreCut`) | regression test added here |
 | PR #277 | — | knowledge in Ibiko v1 codes | — | merged |
-| **IBL** | `ibiko1/ibl/` | this document | IblTest (6), LanguageEngineTest (real brain) | **v1 implemented**; not yet in the main route |
+| **IBL** | `ibiko1/ibl/` | this document, including JUDGE | IblTest (6), JudgeTest (3), LanguageEngineTest (real brain) | **v1 implemented**; not yet in the main route |
 
 **Next vertical slice (Phase 1/2):**
 - Let `Ibiko1.answer` try a shipped IBL procedure first, for the task types it covers (percentage, definition, known fact).

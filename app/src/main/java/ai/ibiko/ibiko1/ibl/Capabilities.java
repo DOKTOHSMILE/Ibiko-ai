@@ -38,6 +38,14 @@ public final class Capabilities {
 
         /** Keeps something learned as a candidate (not trusted until confirmed); false when it wasn't kept. */
         boolean learn(String content);
+
+        /**
+         * A model's verdict on one criterion rules can't check ("clear"): "PASS: why" or "FAIL: why", or null when no
+         * model judge can be asked. It should not be the model that wrote the response.
+         */
+        default String judge(String criterion, String facts, String response) {
+            return null;
+        }
     }
 
     private static final Pattern PERCENT = Pattern.compile("(-?\\d+(?:\\.\\d+)?)\\s*(?:%|percent|per cent)\\s*(?:of\\s+)?(-?\\d+(?:[.,]\\d+)*)",
@@ -101,6 +109,14 @@ public final class Capabilities {
             return m;
         });
         r.add("GENERATE", Level.READ, a -> explain(a));
+        r.add("JUDGE", Level.READ, a -> {
+            StringBuilder facts = new StringBuilder();
+            for (Object w : a.with) {
+                facts.append(facts.length() == 0 ? "" : " • ").append(Ibl.show(w));
+            }
+            Object criteria = a.using != null ? a.using : a.forWhat;
+            return Judge.judge(Ibl.show(a.subject), facts.toString(), criteria == null ? null : String.valueOf(criteria), brain::judge);
+        });
         r.add("MODEL", Level.READ, a -> {
             String request = a.forWhat != null ? String.valueOf(a.forWhat) : String.valueOf(a.subject);
             StringBuilder context = new StringBuilder();
@@ -167,6 +183,14 @@ public final class Capabilities {
             numbers.add(Double.parseDouble(n.group()));
         }
         m.put("numbers", numbers);
+        Matcher j = Pattern.compile("(?is)response:\\s*(.+?)\\s*facts:\\s*(.+?)(?:\\s*criteria:\\s*(.+))?$").matcher(text.trim());
+        if (j.find()) {
+            m.put("type", "judge");
+            m.put("response", j.group(1).trim());
+            m.put("facts", j.group(2).trim());
+            m.put("criteria", j.group(3) == null ? "accurate, supported" : j.group(3).trim());
+            return m;
+        }
         Matcher p = PERCENT.matcher(text);
         Matcher d = DEFINE.matcher(text);
         if (p.find()) {

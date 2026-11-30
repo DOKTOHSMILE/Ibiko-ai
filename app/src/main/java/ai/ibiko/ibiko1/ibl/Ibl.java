@@ -40,7 +40,7 @@ import java.util.regex.Pattern;
  * A statement is one line; an indented line that starts with INTO, WITH, USING, WHERE, FOR or AS continues the one
  * before. Words: PROGRAM, INPUT, SET, IF/ELSE/END, FOR EACH … IN … / END, EXIT, ANSWER, RETURN, MARK … AS, and the
  * capability verbs (UNDERSTAND, EXTRACT, CLASSIFY, PARSE, RESOLVE, ANALYZE, SCORE, RETRIEVE, SEARCH, LOOKUP, COMPARE,
- * REASON, INFER, CHECK, VERIFY, GENERATE, CREATE, TEST, STORE, CAPTURE, VALIDATE, EXECUTE, CALL). Conditions: a == b,
+ * REASON, INFER, CHECK, VERIFY, JUDGE, GENERATE, CREATE, TEST, STORE, CAPTURE, VALIDATE, EXECUTE, CALL). Conditions: a == b,
  * !=, >=, <=, >, <, x EXISTS, NOT, AND, OR. Values: numbers, "strings", TRUE, FALSE, names and name.field.
  */
 public final class Ibl {
@@ -57,7 +57,7 @@ public final class Ibl {
     /** The capability verbs (each a CALL of the capability with its own name). */
     static final List<String> VERBS = Arrays.asList("UNDERSTAND", "EXTRACT", "CLASSIFY", "PARSE", "RESOLVE", "ANALYZE", "SCORE", "RETRIEVE",
             "SEARCH", "LOOKUP", "COMPARE", "REASON", "INFER", "CHECK", "VERIFY", "GENERATE", "CREATE", "TEST", "STORE", "CAPTURE",
-            "VALIDATE", "EXECUTE", "CALL", "IDENTIFY");
+            "VALIDATE", "EXECUTE", "CALL", "IDENTIFY", "JUDGE");
 
     /** One instruction: its opcode and its operands (names, expressions, a jump target). */
     public static final class Instr {
@@ -677,6 +677,12 @@ public final class Ibl {
     public static String show(Object o) {
         if (o instanceof Map) {
             Map<?, ?> m = (Map<?, ?>) o;
+            if (m.get("pass") instanceof Boolean && m.containsKey("reason")) { // a JUDGE verdict
+                Object score = m.get("score");
+                return (Boolean.TRUE.equals(m.get("pass")) ? "Pass" : "Fail") + (score instanceof Number
+                        ? " (score " + Math.round(((Number) score).doubleValue() * 100) + "%)" : "") + ": " + m.get("reason")
+                        + (m.get("method") == null ? "" : " [" + m.get("method") + "]");
+            }
             if (m.containsKey("value")) {
                 return show(m.get("value"));
             }

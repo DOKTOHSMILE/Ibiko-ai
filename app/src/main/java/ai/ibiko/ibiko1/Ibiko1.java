@@ -520,10 +520,19 @@ public final class Ibiko1 {
 
     /**
      * The brain IBL programs run on (ibiko1/ibl, docs/IBIKO_BRAIN_LANGUAGE.md): the dictionary, the built-in facts, the
-     * fact check, and learning records kept as candidates. No model is asked from inside Ibiko v1 (a program that calls
-     * one gets no answer and says so).
+     * fact check, learning records kept as candidates, and the chosen model (when the host can ask one) for CALL MODEL
+     * and for JUDGE's criteria rules can't check.
      */
+    /** How the model judge is asked: one criterion, strictly, answered PASS or FAIL with one reason. */
+    static final String JUDGE_SYSTEM = "You are a strict judge. Judge only the one criterion given, using only the facts given."
+            + " Reply with PASS or FAIL, a colon, and one short reason. Nothing else.";
+
     public ai.ibiko.ibiko1.ibl.Capabilities.Brain iblBrain() {
+        // JUDGE: an ordinary word opening a sentence ("Full refund …") is not a name; the dictionary says which are
+        ai.ibiko.ibiko1.ibl.Judge.ordinary = w -> {
+            ai.ibiko.ibiko1.words.Meanings m = ai.ibiko.ibiko1.words.Meanings.shared();
+            return m != null && m.index().has(w);
+        };
         return new ai.ibiko.ibiko1.ibl.Capabilities.Brain() {
             @Override
             public String define(String word) {
@@ -557,7 +566,20 @@ public final class Ibiko1 {
 
             @Override
             public String model(String request, String context) {
-                return null;
+                try {
+                    return host == null ? null : host.askModel(MODEL_SYSTEM, context == null || context.isEmpty() ? request : request + "\n\n" + context);
+                } catch (RuntimeException e) {
+                    return null;
+                }
+            }
+
+            @Override
+            public String judge(String criterion, String facts, String response) {
+                try {
+                    return host == null ? null : host.askModel(JUDGE_SYSTEM, "Criterion: " + criterion + "\nFacts: " + facts + "\nResponse: " + response);
+                } catch (RuntimeException e) {
+                    return null;
+                }
             }
 
             @Override
@@ -586,7 +608,7 @@ public final class Ibiko1 {
         if (source == null) {
             java.io.InputStream in = Plug.asset.apply("ibl/" + m.group(2).toLowerCase(Locale.ROOT) + ".ibl");
             if (in == null) {
-                return "There's no IBL program called “" + m.group(2) + "”. Shipped: percentage, definition, router.";
+                return "There's no IBL program called “" + m.group(2) + "”. Shipped: percentage, definition, router, judge.";
             }
             try (java.io.InputStream src = in) {
                 source = new String(readAllBytes(src), java.nio.charset.StandardCharsets.UTF_8);
