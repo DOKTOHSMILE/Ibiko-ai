@@ -242,22 +242,27 @@ public class SettingsActivity extends AppCompatActivity {
         v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
         v.put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/jsonl");
         v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Ibiko");
-        String said;
-        try {
-            android.net.Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-            if (uri == null) {
-                throw new java.io.IOException("no Downloads folder");
+        android.widget.Toast.makeText(this, "Building the training file…", android.widget.Toast.LENGTH_SHORT).show();
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> { // thousands of examples, each checked: never on the main thread
+            String said;
+            try {
+                android.net.Uri uri = app.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) {
+                    throw new java.io.IOException("no Downloads folder");
+                }
+                int n;
+                try (java.io.OutputStream o = app.getContentResolver().openOutputStream(uri)) {
+                    n = ai.ibiko.ibiko1.TrainingSet.write(dir, o).total();
+                }
+                said = n == 0 ? "Nothing learned yet." : "Saved " + n + " examples to Downloads/Ibiko/" + name;
+            } catch (java.io.IOException | RuntimeException e) {
+                said = "Couldn't export: " + e.getMessage();
             }
-            int n;
-            try (java.io.OutputStream o = getContentResolver().openOutputStream(uri)) {
-                n = ai.ibiko.ibiko1.Training.write(o, ai.ibiko.ibiko1.Store.knowledge(dir),
-                        ai.ibiko.ibiko1.Store.facts(dir), ai.ibiko.ibiko1.Store.lexicon(dir));
-            }
-            said = n == 0 ? "Nothing learned yet." : "Saved " + n + " examples to Downloads/Ibiko/" + name;
-        } catch (java.io.IOException | RuntimeException e) {
-            said = "Couldn't export: " + e.getMessage();
-        }
-        android.widget.Toast.makeText(this, said, android.widget.Toast.LENGTH_LONG).show();
+            final String shown = said;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(
+                    () -> android.widget.Toast.makeText(app, shown, android.widget.Toast.LENGTH_LONG).show());
+        }, "training-export").start();
     }
 
     protected View toggle(String title, String about, final String key, boolean def, final java.util.function.Consumer<Boolean> changed) {
