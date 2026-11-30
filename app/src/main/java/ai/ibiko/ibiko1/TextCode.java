@@ -48,7 +48,12 @@ public final class TextCode {
         }
     }
 
-    private static final java.util.regex.Pattern TOKEN = java.util.regex.Pattern.compile("\\w+|[^\\w ]| +", java.util.regex.Pattern.UNICODE_CHARACTER_CLASS);
+    /**
+     * Runs of letters, digits and marks; single other characters; runs of spaces. Written out rather than with
+     * the Unicode-character-class flag, which Android does not support (it threw at start-up in 0.99.726). The decoded text is
+     * compared with the original before anything is kept, so any split is safe.
+     */
+    private static final java.util.regex.Pattern TOKEN = java.util.regex.Pattern.compile("[\\p{L}\\p{M}\\p{N}_]+|[^\\p{L}\\p{M}\\p{N}_ ]| +");
 
     /**
      * Codes a text into IBK1T, as tools/encode_text.py does: a vocabulary of the words used twice or more (most used
