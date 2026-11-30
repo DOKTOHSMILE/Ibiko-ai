@@ -141,6 +141,12 @@ public class TaughtTest {
             String r = ask(brain, chat, "Who looks after the school garden?");
             System.out.println("AFTER JOKE: " + r);
             assertTrue(r, r.contains("Mr Okafor"));
+            // "the school" after a joke is still the school, not "Joke's garden"
+            ask(brain, chat, "Tell me a joke");
+            ask(brain, chat, "Who takes care of the school's garden?");
+            java.lang.reflect.Field f = Ibiko1.class.getDeclaredField("asking");
+            f.setAccessible(true);
+            assertEquals("Who takes care of the school's garden?", f.get(brain));
         } finally {
             Plug.asset = was;
             Store.reset();
