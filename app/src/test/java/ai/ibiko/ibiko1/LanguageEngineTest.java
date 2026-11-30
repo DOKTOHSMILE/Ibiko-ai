@@ -90,6 +90,18 @@ public class LanguageEngineTest {
             String again = ask(later, chat, "What does chop life mean?");
             assertTrue("kept for next time: " + again, again.contains("enjoy life"));
 
+            // IBL, end to end on the real dictionary and facts (ibiko1/ibl, assets/ibl)
+            String pct = ask(brain, chat, "ibl percentage: What is 15% of 840?");
+            assertTrue(pct, pct.startsWith("126") && pct.contains("VERIFY"));
+            String def = ask(brain, chat, "ibl definition: What does serendipity mean?");
+            assertTrue(def, def.toLowerCase().contains("chance") || def.toLowerCase().contains("fortunate") || def.toLowerCase().contains("luck"));
+            String capital = ask(brain, chat, "ibl router: What is the capital of Nigeria?");
+            assertTrue(capital, capital.contains("Abuja"));
+            String judged = ask(brain, chat, "ibl judge: Response: Full refund of $150 issued. Facts: order ORD-101, paid $120. Criteria: accurate, supported");
+            assertTrue(judged, judged.startsWith("Fail") && judged.contains("150"));
+            String broken = ask(brain, chat, "run this ibl:\nPROGRAM P\n IF x\n ANSWER x\n");
+            assertTrue(broken, broken.contains("doesn't compile"));
+
             String brief = brain.premeditate("Can you open the door? It's raining cats and dogs.");
             assertTrue(brief, brief.contains("Ibiko's reading of the language"));
             assertTrue(brief, brief.contains("idiom") && brief.contains("request"));

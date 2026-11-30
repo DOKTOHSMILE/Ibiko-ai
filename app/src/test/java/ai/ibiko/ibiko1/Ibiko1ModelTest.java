@@ -78,4 +78,13 @@ public class Ibiko1ModelTest {
             brain.close();
         }
     }
+
+    /** The model-wait defect: the device model's 40-second wait was cut to 5 ms, so the fallback always won. */
+    @org.junit.Test
+    public void aRealWaitIsKeptAndOnlyShortPausesAreCut() {
+        org.junit.Assert.assertEquals(40_000L, Ibiko1Model.paced(40_000));
+        org.junit.Assert.assertEquals(10_000L, Ibiko1Model.paced(10_000));
+        org.junit.Assert.assertEquals(5L, Ibiko1Model.paced(900));
+        org.junit.Assert.assertEquals(2L, Ibiko1Model.paced(2));
+    }
 }

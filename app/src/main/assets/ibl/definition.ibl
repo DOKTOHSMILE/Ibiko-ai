@@ -1,0 +1,17 @@
+PROGRAM AnswerDefinition
+    INPUT user_question
+    UNDERSTAND user_question INTO task
+    EXTRACT task.target_word INTO target_word
+    RETRIEVE IBK.dictionary
+        WHERE word == target_word
+        INTO definition
+    IF definition EXISTS
+        VERIFY definition USING IBK.source_metadata
+        ANSWER definition
+    ELSE
+        CALL MODEL FOR "Define the requested word" WITH user_question INTO model_answer
+        VERIFY model_answer
+        STORE model_answer INTO IBK.learning
+        ANSWER model_answer
+    END
+END PROGRAM

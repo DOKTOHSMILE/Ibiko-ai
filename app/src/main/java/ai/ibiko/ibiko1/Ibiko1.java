@@ -518,6 +518,139 @@ public final class Ibiko1 {
         return ai.ibiko.ibiko1.formulas.Truth.trueOnly(checked);
     }
 
+    /**
+     * The brain IBL programs run on (ibiko1/ibl, docs/IBIKO_BRAIN_LANGUAGE.md): the dictionary, the built-in facts, the
+     * fact check, learning records kept as candidates, and the chosen model (when the host can ask one) for CALL MODEL
+     * and for JUDGE's criteria rules can't check.
+     */
+    /** How the model judge is asked: one criterion, strictly, answered PASS or FAIL with one reason. */
+    static final String JUDGE_SYSTEM = "You are a strict judge. Judge only the one criterion given, using only the facts given."
+            + " Reply with PASS or FAIL, a colon, and one short reason. Nothing else.";
+
+    public ai.ibiko.ibiko1.ibl.Capabilities.Brain iblBrain() {
+        // JUDGE: an ordinary word opening a sentence ("Full refund …") is not a name; the dictionary says which are
+        ai.ibiko.ibiko1.ibl.Judge.ordinary = w -> {
+            ai.ibiko.ibiko1.words.Meanings m = ai.ibiko.ibiko1.words.Meanings.shared();
+            return m != null && m.index().has(w);
+        };
+        return new ai.ibiko.ibiko1.ibl.Capabilities.Brain() {
+            @Override
+            public String define(String word) {
+                ai.ibiko.ibiko1.words.Meanings m = ai.ibiko.ibiko1.words.Meanings.shared();
+                if (m == null) {
+                    return null;
+                }
+                List<ai.ibiko.ibiko1.words.MeaningIndex.Sense> senses = m.senses(word);
+                return senses.isEmpty() ? null : senses.get(0).definition;
+            }
+
+            @Override
+            public String fact(String question) {
+                try {
+                    String a = builtIn().answer(question);
+                    return a != null ? a : coreFacts().answer(question);
+                } catch (RuntimeException e) {
+                    return null;
+                }
+            }
+
+            @Override
+            public Boolean check(String statement) {
+                try {
+                    ai.ibiko.ibiko1.formulas.Verify.Said v = ai.ibiko.ibiko1.formulas.Verify.check(statement, Ibiko1.this::fact);
+                    return v == null ? null : v.yes;
+                } catch (RuntimeException e) {
+                    return null;
+                }
+            }
+
+            @Override
+            public String model(String request, String context) {
+                try {
+                    return host == null ? null : host.askModel(MODEL_SYSTEM, context == null || context.isEmpty() ? request : request + "\n\n" + context);
+                } catch (RuntimeException e) {
+                    return null;
+                }
+            }
+
+            @Override
+            public String judge(String criterion, String facts, String response) {
+                try {
+                    return host == null ? null : host.askModel(JUDGE_SYSTEM, "Criterion: " + criterion + "\nFacts: " + facts + "\nResponse: " + response);
+                } catch (RuntimeException e) {
+                    return null;
+                }
+            }
+
+            @Override
+            public boolean learn(String content) {
+                try {
+                    return learningRecords().learn(ai.ibiko.ibiko1.cognition.LearningRecords.Category.hypothesis, null, content, "ibl_program", "ibl",
+                            0.4, System.currentTimeMillis(), false) != null;
+                } catch (RuntimeException e) {
+                    return false;
+                }
+            }
+        };
+    }
+
+    /** "ibl definition: what does serendipity mean?" runs a shipped program; "run this ibl:" + a program runs that. */
+    private static final java.util.regex.Pattern RUN_IBL = java.util.regex.Pattern.compile("(?is)^\\s*(?:run (?:this |the )?ibl(?: program)?\\s*:?\\s*\\n(.+)"
+            + "|ibl\\s+([a-z_]+)\\s*:\\s*(.+))$");
+
+    /** A program run from the chat: its answer, the steps it took, or why it stopped; null when the message isn't one. */
+    String runIbl(String message) {
+        java.util.regex.Matcher m = message == null ? null : RUN_IBL.matcher(message.trim());
+        if (m == null || !m.matches()) {
+            return null;
+        }
+        String source = m.group(1), question = m.group(3);
+        if (source == null) {
+            java.io.InputStream in = Plug.asset.apply("ibl/" + m.group(2).toLowerCase(Locale.ROOT) + ".ibl");
+            if (in == null) {
+                return "There's no IBL program called “" + m.group(2) + "”. Shipped: percentage, definition, router, judge.";
+            }
+            try (java.io.InputStream src = in) {
+                source = new String(readAllBytes(src), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (java.io.IOException e) {
+                return "The program couldn't be read.";
+            }
+        }
+        ai.ibiko.ibiko1.ibl.Ibl.Program program;
+        try {
+            program = ai.ibiko.ibiko1.ibl.Ibl.compile(source);
+        } catch (ai.ibiko.ibiko1.ibl.Ibl.CompileError e) {
+            return "That program doesn't compile: " + e.getMessage() + ".";
+        }
+        java.util.Map<String, Object> inputs = new java.util.HashMap<String, Object>();
+        inputs.put("user_question", question == null ? "" : question.trim());
+        inputs.put("question", question == null ? "" : question.trim());
+        // from the chat: reading and Ibiko's own learning records, never an action outside the app
+        ai.ibiko.ibiko1.ibl.Ibl.Result r = ai.ibiko.ibiko1.ibl.Ibl.run(program, inputs,
+                ai.ibiko.ibiko1.ibl.Capabilities.standard(iblBrain()), ai.ibiko.ibiko1.ibl.Ibl.Level.WRITE, null);
+        StringBuilder b = new StringBuilder();
+        b.append(r.answered() ? ai.ibiko.ibiko1.ibl.Ibl.show(r.answer) : "No answer: " + r.stopped + ".");
+        if (r.explanation != null) {
+            b.append("\n").append(ai.ibiko.ibiko1.ibl.Ibl.show(r.explanation));
+        }
+        b.append("\n\nSteps (").append(program.name).append(", ").append(program.code.size()).append(" instructions, ")
+                .append(program.bytes().length).append(" bytes compiled):");
+        for (String step : r.trace) {
+            b.append("\n• ").append(step);
+        }
+        return b.toString();
+    }
+
+    private static byte[] readAllBytes(java.io.InputStream in) throws java.io.IOException {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            o.write(buf, 0, n);
+        }
+        return o.toByteArray();
+    }
+
     private volatile ai.ibiko.ibiko1.language.Language language;
     private final Object languageLock = new Object();
 
@@ -972,6 +1105,13 @@ public final class Ibiko1 {
         // any open request to make something, or for ideas ("write a business plan for my bakery", "plan a birthday party",
         // "give me ideas for a fundraiser"): researched, weighed, joined into new ideas and made in its own words
         if (pasted == null && snippet == null && ambitionTurn(who, t)) {
+            return;
+        }
+        // an IBL program run from the chat ("ibl definition: what does serendipity mean?")
+        final String ran = pasted == null || message.trim().toLowerCase(Locale.ROOT).startsWith("run") ? runIbl(message) : null;
+        if (ran != null) {
+            think(Arrays.asList("Reading your message", "Compiling the IBL program and running it on Ibiko's own capabilities"),
+                    () -> saysPlain(who, ran));
             return;
         }
         // a saying taught ("“chop life” means enjoy life"): kept, and read whole from now on

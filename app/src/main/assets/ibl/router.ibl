@@ -1,0 +1,20 @@
+PROGRAM CognitiveRouter
+    INPUT user_question
+    UNDERSTAND user_question INTO task
+    CLASSIFY task INTO task_type
+    RETRIEVE existing_procedure WHERE type == task_type INTO procedure
+    IF procedure EXISTS
+        ANSWER procedure
+    END
+    RETRIEVE relevant_knowledge INTO knowledge
+    IF knowledge.confidence >= 0.90
+        REASON USING knowledge INTO conclusion
+        VERIFY conclusion
+        IF conclusion.verified == TRUE
+            ANSWER conclusion
+        END
+    END
+    CALL MODEL WITH task, knowledge INTO model_answer
+    VERIFY model_answer
+    ANSWER model_answer
+END PROGRAM
