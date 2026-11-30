@@ -44,7 +44,7 @@ public final class Paraphrase {
             {"\\bwhat (else )?(can|could) you (help (me )?with|do for me)\\b", "what can you do"},
             {"\\bhow are you (doing|keeping|holding up|today|feeling)\\b", "how are you"},
             {"\\bhow (have|has) (you|things) been\\b", "how are you"},
-            {"\\b(how far|how body|how you dey|wetin dey happen|sup|what's up|whats up|what is up|wassup|what is good|how is everything|how is life)\\b", "how are you"},
+            {"\\b(sup|what's up|whats up|what is up|wassup|what is good|how is everything|how is life)\\b", "how are you"},
             {"\\bwhat do you know of me\\b", "what do you know about me"},
             {"\\bwhat have you (learned|learnt|got|kept) about me\\b", "what do you know about me"},
             {"\\b(do you|can you) (recall|recollect) my name\\b", "what is my name"},

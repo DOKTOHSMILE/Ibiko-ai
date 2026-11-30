@@ -3206,7 +3206,7 @@ public final class Ibiko1 {
     }
 
     /** "“chop life” means enjoy life", "the saying X means Y": a saying taught, in quotes or named as one. */
-    private static final java.util.regex.Pattern TEACH_SAYING = java.util.regex.Pattern.compile("(?i)^\\s*(?:(?:in pidgin|in nigeria|here),?\\s+)?"
+    private static final java.util.regex.Pattern TEACH_SAYING = java.util.regex.Pattern.compile("(?i)^\\s*(?:(?:in nigeria|here),?\\s+)?"
             + "(?:the (?:saying|idiom|expression|phrase)\\s+)?[\"“‘']([^\"”’']{3,60})[\"”’']\\s+(?:means|is (?:a saying|an idiom|an expression) "
             + "(?:for|that means|meaning)|is used to (?:mean|say))\\s+(.{3,200}?)\\s*[.!]?\\s*$");
 

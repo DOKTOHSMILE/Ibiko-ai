@@ -115,7 +115,7 @@ final class LocalAsk {
         act.walker.follow(stream);
         final String system = act.systemFor(agent, acts);
         final ai.ibiko.suit.ChatTools pageTools = act.chatTools(agent);
-        // the interpreter: Pidgin, Yoruba or French is read in English, and the English reply put back
+        // the interpreter: Yoruba, Hausa, Igbo or French is read in English, and the English reply put back
         final ai.ibiko.llm.Interpreter.Language lang = act.prefs.getBoolean("interpreter", true)
                 ? ai.ibiko.llm.Interpreter.language(question)
                 : null;

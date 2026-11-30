@@ -68,7 +68,7 @@ public class WordsAndSayingsTest {
         String luck = e.explain("Break a leg!", null);
         assertNotNull(luck);
         assertTrue(luck, luck.toLowerCase().contains("luck"));
-        assertNotNull("after it was said", e.explain("What does that mean?", "No wahala, I'll do it."));
+        assertNotNull("after it was said", e.explain("What does that mean?", "It's raining cats and dogs out there."));
         assertNull("a saying's words in a plain question aren't asked about", e.explain("How far is Lagos from Abuja?", null));
     }
 

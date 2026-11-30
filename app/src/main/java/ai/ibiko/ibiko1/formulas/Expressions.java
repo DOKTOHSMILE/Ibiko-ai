@@ -31,6 +31,10 @@ public final class Expressions {
 
     private final List<Saying> sayings = new ArrayList<Saying>();
 
+    /** Pidgin sayings: not read, taught or explained. Ibiko speaks standard English only. */
+    static final java.util.Set<String> PIDGIN = new java.util.HashSet<String>(java.util.Arrays.asList(
+            "no wahala", "no be small thing", "e go better", "god dey", "how far", "wetin dey happen", "i no send you", "shine your eye", "e choke", "na so", "abeg no vex", "e don do", "as e dey hot", "sharp sharp", "small small", "e be like say", "make we go", "i dey", "na wa", "o ga o", "abeg", "wahala", "chop", "pikin", "wetin", "sabi", "una", "abi", "sef", "jare", "oya", "kpatakpata", "yawa", "take light"));
+
     /** Asking what something means or implies. */
     private static final Pattern ASKS = Pattern.compile("(?i)\\b(?:what (?:does|do|did|is|'s) (?:this|that|it|the (?:saying|phrase|expression|idiom))"
             + "(?:\\s+\\w+)?\\s+(?:mean|means|imply|implies|implicate|implicates|signify|suggest|indicate|say about)|what does .{1,60} mean|"
@@ -45,7 +49,8 @@ public final class Expressions {
             String line;
             while ((line = r.readLine()) != null) {
                 String[] f = line.split("\t", -1);
-                if (!line.startsWith("#") && f.length >= 2 && !f[0].trim().isEmpty()) {
+                if (!line.startsWith("#") && f.length >= 2 && !f[0].trim().isEmpty()
+                        && !PIDGIN.contains(f[0].trim().toLowerCase(Locale.ROOT)) && !f[f.length - 1].contains("Pidgin")) {
                     sayings.add(new Saying(f[0].trim(), f[1].trim(), f.length > 2 ? f[2].trim() : ""));
                 }
             }

@@ -21,12 +21,10 @@ public class InterpreterTest {
     }
 
     @Test
-    public void pidginIsRecognised() {
-        String[] pidgin = {"Wetin be the capital of Ghana?", "Abeg help me write letter to my landlord",
-                "How far, wetin dey happen?", "I no sabi how to cook jollof, abeg teach me", "Una don chop?",
-                "Wahala dey o", "E don do, make we go"};
-        for (String p : pidgin) {
-            assertEquals(p, Interpreter.Language.PIDGIN, Interpreter.language(p));
+    public void pidginIsNotTranslated() {
+        // Ibiko speaks standard English only: a Pidgin message goes to the model as it is, and the reply stays English
+        for (String p : new String[]{"Wetin be the capital of Ghana?", "Abeg help me write letter to my landlord", "Wahala dey o"}) {
+            assertNull(p, Interpreter.language(p));
         }
     }
 
@@ -58,15 +56,6 @@ public class InterpreterTest {
     }
 
     @Test
-    public void pidginGlossaryHelpsTheModel() {
-        String g = Interpreter.glossary("Wetin dey happen? Abeg no vex");
-        assertTrue(g, g.contains("wetin = what"));
-        assertTrue(g, g.contains("abeg = please"));
-        assertTrue(Interpreter.toEnglishPrompt(Interpreter.Language.PIDGIN, "abeg").contains("abeg = please"));
-        assertEquals("", Interpreter.glossary("plain English here"));
-    }
-
-    @Test
     public void translatesInAndBackKeepingCode() {
         final List<String> systems = new ArrayList<String>();
         Interpreter.Brain brain = (system, text, max) -> {
@@ -75,14 +64,14 @@ public class InterpreterTest {
                 return "<think>hmm</think>Translation: \"What is the capital of Ghana?\"";
             }
             // the model returns the placeholder untouched, as told
-            return text.replace("Run", "Run am").replace("The capital is Accra.", "Na Accra be the capital.");
+            return text.replace("Run", "Lancez").replace("The capital is Accra.", "La capitale est Accra.");
         };
         assertEquals("What is the capital of Ghana?",
-                Interpreter.toEnglish(brain, Interpreter.Language.PIDGIN, "Wetin be the capital of Ghana?"));
+                Interpreter.toEnglish(brain, Interpreter.Language.FRENCH, "Quelle est la capitale du Ghana ?"));
         String reply = "The capital is Accra. Run ```\nls -la\n``` and see https://example.com/a.";
-        String back = Interpreter.fromEnglish(brain, Interpreter.Language.PIDGIN, reply);
-        assertEquals("Na Accra be the capital. Run am ```\nls -la\n``` and see https://example.com/a.", back);
-        assertTrue(systems.get(1).contains("Nigerian Pidgin"));
+        String back = Interpreter.fromEnglish(brain, Interpreter.Language.FRENCH, reply);
+        assertEquals("La capitale est Accra. Lancez ```\nls -la\n``` and see https://example.com/a.", back);
+        assertTrue(systems.get(1).contains("French"));
     }
 
     @Test
@@ -91,10 +80,10 @@ public class InterpreterTest {
         Interpreter.Brain chatty = (s, t, m) -> "Sure! " + "This is a long answer. ".repeat(40);
         assertNull(Interpreter.toEnglish(chatty, Interpreter.Language.FRENCH, "Bonjour"));
         // lost the code block
-        Interpreter.Brain lossy = (s, t, m) -> "Oya run the command";
-        assertNull(Interpreter.fromEnglish(lossy, Interpreter.Language.PIDGIN, "Run `ls` now"));
+        Interpreter.Brain lossy = (s, t, m) -> "Lancez la commande";
+        assertNull(Interpreter.fromEnglish(lossy, Interpreter.Language.FRENCH, "Run `ls` now"));
         // gave the English back
-        assertNull(Interpreter.fromEnglish((s, t, m) -> t + ".", Interpreter.Language.PIDGIN, "The food is ready"));
+        assertNull(Interpreter.fromEnglish((s, t, m) -> t + ".", Interpreter.Language.FRENCH, "The food is ready"));
         // failed
         assertNull(Interpreter.fromEnglish((s, t, m) -> null, Interpreter.Language.YORUBA, "Hello"));
     }

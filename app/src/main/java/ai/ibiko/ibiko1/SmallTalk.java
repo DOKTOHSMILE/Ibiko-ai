@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 /**
  * Everyday talk answered as a person would: "lol", "bye", "tell me a joke", "I passed my exam!", "I feel like giving up",
- * "chai". Each rule matches the whole message, so a real question ("good morning, what is the capital of Ghana?") is
+ * Each rule matches the whole message, so a real question ("good morning, what is the capital of Ghana?") is
  * never taken for small talk. Two tiers:
  * <ul>
  *   <li>{@link #reply}: asked early, before the word and encyclopedia readers ("Can we be friends?" is not the TV show);
@@ -98,7 +98,7 @@ public final class SmallTalk {
                 "No problem at all.", "It's all good, don't worry."));
         EARLY.add(new Rule("(?:nice|good|great|pleased|glad) to meet you(?: too)?" + me,
                 "Nice to meet you too! What should I call you?"));
-        EARLY.add(new Rule("(?:can you help me|i need (?:your )?help|please help(?: me)?|help me|abeg help(?: me)?|i need (?:some )?advice|"
+        EARLY.add(new Rule("(?:can you help me|i need (?:your )?help|please help(?: me)?|help me|i need (?:some )?advice|"
                 + "can i ask you something|i have a question)(?: please)?",
                 "Of course. What do you need help with?", "Sure, tell me what's going on and I'll do my best."));
         EARLY.add(new Rule("how (?:was|is) your day(?: today)?|how was your (?:night|weekend|morning)|how'?s your day(?: going)?",
@@ -126,12 +126,6 @@ public final class SmallTalk {
                 "Good question. Which part should I explain more?"));
         EARLY.add(new Rule("(?:i don'?t believe you|i doubt (?:it|that)|that can'?t be (?:true|right)|you'?re lying|liar)",
                 "Fair enough: check me. Tap the steps above my answer to see where it came from, or tell me what you know and I'll compare."));
-        EARLY.add(new Rule("(?:chai|haba|na wa(?: o+)?|ah ah|ehen|kai|ewo|yeye)",
-                "I hear you! What happened?"));
-        EARLY.add(new Rule("i dey(?: o+| fine| kampe| well| jare)?|we dey(?: o+)?|we move",
-                "Correct! Wetin I fit do for you today?", "Good to hear! How I fit help?"));
-        EARLY.add(new Rule("oya(?: o+)?|oya let'?s go",
-                "Oya, let's go! What are we doing?"));
 
         LATE.add(new Rule("(?:ok|okay|k|kk|alright|all right|got it|understood|noted|sure|fine|cool|okay cool|ok cool|great|nice|good|perfect|awesome|"
                 + "i see|i understand|makes sense|that makes sense|right|true|exactly)" + "(?: thanks?| thank you)?",
@@ -204,16 +198,16 @@ public final class SmallTalk {
         return match(LATE, said);
     }
 
-    private static final String TAIL = "(?:,? (?:thanks?|thank you|thank u|too|and you|how about you|o+|ibiko|sha|jare|bro|sis|thanks for asking))*";
+    private static final String TAIL = "(?:,? (?:thanks?|thank you|thank u|too|and you|how about you|ibiko|thanks for asking))*";
     static final Pattern FEEL_GOOD = Pattern.compile("^(?:(?:i'?m|i am|am|i'?ve been|i feel|feeling|doing|all|everything(?:'s| is)) )?"
             + "(?:very |really |pretty |so |quite |super )?(?:good|fine|great|well|ok|okay|alright|all right|excellent|fantastic|wonderful|"
-            + "happy|not bad|doing well|doing good|doing great|doing fine|i dey|i dey fine|i dey kampe|we move|we dey|no wahala|blessed|"
+            + "happy|not bad|doing well|doing good|doing great|doing fine|blessed|"
             + "happy today|good today|great today)" + TAIL + "$");
     static final Pattern FEEL_BAD = Pattern.compile("^(?:(?:i'?m|i am|am|i feel|feeling) )?(?:very |really |so |a bit |quite |kind of |kinda )?"
             + "(?:tired|sad|sick|ill|bored|stressed|exhausted|not (?:so |too |very )?(?:good|great|well|fine|okay|ok)|unwell|down|upset|angry|"
             + "frustrated|worried|lonely|depressed|anxious)(?: today| right now| now| (?:about|at|with|because of) .{1,40})?" + TAIL + "$");
     static final Pattern THANKS = Pattern.compile("^(?:thanks?|thank you|thank u|thx|ty|many thanks|thanks a lot|thanks so much|thank you so much|"
-            + "e ?se|daalu|nagode|i appreciate (?:it|that))(?: (?:so much|a lot|very much|ibiko|o+|sir|ma|again))*$");
+            + "i appreciate (?:it|that))(?: (?:so much|a lot|very much|ibiko|sir|ma|again))*$");
 
     private static String match(List<Rule> rules, String said) {
         String t = plain(said);

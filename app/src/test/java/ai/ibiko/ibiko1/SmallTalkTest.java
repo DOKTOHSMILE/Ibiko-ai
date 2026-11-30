@@ -9,9 +9,9 @@ import org.junit.Test;
 public class SmallTalkTest {
     @Test
     public void howThePilotIsAndThanksAreAnswered() {
-        for (String s : new String[]{"I'm good thanks,", "I'm fine", "Doing well, thank you!", "not bad", "I dey kampe", "Great thanks"}) {
+        for (String s : new String[]{"I'm good thanks,", "I'm fine", "Doing well, thank you!", "not bad", "Great thanks"}) {
             String r = SmallTalk.statement(s);
-            assertTrue(s + " → " + r, r != null && (r.startsWith("Glad to hear it") || r.startsWith("Correct")));
+            assertTrue(s + " → " + r, r != null && (r.startsWith("Glad to hear it")));
         }
         assertTrue(SmallTalk.statement("I'm so tired today").startsWith("Sorry to hear that"));
         assertTrue(SmallTalk.statement("Thank you so much").startsWith("You're welcome"));

@@ -121,15 +121,15 @@ public class ChatProbeTest {
             "You're my friend",
             "Can we be friends?",
             "What's up?",
-            "How far?",
-            "How you dey?",
-            "Wetin dey happen?",
-            "I dey o",
-            "Na wa o",
-            "Abeg help me",
-            "E don do",
-            "Chai",
-            "Oya",
+            
+            
+            
+            
+            
+            
+            
+            
+            
             "How was your day?",
             "My day was long",
             "I went to the market today",
