@@ -594,6 +594,91 @@ public final class Ibiko1 {
         };
     }
 
+    /**
+     * The task types answered by a shipped IBL procedure in the main route, kept only where IblRoutingBenchTest found
+     * them as right and faster. Simple one-step facts ("what is the capital of X", "who wrote X"): the same words, in
+     * less time. Not percentages (as right, no faster: within the noise) and not definitions (faster, but the word
+     * readers say more: a plain word and the other senses). Only plain forms route; anything that needs working out
+     * step by step goes on to the readers that do it.
+     */
+    public static volatile java.util.Set<String> iblRoutes = new java.util.HashSet<String>(java.util.Arrays.asList("fact"));
+
+    private static final java.util.regex.Pattern PLAIN_PERCENT = java.util.regex.Pattern.compile("(?i)^\\s*(?:what(?:'s| is)|calculate|find|"
+            + "work out)?\\s*\\d+(?:\\.\\d+)?\\s*(?:%|percent|per cent) of \\d[\\d,]*(?:\\.\\d+)?\\s*[?.!]*\\s*$");
+    private static final java.util.regex.Pattern PLAIN_FACT = java.util.regex.Pattern.compile("(?i)^\\s*(?:(?:what|who)(?:'s| is| was| are| were)"
+            + "\\s+the\\s+(?:capital|capital city|currency|population|president|author|writer|founder|largest city|official language|"
+            + "prime minister|head of state|ceo|leader)\\s+of\\s+[^?,]+?|who\\s+(?:wrote|founded|invented|painted|discovered|composed|"
+            + "directed)\\s+[^?,]+?)\\s*\\??\\s*$");
+
+    /** How long each IBL route took, last run (ms), for the benchmark. */
+    public static volatile long lastIblMs = -1;
+
+    /**
+     * A question answered by a shipped IBL procedure when its type is one routed and the answer was verified (a
+     * percentage recalculated, a definition from the dictionary, a fact from the built-in reference); null otherwise.
+     */
+    String iblRoute(String question) {
+        if (question == null || iblRoutes.isEmpty() || question.length() > 200
+                || question.trim().toLowerCase(Locale.ROOT).matches("^(?:ibl\\b|run\\b).*")) { // an IBL program asked for by name
+            return null;
+        }
+        long start = System.nanoTime();
+        try {
+            // only the plain, one-step forms: anything with more to it (a word problem, a question about a question,
+            // "how long ago", "is the sun a star") is left to the readers that work it out step by step
+            java.util.Map<String, Object> task = ai.ibiko.ibiko1.ibl.Capabilities.understandForRoute(question);
+            String type = String.valueOf(task.get("type"));
+            String program = type.equals("percentage") && PLAIN_PERCENT.matcher(question).matches() ? "percentage"
+                    : type.equals("definition") ? "definition" : PLAIN_FACT.matcher(question).matches() ? "fact" : null;
+            if (program == null || !iblRoutes.contains(program)) {
+                return null;
+            }
+            String file = program.equals("fact") ? "router" : program;
+            java.io.InputStream in = Plug.asset.apply("ibl/" + file + ".ibl");
+            if (in == null) {
+                return null;
+            }
+            String source;
+            try (java.io.InputStream src = in) {
+                source = new String(readAllBytes(src), java.nio.charset.StandardCharsets.UTF_8);
+            }
+            ai.ibiko.ibiko1.ibl.Capabilities.Brain brain = iblBrain();
+            ai.ibiko.ibiko1.ibl.Capabilities.Brain noModel = new ai.ibiko.ibiko1.ibl.Capabilities.Brain() {
+                // in the main route a procedure never calls the model: when it can't answer, the usual readers do
+                @Override public String define(String w) { return brain.define(w); }
+                @Override public String fact(String q) { return brain.fact(q); }
+                @Override public Boolean check(String s) { return brain.check(s); }
+                @Override public String model(String r, String c) { return null; }
+                @Override public boolean learn(String c) { return false; }
+            };
+            java.util.Map<String, Object> inputs = new java.util.HashMap<String, Object>();
+            inputs.put("user_question", question);
+            ai.ibiko.ibiko1.ibl.Ibl.Result r = ai.ibiko.ibiko1.ibl.Ibl.run(ai.ibiko.ibiko1.ibl.Ibl.compile(source), inputs,
+                    ai.ibiko.ibiko1.ibl.Capabilities.standard(noModel), ai.ibiko.ibiko1.ibl.Ibl.Level.READ, null);
+            Object a = r.answer;
+            boolean verified = a instanceof java.util.Map && Boolean.TRUE.equals(((java.util.Map<?, ?>) a).get("verified"));
+            if (!r.answered() || !verified) {
+                return null;
+            }
+            String said = ai.ibiko.ibiko1.ibl.Ibl.show(a);
+            if (said == null || said.equals("null") || said.trim().isEmpty()) {
+                return null;
+            }
+            if (program.equals("percentage")) {
+                return r.explanation == null ? said : ai.ibiko.ibiko1.ibl.Ibl.show(r.explanation).replaceFirst(":", " is " + said + ":");
+            }
+            if (program.equals("definition")) {
+                String w = String.valueOf(task.get("target_word"));
+                return "“" + w + "” means " + said.replaceAll("[.]$", "") + ".";
+            }
+            return said.matches("(?s).*[.!?]$") ? said : said + ".";
+        } catch (Exception e) {
+            return null;
+        } finally {
+            lastIblMs = (System.nanoTime() - start) / 1_000_000L;
+        }
+    }
+
     /** "ibl definition: what does serendipity mean?" runs a shipped program; "run this ibl:" + a program runs that. */
     private static final java.util.regex.Pattern RUN_IBL = java.util.regex.Pattern.compile("(?is)^\\s*(?:run (?:this |the )?ibl(?: program)?\\s*:?\\s*\\n(.+)"
             + "|ibl\\s+([a-z_]+)\\s*:\\s*(.+))$");
@@ -1063,6 +1148,14 @@ public final class Ibiko1 {
         }
         Grammar.Parse parse = Grammar.parse(t);
         // calculus on polynomials, exact and offline: derivatives, integrals, areas, stationary points, tangents
+        // the cheapest reliable path first (docs/IBIKO_BRAIN_LANGUAGE.md): a shipped IBL procedure for the task types
+        // it covers, kept only when its answer was verified; anything else goes on down the usual readers
+        final String routed = pasted == null && snippet == null ? iblRoute(t) : null;
+        if (routed != null) {
+            think(Arrays.asList("Reading your question", "A procedure Ibiko knows for this: running it on its own capabilities",
+                    "Checked before answering"), () -> saysPlain(who, routed));
+            return;
+        }
         final String calculus = ai.ibiko.ibiko1.formulas.Calculus.reply(message);
         if (calculus != null) {
             think(Arrays.asList("Reading the maths", "Applying the power rule term by term", "Working it out exactly"),
