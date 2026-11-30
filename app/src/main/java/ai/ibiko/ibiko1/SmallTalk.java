@@ -167,7 +167,74 @@ public final class SmallTalk {
 
     /** The early tier: small talk that must not reach the word or encyclopedia readers. Null when it isn't. */
     public static String reply(String said) {
-        return match(EARLY, said);
+        String r = help(said);
+        if (r == null) {
+            r = match(EARLY, said);
+        }
+        if (r == null && said != null && said.trim().contains("\n")) {
+            // "I want to buy a car\nHow do I make money?": the last line asks; the lines before it are the context
+            String[] lines = said.trim().split("\\s*\\n\\s*");
+            String last = lines[lines.length - 1];
+            r = help(last + " " + String.join(" ", java.util.Arrays.copyOf(lines, lines.length - 1)));
+            if (r == null) {
+                r = match(EARLY, last);
+            }
+        }
+        return r;
+    }
+
+    private static final Pattern CAN_YOU_DO = Pattern.compile("^(?:can|could|do) you (cook|bake|fry|boil|grill|roast|prepare|drive|clean|wash|"
+            + "iron|sweep|carry|walk|swim|eat|drink|dance|play football|lift)\\b ?(.{0,60})$");
+    private static final Pattern WHAT_ABOUT = Pattern.compile("^(?:(?:how|what) about ([a-z][a-z ]{1,40}?),? )?what (?:can|could) you do "
+            + "(?:about|with|for) (?:it|that|them|this|([a-z][a-z ]{1,40}))$");
+    private static final Pattern MONEY = Pattern.compile("^(?:.*\\b)?(?:how (?:do|can|could|should|would) i|ways to|tips (?:to|for)|help me|"
+            + "i want to|i need to) (?:make|earn|raise) (?:more |extra |some |quick |good )?(?:money|income|cash)\\b(.*)$");
+    private static final Pattern SAVE = Pattern.compile("^(?:how (?:do|can|could|should) i|ways to|tips (?:to|for)|help me) save (?:more )?money\\b.*$");
+
+    /**
+     * Answers that take the person's own words: what Ibiko can't do with its hands ("can you cook spaghetti?"), what it
+     * can do about a thing ("how about clothes, what can you do about it?"), and practical advice on money. Null when
+     * the message is none of these.
+     */
+    static String help(String said) {
+        String t = plain(said);
+        java.util.regex.Matcher m = CAN_YOU_DO.matcher(t);
+        if (m.matches() && !m.group(2).matches(".*\\b(code|file|files|text|data|list|document|app|project|repo|photo|image|chat)\\b.*")) {
+            String verb = m.group(1), what = m.group(2).trim();
+            boolean food = verb.matches("cook|bake|fry|boil|grill|roast|prepare");
+            return "I can't " + verb + (what.isEmpty() ? "" : " " + what) + " myself: I'm an AI on your phone, with no hands. "
+                    + (food ? "But I can walk you through it. Ask me \"how do I " + verb + (what.isEmpty() ? " it" : " " + what)
+                    + "?\" and I'll find simple steps." : "But I can help you plan it, find options or look things up. What do you need?");
+        }
+        m = WHAT_ABOUT.matcher(t);
+        if (m.matches() && (m.group(1) != null || m.group(2) != null)) {
+            String thing = (m.group(2) != null ? m.group(2) : m.group(1)).trim();
+            return "With " + thing + ", I can help in a few ways: look things up and compare options and prices, make a plan or a"
+                    + " shopping list, give tips (for clothes: what to wear, washing and care, sizing), or write a message or post"
+                    + " about it. What would you like to do?";
+        }
+        m = MONEY.matcher(t);
+        if (m.matches()) {
+            boolean car = t.matches(".*\\b(car|vehicle|motor)\\b.*");
+            return "Here are practical ways to make more money:\n"
+                    + "1. Sell a skill you already have: hair, tailoring, phone repair, tutoring, cooking, design or writing. Start with"
+                    + " people you know and ask them to tell others.\n"
+                    + "2. Sell things online or in your area: items you no longer use, or buy small goods in bulk and resell.\n"
+                    + "3. Take extra work: weekend jobs, deliveries, or freelance work online (Upwork, Fiverr) if you have a skill.\n"
+                    + "4. Learn a skill that pays more: coding, data analysis, digital marketing or a trade. Free courses can get you started.\n"
+                    + "5. Cut spending at the same time: every naira you don't spend is one you keep.\n"
+                    + (car ? "For the car: decide the price you're aiming for, save a fixed amount every month in a separate account,"
+                    + " and work out how many months it will take; I can do that maths with you.\n" : "")
+                    + "Be careful of anything that promises quick, guaranteed money: that's how most scams start. What skills or"
+                    + " resources do you have? I'll help you pick the best option.";
+        }
+        if (SAVE.matcher(t).matches()) {
+            return "Here's how to save more:\n1. Pay yourself first: move a fixed amount to savings as soon as you're paid.\n"
+                    + "2. Write down what you spend for one month; most people find money leaking on small things.\n"
+                    + "3. Cook more and buy food in bulk at the market.\n4. Cut subscriptions and data plans you don't use.\n"
+                    + "5. Keep savings in a separate account so it isn't easy to spend.\nTell me your income and main costs and I'll make you a budget.";
+        }
+        return null;
     }
 
     /**
