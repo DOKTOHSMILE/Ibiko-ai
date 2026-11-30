@@ -85,6 +85,34 @@ answers. Its own composer (`Letters`, templates, `InnerVoice`) covers short, che
 model, the neural layer above makes the hand-off better: Ibiko understands the question itself, gives the model only
 what it needs, and checks the answer against what it knows.
 
+## N7. Ibiko's own tokenizer, v2 (`neural/IbikoTokenizer.java`)
+
+v2 sits alongside the BPE tokenizer of N1 and does not replace it yet. The word vectors (N2) are keyed on BPE pieces, so
+switching the neural layer to v2 means training its vectors again on v2's tokens. That is the next step, and the switch
+happens only if it measures better there too.
+
+| | BPE (N1) | v2 |
+|---|---|---|
+| Lossless (decode gives back the exact text, with spaces, case, punctuation, emoji, any script) | no (lower case, words only) | **yes** |
+| "The" / "the" / " THE" | separate surface forms | **one id**; case and the space before it are flags |
+| Multi-word units ("give up", "Chinua Achebe", "no wahala") | split | **one token** |
+| Nigerian words (wahala, abeg, japa) | pieces | **one token each** |
+| Unknown words | frequency pieces | **real word parts that rebuild the word exactly** (un- + friendliness, over- + thinking), else BPE pieces, else UTF-8 bytes |
+| Numbers | pieces | **digit by digit** |
+| Tokens per word, English sample | 1.53 | **1.03** |
+| Tokens per word, Pidgin sample | 1.38 | **0.94** |
+| Splits that fall on real word parts (24-word set) | 22/35 (63%) | **4/4 (100%)** |
+
+Notes on the measurements:
+- v2 makes few splits on that set because most of the words are in its vocabulary and stay whole.
+- Ids are fixed by the lists the vocabulary is built from, in this order: the 256 bytes, the affixes, the units, the words (commonest first), then the BPE pieces in merge order.
+- The same lists always give the same numbering, which a model trained on v2 depends on.
+
+Test: `IbikoTokenizerTest`. It checks lossless round trips, case and space flags, units, whole words, word parts and
+digits, and runs the two measurements above, which v2 must win.
+
+The limit: a tokenizer only helps a model trained with it. The downloaded model and the API models keep their own tokenizers.
+
 ## Results (first build)
 
 Trained on 469,723 texts (19,993,843 words, 445,263 distinct) in about two minutes on four CPU cores:

@@ -60,6 +60,11 @@ public final class Embeddings {
     }
 
     /** How many whole words have their own vector. */
+    /** The words it has vectors for, commonest first (their rank order). */
+    public List<String> words() {
+        return java.util.Collections.unmodifiableList(java.util.Arrays.asList(names));
+    }
+
     public int vocabulary() {
         return words;
     }
