@@ -199,6 +199,86 @@ SEC = {
         "list each role's permissions and check them against what the job actually requires"),
 }
 
+
+# deeper security: networks, Linux, cloud, reporting
+SEC.update({
+    "the TCP/IP model": (
+        "the layered model that describes how data moves across networks: link, internet, transport and application layers",
+        "an application hands data to TCP or UDP, which adds ports; IP adds addresses and routes packets; the link layer moves frames across each physical network",
+        "knowing the layers tells you where each control works: firewalls filter at the network and transport layers, TLS protects the application layer",
+        "map the in-scope network, identify which services listen on which ports, and note which traffic is encrypted"),
+    "ports and services": (
+        "numbered endpoints where network services listen, such as 22 for SSH, 80 for HTTP and 443 for HTTPS",
+        "every open port is a service that can be reached, and every reachable service can have weaknesses",
+        "close every port that isn't needed, put management services such as SSH behind a VPN, and keep listening software patched",
+        "scan in-scope hosts with nmap, compare the open ports with what should be running, and report anything unexpected"),
+    "DNS security": (
+        "protecting the Domain Name System, which turns names like example.com into IP addresses",
+        "attackers abuse DNS through spoofed answers, hijacked domains, forgotten subdomains that can be taken over, and data hidden in DNS queries",
+        "lock your domain registrar account with MFA, use DNSSEC where possible, remove dangling records, and monitor DNS traffic",
+        "list the organisation's subdomains from public sources and check each still points to something the organisation controls"),
+    "Wi-Fi security": (
+        "protecting wireless networks from eavesdropping and unauthorised access",
+        "weak or shared passwords, old WEP or WPA, and rogue access points let outsiders join or watch traffic",
+        "use WPA3 or WPA2 with a long passphrase, separate guest and staff networks, change router admin passwords, and update router firmware",
+        "with permission, audit the router configuration, look for unknown access points, and check that guests can't reach internal systems"),
+    "VPNs": (
+        "encrypted tunnels that connect a device to a private network over the internet",
+        "traffic is encrypted between the device and the VPN server, so people on the local network can't read it",
+        "use a well-maintained VPN with MFA for remote access, keep it patched, and limit what VPN users can reach",
+        "review who has VPN access, whether MFA is enforced, and the VPN appliance's patch level, since VPNs are a common way in"),
+    "Linux hardening": (
+        "reducing a Linux server's attack surface",
+        "default installs often run services, accounts and settings that aren't needed, each a possible way in",
+        "keep packages updated, disable root login over SSH and use keys, run a firewall such as ufw, remove unused services, use sudo with least privilege, and enable logging and automatic security updates",
+        "on an authorised host, check SSH settings, listening services, users with sudo, file permissions on sensitive files, and missing updates, using a tool like Lynis"),
+    "SSH security": (
+        "protecting Secure Shell, the main way to manage Linux servers remotely",
+        "password logins can be brute-forced, and stolen private keys give direct access",
+        "use key-based login, disable password and root login, protect keys with passphrases, limit SSH to a VPN or specific addresses, and use fail2ban",
+        "review the sshd_config settings and authorised keys on in-scope servers and confirm password login is refused"),
+    "file permissions in Linux": (
+        "the read, write and execute rights each file gives its owner, its group and everyone else",
+        "files that are writable by everyone, or programs that run as root (setuid), can let a normal user take over the system",
+        "give the least permissions needed, avoid chmod 777, audit setuid files, and keep secrets readable only by the service that needs them",
+        "on an authorised host, search for world-writable files and unusual setuid binaries and report any that shouldn't be there"),
+    "cloud security": (
+        "protecting systems and data hosted on platforms such as AWS, Azure and Google Cloud",
+        "most cloud breaches come from misconfiguration: public storage buckets, over-powerful access keys and missing logging, rather than flaws in the cloud itself",
+        "use least-privilege IAM roles, turn on MFA for every account, block public access to storage by default, enable logging such as CloudTrail, and scan configurations continuously",
+        "with the account owner's permission, review IAM policies, storage settings and exposed services with tools like ScoutSuite or Prowler"),
+    "the shared responsibility model": (
+        "the split of security duties between a cloud provider and its customer",
+        "the provider secures the underlying hardware and platform; the customer secures their data, accounts, configurations and applications",
+        "know exactly which side owns each control for every service you use, and cover your side fully",
+        "list each cloud service in scope and check that the customer-side controls are actually configured"),
+    "secrets management": (
+        "keeping passwords, API keys and certificates safe",
+        "secrets left in code, config files or chat messages get copied, leaked to public repositories and abused",
+        "store secrets in a vault such as AWS Secrets Manager or HashiCorp Vault, never commit them to git, rotate them regularly, and scan repositories for leaks",
+        "scan the in-scope code and history with a tool like gitleaks and check that found secrets are revoked, not just deleted"),
+    "container security": (
+        "protecting applications packaged in containers such as Docker",
+        "containers share the host's kernel, so a vulnerable image, a container running as root or an exposed Docker socket can affect the whole host",
+        "use small trusted base images, scan images for vulnerabilities, run as a non-root user, limit capabilities, and never expose the Docker socket",
+        "scan the in-scope images with a tool like Trivy and review how containers are run"),
+    "writing a security report": (
+        "turning test findings into a document that gets weaknesses fixed",
+        "each finding needs a clear title, severity, affected asset, evidence, business impact and a specific fix, ordered by risk",
+        "write the executive summary for managers in plain words and the technical sections for engineers, and suggest a retest date",
+        "rate severity consistently, for example with CVSS, and include enough steps that the team can reproduce and verify each fix"),
+    "security awareness training": (
+        "teaching everyone in an organisation to spot and report threats",
+        "most attacks start with a person: a click, a reused password or a convincing phone call",
+        "run short, regular sessions with real examples, test with approved simulations, and reward reporting",
+        "measure reporting rates and repeat-click rates over time to see whether training is working"),
+    "backup strategy": (
+        "keeping copies of data so it can be restored after loss or attack",
+        "the 3-2-1 rule keeps three copies, on two kinds of storage, with one off-site or offline, so ransomware or a fire can't take them all",
+        "automate backups, keep one copy offline or immutable, encrypt them, and test restores regularly",
+        "pick a sample of critical systems and actually restore them, timing how long it takes"),
+})
+
 FORMS = [
     ("What is {n}?", lambda n, t: f"{cap(n)} is {t[0]}. In short, {t[1]}."),
     ("Explain {n} in simple terms.", lambda n, t: f"Think of it this way: {t[1]}. That is why it matters."),
@@ -348,6 +428,154 @@ PLANS = [
 for q, a in PLANS:
     chat(q, a)
 
+
+# ---------------------------------------------------------------- data strategy and analytics
+DATA = {
+    "a KPI (key performance indicator)": (
+        "a number that shows whether an important goal is on track",
+        "pick a few measures tied directly to your goals, define each one exactly, set a target, and review them on a fixed schedule",
+        "an online shop might track conversion rate, average order value and repeat-purchase rate"),
+    "a data dashboard": (
+        "a screen that shows the key numbers for a decision at a glance",
+        "start from the questions the reader needs answered, show only the metrics that answer them, add trends and targets, and keep it simple",
+        "a sales dashboard showing this month's revenue against target, the trend over 12 months, and the top five products"),
+    "A/B testing": (
+        "comparing two versions of something by showing each to a random group and measuring which performs better",
+        "decide the one metric that matters, split users randomly, run until you have enough data, then check whether the difference is bigger than chance",
+        "testing two checkout button labels and finding that 'Pay now' converts 4.6% of visitors against 4.1% for 'Continue'"),
+    "data cleaning": (
+        "fixing or removing wrong, duplicated or incomplete data before analysis",
+        "check for missing values, duplicates, impossible values and inconsistent formats, then decide for each whether to fix, fill or drop",
+        "standardising phone numbers to +234 format and removing customers entered twice"),
+    "data governance": (
+        "the rules and roles for how an organisation's data is owned, defined, protected and used",
+        "assign an owner to each important dataset, agree definitions, set access rules, track quality, and follow privacy law",
+        "the finance team owns the 'revenue' definition, so every report counts it the same way"),
+    "data privacy (NDPA and GDPR)": (
+        "protecting personal data and respecting people's rights over it; in Nigeria the Nigeria Data Protection Act 2023 applies, and the GDPR for EU residents",
+        "collect only what you need, have a lawful basis, tell people how it's used, keep it secure, and let them access or delete it",
+        "an app asks only for a phone number, explains why, encrypts it and deletes inactive accounts after two years"),
+    "a data pipeline": (
+        "an automated flow that moves data from its sources to where it is analysed",
+        "extract data from the sources, transform it (clean, join, aggregate), and load it into a warehouse, on a schedule, with checks at each step",
+        "a nightly job that pulls sales from the app's database, cleans them and loads them into a reporting table"),
+    "a data warehouse": (
+        "a central database built for analysis, holding cleaned data from many systems",
+        "data is loaded from operational systems and organised for fast reporting, often in fact and dimension tables",
+        "BigQuery, Snowflake or a PostgreSQL reporting database holding sales, customers and marketing data together"),
+    "cohort analysis": (
+        "following groups of users who started at the same time to see how their behaviour changes",
+        "group users by sign-up month, then track a metric such as retention for each group month by month",
+        "seeing that users who joined in March kept using the app longer than those from January, after an onboarding change"),
+    "customer segmentation": (
+        "dividing customers into groups with similar needs or behaviour",
+        "choose the variables that matter (spending, frequency, location, needs), group customers, and tailor offers to each group",
+        "an RFM model groups customers by recency, frequency and monetary value of purchases"),
+    "forecasting": (
+        "estimating future values from past data and known drivers",
+        "start with the trend and seasonality in historical data, add known future events, and always give a range rather than one number",
+        "forecasting next December's sales from the last three Decembers plus this year's growth rate"),
+    "correlation versus causation": (
+        "the difference between two things moving together and one actually causing the other",
+        "a correlation can come from chance or a hidden third factor; to show cause you need an experiment or careful analysis that rules out other explanations",
+        "ice cream sales and drowning both rise in hot weather, but ice cream doesn't cause drowning"),
+    "statistical significance": (
+        "a way to judge whether a result is likely real rather than random chance",
+        "compare the observed difference with how much it would vary by chance; a p-value below an agreed threshold, often 0.05, suggests it's unlikely to be chance alone",
+        "a 0.5-point lift in conversion from 200 visitors is probably noise, but the same lift from 200,000 visitors may be real"),
+    "a north star metric": (
+        "the single measure that best captures the value a product gives its customers",
+        "choose a metric that rises only when customers get real value, and align teams around improving it",
+        "for a ride-hailing app, completed trips per week"),
+    "data-driven decision making": (
+        "making decisions based on evidence rather than opinion or habit",
+        "frame the decision as a question, decide what evidence would change your mind, gather and check the data, then decide and record why",
+        "choosing which branch to open next by comparing demand data across areas instead of picking the busiest-looking street"),
+    "data quality": (
+        "how fit data is for its purpose: accurate, complete, consistent, timely and unique",
+        "measure each dimension with simple checks, find where errors enter, and fix the source rather than the report",
+        "adding a check that rejects orders with a delivery date before the order date"),
+}
+for n, t in DATA.items():
+    for q, a in SFORMS:
+        chat(q.format(n=n), a(n, t))
+
+SQL = [
+    ("Write a SQL query to get the total sales per month from an orders table with order_date and amount.",
+     "```sql\nSELECT DATE_TRUNC('month', order_date) AS month,\n       SUM(amount) AS total_sales\nFROM orders\nGROUP BY 1\nORDER BY 1;\n```\nDATE_TRUNC groups each date into its month; in MySQL use DATE_FORMAT(order_date, '%Y-%m') instead."),
+    ("How do I find duplicate emails in a customers table?",
+     "```sql\nSELECT email, COUNT(*) AS times\nFROM customers\nGROUP BY email\nHAVING COUNT(*) > 1;\n```\nGROUP BY collects identical emails and HAVING keeps only those that appear more than once. Compare LOWER(email) if case differs."),
+    ("Write a SQL query for the top 5 customers by total spending.",
+     "```sql\nSELECT c.customer_id, c.name, SUM(o.amount) AS total_spent\nFROM customers c\nJOIN orders o ON o.customer_id = c.customer_id\nGROUP BY c.customer_id, c.name\nORDER BY total_spent DESC\nLIMIT 5;\n```"),
+    ("What's the difference between INNER JOIN and LEFT JOIN?",
+     "An INNER JOIN keeps only rows that match in both tables. A LEFT JOIN keeps every row from the left table and fills the right table's columns with NULL where there is no match. Use LEFT JOIN when you need, for example, all customers including those with no orders."),
+    ("How do I find customers who have never placed an order?",
+     "```sql\nSELECT c.customer_id, c.name\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.customer_id\nWHERE o.customer_id IS NULL;\n```\nThe LEFT JOIN keeps every customer, and the WHERE keeps those with no matching order."),
+    ("How do I calculate a running total in SQL?",
+     "Use a window function:\n```sql\nSELECT order_date, amount,\n       SUM(amount) OVER (ORDER BY order_date) AS running_total\nFROM orders;\n```\nOVER (ORDER BY …) adds up every row up to the current one."),
+    ("Write a SQL query to find the second highest salary.",
+     "```sql\nSELECT MAX(salary) AS second_highest\nFROM employees\nWHERE salary < (SELECT MAX(salary) FROM employees);\n```\nOr, with window functions, rank the salaries with DENSE_RANK() and keep rank 2."),
+    ("How do I calculate month-over-month growth in SQL?",
+     "```sql\nWITH monthly AS (\n  SELECT DATE_TRUNC('month', order_date) AS month, SUM(amount) AS sales\n  FROM orders GROUP BY 1\n)\nSELECT month, sales,\n       ROUND(100.0 * (sales - LAG(sales) OVER (ORDER BY month))\n             / LAG(sales) OVER (ORDER BY month), 1) AS growth_pct\nFROM monthly ORDER BY month;\n```\nLAG reads the previous month's value."),
+    ("What does GROUP BY do in SQL?",
+     "GROUP BY collects rows that share the same values in the listed columns into one row each, so you can use aggregates such as COUNT, SUM and AVG per group. Every selected column must be either grouped or aggregated."),
+    ("How do I protect my SQL queries from injection?",
+     "Never build queries by joining strings with user input. Use parameters, for example in Python: cursor.execute(\"SELECT * FROM users WHERE email = %s\", (email,)), or a PreparedStatement in Java. The database then treats the input strictly as data."),
+]
+for q, a in SQL:
+    chat(q, a)
+
+for _ in range(300):  # A/B test conversion rates, checked here
+    na, nb = rnd.choice(range(2000, 20001, 500)), rnd.choice(range(2000, 20001, 500))
+    ca, cb = rnd.randint(int(na * .02), int(na * .08)), rnd.randint(int(nb * .02), int(nb * .08))
+    ra, rb = 100 * ca / na, 100 * cb / nb
+    if abs(ra - rb) < 0.01:
+        continue
+    better, worse = ("B", "A") if rb > ra else ("A", "B")
+    lift = 100 * (max(ra, rb) - min(ra, rb)) / min(ra, rb)
+    chat(f"Version A had {na:,} visitors and {ca:,} sales; version B had {nb:,} visitors and {cb:,} sales. Which did better?",
+         f"Compare conversion rates. A: {ca:,} ÷ {na:,} = {ra:.2f}%. B: {cb:,} ÷ {nb:,} = {rb:.2f}%. Version {better} converts better, "
+         f"a relative lift of {lift:.1f}% over {worse}. Before switching, check the difference is statistically significant and that both groups were split randomly over the same period.")
+
+for _ in range(300):  # percentage change
+    old = rnd.choice(range(1000, 500001, 500))
+    new = max(1, int(old * rnd.uniform(.5, 1.8)))
+    ch = 100 * (new - old) / old
+    chat(f"Sales went from {old:,} to {new:,}. What's the percentage change?",
+         f"Percentage change = (new − old) ÷ old × 100 = ({new:,} − {old:,}) ÷ {old:,} × 100 = {ch:.1f}%. "
+         + ("That's an increase." if ch > 0 else "That's a decrease."))
+
+# ---------------------------------------------------------------- planning that asks first, then plans (multi-turn)
+DIALOG = [
+    [("Help me make a marketing plan.", "Happy to. A few quick questions so the plan fits: what are you selling, who is your ideal customer, what's your monthly budget, and what's the main goal, more sales, more sign-ups or more awareness?"),
+     ("I sell handmade bags, mostly to young professional women in Lagos. Budget is about ₦150,000 a month. I want more sales.",
+      "Great, that's clear. Here's a plan. 1. Channel: Instagram and WhatsApp, where your customers already shop. 2. Content: three posts a week showing the bags in real office and weekend settings, plus short videos of how they're made. 3. Paid: about ₦100,000 on Instagram ads aimed at women aged 24–38 in Lagos, testing two ads each fortnight and keeping the winner. 4. Word of mouth: ₦30,000 for a small referral discount. 5. Sales: a WhatsApp catalogue and quick replies so no enquiry waits. 6. Measure weekly: enquiries, sales and cost per sale. After a month, put more money into whatever brings sales most cheaply.")],
+    [("I want to learn data analysis.", "Good choice. To shape the path: how many hours a week can you study, do you have a laptop, and is this for a new job, your current job, or your own business?"),
+     ("About 10 hours a week, I have a laptop, and I want a job in 6 months.",
+      "Then here's a six-month plan. Month 1: Excel or Google Sheets properly, formulas, pivot tables and charts. Month 2: SQL, using free practice sites. Month 3: a BI tool, Power BI or Tableau, building dashboards. Month 4: statistics basics and Python with pandas. Month 5: three portfolio projects on real datasets, such as Nigerian public data, each with a short write-up. Month 6: polish your CV and LinkedIn, share your projects, and apply for ten roles a week. Shall I break month 1 into weekly tasks?")],
+    [("Plan a security review for my company.", "I can help. First: roughly how many staff and systems do you have, what are the critical ones (customer data, payments, email), do you use cloud services, and has anything happened recently that worries you?"),
+     ("40 staff, we use Google Workspace and a web app on AWS that stores customer payments. Nothing has happened yet.",
+      "Good, prevention is cheaper. Plan: Week 1, quick wins: enforce MFA on Google Workspace and AWS, review admin accounts, and check backups restore. Week 2: review AWS settings, IAM least privilege, no public storage, logging on. Week 3: secure the web app, check it against the OWASP Top 10 and update dependencies. Week 4: staff phishing awareness session and a written incident response plan. Then commission an external penetration test of the web app, with a written scope and rules of engagement, and fix findings by severity. Payment data also brings PCI DSS duties, so confirm what your payment provider handles.")],
+    [("Help me write a business plan.", "Sure. Tell me: what's the business, who are the customers, how will you make money, and is this plan for yourself, a bank loan, or investors?"),
+     ("A laundry service for students near a university. It's for a bank loan.",
+      "For a bank, the plan must show you can repay. Structure it like this: 1. Summary: the service, the need and the loan amount. 2. Market: number of students nearby, what they pay now, competitors. 3. Service and pricing: price per bag, pickup and delivery. 4. Operations: location, machines, staff, hours. 5. Marketing: campus reps, WhatsApp groups, first-wash discount. 6. Financials: start-up costs, monthly costs, sales forecast for 12 months, break-even point and repayment schedule. 7. Risks and how you'll handle them, such as power cuts (generator or solar). Give me your expected prices and costs and I'll work out the break-even and repayment figures.")],
+    [("I need to decide whether to take a new job offer.", "Let's think it through properly. What's the new role and pay compared with your current one, what matters most to you right now (money, growth, stability, location, family time), and is there anything that worries you about the offer?"),
+     ("It pays 40% more but it's in Abuja and I live in Lagos with my family. I care most about growth and family.",
+      "So it's growth and money against family. Some questions to weigh it: does the role grow your skills in a direction you want for the next five years? Could your family move, or could you negotiate remote or hybrid work? What would relocation cost against the 40% raise? Try scoring both options from 1 to 5 on growth, family, money and stability, weighting family and growth highest. And ask yourself: in a year, which choice would you regret not making? If family can't move and remote work isn't possible, I'd ask the new employer about flexibility before deciding.")],
+    [("Make a study plan for my exams.", "Let's do it. When are the exams, which subjects, which ones are you weakest in, and how many hours a day can you study?"),
+     ("In 4 weeks: maths, physics, chemistry and English. I'm weak in physics. I can do 4 hours a day.",
+      "Here's a four-week plan with 4 hours a day. Weeks 1–2: two hours of physics daily (it's your weakest), one hour of maths, then alternate chemistry and English for the last hour. Week 3: past papers under timed conditions, two subjects a day, and an hour reviewing every mistake. Week 4: lighter, final past papers, a summary sheet of formulas, and rest before each exam. Each day, start with the hardest subject while you're fresh, and take a 10-minute break every hour.")],
+    [("Help me plan my monthly budget.", "Sure. What's your monthly income after tax, and what are your fixed costs, such as rent, transport, food, data and any debts? Do you have a savings goal?"),
+     ("I earn ₦350,000. Rent is ₦80,000, transport ₦45,000, food ₦70,000, data and phone ₦10,000. I want to save for a laptop.",
+      "Your fixed costs add up to ₦80,000 + ₦45,000 + ₦70,000 + ₦10,000 = ₦205,000, leaving ₦145,000. A sensible split: ₦70,000 to savings (₦40,000 for the laptop and ₦30,000 to an emergency fund), ₦40,000 for personal spending, ₦20,000 for family support or giving, and ₦15,000 as a buffer for surprises. At ₦40,000 a month, a ₦400,000 laptop takes 10 months; if you can find ₦60,000 a month it takes about 7.")],
+]
+for d in DIALOG:
+    msgs = []
+    for u, a in d:
+        msgs += [{"role": "user", "content": u}, {"role": "assistant", "content": a}]
+    for _ in range(4):
+        out.append({"messages": msgs})
+
 # ---------------------------------------------------------------- step-by-step thinking: generated and checked
 def money(x):
     return f"₦{x:,.0f}" if x == int(x) else f"₦{x:,.2f}"
@@ -417,4 +645,4 @@ rnd.shuffle(out)
 with open(sys.argv[1], "w", encoding="utf-8") as f:
     for c in out:
         f.write(json.dumps(c, ensure_ascii=False) + "\n")
-print(f"security topics: {len(SEC)} × {len(FORMS)} + {len(CAREER)} careers/ethics; strategy tools: {len(STRAT)} × {len(SFORMS)} + {len(PLANS)} plans; in all {len(out)} chats")
+print(f"data topics: {len(DATA)}, SQL: {len(SQL)}, planning dialogues: {len(DIALOG)}; security topics: {len(SEC)} × {len(FORMS)} + {len(CAREER)} careers/ethics; strategy tools: {len(STRAT)} × {len(SFORMS)} + {len(PLANS)} plans; in all {len(out)} chats")
