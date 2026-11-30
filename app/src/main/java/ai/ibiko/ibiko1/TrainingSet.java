@@ -255,6 +255,9 @@ public final class TrainingSet {
                     }
                     b.append(b.length() == 0 ? "" : " ").append(s);
                 }
+                if (b.length() > 0 && Character.isLowerCase(b.charAt(0))) {
+                    b.insert(0, a.title + " "); // the opening is stored without its subject: "is a prefecture…"
+                }
                 if (b.length() >= 40) {
                     add("encyclopedia (CC BY-SA)", "Tell me about " + a.title + ".", b.toString());
                 }
