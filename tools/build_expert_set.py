@@ -290,8 +290,20 @@ FORMS = [
 def cap(s):
     return s[0].upper() + s[1:]
 
+# practices and ideas, not attacks: "How do I protect against Linux hardening?" makes no sense
+PRACTICE = {"penetration testing", "reconnaissance", "vulnerability scanning", "threat modelling", "incident response",
+            "multi-factor authentication (MFA)", "encryption", "hashing", "firewalls", "secure coding", "Android app security",
+            "Capture the Flag (CTF) competitions", "digital forensics", "zero trust", "logging and monitoring", "bug bounty programmes",
+            "responsible disclosure", "the CIA triad", "least privilege", "the OWASP Top 10", "the TCP/IP model", "ports and services",
+            "DNS security", "Wi-Fi security", "VPNs", "Linux hardening", "SSH security", "file permissions in Linux", "cloud security",
+            "the shared responsibility model", "secrets management", "container security", "writing a security report",
+            "security awareness training", "backup strategy"}
 for n, t in SEC.items():
     for q, a in FORMS:
+        if n in PRACTICE and q.startswith("How do I protect against"):
+            q, a = "How do I get {n} right?", (lambda n, t: f"To get {n} right, {t[2]}.")
+        if n in PRACTICE and q.startswith("How does an ethical hacker test for"):
+            q = "How does an ethical hacker check {n}?"
         chat(q.format(n=n), a(n, t))
 
 CAREER = [

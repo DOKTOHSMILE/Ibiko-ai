@@ -110,3 +110,29 @@ mode…). Questions about things get plain answers with no code. Persona codes (
 assistant. `AppActionsSetTest` checks every reply with the app's own parser (`FunctionCode.parse`):
 `IBIKO_ACTIONS_SET=out.jsonl IBIKO_ACTIONS_EXPECTED=expected.txt ./gradlew :app:testDebugUnitTest --tests '*AppActionsSetTest*'`.
 In `build_final_set.py`, pass it as `+ibiko-app-actions.jsonl` so its deliberate repeats are kept.
+
+## Teaching Ibiko v1 from a training file (no model needed)
+
+Ibiko v1 isn't a neural network, so it isn't trained with Colab; it can be taught. Settings › Ibiko v1 and learning ›
+**Teach Ibiko v1 from a training file** reads a JSONL file (such as `ibiko-training-final.jsonl`) and keeps its
+question-and-answer chats in `brain/taught.tsv` (`ibiko1/Taught.java`). Ibiko v1 answers from them offline, after the
+answers you confirmed yourself and after its own readers (maths, facts, language…). A question matches a taught one
+when most of their words match both ways, every name in it is in the taught question, and its numbers are exactly the
+same ("4,385 × 27" never gets the answer to another sum). Lines that operate the app (function codes) and longer
+conversations are left out. On the final training file: 29,793 answers taught in about 1.5 s, loaded in about 1 s, and
+under 1 ms a question. "Forget what it was taught from files" removes them; what you confirmed stays.
+
+### Finding taught answers by meaning (all-MiniLM-L6-v2)
+
+When the words of a question don't match a taught one, Ibiko v1 compares meanings with a trained sentence encoder:
+all-MiniLM-L6-v2 (Apache 2.0, about 22M parameters; Mozilla's GGUF Q8_0, 25 MB, pinned by SHA-256 in `app/build.gradle`
+appFiles and carried in the APK). It runs on Ibiko's own llama.cpp engine (`ibiko::Embedder`, JNI
+`neural/SentenceEncoder`): one 384-number vector a sentence, a few milliseconds each, nothing generated. Each taught
+question's vector is made once in the background (on a desktop CPU about 8 ms a question; on a phone expect several
+minutes for ~26,000) and kept in `brain/taught.vec`.
+
+Measured on the final training file (`SentenceEncoderTest`, desktop build): 15 of 16 reworded questions had the right
+answer closest; unrelated questions reached at most 0.708. The cut-off is 0.75, so no unrelated question is answered
+and about half the reworded ones are, the rest going on to the usual readers; numbers, names and the kind of question
+must still match. Ibiko's older averaged word vectors are not used for this: they put "I'm feeling really down" closest
+to "I'm so happy today".

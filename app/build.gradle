@@ -126,6 +126,9 @@ def appFiles = [
     // the fast voice (Piper Amy); Kokoro, the most natural, is downloaded only when chosen in Settings
     ["vits-piper-en_US-amy-medium.tar.bz2", "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-amy-medium.tar.bz2",
      "9a5d1fc497f85e8022b785bff5f8105203b1e33099ee6265203efc70b0cb0264"],
+    // the sentence encoder (all-MiniLM-L6-v2, Apache 2.0, GGUF Q8_0 by Mozilla, pinned): Ibiko v1 finds answers by meaning
+    ["all-MiniLM-L6-v2-Q8_0.gguf", "https://huggingface.co/Mozilla/all-MiniLM-L6-v2-GGUF/resolve/d5af1fc4fa1fd5d247bde5b55610174c9586e4cd/all-MiniLM-L6-v2-Q8_0.gguf",
+     "ff33740b2eebbd62607d00b92b5b2d72bcff62cdc742bcd506ca0e574bb8e1c3"],
     ["concepts-2026-11-11.tsv.gz", "https://raw.githubusercontent.com/DOKTOHSMILE/Dvine-ai-frontend/main/downloads/knowledge/concepts-2026-11-11.tsv.gz",
      "4e019a34747edd6fa3989f3d570978b2a7c266cfe202b570de5200abd16d9f04"],
 ]

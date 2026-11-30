@@ -147,4 +147,28 @@ JNIEXPORT jboolean JNICALL Java_ai_ibiko_llm_NativeLlm_nWarm(JNIEnv * env, jclas
     return e->warm(from_java(env, system)) ? JNI_TRUE : JNI_FALSE;
 }
 
+// ---- the sentence encoder (ai.ibiko.ibiko1.neural.SentenceEncoder)
+
+JNIEXPORT jlong JNICALL Java_ai_ibiko_ibiko1_neural_SentenceEncoder_nLoad(JNIEnv * env, jclass, jstring path, jint threads) {
+    auto * e = new ibiko::Embedder();
+    if (!e->load(from_java(env, path), threads)) {
+        delete e;
+        return 0;
+    }
+    return (jlong) e;
+}
+
+JNIEXPORT jfloatArray JNICALL Java_ai_ibiko_ibiko1_neural_SentenceEncoder_nEmbed(JNIEnv * env, jclass, jlong handle, jstring text) {
+    if (!handle) return nullptr;
+    std::vector<float> v = ((ibiko::Embedder *) handle)->embed(from_java(env, text));
+    if (v.empty()) return nullptr;
+    jfloatArray a = env->NewFloatArray((jsize) v.size());
+    env->SetFloatArrayRegion(a, 0, (jsize) v.size(), v.data());
+    return a;
+}
+
+JNIEXPORT void JNICALL Java_ai_ibiko_ibiko1_neural_SentenceEncoder_nFree(JNIEnv *, jclass, jlong handle) {
+    delete (ibiko::Embedder *) handle;
+}
+
 } // extern "C"

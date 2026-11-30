@@ -94,4 +94,25 @@ private:
     bool started_ = false;
 };
 
+
+// A sentence encoder (a small BERT model such as all-MiniLM-L6-v2, GGUF): a text in, one meaning vector out (mean
+// of the token states, length 1). Separate from Engine: it never generates, and it is small enough to keep loaded.
+class Embedder {
+public:
+    ~Embedder();
+    bool load(const std::string & path, int n_threads);
+    // The text's meaning vector (empty when it couldn't be read); the text is cut at the model's 512 tokens.
+    std::vector<float> embed(const std::string & text);
+    int dims() const { return dims_; }
+    const std::string & error() const { return error_; }
+
+private:
+    llama_model * model_ = nullptr;
+    llama_context * ctx_ = nullptr;
+    llama_batch_ext * batch_ = nullptr;
+    int dims_ = 0;
+    int n_ctx_ = 512;
+    std::string error_;
+};
+
 } // namespace ibiko
