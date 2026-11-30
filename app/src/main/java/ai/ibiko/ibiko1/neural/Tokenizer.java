@@ -39,6 +39,15 @@ public final class Tokenizer {
         this.merges = merges;
     }
 
+    /** The pieces the merges make, in merge order (the stable order a vocabulary can number them by). */
+    public List<String> mergedPieces() {
+        String[] out = new String[ranks.size()];
+        for (java.util.Map.Entry<String, Integer> e : ranks.entrySet()) {
+            out[e.getValue()] = e.getKey().replace("\u0000", "");
+        }
+        return java.util.Arrays.asList(out);
+    }
+
     /** Reads bpe.ibk ("IBKB", version 1, the merges in order). */
     public static Tokenizer read(InputStream in) throws IOException {
         DataInputStream d = new DataInputStream(new java.io.BufferedInputStream(in));

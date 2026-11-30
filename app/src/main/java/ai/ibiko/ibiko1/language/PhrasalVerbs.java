@@ -195,6 +195,15 @@ public final class PhrasalVerbs {
 
     static final java.util.Set<String> TABLE_VERBS = new java.util.HashSet<String>();
 
+    /** The phrasal verbs as plain units ("give up", "look forward to"), for the tokenizer. */
+    public static List<String> TABLE_KEYS() {
+        List<String> out = new ArrayList<String>();
+        for (String k : TABLE.keySet()) {
+            out.add(k.replace("*", ""));
+        }
+        return out;
+    }
+
     static {
         for (String k : TABLE.keySet()) {
             TABLE_VERBS.add(k.split(" ")[0]);
