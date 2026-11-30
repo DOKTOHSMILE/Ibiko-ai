@@ -197,6 +197,71 @@ public final class TrainingSet {
         }
     }
 
+    /** The dictionary (WordNet): each word's most common meaning, and its synonyms and opposites. */
+    public void dictionary(ai.ibiko.ibiko1.words.MeaningIndex index) throws IOException {
+        if (index == null) {
+            return;
+        }
+        Set<String> seen = new HashSet<String>();
+        for (int id = 0; id < index.size(); id++) {
+            ai.ibiko.ibiko1.words.MeaningIndex.Sense first = index.sense(id);
+            if (first == null || first.word == null || !seen.add(first.word) || !first.word.matches("[a-z][a-z' -]{1,40}")) {
+                continue;
+            }
+            String w = first.word;
+            List<ai.ibiko.ibiko1.words.MeaningIndex.Sense> senses = index.senses(w);
+            if (senses.isEmpty() || senses.get(0).definition == null || senses.get(0).definition.isEmpty()) {
+                continue;
+            }
+            ai.ibiko.ibiko1.words.MeaningIndex.Sense s = senses.get(0);
+            StringBuilder a = new StringBuilder("“" + w + "” (" + s.pos + ") means " + s.definition.replaceAll("[.;\\s]+$", "") + ".");
+            if (senses.size() > 1 && senses.get(1).definition != null && !senses.get(1).definition.isEmpty()) {
+                a.append(" It can also mean ").append(senses.get(1).definition.replaceAll("[.;\\s]+$", "")).append('.');
+            }
+            add("dictionary", "What does “" + w + "” mean?", a.toString());
+            List<String> syn = new ArrayList<String>();
+            for (String x : s.synonyms) {
+                if (!x.equalsIgnoreCase(w) && syn.size() < 5) {
+                    syn.add(x.replace('_', ' '));
+                }
+            }
+            if (!syn.isEmpty()) {
+                add("synonyms and opposites", "What is another word for “" + w + "”?",
+                        "Other words for “" + w + "” are " + String.join(", ", syn) + ".");
+            }
+            if (!s.opposites.isEmpty()) {
+                add("synonyms and opposites", "What is the opposite of “" + w + "”?",
+                        "The opposite of “" + w + "” is “" + s.opposites.get(0).replace('_', ' ') + "”.");
+            }
+        }
+    }
+
+    /**
+     * The encyclopedia (Simple English Wikipedia, CC BY-SA 4.0: share-alike, so the file made from it carries that
+     * licence): each article's opening, as the answer to "What is X?".
+     */
+    public void encyclopedia(Encyclopedia e) throws IOException {
+        for (int shard = 0; shard < Encyclopedia.SHARDS; shard++) {
+            for (String key : e.subjects(shard)) {
+                Encyclopedia.Article a = e.get(key);
+                if (a == null || a.text == null || a.text.length() < 40) {
+                    continue;
+                }
+                List<String> sentences = Truth.sentences(a.text);
+                StringBuilder b = new StringBuilder();
+                for (String s : sentences) {
+                    if (b.length() > 0 && b.length() + s.length() > 400) {
+                        break;
+                    }
+                    b.append(b.length() == 0 ? "" : " ").append(s);
+                }
+                if (b.length() >= 40) {
+                    add("encyclopedia (CC BY-SA)", "Tell me about " + a.title + ".", b.toString());
+                }
+            }
+        }
+    }
+
     /** Sayings and idioms, Nigerian and Pidgin ones too: phrase, meaning, note. */
     public void sayings(List<String[]> sayings) throws IOException {
         for (String[] s : sayings) {

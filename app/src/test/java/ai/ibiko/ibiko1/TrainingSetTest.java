@@ -91,6 +91,54 @@ public class TrainingSetTest {
         }
     }
 
+    /**
+     * The largest set Ibiko can make, only when asked ({@code IBIKO_TRAINING_FULL=/some/dir}): every built-in fact,
+     * the whole dictionary, and the encyclopedia in a file of its own (CC BY-SA, share-alike).
+     */
+    @Test(timeout = 3600000)
+    public void theFullSet() throws Exception {
+        String outDir = System.getenv("IBIKO_TRAINING_FULL");
+        org.junit.Assume.assumeTrue(outDir != null && !outDir.isEmpty());
+        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
+        Plug.asset = p -> {
+            try {
+                return new java.io.FileInputStream(new File("src/main/assets/" + p));
+            } catch (java.io.IOException e) {
+                return null;
+            }
+        };
+        File dir = new File(outDir);
+        dir.mkdirs();
+        int perKind = TrainingSet.perKind;
+        try (OutputStream train = new java.io.BufferedOutputStream(new FileOutputStream(new File(dir, "ibiko-training.jsonl")));
+             OutputStream test = new java.io.BufferedOutputStream(new FileOutputStream(new File(dir, "ibiko-test.jsonl")));
+             OutputStream wiki = new java.io.BufferedOutputStream(new FileOutputStream(new File(dir, "ibiko-training-encyclopedia-cc-by-sa.jsonl")));
+             OutputStream wikiTest = new java.io.BufferedOutputStream(new FileOutputStream(new File(dir, "ibiko-test-encyclopedia-cc-by-sa.jsonl")))) {
+            Store.reset();
+            File files = Files.createTempDirectory("training").toFile();
+            Ibiko1.warm(files);
+            TrainingSet.perKind = Integer.MAX_VALUE;
+            List<Truth.Witness> w = new java.util.ArrayList<Truth.Witness>();
+            w.add(Ibiko1.builtIn()::check);
+            TrainingSet set = new TrainingSet(train, test, w);
+            set.builtIn(Ibiko1.builtIn());
+            set.dictionary(ai.ibiko.ibiko1.words.MeaningIndex.of(ai.ibiko.PlainAsset.of("knowledge/lexicon.tsv")));
+            set.sayings(new ai.ibiko.ibiko1.formulas.Expressions(TextCode.open(Plug.asset, "knowledge/language/expressions.tsv")).all());
+            set.phrasalVerbs();
+            set.figures(TextCode.open(Plug.asset, "knowledge/language/figures.tsv"));
+            set.percentages();
+            set.corrections(Ibiko1.builtIn());
+            TrainingSet more = new TrainingSet(wiki, wikiTest, w);
+            more.encyclopedia(new Encyclopedia());
+            write(new File(dir, "report.txt"), set.summary() + "\n\nSeparate file (CC BY-SA 4.0, share-alike):\n" + more.summary() + "\n");
+            System.out.println(set.summary() + "\n" + more.summary());
+        } finally {
+            TrainingSet.perKind = perKind;
+            Plug.asset = was;
+            Store.reset();
+        }
+    }
+
     private static void write(File f, String s) throws java.io.IOException {
         try (OutputStream o = new FileOutputStream(f)) {
             o.write(s.getBytes(StandardCharsets.UTF_8));

@@ -127,6 +127,32 @@ public final class Encyclopedia {
         return null;
     }
 
+    /** The keys of every article (not its other names) in one shard, for the training set. */
+    public synchronized List<String> subjects(int shardNumber) {
+        List<String> out = new java.util.ArrayList<String>();
+        byte[] shard = load(shardNumber);
+        if (shard.length < 4 || shard[0] != 'I' || shard[3] != '1') {
+            return out;
+        }
+        int[] p = {4};
+        int count = varint(shard, p);
+        for (int e = 0; e < count && p[0] < shard.length; e++) {
+            int kl = varint(shard, p), ks = p[0];
+            p[0] += kl;
+            int kind = shard[p[0]++] & 0xff;
+            if (((kind >> 1) & 3) == 0) {
+                int tl = varint(shard, p);
+                p[0] += tl;
+            }
+            int pl = varint(shard, p);
+            p[0] += pl;
+            if ((kind & 1) == 0) {
+                out.add(new String(shard, ks, kl, StandardCharsets.UTF_8));
+            }
+        }
+        return out;
+    }
+
     /** A varint at {@code p[0]} in {@code b}; {@code p[0]} moves past it. */
     static int varint(byte[] b, int[] p) {
         int n = 0, shift = 0;
