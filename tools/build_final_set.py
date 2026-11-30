@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Merges the starter set, the conversation set and extra supplement files into one training file, with checks.
 
-    python3 tools/build_final_set.py out.jsonl starter.jsonl conversation.jsonl [supplement.jsonl ...]
+    python3 tools/build_final_set.py out.jsonl starter.jsonl conversation.jsonl [supplement.jsonl ...] [+keep-whole.jsonl ...]
 
 Each supplement line is kept only if it is a valid user/assistant chat, not Pidgin, not a question already in the file,
 and not a placeholder answer (a "write a function" answer with no code). A template repeated many times (the same
@@ -45,6 +45,11 @@ for m in chats(conversation):
     lines.append(m)  # repeats are on purpose: conversation must weigh in training
     report["conversation"] += 1
 for path in extras:
+    if path.startswith("+"):  # "+file": its repeats and variants are on purpose (e.g. app actions): kept as they are
+        for m in chats(path[1:]):
+            lines.append(m)
+            report[path[1:].rsplit("/", 1)[-1] + " (kept whole)"] += 1
+        continue
     name = path.rsplit("/", 1)[-1]
     per = collections.defaultdict(list)
     for m in chats(path):
