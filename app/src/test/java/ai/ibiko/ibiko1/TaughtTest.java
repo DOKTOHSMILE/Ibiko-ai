@@ -1,0 +1,156 @@
+package ai.ibiko.ibiko1;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+/** Ibiko v1 taught from a training file: kept, found in other words, never across different numbers, and answered. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 35)
+public class TaughtTest {
+    private static final class Chat implements Ibiko1.Host {
+        final List<String> said = Collections.synchronizedList(new ArrayList<String>());
+        @Override public String persona() { return "obi"; }
+        @Override public void step(String step) { }
+        @Override public void stepsDone() { }
+        @Override public void say(String persona, String text) { said.add(text); }
+        @Override public void askRating(String question, String answer) { }
+        @Override public void noRating(String text) { }
+        @Override public boolean ratingWaiting() { return false; }
+        @Override public void clearRating() { }
+        @Override public boolean online() { return false; }
+        @Override public String sum(String message) { return null; }
+        @Override public String recallTalk(String question) { return null; }
+        @Override public void learnTalk(String question, String answer) { }
+        @Override public void forgetTalk(String question) { }
+        @Override public int talkSize() { return 0; }
+        @Override public int shapes() { return 0; }
+        @Override public List<String> aboutPilot() { return new ArrayList<String>(); }
+        @Override public void answered(Ibiko1.How how) { }
+        @Override public void note(String text) { }
+        @Override public void later(Runnable r, long ms) { r.run(); }
+        @Override public void onScreen(Runnable r) { r.run(); }
+        @Override public android.content.Context context() { return RuntimeEnvironment.getApplication(); }
+    }
+
+    private static String ask(Ibiko1 brain, Chat chat, String q) throws InterruptedException {
+        int n = chat.said.size();
+        brain.answer(q);
+        for (int i = 0; i < 600 && chat.said.size() == n; i++) {
+            Thread.sleep(10);
+        }
+        return chat.said.size() > n ? chat.said.get(n) : null;
+    }
+
+
+
+    static String line(String q, String a) {
+        return "{\"messages\":[{\"role\":\"user\",\"content\":" + org.json.JSONObject.quote(q) + "},{\"role\":\"assistant\",\"content\":"
+                + org.json.JSONObject.quote(a) + "}]}\n";
+    }
+
+    @Test
+    public void taughtFromAFileAndFoundAgain() throws Exception {
+        File dir = Files.createTempDirectory("taught").toFile();
+        String file = line("What is the Zorblax festival?", "The Zorblax festival is a made-up harvest celebration used in this test.")
+                + line("What is 4385 times 27?", "4385 × 27 = 118,395.")
+                + line("Search for the weather in Lagos", "\u00A7SR weather in Lagos\nI'll look that up.")
+                + "{\"messages\":[{\"role\":\"user\",\"content\":\"a\"},{\"role\":\"assistant\",\"content\":\"b\"},{\"role\":\"user\",\"content\":\"c\"},{\"role\":\"assistant\",\"content\":\"d\"}]}\n"
+                + "not json\n";
+        Taught t = new Taught(new File(dir, "taught.tsv"));
+        Taught.Report r = t.teach(new ByteArrayInputStream(file.getBytes(StandardCharsets.UTF_8)));
+        assertEquals(2, r.taken);
+        assertEquals(1, r.operatesApp);
+        assertEquals(1, r.multiTurn);
+        assertEquals(1, r.broken);
+        assertNotNull(t.recall("what's the zorblax festival"));
+        assertNotNull("other words", t.recall("Tell me about the Zorblax festival"));
+        assertNotNull(t.recall("What is 4,385 times 27?"));
+        assertNull("different numbers never match", t.recall("What is 4386 times 27?"));
+        assertNull(t.recall("Search for the weather in Lagos"));
+        assertNull("a name the taught question doesn't have", t.recall("What is the Bagida festival?"));
+        // kept across a restart
+        Taught again = new Taught(new File(dir, "taught.tsv"));
+        assertEquals(2, again.size());
+        assertTrue(again.recall("What is the Zorblax festival?").answer.contains("made-up harvest"));
+    }
+
+    @Test(timeout = 300000)
+    public void ibikoV1AnswersFromWhatItWasTaught() throws Exception {
+        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
+        Plug.asset = p -> {
+            try {
+                return new java.io.FileInputStream(new File("src/main/assets/" + p));
+            } catch (java.io.IOException e) {
+                return null;
+            }
+        };
+        Plug.web = Plug.NONE;
+        try {
+            Store.reset();
+            File files = Files.createTempDirectory("taughtbrain").toFile();
+            Ibiko1.warm(files);
+            Taught.of(new File(files, "brain")).teach(new ByteArrayInputStream(
+                    line("Who started the Kwaramba sum check?", "Teacher Kwaramba started the sum check, which says to check every sum twice: a made-up story for this test.")
+                            .getBytes(StandardCharsets.UTF_8)));
+            Chat chat = new Chat();
+            Ibiko1 brain = new Ibiko1(chat, files);
+            String r = ask(brain, chat, "Who started the Kwaramba sum check?");
+            assertNotNull(r);
+            assertTrue(r, r.contains("check every sum twice"));
+        } finally {
+            Plug.asset = was;
+            Store.reset();
+        }
+    }
+
+    /** The real training file, when given (IBIKO_TAUGHT_FILE): how many are taught, and how fast a question is found. */
+    @Test(timeout = 600000)
+    public void theRealFile() throws Exception {
+        String path = System.getenv("IBIKO_TAUGHT_FILE");
+        org.junit.Assume.assumeTrue(path != null);
+        File dir = Files.createTempDirectory("taughtreal").toFile();
+        Taught t = new Taught(new File(dir, "taught.tsv"));
+        long t0 = System.currentTimeMillis();
+        Taught.Report r;
+        try (java.io.InputStream in = new java.io.FileInputStream(path)) {
+            r = t.teach(in);
+        }
+        long taught = System.currentTimeMillis() - t0;
+        t0 = System.currentTimeMillis();
+        Taught loaded = new Taught(new File(dir, "taught.tsv"));
+        long load = System.currentTimeMillis() - t0;
+        String[] qs = {"Which state is Bagida in?", "What does the phrasal verb “give up” mean?", "How do I protect against phishing?",
+                "What is a SWOT analysis?", "Write a Python function to check whether a number is prime.", "What is the capital of Nigeria?"};
+        t0 = System.currentTimeMillis();
+        int found = 0;
+        for (int i = 0; i < 20; i++) {
+            for (String q : qs) {
+                found += loaded.recall(q) != null ? 1 : 0;
+            }
+        }
+        long each = (System.currentTimeMillis() - t0) / (20 * qs.length);
+        System.out.println("TAUGHT: " + r.said() + " in " + taught + " ms; loaded " + loaded.size() + " in " + load + " ms; " + each
+                + " ms a question; found " + found / 20 + "/" + qs.length);
+        for (String q : qs) {
+            Taught.Answer a = loaded.recall(q);
+            System.out.println("  " + q + " -> " + (a == null ? "(none)" : a.answer.substring(0, Math.min(100, a.answer.length()))));
+        }
+        assertTrue(each < 50);
+    }
+}

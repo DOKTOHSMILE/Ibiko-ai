@@ -110,3 +110,14 @@ mode…). Questions about things get plain answers with no code. Persona codes (
 assistant. `AppActionsSetTest` checks every reply with the app's own parser (`FunctionCode.parse`):
 `IBIKO_ACTIONS_SET=out.jsonl IBIKO_ACTIONS_EXPECTED=expected.txt ./gradlew :app:testDebugUnitTest --tests '*AppActionsSetTest*'`.
 In `build_final_set.py`, pass it as `+ibiko-app-actions.jsonl` so its deliberate repeats are kept.
+
+## Teaching Ibiko v1 from a training file (no model needed)
+
+Ibiko v1 isn't a neural network, so it isn't trained with Colab; it can be taught. Settings › Ibiko v1 and learning ›
+**Teach Ibiko v1 from a training file** reads a JSONL file (such as `ibiko-training-final.jsonl`) and keeps its
+question-and-answer chats in `brain/taught.tsv` (`ibiko1/Taught.java`). Ibiko v1 answers from them offline, after the
+answers you confirmed yourself and after its own readers (maths, facts, language…). A question matches a taught one
+when most of their words match both ways, every name in it is in the taught question, and its numbers are exactly the
+same ("4,385 × 27" never gets the answer to another sum). Lines that operate the app (function codes) and longer
+conversations are left out. On the final training file: 29,793 answers taught in about 1.5 s, loaded in about 1 s, and
+under 1 ms a question. "Forget what it was taught from files" removes them; what you confirmed stays.

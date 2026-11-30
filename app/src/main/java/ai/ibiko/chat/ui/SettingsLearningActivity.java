@@ -58,6 +58,24 @@ public class SettingsLearningActivity extends SettingsActivity {
             own.addView(train, Ui.wide(this, 8));
             own.addView(Ui.text(this, "Everything Ibiko v1 learned (confirmed answers, facts, words) as a JSONL file in Downloads/Ibiko,"
                     + " for training a model of your own.", 13, Ui.SUB, false), Ui.wide(this, 6));
+            android.view.View teach = Ui.button(this, "Teach Ibiko v1 from a training file", false);
+            teach.setOnClickListener(v -> {
+                android.content.Intent choose = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+                choose.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                choose.setType("*/*");
+                startActivityForResult(choose, PICK_TRAINING);
+            });
+            own.addView(teach, Ui.wide(this, 10));
+            taughtSummary = Ui.text(this, "", 13, Ui.SUB, false);
+            own.addView(taughtSummary, Ui.wide(this, 6));
+            fillTaught();
+            android.view.View forget = Ui.button(this, "Forget what it was taught from files", false);
+            forget.setOnClickListener(v -> confirm("Forget every answer taught from a training file? What you confirmed in the chat stays.", () ->
+                    new Thread(() -> {
+                        ai.ibiko.ibiko1.Taught.of(brainDir()).clear();
+                        runOnUiThread(this::fillTaught);
+                    }, "ibiko-taught").start()));
+            own.addView(forget, Ui.wide(this, 8));
 
             // ---- imported knowledge: reviewed datasets (a dictionary, relations) that every model is given for the
             // words in a message
@@ -90,7 +108,50 @@ public class SettingsLearningActivity extends SettingsActivity {
 
     }
 
-    static final int PICK_DATASET = 7301;
+    static final int PICK_DATASET = 7301, PICK_TRAINING = 7302;
+    private TextView taughtSummary;
+
+    private java.io.File brainDir() {
+        return new java.io.File(getFilesDir(), "brain");
+    }
+
+    /** "32,000 answers taught from training files" or how to start. */
+    private void fillTaught() {
+        if (taughtSummary == null) {
+            return;
+        }
+        new Thread(() -> {
+            int n = ai.ibiko.ibiko1.Taught.of(brainDir()).size();
+            final String s = n == 0 ? "Pick a JSONL training file (such as ibiko-training-final.jsonl): Ibiko v1 keeps its question-and-answer"
+                    + " pairs and answers them offline, after anything you confirmed yourself. Lines that operate the app are left out."
+                    : String.format(java.util.Locale.US, "%,d answers taught from training files.", n);
+            runOnUiThread(() -> taughtSummary.setText(s));
+        }, "ibiko-taught").start();
+    }
+
+    /** Teaches Ibiko v1 the chats of a training file, off the main thread. */
+    private void teachFrom(final android.net.Uri uri) {
+        if (taughtSummary != null) {
+            taughtSummary.setText("Teaching Ibiko v1 from the file…");
+        }
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            String said;
+            try (java.io.InputStream in = app.getContentResolver().openInputStream(uri)) {
+                if (in == null) {
+                    throw new java.io.IOException("the file couldn't be opened");
+                }
+                said = ai.ibiko.ibiko1.Taught.of(brainDir()).teach(in).said();
+            } catch (java.io.IOException | RuntimeException e) {
+                said = "Couldn't teach from that file: " + e.getMessage();
+            }
+            final String s = said;
+            runOnUiThread(() -> {
+                android.widget.Toast.makeText(app, s, android.widget.Toast.LENGTH_LONG).show();
+                fillTaught();
+            });
+        }, "ibiko-taught").start();
+    }
     /** Settings: the Learning chat with the API model is on; and it was just turned on, so it opens. */
     public static final String LEARNING_CHAT = "learning_chat_on", LEARNING_CHAT_OPEN = "learning_chat_open";
     /** Settings: whether Ibiko is a commercial product, which decides the licences a dataset may have. */
@@ -130,6 +191,9 @@ public class SettingsLearningActivity extends SettingsActivity {
         super.onActivityResult(request, result, data);
         if (request == PICK_DATASET && result == RESULT_OK && data != null && data.getData() != null) {
             reviewDataset(data.getData());
+        }
+        if (request == PICK_TRAINING && result == RESULT_OK && data != null && data.getData() != null) {
+            teachFrom(data.getData());
         }
     }
 
