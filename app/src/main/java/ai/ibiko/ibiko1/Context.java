@@ -242,7 +242,7 @@ public final class Context {
             Focus target = d.group(1).matches("(?i)man|person|player|singer|president|king") ? who
                     : d.group(1).matches("(?i)woman|queen") ? woman
                     : d.group(1).matches("(?i)band|group|team|club|party") && they != null ? they : it != null ? it : there;
-            if (target != null) {
+            if (target != null && fits(d.group(1), target)) {
                 r.put.put("the " + d.group(1).toLowerCase(Locale.ROOT), target.name);
                 out = out.substring(0, d.start()) + target.name + out.substring(d.end());
             }
@@ -260,6 +260,35 @@ public final class Context {
             }
         }
         return r.put.isEmpty() ? r : withText(r, out);
+    }
+
+    /**
+     * Whether "the <noun>" can mean this thing: "the country", "the city", "the river" only a place; "the band", "the team"
+     * a group; "the school", "the company", "the film" a named thing, never an everyday word that was talked about ("tell
+     * me a joke" then "who looks after the school's garden?" is not "Joke's garden"). People nouns are matched by kind
+     * before this.
+     */
+    static boolean fits(String noun, Focus target) {
+        String n = noun.toLowerCase(Locale.ROOT);
+        if (n.matches("man|woman|person|player|singer|president|king|queen")) {
+            return true;
+        }
+        if (n.matches("country|nation|city|town|state|river|mountain|lake|island|place|planet")) {
+            return target.kind == Kind.PLACE;
+        }
+        if (target.kind == Kind.PLACE || target.kind == Kind.MAN || target.kind == Kind.WOMAN || target.kind == Kind.PERSON) {
+            return false; // a place or a person isn't "the school" or "the film"
+        }
+        return !everydayWord(target.name);
+    }
+
+    /** One plain dictionary word ("Joke", "Money"): something talked about in general, not a named school, band or film. */
+    static boolean everydayWord(String name) {
+        if (name == null || name.trim().contains(" ")) {
+            return false;
+        }
+        ai.ibiko.ibiko1.words.Meanings m = ai.ibiko.ibiko1.words.Meanings.shared();
+        return m != null && m.index() != null && m.index().has(name.trim().toLowerCase(Locale.ROOT));
     }
 
     private static Resolved withText(Resolved from, String text) {
