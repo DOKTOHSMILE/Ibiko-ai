@@ -9,15 +9,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The interpreter: a message in Nigerian Pidgin, Yoruba or French is put into English for the model (models reason
+ * The interpreter: a message in Yoruba, Hausa, Igbo or French is put into English for the model (models reason
  * best in English), and the English reply is put back into the user's language. English goes straight through. The
- * same model does the translating, online (the API) or offline (the phone's model); for Pidgin the words it may not
+ * same model does the translating, online (the API) or offline (the phone's model); the words it may not
  * know are given to it from a small glossary. Code, links and numbers are kept as they are. Pure Java.
  */
 public final class Interpreter {
     /** A language the interpreter handles: its name as shown, and how the model is told to write it. */
     public enum Language {
-        PIDGIN("Pidgin", "Nigerian Pidgin English, the way people in Lagos or Warri say it"),
         YORUBA("Yoruba", "Yoruba, with the proper tone marks and dots (ẹ, ọ, ṣ)"),
         HAUSA("Hausa", "natural Hausa, using standard Hausa spelling"),
         IGBO("Igbo", "natural standard Igbo, preserving the correct letters and diacritics"),
@@ -39,41 +38,6 @@ public final class Interpreter {
 
     private Interpreter() {
     }
-
-    /** Pidgin words that English doesn't use, and what they mean (for the model, and to spot Pidgin). */
-    static final Map<String, String> PIDGIN = new LinkedHashMap<String, String>();
-    /** Pidgin words that are also English words: they count only beside a sure one. */
-    static final String[] PIDGIN_WEAK = {"na", "don", "go", "fit", "wan", "make", "e", "dem", "am", "una", "wey", "sef",
-            "small", "abi", "o", "jare"};
-
-    static {
-        String[][] g = {
-                {"wetin", "what"}, {"dey", "is / are / am (doing)"}, {"abeg", "please"}, {"wahala", "trouble, problem"},
-                {"comot", "leave, go out, remove"}, {"sabi", "know, know how"}, {"oya", "come on, let's go"},
-                {"shey", "is it that, right?"}, {"abi", "isn't it, or"}, {"pikin", "child"}, {"chop", "eat, spend"},
-                {"waka", "walk, go about"}, {"wey", "who, which, that"}, {"una", "you (plural)"}, {"naim", "that is (what)"},
-                {"na im", "that is (what)"}, {"howfar", "how are you, what's up"}, {"how far", "how are you, what's up"},
-                {"dem", "they, them"}, {"kuku", "just, simply"}, {"sha", "anyway, though"},
-                {"sef", "even, too"}, {"wahala dey", "there's a problem"}, {"no wahala", "no problem"},
-                {"e don do", "that's enough"}, {"e no easy", "it's not easy"}, {"gist", "story, chat, news"},
-                {"palava", "trouble, dispute"}, {"ginger", "motivate, excite"}, {"yarn", "talk, say"},
-                {"jollof", "jollof rice"}, {"belle", "belly, stomach"}, {"ehn", "(emphasis)"}, {"abi na", "or is it"},
-                {"wan", "want to"}, {"fit", "can"}, {"don", "have (done), already"}, {"go", "will"},
-                {"make", "let, so that"}, {"na", "it is, is"}, {"e", "it, he, she"}, {"am", "him, her, it"},
-                {"wetin dey", "what's happening"}, {"no be", "isn't, it's not"}, {"sotey", "until"},
-                {"tey", "for a long time"}, {"kpatakpata", "completely"}, {"wayo", "trickery, scam"},
-                {"mumu", "fool"}, {"ode", "fool"}, {"japa", "emigrate, run away"}, {"jare", "(emphasis), please"},
-                {"o", "(emphasis)"}, {"dey kampe", "is fine, is strong"}, {"pesin", "person"}, {"plenty", "a lot of"},
-        };
-        for (String[] p : g) {
-            PIDGIN.put(p[0], p[1]);
-        }
-    }
-
-    /** Pidgin words that only Pidgin uses: one of these makes a message Pidgin. */
-    static final String[] PIDGIN_SURE = {"wetin", "dey", "abeg", "wahala", "comot", "sabi", "oya", "shey", "pikin", "naim",
-            "howfar", "kuku", "palava", "sotey", "kpatakpata", "wayo", "japa", "pesin", "una", "wey",
-            "e don", "make we", "no be", "e no", "na im", "una go"};
 
     /** Yoruba letters with a dot below (ẹ ọ ṣ, or the combining dot): no other language here uses them. */
     static final Pattern YORUBA_LETTERS = Pattern.compile("[ẸẹỌọṢṣ̣]");
@@ -132,11 +96,6 @@ public final class Interpreter {
         if (hausa >= 2 || hasStrongPhrase(joined, HAUSA_SURE)) return Language.HAUSA;
         int igbo = count(joined, IGBO_SURE);
         if (igbo >= 2 || hasStrongPhrase(joined, IGBO_SURE)) return Language.IGBO;
-        // Pidgin
-        int pSure = count(joined, PIDGIN_SURE), pWeak = count(joined, PIDGIN_WEAK);
-        if (pSure >= 2 || pSure >= 1 && (n <= 12 || (pSure + pWeak) * 1f / n >= 0.15f)) {
-            return Language.PIDGIN;
-        }
         // French: its words, helped by its accents
         int frSure = count(joined, FRENCH_SURE), fr = count(joined, FRENCH_WORDS);
         boolean accents = FRENCH_LETTERS.matcher(text).find();
@@ -168,21 +127,6 @@ public final class Interpreter {
         return c;
     }
 
-    /** The Pidgin words in the message with their meanings, one a line ("wetin = what"); empty when there are none. */
-    public static String glossary(String message) {
-        if (message == null) {
-            return "";
-        }
-        String joined = " " + String.join(" ", words(message.toLowerCase(Locale.ROOT))) + " ";
-        StringBuilder b = new StringBuilder();
-        for (Map.Entry<String, String> e : PIDGIN.entrySet()) {
-            if (joined.contains(" " + e.getKey() + " ") && b.indexOf(e.getKey() + " = ") < 0) {
-                b.append(e.getKey()).append(" = ").append(e.getValue()).append('\n');
-            }
-        }
-        return b.toString().trim();
-    }
-
     private static List<String> words(String text) {
         List<String> out = new ArrayList<String>();
         Matcher m = WORD.matcher(text);
@@ -193,23 +137,16 @@ public final class Interpreter {
     }
 
     static String toEnglishPrompt(Language lang, String message) {
-        String hints = lang == Language.PIDGIN ? glossary(message) : "";
         return "Translate the user's message from " + lang.shown + " into clear, natural English. Keep its meaning and tone;"
                 + " keep names, numbers, code and links exactly as they are. Write only the English, nothing else: no"
-                + " notes, no quotes, no answer to the message." + (hints.isEmpty() ? "" : "\nWord meanings that may help:\n" + hints)
+                + " notes, no quotes, no answer to the message."
                 + " /no_think";
     }
-
-    /** A few lines of Pidgin, so a small model sees how it differs from English (otherwise it gives the English back). */
-    static final String PIDGIN_EXAMPLES = "\nExamples:\nEnglish: I don't know what is happening. -> Pidgin: I no know wetin dey happen."
-            + "\nEnglish: Please come and eat, the food is ready. -> Pidgin: Abeg come chop, food don ready."
-            + "\nEnglish: It is not easy, but you can do it. -> Pidgin: E no easy, but you fit do am."
-            + "\nEnglish: Lagos is the biggest city and it has many people. -> Pidgin: Lagos na the biggest city and plenty people dey there.";
 
     static String fromEnglishPrompt(Language lang, boolean placeholders) {
         return "Translate this reply into " + lang.write + ". Do not leave it in English. Keep its meaning, warmth and length."
                 + (placeholders ? " Keep every placeholder in double square brackets exactly as it is." : "")
-                + " Keep names and numbers as they are. Write only the translation, nothing else." + (lang == Language.PIDGIN ? PIDGIN_EXAMPLES : "") + " /no_think";
+                + " Keep names and numbers as they are. Write only the translation, nothing else." + " /no_think";
     }
 
     /** The message in English, or null when the model couldn't (the caller then uses the message as it is). */
@@ -275,8 +212,8 @@ public final class Interpreter {
             return "";
         }
         String s = said.replaceAll("(?s)<think>.*?(</think>|$)", "").replaceAll("</?final>", "").trim();
-        s = s.replaceFirst("(?i)^(here is|here's)?\\s*(the )?(english |french |yoruba |pidgin |hausa |igbo )?(translation|version)\\s*(is)?\\s*:\\s*", "");
-        s = s.replaceFirst("(?i)^(english|french|yoruba|pidgin|hausa|igbo|traduction)\\s*:\\s*", "").trim();
+        s = s.replaceFirst("(?i)^(here is|here's)?\\s*(the )?(english |french |yoruba |hausa |igbo )?(translation|version)\\s*(is)?\\s*:\\s*", "");
+        s = s.replaceFirst("(?i)^(english|french|yoruba|hausa|igbo|traduction)\\s*:\\s*", "").trim();
         if (s.length() >= 2 && (s.startsWith("\"") && s.endsWith("\"") || s.startsWith("“") && s.endsWith("”"))) {
             s = s.substring(1, s.length() - 1).trim();
         }

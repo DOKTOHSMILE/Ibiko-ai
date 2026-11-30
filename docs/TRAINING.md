@@ -88,3 +88,25 @@ percentages 240), 666 of them held back as a test set.
 On a computer: `IBIKO_TRAINING_OUT=out ./gradlew :app:testDebugUnitTest --tests '*TrainingSetTest*'` writes
 `train.jsonl`, `test.jsonl` (about 1 in 20, never trained on) and `report.txt`. The data stays plain text: the
 trainer tokenizes it with the model's own tokenizer, and the `.ibk` stores are decoded, not rewritten.
+
+## Mixing in a ready-made dataset (Colab)
+
+Section 2 of the notebook has `MIX`, `MIX_CONFIG`, `MIX_SPLIT` and `MIX_SIZE`. With `MIX = "HuggingFaceTB/smoltalk"`
+(the default, made for 1–2B models) the notebook streams `MIX_SIZE` chats from Hugging Face, converts them to Ibiko's
+format and adds them to the training examples only, never to the held-back or evaluation questions. It reads
+`messages` (smoltalk, UltraChat, Tulu), ShareGPT `conversations`, Dolly's `instruction`/`response` and GSM8K's
+`question`/`answer`. Keep Ibiko's own file the larger part (about 60–70%), check each dataset's licence on its page, and
+never train on test benchmarks. Set `MIX = ""` to train on Ibiko's file alone. Upload `ibiko-eval.jsonl` with the
+training file to see whether the mix helped.
+
+## Operating the app (`tools/build_app_actions_set.py`)
+
+Teaches the model to drive Ibiko with its function codes (docs/APP_FUNCTIONS.md): the code alone on the first line,
+then one short sentence that never claims the function already ran. It covers searching (§SR), exact maths (§CA, always
+for arithmetic), photos (§PH) versus pictures to make (§IM), files (§MF), posts, shares and schedules that wait for the
+user's yes (§AC, §SP, then §YS or §CX), shell commands the user approves (§SH), connector tools (§TL), agent work (§WK),
+long writing (§WP), careful decisions (§TT) and the app's controls (new chat, settings, retry, unzip, plan and auto
+mode…). Questions about things get plain answers with no code. Persona codes (§SW, §HO) are left out: there is one
+assistant. `AppActionsSetTest` checks every reply with the app's own parser (`FunctionCode.parse`):
+`IBIKO_ACTIONS_SET=out.jsonl IBIKO_ACTIONS_EXPECTED=expected.txt ./gradlew :app:testDebugUnitTest --tests '*AppActionsSetTest*'`.
+In `build_final_set.py`, pass it as `+ibiko-app-actions.jsonl` so its deliberate repeats are kept.

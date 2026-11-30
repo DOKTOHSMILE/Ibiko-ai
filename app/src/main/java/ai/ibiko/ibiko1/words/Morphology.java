@@ -434,7 +434,7 @@ public final class Morphology {
                 && w.substring(0, w.length() / 2).equals(w.substring(w.length() / 2))) {
             String part = dash.length == 2 ? dash[0] : w.substring(0, w.length() / 2);
             return w + " is reduplication: “" + part + "” said twice, which can mean more of it, or done bit by bit"
-                    + (part.equals("small") ? " (Nigerian Pidgin “small-small”: gradually)" : part.equals("sharp") ? " (“sharp-sharp”: very quickly)" : "")
+                    + (part.equals("small") ? " (Nigerian English “small-small”: gradually)" : part.equals("sharp") ? " (“sharp-sharp”: very quickly)" : "")
                     + ".";
         }
         // a compound: two words the dictionary knows, the right-hand one its head

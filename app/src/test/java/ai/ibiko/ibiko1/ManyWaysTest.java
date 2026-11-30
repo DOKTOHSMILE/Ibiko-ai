@@ -101,7 +101,7 @@ public class ManyWaysTest {
         intents.put(new String[]{"what can you do", "what are your skills", "what are you capable of", "what are you good at",
                 "how can you help me", "what are your abilities", "what else can you do for me"}, "Here's what I can do");
         intents.put(new String[]{"how are you", "how are you doing", "how are you today", "how have you been", "how is it going",
-                "are you okay", "what's up", "how far"}, "I'm running well");
+                "are you okay", "what's up"}, "I'm running well");
         intents.put(new String[]{"how do you work", "how do you think", "how does your brain work", "how do you understand me"}, "Step by step");
         intents.put(new String[]{"are you married", "are you even married", "are you single", "are you in a relationship"}, "No, I'm not");
         intents.put(new String[]{"are you tired", "are you sleepy"}, "I don't get tired");

@@ -25,7 +25,7 @@ public class MarketStoryTest {
             + "By noon she had sold 3/4 of the tomatoes and 18 yams. Her friend Tunde, who sells suya at the next stall, bought 6 bags of garri for "
             + "his family. Each bag of garri costs 2,500 naira, and each yam costs 1,200 naira.\n"
             + "In the afternoon, a customer named Ngozi asked for a 20% discount on 10 yams. Amina agreed. Later, it began to rain, and Amina said, "
-            + "\"No wahala, the rain will pass.\" It did, and she sold 5 more bags of garri before closing.\n"
+            + "\"Every cloud has a silver lining.\" The rain passed, and she sold 5 more bags of garri before closing.\n"
             + "Amina is older than Tunde but younger than Ngozi. All traders in the market pay a stall fee. Tunde is a trader.\n"
             + "Tasks:\n"
             + "How many hours does Amina's stall stay open on Saturday?\n"
@@ -35,7 +35,7 @@ public class MarketStoryTest {
             + "How much did Ngozi pay for the 10 yams after the discount?\n"
             + "Who is the oldest of Amina, Tunde and Ngozi?\n"
             + "Does Tunde pay a stall fee?\n"
-            + "What does \"no wahala\" mean?\n"
+            + "What does \"every cloud has a silver lining\" mean?\n"
             + "What is the capital of Plateau State?\n"
             + "Summarise the story in one sentence.";
 
@@ -95,7 +95,7 @@ public class MarketStoryTest {
             assertTrue(r, r.contains("5. Ngozi paid 9,600 naira"));
             assertTrue(r, r.matches("(?s).*6\\. [^\\n]*Ngozi.*"));
             assertTrue(r, r.matches("(?s).*7\\. Yes.*"));
-            assertTrue(r, r.matches("(?s).*8\\. [^\\n]*(problem|worry|fine).*"));
+            assertTrue(r, r.matches("(?s).*8\\. [^\\n]*(problem|worry|fine|good|hope|bad).*"));
             assertTrue(r, r.contains("9. Jos is the capital of Plateau State."));
             assertTrue(r, r.matches("(?s).*10\\. Amina, a trader in Jos,.*"));
         } finally {

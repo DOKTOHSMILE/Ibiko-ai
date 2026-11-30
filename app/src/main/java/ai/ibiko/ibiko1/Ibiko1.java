@@ -1159,6 +1159,13 @@ public final class Ibiko1 {
         // calculus on polynomials, exact and offline: derivatives, integrals, areas, stationary points, tangents
         // the cheapest reliable path first (docs/IBIKO_BRAIN_LANGUAGE.md): a shipped IBL procedure for the task types
         // it covers, kept only when its answer was verified; anything else goes on down the usual readers
+        // everyday talk ("lol", "bye", "tell me a joke", "can we be friends?"): answered as a person would, before the
+        // word and encyclopedia readers take it for a word to define or an article to read
+        final String chatted = pasted == null && snippet == null ? SmallTalk.reply(message) : null;
+        if (chatted != null) {
+            think(Arrays.asList("Reading your message"), () -> saysPlain(who, chatted));
+            return;
+        }
         final String routed = pasted == null && snippet == null ? iblRoute(t) : null;
         if (routed != null) {
             think(Arrays.asList("Reading your question", "A procedure Ibiko knows for this: running it on its own capabilities",
@@ -3199,7 +3206,7 @@ public final class Ibiko1 {
     }
 
     /** "“chop life” means enjoy life", "the saying X means Y": a saying taught, in quotes or named as one. */
-    private static final java.util.regex.Pattern TEACH_SAYING = java.util.regex.Pattern.compile("(?i)^\\s*(?:(?:in pidgin|in nigeria|here),?\\s+)?"
+    private static final java.util.regex.Pattern TEACH_SAYING = java.util.regex.Pattern.compile("(?i)^\\s*(?:(?:in nigeria|here),?\\s+)?"
             + "(?:the (?:saying|idiom|expression|phrase)\\s+)?[\"“‘']([^\"”’']{3,60})[\"”’']\\s+(?:means|is (?:a saying|an idiom|an expression) "
             + "(?:for|that means|meaning)|is used to (?:mean|say))\\s+(.{3,200}?)\\s*[.!]?\\s*$");
 
@@ -5115,7 +5122,7 @@ public final class Ibiko1 {
             host.learnTalk(q, formed);
             return "Got it. When you ask “" + q + "”, I'll answer: " + formed;
         }
-        String chat = smallTalk(said);
+        String chat = SmallTalk.statement(said);
         if (chat != null) {
             return chat; // "I'm good, thanks": answered as a person would, not kept as a fact
         }
@@ -5197,37 +5204,6 @@ public final class Ibiko1 {
                             + differs.replaceFirst("^A correction to what I just said: ", "") + " I'll go with yours unless you say not to.");
         }
         return "Noted.";
-    }
-
-    private static final Pattern FEEL_GOOD = Pattern.compile("(?i)^(?:i'?m|i am|am|i'?ve been|i feel|feeling|doing|all)?\\s*(?:very |really |pretty |so |quite )?"
-            + "(good|fine|great|well|ok|okay|alright|all right|cool|excellent|fantastic|wonderful|happy|not bad|doing well|doing good|"
-            + "doing great|doing fine|good too|fine too|well too|i dey|i dey fine|i dey kampe|we move|we dey|no wahala|blessed)\\b[\\s\\S]{0,40}$");
-    private static final Pattern FEEL_BAD = Pattern.compile("(?i)^(?:i'?m|i am|am|i feel|feeling)?\\s*(?:very |really |so |a bit |quite |kind of |kinda )?"
-            + "(tired|sad|sick|ill|bored|stressed|exhausted|not (?:so |too |very )?(?:good|great|well|fine|okay|ok)|unwell|down|upset|angry|"
-            + "frustrated|worried|lonely|sleepy|hungry)\\b[\\s\\S]{0,40}$");
-    private static final Pattern THANKS = Pattern.compile("(?i)^(thanks?|thank you|thank u|thx|ty|many thanks|thanks a lot|thank you so much|"
-            + "e ?se|daalu|nagode|i appreciate (it|that))[\\s\\S]{0,20}$");
-
-    /**
-     * Small talk a person answers rather than stores: how the pilot is ("I'm good, thanks" after "How about you?"), or a
-     * thank-you. Null when it is not small talk.
-     */
-    static String smallTalk(String said) {
-        String t = said == null ? "" : said.trim().replaceAll("[.!,…]+$", "").trim();
-        if (t.isEmpty() || t.length() > 60 || t.contains("?")) {
-            return null;
-        }
-        boolean thanked = t.toLowerCase(Locale.ROOT).matches(".*\\b(thanks?|thank you|thank u|thx)\\b.*");
-        if (FEEL_BAD.matcher(t).matches()) {
-            return "Sorry to hear that. Do you want to talk about it, or shall I help with something to take your mind off it?";
-        }
-        if (FEEL_GOOD.matcher(t).matches()) {
-            return (thanked ? "Glad to hear it, and thanks for asking." : "Glad to hear it!") + " What would you like to do today?";
-        }
-        if (THANKS.matcher(t).matches()) {
-            return "You're welcome! Anything else I can help with?";
-        }
-        return null;
     }
 
     /** A message it couldn't answer because something inside it failed: said plainly, and logged, instead of a crash. */

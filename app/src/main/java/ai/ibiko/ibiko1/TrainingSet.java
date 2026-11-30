@@ -265,7 +265,7 @@ public final class TrainingSet {
         }
     }
 
-    /** Sayings and idioms, Nigerian and Pidgin ones too: phrase, meaning, note. */
+    /** Sayings and idioms, Nigerian English ones too: phrase, meaning, note. */
     public void sayings(List<String[]> sayings) throws IOException {
         for (String[] s : sayings) {
             if (s[1] == null || s[1].trim().isEmpty()) {

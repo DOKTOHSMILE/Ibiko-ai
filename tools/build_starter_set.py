@@ -4,9 +4,9 @@ conversation, so a trained adapter learns to talk as well as to know.
 
     python3 tools/build_starter_set.py <dir with ibiko-training.jsonl and ibiko-training-encyclopedia-cc-by-sa.jsonl> <out.jsonl>
 
-Mix: built-in facts 15,000 (every kind), common dictionary words 9,000, synonyms/opposites of common words 4,000,
-encyclopedia openings 9,000, every saying, phrasal verb, figure, percentage and correction, and conversation
-(greetings, how are you, thanks, feelings, Pidgin, what Ibiko can do), each conversation example six times.
+Mix: built-in facts 6,000 (every kind), common dictionary words 3,500, synonyms/opposites of common words 1,500,
+encyclopedia openings 6,000, every saying, phrasal verb, figure, percentage and correction, and conversation
+(greetings, how are you, thanks, feelings, what Ibiko can do), each conversation example six times.
 Held-back test lines are never used. Seeded: the same file each time."""
 import collections, json, random, re, sys
 
@@ -28,8 +28,15 @@ def kind(q, a):
     if q.startswith("What does “"): return "sayings"
     return "facts"
 
+PIDGIN = {"no wahala", "no be small thing", "e go better", "god dey", "how far", "wetin dey happen", "i no send you", "shine your eye",
+          "e choke", "na so", "abeg no vex", "e don do", "as e dey hot", "sharp sharp", "small small", "e be like say", "make we go",
+          "i dey", "na wa", "o ga o", "abeg", "wahala", "chop", "pikin", "wetin", "sabi", "una", "abi", "sef", "jare", "oya",
+          "kpatakpata", "yawa", "take light"}  # standard English only: Pidgin sayings are left out
 groups = collections.defaultdict(list)
 for q, a in read(f"{src}/ibiko-training.jsonl"):
+    said = re.search(r"“(.+?)”", q)
+    if said and said.group(1).lower() in PIDGIN or "Pidgin" in a:
+        continue
     groups[kind(q, a)].append((q, a))
 ency = list(read(f"{src}/ibiko-training-encyclopedia-cc-by-sa.jsonl"))
 
@@ -45,29 +52,29 @@ def common(pairs, n):
 by_kind = collections.defaultdict(list)
 for q, a in groups["facts"]:
     by_kind[" ".join(q.split()[:3])].append((q, a))
-facts, share = [], 15000 // max(1, len(by_kind))
+facts, share = [], 6000 // max(1, len(by_kind))
 for k, v in sorted(by_kind.items(), key=lambda kv: len(kv[1])):
     rnd.shuffle(v)
     facts += v[:share]
 rest = [p for v in by_kind.values() for p in v[share:]]
 rnd.shuffle(rest)
-facts += rest[:15000 - len(facts)]
+facts += rest[:6000 - len(facts)]
 
 rnd.shuffle(ency)
-ency = [p for p in ency if 60 <= len(p[1]) <= 400][:9000]
+ency = [p for p in ency if 60 <= len(p[1]) <= 400][:6000]
 
 # conversation: what a person says, and a warm, short answer
 CHAT = [
     (["Hi", "Hello", "Hey", "Hi there", "Hello Ibiko", "Hey Ibiko", "Good morning", "Good afternoon", "Good evening"],
      ["Hello! How can I help you today?", "Hi! What can I do for you?", "Hey! Good to see you. What's on your mind?"]),
-    (["How are you?", "How are you doing today?", "How's it going?", "How have you been?", "How far?", "How you dey?", "Wetin dey happen?"],
-     ["I'm doing well, thanks for asking! How about you?", "All good here, thank you. How are you doing?", "I dey kampe! How about you?"]),
-    (["I'm good thanks", "I'm fine, thank you", "Doing well", "Not bad", "I'm great", "I dey fine", "I'm okay"],
+    (["How are you?", "How are you doing today?", "How's it going?", "How have you been?"],
+     ["I'm doing well, thanks for asking! How about you?", "All good here, thank you. How are you doing?", "I'm great, thanks! How's your day going?"]),
+    (["I'm good thanks", "I'm fine, thank you", "Doing well", "Not bad", "I'm great", "I'm okay"],
      ["Glad to hear it! What would you like to do today?", "Great to hear. Anything I can help you with?", "Nice! What shall we work on?"]),
     (["I'm tired", "I'm not feeling great", "I'm stressed", "I'm sad today", "Today has been rough"],
      ["Sorry to hear that. Do you want to talk about it, or shall I help with something to take your mind off it?",
       "That sounds hard. I'm here if you want to talk, or I can help lighten your load a bit."]),
-    (["Thank you", "Thanks", "Thanks a lot", "Thank you so much", "I appreciate it", "Daalu", "E se", "Nagode"],
+    (["Thank you", "Thanks", "Thanks a lot", "Thank you so much", "I appreciate it"],
      ["You're welcome! Anything else I can help with?", "Anytime! Let me know if you need anything else.", "My pleasure!"]),
     (["Bye", "Goodbye", "See you later", "Talk to you later", "Good night"],
      ["Goodbye! Come back anytime.", "Take care! Talk soon.", "Good night, rest well!"]),
@@ -99,8 +106,6 @@ CHAT = [
      ["No problem at all. What would you like to do next?"]),
     (["Happy new year", "Merry Christmas", "Happy Sallah", "Happy Easter"],
      ["Thank you, and the same to you! I hope it's a wonderful one."]),
-    (["Na wa o", "Chai", "Haba"],
-     ["I hear you! What happened?"]),
 ]
 chat = []
 for asks, answers in CHAT:
@@ -116,8 +121,8 @@ for a1 in CHAT[1][0]:
 
 parts = {
     "built-in facts": facts,
-    "dictionary (common words)": common(groups["dictionary"], 9000),
-    "synonyms and opposites (common words)": common(groups["synonyms"], 4000),
+    "dictionary (common words)": common(groups["dictionary"], 3500),
+    "synonyms and opposites (common words)": common(groups["synonyms"], 1500),
     "encyclopedia (CC BY-SA)": ency,
     "sayings": groups["sayings"], "phrasal verbs": groups["phrasal"], "figures of speech": groups["figures"],
     "percentages": groups["percent"], "truth corrections": groups["corrections"],
