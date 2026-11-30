@@ -20,7 +20,10 @@ import java.util.regex.Pattern;
  * confirmed (Knowledge), which always win. Found by meaning, as Knowledge does, through a word index, so tens of
  * thousands stay fast; a question with numbers only matches one with the very same numbers ("4,385 × 27" never gets the
  * answer to "1,234 × 56"). Lines that operate the app (a function code) and multi-turn chats are not taken: Ibiko v1
- * runs the app by its own rules. Kept in brain/taught.tsv. Pure Java.
+ * runs the app by its own rules. When the words differ, the meaning decides: each question has a vector from Ibiko's
+ * attention encoder (neural/Attention), made once in the background, and a question means the same as a taught one when
+ * their vectors are close enough and the numbers, names and kind of question match. Kept in brain/taught.ibk (IBK1T,
+ * TextCode) and brain/taught.vec. Pure Java.
  */
 public final class Taught {
     /** At most this many answers are kept. */
@@ -33,6 +36,9 @@ public final class Taught {
         final Knowledge.Kind kind;
         final List<String> meaning;
         final String numbers;
+        /** The question's meaning vector (Ibiko's attention encoder, 8 bits a dimension), or null until it is made. */
+        byte[] vector;
+        float scale;
 
         Answer(String question, String answer) {
             this.question = question;
@@ -60,7 +66,7 @@ public final class Taught {
 
     /** The store in a brain folder, read once and shared (the chat sees an import from Settings at once). */
     public static synchronized Taught of(File brainDir) {
-        File f = new File(brainDir, "taught.tsv");
+        File f = new File(brainDir, "taught.ibk");
         Taught t = OPEN.get(f.getAbsolutePath());
         if (t == null) {
             t = new Taught(f);
@@ -76,7 +82,7 @@ public final class Taught {
      * loads goes on through the other readers instead of waiting.
      */
     public static Taught ready(final File brainDir) {
-        final String k = new File(brainDir, "taught.tsv").getAbsolutePath();
+        final String k = new File(brainDir, "taught.ibk").getAbsolutePath();
         synchronized (Taught.class) {
             Taught t = OPEN.get(k);
             if (t != null) {
@@ -87,7 +93,7 @@ public final class Taught {
             }
         }
         Thread load = new Thread(() -> {
-            of(brainDir);
+            of(brainDir).makeVectors();
             synchronized (Taught.class) {
                 LOADING.remove(k);
             }
@@ -146,7 +152,204 @@ public final class Taught {
                 }
             }
         }
-        return top >= CLOSE ? best : null;
+        if (top >= CLOSE) {
+            return best;
+        }
+        return byMeaning(question, k, nums);
+    }
+
+    /** How close in meaning (cosine of the encoder's vectors) a question must be to a taught one, found by meaning alone. */
+    static final double MEANING = 0.86;
+
+    /**
+     * Whether answers are found by meaning at all. Off: measured on the real training file (TaughtTest.theRealFile), the
+     * averaged word vectors put "I'm feeling really down" closest to "I'm so happy today" (0.889) and unrelated questions
+     * as close as reworded ones (0.68–0.82 against 0.73–0.89), so they would give wrong answers with confidence. It goes
+     * on with a trained sentence encoder that tells meanings apart; until then the word match alone answers.
+     */
+    public static volatile boolean byMeaningOn = false;
+
+    /**
+     * The taught answer whose question means the same as this one though the words differ ("How can I stop scammers
+     * stealing my password?" → the phishing answer): the closest meaning vector, with the same numbers, names and kind of
+     * question; null when nothing is close enough or the vectors aren't made yet.
+     */
+    private Answer byMeaning(String question, Knowledge.Kind k, String nums) {
+        ai.ibiko.ibiko1.neural.Neural n = ai.ibiko.ibiko1.neural.Neural.get();
+        if (!byMeaningOn || n == null || !vectorsReady) {
+            return null;
+        }
+        float[] q = n.attention.encode(question);
+        if (q == null) {
+            return null;
+        }
+        List<String> names = names(question);
+        Answer best = null;
+        double top = 0;
+        for (Answer a : all.values()) {
+            if (a.vector == null || !a.numbers.equals(nums) || !Knowledge.compatible(k, a.kind)) {
+                continue;
+            }
+            double dot = 0;
+            byte[] v = a.vector;
+            for (int i = 0; i < v.length && i < q.length; i++) {
+                dot += q[i] * v[i];
+            }
+            dot *= a.scale;
+            if (dot > top) {
+                String lq = a.question.toLowerCase(java.util.Locale.ROOT);
+                if (names.stream().allMatch(lq::contains)) {
+                    top = dot;
+                    best = a;
+                }
+            }
+        }
+        return top >= MEANING ? best : null;
+    }
+
+    /** The closest taught question by meaning and how close it is, for tuning ({@link #MEANING}); null when none. */
+    synchronized Object[] closestByMeaning(String question) {
+        ai.ibiko.ibiko1.neural.Neural n = ai.ibiko.ibiko1.neural.Neural.get();
+        float[] q = n == null ? null : n.attention.encode(question);
+        if (q == null) {
+            return null;
+        }
+        Answer best = null;
+        double top = -2;
+        for (Answer a : all.values()) {
+            if (a.vector == null) {
+                continue;
+            }
+            double dot = 0;
+            for (int i = 0; i < a.vector.length && i < q.length; i++) {
+                dot += q[i] * a.vector[i];
+            }
+            dot *= a.scale;
+            if (dot > top) {
+                top = dot;
+                best = a;
+            }
+        }
+        return best == null ? null : new Object[]{best, top};
+    }
+
+    // ---- meaning vectors: made once in the background, kept beside the answers
+
+    private volatile boolean vectorsReady;
+
+    /** Makes the meaning vectors the answers don't have yet, then keeps them. Run off the main thread. */
+    public void makeVectors() {
+        makeVectors(false);
+    }
+
+    /** {@code always}: made even while finding by meaning is off (to measure it). */
+    void makeVectors(boolean always) {
+        if (!byMeaningOn && !always) {
+            return; // nothing would use them: no time or battery spent
+        }
+        ai.ibiko.ibiko1.neural.Neural n = ai.ibiko.ibiko1.neural.Neural.get();
+        if (n == null) {
+            return;
+        }
+        List<Answer> todo;
+        synchronized (this) {
+            todo = new ArrayList<Answer>();
+            for (Answer a : all.values()) {
+                if (a.vector == null) {
+                    todo.add(a);
+                }
+            }
+        }
+        for (Answer a : todo) {
+            float[] v = n.attention.encode(a.question);
+            if (v == null) {
+                continue;
+            }
+            float most = 1e-9f;
+            for (float x : v) {
+                most = Math.max(most, Math.abs(x));
+            }
+            byte[] b = new byte[v.length];
+            for (int i = 0; i < v.length; i++) {
+                b[i] = (byte) Math.round(v[i] / most * 127);
+            }
+            synchronized (this) {
+                a.vector = b;
+                a.scale = most / 127;
+            }
+        }
+        synchronized (this) {
+            vectorsReady = true;
+            if (!todo.isEmpty()) {
+                try {
+                    saveVectors();
+                } catch (IOException ignored) {
+                    // made again next time
+                }
+            }
+        }
+    }
+
+    private File vectorFile() {
+        return new File(file.getPath().replaceAll("\\.ibk$", "") + ".vec");
+    }
+
+    /** "IBKV", 1, count, dims, then each answer in order: its scale and its bytes. */
+    private void saveVectors() throws IOException {
+        File tmp = new File(vectorFile().getPath() + ".tmp");
+        try (java.io.DataOutputStream d = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(tmp)))) {
+            d.writeBytes("IBKV");
+            d.writeByte(1);
+            int dims = 0;
+            for (Answer a : all.values()) {
+                if (a.vector != null) {
+                    dims = a.vector.length;
+                    break;
+                }
+            }
+            d.writeInt(all.size());
+            d.writeInt(dims);
+            for (Answer a : all.values()) {
+                d.writeFloat(a.vector == null ? 0f : a.scale);
+                d.write(a.vector == null ? new byte[dims] : a.vector);
+            }
+        }
+        if (!tmp.renameTo(vectorFile())) {
+            vectorFile().delete();
+            tmp.renameTo(vectorFile());
+        }
+    }
+
+    /** The kept vectors, when they belong to these answers (same count); otherwise they're made again. */
+    private void loadVectors() {
+        File f = vectorFile();
+        if (!f.isFile()) {
+            return;
+        }
+        try (java.io.DataInputStream d = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(f)))) {
+            byte[] magic = new byte[4];
+            d.readFully(magic);
+            if (!"IBKV".equals(new String(magic, StandardCharsets.US_ASCII)) || d.readByte() != 1) {
+                return;
+            }
+            int count = d.readInt(), dims = d.readInt();
+            if (count != all.size() || dims <= 0 || dims > 4096) {
+                return;
+            }
+            for (Answer a : all.values()) {
+                float sc = d.readFloat();
+                byte[] b = new byte[dims];
+                d.readFully(b);
+                if (sc != 0f) {
+                    a.vector = b;
+                    a.scale = sc;
+                }
+            }
+        } catch (IOException e) {
+            for (Answer a : all.values()) {
+                a.vector = null;
+            }
+        }
     }
 
     /** How much of both questions' meaning is shared: the shared words over all the words of either (Jaccard). */
@@ -195,6 +398,7 @@ public final class Taught {
             }
         }
         save();
+        vectorsReady = false;
         return r;
     }
 
@@ -205,6 +409,7 @@ public final class Taught {
         if (file.isFile()) {
             file.delete();
         }
+        vectorFile().delete();
     }
 
     // ---- reading a line
@@ -290,34 +495,55 @@ public final class Taught {
     }
 
     private void load() {
-        if (!file.isFile()) {
-            return;
-        }
-        try (BufferedReader b = new BufferedReader(new InputStreamReader(new java.io.FileInputStream(file), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = b.readLine()) != null) {
-                int tab = line.indexOf('\t');
-                if (tab > 0) {
-                    add(new Answer(unescape(line.substring(0, tab)), unescape(line.substring(tab + 1))));
+        File plain = new File(file.getPath().replaceAll("\\.ibk$", "") + ".tsv"); // an older plain file is read once
+        java.io.InputStream in = null;
+        try {
+            if (file.isFile()) {
+                ByteArrayOutputStreamBuffer buf = new ByteArrayOutputStreamBuffer();
+                try (java.io.InputStream raw = new java.io.FileInputStream(file)) {
+                    TextCode.decode(raw, buf);
+                }
+                in = new java.io.ByteArrayInputStream(buf.bytes());
+            } else if (plain.isFile()) {
+                in = new java.io.FileInputStream(plain);
+            } else {
+                return;
+            }
+            try (BufferedReader b = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = b.readLine()) != null) {
+                    int tab = line.indexOf('\t');
+                    if (tab > 0) {
+                        add(new Answer(unescape(line.substring(0, tab)), unescape(line.substring(tab + 1))));
+                    }
                 }
             }
+            loadVectors();
         } catch (IOException e) {
             // what was read so far is kept
         }
     }
 
+    /** A byte buffer whose bytes can be taken without a copy. */
+    private static final class ByteArrayOutputStreamBuffer extends java.io.ByteArrayOutputStream {
+        byte[] bytes() {
+            return buf.length == count ? buf : java.util.Arrays.copyOf(buf, count);
+        }
+    }
+
+    /** Kept as IBK1T (TextCode): about half the size of the plain table, and decoded back exactly. */
     private void save() throws IOException {
         if (file.getParentFile() != null) {
             file.getParentFile().mkdirs();
         }
+        StringBuilder b = new StringBuilder();
+        for (Answer a : all.values()) {
+            b.append(escape(a.question)).append('\t').append(escape(a.answer)).append('\n');
+        }
+        byte[] coded = TextCode.encode(b.toString());
         File tmp = new File(file.getPath() + ".tmp");
-        try (java.io.Writer w = new java.io.BufferedWriter(new java.io.OutputStreamWriter(new java.io.FileOutputStream(tmp), StandardCharsets.UTF_8))) {
-            for (Answer a : all.values()) {
-                w.write(escape(a.question));
-                w.write('\t');
-                w.write(escape(a.answer));
-                w.write('\n');
-            }
+        try (java.io.OutputStream o = new java.io.FileOutputStream(tmp)) {
+            o.write(coded);
         }
         if (!tmp.renameTo(file)) {
             file.delete();
@@ -325,6 +551,7 @@ public final class Taught {
                 throw new IOException("couldn't save what was taught");
             }
         }
+        new File(file.getPath().replaceAll("\\.ibk$", "") + ".tsv").delete(); // the older plain file, now coded
     }
 
     private static String escape(String s) {

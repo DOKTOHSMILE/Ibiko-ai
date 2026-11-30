@@ -141,7 +141,9 @@ public class SettingsLearningActivity extends SettingsActivity {
                 if (in == null) {
                     throw new java.io.IOException("the file couldn't be opened");
                 }
-                said = ai.ibiko.ibiko1.Taught.of(brainDir()).teach(in).said();
+                ai.ibiko.ibiko1.Taught taught = ai.ibiko.ibiko1.Taught.of(brainDir());
+                said = taught.teach(in).said();
+                new Thread(taught::makeVectors, "ibiko-taught-vectors").start(); // the meaning of each question, in the background
             } catch (java.io.IOException | RuntimeException e) {
                 said = "Couldn't teach from that file: " + e.getMessage();
             }

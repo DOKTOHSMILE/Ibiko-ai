@@ -48,6 +48,100 @@ public final class TextCode {
         }
     }
 
+    private static final java.util.regex.Pattern TOKEN = java.util.regex.Pattern.compile("\\w+|[^\\w ]| +", java.util.regex.Pattern.UNICODE_CHARACTER_CLASS);
+
+    /**
+     * Codes a text into IBK1T, as tools/encode_text.py does: a vocabulary of the words used twice or more (most used
+     * first, lower case where the case can be written as a flag), then a code per token. Decoded again and compared
+     * before it is returned, so the result always gives back the very same text.
+     */
+    public static byte[] encode(String text) throws IOException {
+        java.util.List<String> toks = new java.util.ArrayList<String>();
+        java.util.List<Boolean> spaced = new java.util.ArrayList<Boolean>();
+        boolean space = false;
+        java.util.regex.Matcher m = TOKEN.matcher(text);
+        while (m.find()) {
+            String t = m.group();
+            if (t.charAt(0) == ' ') {
+                if (t.length() > 1) {
+                    toks.add(t.substring(1));
+                    spaced.add(false);
+                }
+                space = true;
+                continue;
+            }
+            toks.add(t);
+            spaced.add(space);
+            space = false;
+        }
+        if (space) {
+            toks.add(" ");
+            spaced.add(false);
+        }
+        java.util.Map<String, Integer> counts = new java.util.HashMap<String, Integer>();
+        String[] forms = new String[toks.size()];
+        int[] cases = new int[toks.size()];
+        for (int i = 0; i < toks.size(); i++) {
+            String t = toks.get(i), low = t.toLowerCase(Locale.ROOT);
+            if (low.equals(t)) {
+                forms[i] = t;
+            } else if (Encyclopedia.capital(low).equals(t)) {
+                forms[i] = low;
+                cases[i] = 1;
+            } else if (low.toUpperCase(Locale.ROOT).equals(t)) {
+                forms[i] = low;
+                cases[i] = 2;
+            } else {
+                forms[i] = t;
+            }
+            counts.merge(forms[i], 1, Integer::sum);
+        }
+        java.util.List<String> vocab = new java.util.ArrayList<String>();
+        for (java.util.Map.Entry<String, Integer> e : counts.entrySet()) {
+            if (e.getValue() >= 2) {
+                vocab.add(e.getKey());
+            }
+        }
+        vocab.sort((a, b) -> counts.get(b) - counts.get(a) != 0 ? counts.get(b) - counts.get(a) : a.compareTo(b));
+        java.util.Map<String, Integer> index = new java.util.HashMap<String, Integer>();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write("IBK1T".getBytes(StandardCharsets.US_ASCII));
+        writeVarint(out, vocab.size());
+        for (int i = 0; i < vocab.size(); i++) {
+            index.put(vocab.get(i), i + 1);
+            byte[] w = vocab.get(i).getBytes(StandardCharsets.UTF_8);
+            writeVarint(out, w.length);
+            out.write(w);
+        }
+        for (int i = 0; i < toks.size(); i++) {
+            Integer v = index.get(forms[i]);
+            int sp = spaced.get(i) ? 1 : 0;
+            if (v != null) {
+                writeVarint(out, (v << 3) | (cases[i] << 1) | sp);
+            } else {
+                byte[] w = toks.get(i).getBytes(StandardCharsets.UTF_8);
+                writeVarint(out, sp);
+                writeVarint(out, w.length);
+                out.write(w);
+            }
+        }
+        byte[] coded = out.toByteArray();
+        ByteArrayOutputStream back = new ByteArrayOutputStream();
+        decode(new ByteArrayInputStream(coded), back);
+        if (!java.util.Arrays.equals(back.toByteArray(), text.getBytes(StandardCharsets.UTF_8))) {
+            throw new IOException("the coded text doesn't decode to the same text");
+        }
+        return coded;
+    }
+
+    private static void writeVarint(OutputStream out, int v) throws IOException {
+        while ((v & ~0x7f) != 0) {
+            out.write((v & 0x7f) | 0x80);
+            v >>>= 7;
+        }
+        out.write(v);
+    }
+
     /** Decodes a coded file to {@code out}. */
     public static void decode(InputStream in, OutputStream out) throws IOException {
         try (Decoding d = new Decoding(in)) {

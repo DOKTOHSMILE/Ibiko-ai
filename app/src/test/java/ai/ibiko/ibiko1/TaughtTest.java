@@ -72,7 +72,7 @@ public class TaughtTest {
                 + line("Search for the weather in Lagos", "\u00A7SR weather in Lagos\nI'll look that up.")
                 + "{\"messages\":[{\"role\":\"user\",\"content\":\"a\"},{\"role\":\"assistant\",\"content\":\"b\"},{\"role\":\"user\",\"content\":\"c\"},{\"role\":\"assistant\",\"content\":\"d\"}]}\n"
                 + "not json\n";
-        Taught t = new Taught(new File(dir, "taught.tsv"));
+        Taught t = new Taught(new File(dir, "taught.ibk"));
         Taught.Report r = t.teach(new ByteArrayInputStream(file.getBytes(StandardCharsets.UTF_8)));
         assertEquals(2, r.taken);
         assertEquals(1, r.operatesApp);
@@ -85,7 +85,7 @@ public class TaughtTest {
         assertNull(t.recall("Search for the weather in Lagos"));
         assertNull("a name the taught question doesn't have", t.recall("What is the Bagida festival?"));
         // kept across a restart
-        Taught again = new Taught(new File(dir, "taught.tsv"));
+        Taught again = new Taught(new File(dir, "taught.ibk"));
         assertEquals(2, again.size());
         assertTrue(again.recall("What is the Zorblax festival?").answer.contains("made-up harvest"));
     }
@@ -124,8 +124,17 @@ public class TaughtTest {
     public void theRealFile() throws Exception {
         String path = System.getenv("IBIKO_TAUGHT_FILE");
         org.junit.Assume.assumeTrue(path != null);
+        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
+        Plug.asset = p -> {
+            try {
+                return new java.io.FileInputStream(new File("src/main/assets/" + p));
+            } catch (java.io.IOException e) {
+                return null;
+            }
+        };
+        ai.ibiko.ibiko1.neural.Neural.reset();
         File dir = Files.createTempDirectory("taughtreal").toFile();
-        Taught t = new Taught(new File(dir, "taught.tsv"));
+        Taught t = new Taught(new File(dir, "taught.ibk"));
         long t0 = System.currentTimeMillis();
         Taught.Report r;
         try (java.io.InputStream in = new java.io.FileInputStream(path)) {
@@ -133,8 +142,27 @@ public class TaughtTest {
         }
         long taught = System.currentTimeMillis() - t0;
         t0 = System.currentTimeMillis();
-        Taught loaded = new Taught(new File(dir, "taught.tsv"));
+        t.makeVectors(true);
+        long vectors = System.currentTimeMillis() - t0;
+        t0 = System.currentTimeMillis();
+        Taught loaded = new Taught(new File(dir, "taught.ibk"));
+        loaded.makeVectors(true); // read back from taught.vec: nothing to make
         long load = System.currentTimeMillis() - t0;
+        System.out.println("SIZES: taught.ibk " + new File(dir, "taught.ibk").length() + " bytes, taught.vec " + new File(dir, "taught.vec").length()
+                + " bytes; vectors made in " + vectors + " ms");
+        // calibration: reworded questions that should find their answer, and unrelated ones that shouldn't
+        String[][] same = {{"How can I stop scammers stealing my password?", "phishing"}, {"Explain SWOT to me", "SWOT"},
+                {"What's the meaning of giving up?", "give up"}, {"How do hackers get into databases through forms?", "SQL"},
+                {"Ways to keep my Linux server safe", "Linux"}, {"I'm feeling really down today", "sad"}};
+        String[] other = {"What colour is a banana?", "Who painted the Mona Lisa?", "How do I bake bread?", "What is the speed of light?"};
+        for (String[] p : same) {
+            Object[] c = loaded.closestByMeaning(p[0]);
+            System.out.printf("  SAME  %.3f %s -> %s%n", c == null ? 0 : (Double) c[1], p[0], c == null ? "-" : ((Taught.Answer) c[0]).question);
+        }
+        for (String q : other) {
+            Object[] c = loaded.closestByMeaning(q);
+            System.out.printf("  OTHER %.3f %s -> %s%n", c == null ? 0 : (Double) c[1], q, c == null ? "-" : ((Taught.Answer) c[0]).question);
+        }
         String[] qs = {"Which state is Bagida in?", "What does the phrasal verb “give up” mean?", "How do I protect against phishing?",
                 "What is a SWOT analysis?", "Write a Python function to check whether a number is prime.", "What is the capital of Nigeria?"};
         t0 = System.currentTimeMillis();
@@ -152,5 +180,6 @@ public class TaughtTest {
             System.out.println("  " + q + " -> " + (a == null ? "(none)" : a.answer.substring(0, Math.min(100, a.answer.length()))));
         }
         assertTrue(each < 50);
+        Plug.asset = was;
     }
 }
