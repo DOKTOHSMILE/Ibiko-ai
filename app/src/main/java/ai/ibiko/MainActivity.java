@@ -1988,6 +1988,12 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     /** What Ibiko v1 is given of this screen (see main/Ibiko1Screen). */
     final ai.ibiko.main.Ibiko1Screen.Parts ibikoScreen = new ai.ibiko.main.Ibiko1Screen.Parts() {
         @Override
+        public int thinkLevel() {
+            // the level under the message box (Swift, Deep, Council), one choice for every chat
+            return prefs.contains(THINK_LEVEL) ? prefs.getInt(THINK_LEVEL, 0) : (prefs.getBoolean(THINK_ON, false) ? 1 : 0);
+        }
+
+        @Override
         public String pilotName() {
             String n = brain == null ? null : brain.userName();
             return n == null || n.trim().isEmpty() ? null : n.trim();

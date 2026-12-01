@@ -38,6 +38,11 @@ public final class Ibiko1Screen implements Ibiko1.Host {
 
         void act(String message, String codeLine);
 
+        /** The thinking level under the message box: 0 Swift, 1 Deep, 2 Council. */
+        default int thinkLevel() {
+            return 1;
+        }
+
         /** Whether a model is downloaded on the device. */
         default boolean modelReady() {
             return false;
@@ -76,6 +81,11 @@ public final class Ibiko1Screen implements Ibiko1.Host {
     @Override
     public boolean modelReady() {
         return parts.modelReady();
+    }
+
+    @Override
+    public int thinkLevel() {
+        return parts.thinkLevel();
     }
 
     @Override

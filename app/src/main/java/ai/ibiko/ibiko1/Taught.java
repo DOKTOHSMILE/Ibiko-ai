@@ -288,7 +288,12 @@ public final class Taught {
     }
 
     /** The taught answer to a question asked in these or close words, or null. */
-    public synchronized Answer recall(String question) {
+    public Answer recall(String question) {
+        return recall(question, true);
+    }
+
+    /** The same; {@code byMeaningToo} false keeps to the words (Swift: instant). */
+    public synchronized Answer recall(String question, boolean byMeaningToo) {
         if (all.isEmpty() || question == null) {
             return null;
         }
@@ -325,7 +330,7 @@ public final class Taught {
         if (top >= CLOSE) {
             return best;
         }
-        return byMeaning(question, k, nums, names);
+        return byMeaningToo ? byMeaning(question, k, nums, names) : null;
     }
 
     /** The taught question in lower case, read from the file (only for the few closest answers). */
