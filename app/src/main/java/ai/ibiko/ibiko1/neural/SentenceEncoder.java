@@ -32,12 +32,39 @@ public final class SentenceEncoder {
     public static SentenceEncoder get() {
         if (shared == null) {
             synchronized (SentenceEncoder.class) {
-                if (shared == null && where != null && where.isFile() && where.length() == BYTES && ai.ibiko.llm.NativeLlm.available()) {
+                if (shared == null && where != null && where.isFile() && where.length() == BYTES && processorRunsIt()
+                        && ai.ibiko.llm.NativeLlm.available()) {
                     shared = open(where.getPath());
                 }
             }
         }
         return shared;
+    }
+
+    private static Boolean runs;
+
+    /**
+     * Whether this phone's processor can run the engine: 64-bit ARM with dot-product instructions, what libibiko_llm is
+     * built for (LocalModel.cpuSupported, the device model's own check). Without them the engine stops the app with an
+     * illegal instruction (seen on the CI emulator), so the encoder stays off and the word match answers.
+     */
+    static synchronized boolean processorRunsIt() {
+        if (runs == null) {
+            String info = null;
+            try {
+                info = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("/proc/cpuinfo")), "UTF-8");
+            } catch (java.io.IOException | RuntimeException | Error ignored) {
+                // unreadable: treated as not supported
+            }
+            String[] abis;
+            try {
+                abis = android.os.Build.SUPPORTED_ABIS;
+            } catch (RuntimeException | Error e) {
+                abis = new String[0];
+            }
+            runs = ai.ibiko.llm.LocalModel.cpuSupported(abis == null ? new String[0] : abis, info);
+        }
+        return runs;
     }
 
     /** Its name in the APK's assets (app/build.gradle appFiles: downloaded at build time, checked by SHA-256). */
@@ -51,7 +78,7 @@ public final class SentenceEncoder {
      */
     public static void install(java.util.function.Function<String, java.io.InputStream> assets) {
         File out = where;
-        if (out == null || (out.isFile() && out.length() == BYTES)) {
+        if (out == null || (out.isFile() && out.length() == BYTES) || !processorRunsIt()) {
             return;
         }
         File part = new File(out.getPath() + ".part");
