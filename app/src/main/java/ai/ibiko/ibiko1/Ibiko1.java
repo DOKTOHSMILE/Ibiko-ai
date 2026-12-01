@@ -1475,7 +1475,7 @@ public final class Ibiko1 {
         if (fromFile != null) {
             how = How.MEMORY;
             think(Arrays.asList("Reading your question", "Checking what I was taught", "Found it in what I was taught from a training file"),
-                    () -> saysPlain(who, fromFile.answer));
+                    () -> saysPlain(who, fromFile.answer()));
             return;
         }
         final String mentioned = knowledge().mention(t);

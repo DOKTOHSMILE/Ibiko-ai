@@ -87,7 +87,7 @@ public class TaughtTest {
         // kept across a restart
         Taught again = new Taught(new File(dir, "taught.ibk"));
         assertEquals(2, again.size());
-        assertTrue(again.recall("What is the Zorblax festival?").answer.contains("made-up harvest"));
+        assertTrue(again.recall("What is the Zorblax festival?").answer().contains("made-up harvest"));
     }
 
     @Test(timeout = 300000)
@@ -227,11 +227,11 @@ public class TaughtTest {
         String[] other = {"What colour is a banana?", "Who painted the Mona Lisa?", "How do I bake bread?", "What is the speed of light?"};
         for (String[] p : same) {
             Object[] c = loaded.closestByMeaning(p[0]);
-            System.out.printf("  SAME  %.3f %s -> %s%n", c == null ? 0 : (Double) c[1], p[0], c == null ? "-" : ((Taught.Answer) c[0]).question);
+            System.out.printf("  SAME  %.3f %s -> %s%n", c == null ? 0 : (Double) c[1], p[0], c == null ? "-" : ((Taught.Answer) c[0]).question());
         }
         for (String q : other) {
             Object[] c = loaded.closestByMeaning(q);
-            System.out.printf("  OTHER %.3f %s -> %s%n", c == null ? 0 : (Double) c[1], q, c == null ? "-" : ((Taught.Answer) c[0]).question);
+            System.out.printf("  OTHER %.3f %s -> %s%n", c == null ? 0 : (Double) c[1], q, c == null ? "-" : ((Taught.Answer) c[0]).question());
         }
         String[] qs = {"Which state is Bagida in?", "What does the phrasal verb “give up” mean?", "How do I protect against phishing?",
                 "What is a SWOT analysis?", "Write a Python function to check whether a number is prime.", "What is the capital of Nigeria?"};
@@ -247,9 +247,55 @@ public class TaughtTest {
                 + " ms a question; found " + found / 20 + "/" + qs.length);
         for (String q : qs) {
             Taught.Answer a = loaded.recall(q);
-            System.out.println("  " + q + " -> " + (a == null ? "(none)" : a.answer.substring(0, Math.min(100, a.answer.length()))));
+            System.out.println("  " + q + " -> " + (a == null ? "(none)" : a.answer().substring(0, Math.min(100, a.answer().length()))));
         }
         assertTrue(each < 50);
         Plug.asset = was;
+    }
+
+    /**
+     * A big training file (IBIKO_BIG_TRAINING=path, such as ibiko-training-ALL.jsonl, 125 MB) is taught within the
+     * phone's memory: the answers stay on disk (0.99.742 ran out of its 512 MB).
+     */
+    @Test(timeout = 1800000)
+    public void aBigFileFitsInMemory() throws Exception {
+        String path = System.getenv("IBIKO_BIG_TRAINING");
+        org.junit.Assume.assumeTrue(path != null && new File(path).isFile());
+        File dir = java.nio.file.Files.createTempDirectory("big").toFile();
+        Runtime rt = Runtime.getRuntime();
+        System.gc();
+        long before = rt.totalMemory() - rt.freeMemory();
+        long start = System.currentTimeMillis();
+        Taught t = new Taught(new File(dir, "taught.ibk"));
+        Taught.Report r;
+        try (java.io.InputStream in = new java.io.FileInputStream(path)) {
+            r = t.teach(in);
+        }
+        long taught = System.currentTimeMillis() - start;
+        System.gc();
+        long used = rt.totalMemory() - rt.freeMemory() - before;
+        System.out.println("BIG: " + r.said() + " in " + taught + " ms; memory " + used / 1_000_000 + " MB; file "
+                + new File(dir, "taught.ibk").length() / 1_000_000 + " MB");
+        start = System.currentTimeMillis();
+        Taught again = new Taught(new File(dir, "taught.ibk"));
+        System.out.println("BIG: loaded " + again.size() + " in " + (System.currentTimeMillis() - start) + " ms");
+        assertEquals(t.size(), again.size());
+        assertTrue("memory " + used, used < 250_000_000L);
+    }
+
+    /** A store kept the older way (IBK1T, one coded table) is read and kept as records: nothing taught is lost. */
+    @Test
+    public void anOlderStoreIsReadAndKept() throws Exception {
+        File dir = java.nio.file.Files.createTempDirectory("older").toFile();
+        File f = new File(dir, "taught.ibk");
+        java.nio.file.Files.write(f.toPath(), TextCode.encode("What is the Zorblax festival?\tA made-up harvest feast.\n"
+                + "Who is Quillon?\tA made-up\\nname.\n"));
+        Taught t = new Taught(f);
+        assertEquals(2, t.size());
+        assertEquals("A made-up harvest feast.", t.recall("What is the Zorblax festival?").answer());
+        assertEquals("A made-up\nname.", t.recall("Who is Quillon?").answer());
+        Taught again = new Taught(f);
+        assertEquals(2, again.size());
+        assertEquals("What is the Zorblax festival?", again.recall("what is the zorblax festival").question());
     }
 }

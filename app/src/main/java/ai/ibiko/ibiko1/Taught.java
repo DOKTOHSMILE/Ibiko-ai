@@ -22,30 +22,53 @@ import java.util.regex.Pattern;
  * answer to "1,234 × 56"). Lines that operate the app (a function code) and multi-turn chats are not taken: Ibiko v1
  * runs the app by its own rules. When the words differ, the meaning decides: each question has a vector from the trained
  * sentence encoder (neural/SentenceEncoder, all-MiniLM-L6-v2), made once in the background, and a question means the same as a taught one when
- * their vectors are close enough and the numbers, names and kind of question match. Kept in brain/taught.ibk (IBK1T,
- * TextCode) and brain/taught.vec. Pure Java.
+ * their vectors are close enough and the numbers, names and kind of question match. Kept on disk, not in memory, so
+ * a file of hundreds of thousands of chats fits: brain/taught.ibk holds each question and answer (IBK2 records), read
+ * when an answer is given; brain/taught.vec the meaning vectors, mapped from the file. Only a small index of the questions
+ * stays in memory. Pure Java.
  */
 public final class Taught {
     /** At most this many answers are kept. */
-    public static final int MOST = 200_000;
+    public static final int MOST = 1_000_000;
     /** The longest answer kept. */
     static final int LONGEST = 2000;
 
+    /** One taught answer: in memory only what finding it needs; its words are read from the file when used. */
     public static final class Answer {
-        public final String question, answer;
+        /** The question in plain lower case (the store's key). */
+        final String key;
         final Knowledge.Kind kind;
-        final List<String> meaning;
+        final String[] meaning;
         final String numbers;
-        /** The question's meaning vector (the sentence encoder's, 8 bits a dimension), or null until it is made. */
-        byte[] vector;
-        float scale;
+        /** Where its record starts in taught.ibk. */
+        long at;
+        /** Its row in taught.vec, or -1. */
+        int row = -1;
+        private Taught store;
 
-        Answer(String question, String answer) {
-            this.question = question;
-            this.answer = answer;
+        Answer(Taught store, String question, long at) {
+            this.store = store;
+            this.key = store.pooled(key(question));
             this.kind = Knowledge.kind(question);
-            this.meaning = Knowledge.meaning(plainNumbers(question));
-            this.numbers = numbers(question);
+            List<String> m = Knowledge.meaning(plainNumbers(question));
+            this.meaning = new String[m.size()];
+            for (int i = 0; i < meaning.length; i++) {
+                meaning[i] = store.pooled(m.get(i));
+            }
+            this.numbers = store.pooled(numbers(question));
+            this.at = at;
+        }
+
+        /** The question as it was taught (read from the file). */
+        public String question() {
+            String[] qa = store.read(this);
+            return qa == null ? key : qa[0];
+        }
+
+        /** The answer (read from the file). */
+        public String answer() {
+            String[] qa = store.read(this);
+            return qa == null ? "" : qa[1];
         }
     }
 
@@ -104,14 +127,22 @@ public final class Taught {
     }
 
     private final File file;
-    /** question (lower case) → its answer, in the order taught. */
+    /** question key → its answer, in the order taught. */
     private final LinkedHashMap<String, Answer> all = new LinkedHashMap<String, Answer>();
     /** meaning word → the answers whose question has it. */
     private final Map<String, List<Answer>> index = new HashMap<String, List<Answer>>();
+    /** One copy of each word and number string, however many questions use it. */
+    private final Map<String, String> pool = new HashMap<String, String>();
+    private java.io.RandomAccessFile data;
 
     Taught(File file) {
         this.file = file;
         load();
+    }
+
+    String pooled(String s) {
+        String p = pool.putIfAbsent(s, s);
+        return p == null ? s : p;
     }
 
     public synchronized int size() {
@@ -133,6 +164,7 @@ public final class Taught {
         }
         Knowledge.Kind k = Knowledge.kind(question);
         String nums = numbers(question);
+        List<String> names = names(question);
         Answer best = null;
         double top = 0;
         java.util.Set<Answer> seen = new java.util.HashSet<Answer>();
@@ -145,8 +177,8 @@ public final class Taught {
                 if (!seen.add(a) || !a.numbers.equals(nums) || !Knowledge.compatible(k, a.kind)) {
                     continue;
                 }
-                double s = overlap(m, a.meaning);
-                if (s > top && names(question).stream().allMatch(n -> a.question.toLowerCase(java.util.Locale.ROOT).contains(n))) {
+                double s = overlap(m, java.util.Arrays.asList(a.meaning));
+                if (s > top && hasNames(a, names)) {
                     top = s;
                     best = a;
                 }
@@ -155,7 +187,16 @@ public final class Taught {
         if (top >= CLOSE) {
             return best;
         }
-        return byMeaning(question, k, nums);
+        return byMeaning(question, k, nums, names);
+    }
+
+    private static boolean hasNames(Answer a, List<String> names) {
+        for (String n : names) {
+            if (!a.key.contains(n)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** How close in meaning (cosine of the encoder's vectors) a question must be to a taught one, found by meaning alone. */
@@ -176,36 +217,27 @@ public final class Taught {
     /**
      * The taught answer whose question means the same as this one though the words differ ("How can I stop scammers
      * stealing my password?" → the phishing answer): the closest meaning vector, with the same numbers, names and kind of
-     * question; null when nothing is close enough or the vectors aren't made yet.
+     * question; null when nothing is close enough or no vectors are made yet.
      */
-    private Answer byMeaning(String question, Knowledge.Kind k, String nums) {
+    private Answer byMeaning(String question, Knowledge.Kind k, String nums, List<String> names) {
         ai.ibiko.ibiko1.neural.SentenceEncoder n = encoder();
-        if (n == null || !vectorsReady) {
+        if (n == null || vectors == null) {
             return null;
         }
         float[] q = n.encode(question);
         if (q == null) {
             return null;
         }
-        List<String> names = names(question);
         Answer best = null;
         double top = 0;
         for (Answer a : all.values()) {
-            if (a.vector == null || !a.numbers.equals(nums) || !Knowledge.compatible(k, a.kind)) {
+            if (!a.numbers.equals(nums) || !Knowledge.compatible(k, a.kind)) {
                 continue;
             }
-            double dot = 0;
-            byte[] v = a.vector;
-            for (int i = 0; i < v.length && i < q.length; i++) {
-                dot += q[i] * v[i];
-            }
-            dot *= a.scale;
-            if (dot > top) {
-                String lq = a.question.toLowerCase(java.util.Locale.ROOT);
-                if (names.stream().allMatch(lq::contains)) {
-                    top = dot;
-                    best = a;
-                }
+            double dot = dot(q, a.row);
+            if (dot > top && hasNames(a, names)) {
+                top = dot;
+                best = a;
             }
         }
         return top >= MEANING ? best : null;
@@ -214,22 +246,15 @@ public final class Taught {
     /** The closest taught question by meaning and how close it is, for tuning ({@link #MEANING}); null when none. */
     synchronized Object[] closestByMeaning(String question) {
         ai.ibiko.ibiko1.neural.SentenceEncoder n = ai.ibiko.ibiko1.neural.SentenceEncoder.get();
-        float[] q = n == null ? null : n.encode(question);
+        float[] q = n == null || vectors == null ? null : n.encode(question);
         if (q == null) {
             return null;
         }
         Answer best = null;
         double top = -2;
         for (Answer a : all.values()) {
-            if (a.vector == null) {
-                continue;
-            }
-            double dot = 0;
-            for (int i = 0; i < a.vector.length && i < q.length; i++) {
-                dot += q[i] * a.vector[i];
-            }
-            dot *= a.scale;
-            if (dot > top) {
+            double dot = dot(q, a.row);
+            if (dot != NO_VECTOR && dot > top) {
                 top = dot;
                 best = a;
             }
@@ -237,11 +262,37 @@ public final class Taught {
         return best == null ? null : new Object[]{best, top};
     }
 
-    // ---- meaning vectors: made once in the background, kept beside the answers
+    // ---- meaning vectors: in taught.vec, mapped from the file (not the app's memory); made once in the background
 
-    private volatile boolean vectorsReady;
+    private static final double NO_VECTOR = -9;
+    /** "IBKV", 2, count, dims. */
+    private static final int VEC_HEADER = 13;
+    private java.nio.MappedByteBuffer vectors;
+    private int dims;
+    /** Changes whenever the answers are taught again or forgotten: vectors being made for the old ones stop. */
+    private int generation;
 
-    /** Makes the meaning vectors the answers don't have yet, then keeps them. Run off the main thread. */
+    /** The cosine of a question's vector with a row's, or NO_VECTOR when the row has none yet. */
+    private double dot(float[] q, int row) {
+        if (vectors == null || row < 0) {
+            return NO_VECTOR;
+        }
+        int base = VEC_HEADER + row * (4 + dims);
+        if (base + 4 + dims > vectors.capacity()) {
+            return NO_VECTOR;
+        }
+        float scale = vectors.getFloat(base);
+        if (scale == 0f) {
+            return NO_VECTOR;
+        }
+        double d = 0;
+        for (int i = 0; i < dims && i < q.length; i++) {
+            d += q[i] * vectors.get(base + 4 + i);
+        }
+        return d * scale;
+    }
+
+    /** Makes the meaning vectors the answers don't have yet. Run off the main thread. */
     public void makeVectors() {
         makeVectors(false, null);
     }
@@ -255,27 +306,57 @@ public final class Taught {
         makeVectors(always, null);
     }
 
+    /** How many answers have a meaning vector, and how many there are. */
+    public synchronized int[] vectorsMade() {
+        int made = 0;
+        if (vectors != null) {
+            for (Answer a : all.values()) {
+                if (a.row >= 0 && vectors.getFloat(VEC_HEADER + a.row * (4 + dims)) != 0f) {
+                    made++;
+                }
+            }
+        }
+        return new int[]{made, all.size()};
+    }
+
     /** {@code always}: made even while finding by meaning is off (to measure it). */
     void makeVectors(boolean always, java.util.function.BiConsumer<Integer, Integer> done) {
         ai.ibiko.ibiko1.neural.SentenceEncoder n = always ? ai.ibiko.ibiko1.neural.SentenceEncoder.get() : encoder();
         if (n == null) {
             return; // no encoder: nothing would use them, so no time or battery spent
         }
-        List<Answer> todo;
+        List<Answer> todo = new ArrayList<Answer>();
+        int gen;
         synchronized (this) {
-            todo = new ArrayList<Answer>();
+            if (all.isEmpty()) {
+                return;
+            }
+            gen = generation;
+            if (vectors == null) {
+                float[] probe = n.encode("hello");
+                if (probe == null) {
+                    return;
+                }
+                try {
+                    newVectorFile(probe.length, null);
+                } catch (IOException e) {
+                    return;
+                }
+            }
             for (Answer a : all.values()) {
-                if (a.vector == null) {
+                if (a.row < 0 || vectors.getFloat(VEC_HEADER + a.row * (4 + dims)) == 0f) {
                     todo.add(a);
                 }
             }
         }
         int made = 0;
         for (Answer a : todo) {
-            if (done != null && (made++ % 50 == 0)) {
-                done.accept(made - 1, todo.size());
+            if (done != null && made % 50 == 0) {
+                done.accept(made, todo.size());
             }
-            float[] v = n.encode(a.question);
+            made++;
+            String q = a.question();
+            float[] v = n.encode(q);
             if (v == null) {
                 continue;
             }
@@ -283,24 +364,31 @@ public final class Taught {
             for (float x : v) {
                 most = Math.max(most, Math.abs(x));
             }
-            byte[] b = new byte[v.length];
-            for (int i = 0; i < v.length; i++) {
-                b[i] = (byte) Math.round(v[i] / most * 127);
-            }
             synchronized (this) {
-                a.vector = b;
-                a.scale = most / 127;
+                if (gen != generation || vectors == null || a.row < 0 || v.length != dims) {
+                    return; // taught again or forgotten meanwhile: made afresh for the new answers
+                }
+                int base = VEC_HEADER + a.row * (4 + dims);
+                for (int i = 0; i < dims; i++) {
+                    vectors.put(base + 4 + i, (byte) Math.round(v[i] / most * 127));
+                }
+                vectors.putFloat(base, most / 127);
+            }
+            if (made % 2000 == 0) {
+                synchronized (this) {
+                    if (vectors != null) {
+                        vectors.force();
+                    }
+                }
             }
         }
         synchronized (this) {
-            vectorsReady = true;
-            if (!todo.isEmpty()) {
-                try {
-                    saveVectors();
-                } catch (IOException ignored) {
-                    // made again next time
-                }
+            if (vectors != null && gen == generation) {
+                vectors.force();
             }
+        }
+        if (done != null) {
+            done.accept(todo.size(), todo.size());
         }
     }
 
@@ -308,61 +396,72 @@ public final class Taught {
         return new File(file.getPath().replaceAll("\\.ibk$", "") + ".vec");
     }
 
-    /** "IBKV", 1, count, dims, then each answer in order: its scale and its bytes. */
-    private void saveVectors() throws IOException {
+    /**
+     * Writes a new taught.vec with a row for every answer, in order, copying the vector each already had (from
+     * {@code old}, by its old row), and maps it. The rows are renumbered.
+     */
+    private void newVectorFile(int dims, java.nio.MappedByteBuffer old) throws IOException {
+        int oldDims = this.dims;
         File tmp = new File(vectorFile().getPath() + ".tmp");
-        try (java.io.DataOutputStream d = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(tmp)))) {
+        try (java.io.DataOutputStream d = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(tmp), 1 << 16))) {
             d.writeBytes("IBKV");
-            d.writeByte(2); // 2: all-MiniLM-L6-v2 vectors (1 was the averaged word vectors, never used)
-            int dims = 0;
-            for (Answer a : all.values()) {
-                if (a.vector != null) {
-                    dims = a.vector.length;
-                    break;
-                }
-            }
+            d.writeByte(2); // 2: all-MiniLM-L6-v2 vectors
             d.writeInt(all.size());
             d.writeInt(dims);
+            byte[] row = new byte[dims];
+            int r = 0;
             for (Answer a : all.values()) {
-                d.writeFloat(a.vector == null ? 0f : a.scale);
-                d.write(a.vector == null ? new byte[dims] : a.vector);
+                int base = a.row < 0 || old == null || oldDims != dims ? -1 : VEC_HEADER + a.row * (4 + dims);
+                if (base >= 0 && base + 4 + dims <= old.capacity()) {
+                    d.writeFloat(old.getFloat(base));
+                    for (int i = 0; i < dims; i++) {
+                        row[i] = old.get(base + 4 + i);
+                    }
+                    d.write(row);
+                } else {
+                    d.writeFloat(0f);
+                    java.util.Arrays.fill(row, (byte) 0);
+                    d.write(row);
+                }
+                a.row = r++;
             }
         }
+        vectors = null;
         if (!tmp.renameTo(vectorFile())) {
             vectorFile().delete();
-            tmp.renameTo(vectorFile());
+            if (!tmp.renameTo(vectorFile())) {
+                throw new IOException("couldn't keep the meaning vectors");
+            }
         }
+        this.dims = dims;
+        mapVectors();
     }
 
-    /** The kept vectors, when they belong to these answers (same count); otherwise they're made again. */
-    private void loadVectors() {
+    /** Maps taught.vec when it belongs to these answers (same count); otherwise there are no vectors yet. */
+    private void mapVectors() {
+        vectors = null;
         File f = vectorFile();
-        if (!f.isFile()) {
+        if (!f.isFile() || f.length() < VEC_HEADER) {
             return;
         }
-        try (java.io.DataInputStream d = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(f)))) {
+        try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "rw")) {
             byte[] magic = new byte[4];
-            d.readFully(magic);
-            if (!"IBKV".equals(new String(magic, StandardCharsets.US_ASCII)) || d.readByte() != 2) {
+            r.readFully(magic);
+            if (!"IBKV".equals(new String(magic, StandardCharsets.US_ASCII)) || r.readByte() != 2) {
                 return;
             }
-            int count = d.readInt(), dims = d.readInt();
-            if (count != all.size() || dims <= 0 || dims > 4096) {
+            int count = r.readInt(), d = r.readInt();
+            if (count != all.size() || d <= 0 || d > 4096 || f.length() != VEC_HEADER + (long) count * (4 + d)) {
                 return;
             }
+            vectors = r.getChannel().map(java.nio.channels.FileChannel.MapMode.READ_WRITE, 0, f.length());
+            dims = d;
+            int row = 0;
             for (Answer a : all.values()) {
-                float sc = d.readFloat();
-                byte[] b = new byte[dims];
-                d.readFully(b);
-                if (sc != 0f) {
-                    a.vector = b;
-                    a.scale = sc;
-                }
+                a.row = row++;
             }
-        } catch (IOException e) {
-            for (Answer a : all.values()) {
-                a.vector = null;
-            }
+        } catch (IOException | RuntimeException e) {
+            vectors = null;
         }
     }
 
@@ -391,7 +490,21 @@ public final class Taught {
     /** Reads a JSONL training file and keeps its question-and-answer chats. */
     public synchronized Report teach(InputStream in) throws IOException {
         Report r = new Report();
-        try (BufferedReader b = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+        generation++;
+        java.nio.MappedByteBuffer oldVectors = vectors;
+        int dead = 0;
+        boolean fresh = !file.isFile() || file.length() < MAGIC.length;
+        long pos = fresh ? 0 : file.length();
+        closeData();
+        if (file.getParentFile() != null) {
+            file.getParentFile().mkdirs();
+        }
+        try (java.io.DataOutputStream out = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(file, !fresh), 1 << 16));
+             BufferedReader b = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+            if (fresh) {
+                out.write(MAGIC);
+                pos = MAGIC.length;
+            }
             String line;
             while ((line = b.readLine()) != null && all.size() < MOST) {
                 if (line.trim().isEmpty()) {
@@ -404,22 +517,40 @@ public final class Taught {
                 Answer old = all.remove(key(qa[0]));
                 if (old != null) {
                     unindex(old);
+                    dead++;
                     r.replaced++;
                 } else {
                     r.taken++;
                 }
-                add(new Answer(qa[0], qa[1]));
+                long at = pos;
+                pos += write(out, qa[0], qa[1]);
+                add(new Answer(this, qa[0], at));
             }
         }
-        save();
-        vectorsReady = false;
+        if (dead > 0) {
+            compact();
+        }
+        // the vectors follow the answers' new order: the ones already made are kept
+        if (oldVectors != null && dims > 0) {
+            newVectorFile(dims, oldVectors);
+        } else {
+            vectors = null;
+            vectorFile().delete();
+            for (Answer a : all.values()) {
+                a.row = -1;
+            }
+        }
         return r;
     }
 
     /** Forgets everything taught (what the pilot confirmed stays). */
     public synchronized void clear() {
+        generation++;
+        closeData();
         all.clear();
         index.clear();
+        pool.clear();
+        vectors = null;
         if (file.isFile()) {
             file.delete();
         }
@@ -472,14 +603,14 @@ public final class Taught {
     // ---- the index and the file
 
     private void add(Answer a) {
-        all.put(key(a.question), a);
-        for (String w : new java.util.HashSet<String>(a.meaning)) {
-            index.computeIfAbsent(w, x -> new ArrayList<Answer>()).add(a);
+        all.put(a.key, a);
+        for (String w : new java.util.HashSet<String>(java.util.Arrays.asList(a.meaning))) {
+            index.computeIfAbsent(w, x -> new ArrayList<Answer>(2)).add(a);
         }
     }
 
     private void unindex(Answer a) {
-        for (String w : new java.util.HashSet<String>(a.meaning)) {
+        for (String w : new java.util.HashSet<String>(java.util.Arrays.asList(a.meaning))) {
             List<Answer> l = index.get(w);
             if (l != null) {
                 l.remove(a);
@@ -508,68 +639,195 @@ public final class Taught {
         return b.toString().trim();
     }
 
-    private void load() {
-        File plain = new File(file.getPath().replaceAll("\\.ibk$", "") + ".tsv"); // an older plain file is read once
-        java.io.InputStream in = null;
+    /** taught.ibk: "IBK2", then each record: the question's length and UTF-8 bytes, then the answer's. */
+    private static final byte[] MAGIC = {'I', 'B', 'K', '2'};
+
+    /** Writes one record; its length in bytes. */
+    private static long write(java.io.DataOutputStream out, String q, String a) throws IOException {
+        byte[] qb = q.getBytes(StandardCharsets.UTF_8), ab = a.getBytes(StandardCharsets.UTF_8);
+        out.writeInt(qb.length);
+        out.write(qb);
+        out.writeInt(ab.length);
+        out.write(ab);
+        return 8L + qb.length + ab.length;
+    }
+
+    /** {question, answer} of a record, read from the file; null when it can't be read. */
+    synchronized String[] read(Answer a) {
         try {
-            if (file.isFile()) {
-                ByteArrayOutputStreamBuffer buf = new ByteArrayOutputStreamBuffer();
-                try (java.io.InputStream raw = new java.io.FileInputStream(file)) {
-                    TextCode.decode(raw, buf);
-                }
-                in = new java.io.ByteArrayInputStream(buf.bytes());
-            } else if (plain.isFile()) {
-                in = new java.io.FileInputStream(plain);
-            } else {
-                return;
+            if (data == null) {
+                data = new java.io.RandomAccessFile(file, "r");
             }
-            try (BufferedReader b = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = b.readLine()) != null) {
-                    int tab = line.indexOf('\t');
-                    if (tab > 0) {
-                        add(new Answer(unescape(line.substring(0, tab)), unescape(line.substring(tab + 1))));
-                    }
-                }
+            data.seek(a.at);
+            int ql = data.readInt();
+            if (ql < 0 || ql > 64 * LONGEST) {
+                return null;
             }
-            loadVectors();
+            byte[] qb = new byte[ql];
+            data.readFully(qb);
+            int al = data.readInt();
+            if (al < 0 || al > 64 * LONGEST) {
+                return null;
+            }
+            byte[] ab = new byte[al];
+            data.readFully(ab);
+            return new String[]{new String(qb, StandardCharsets.UTF_8), new String(ab, StandardCharsets.UTF_8)};
         } catch (IOException e) {
-            // what was read so far is kept
+            closeData();
+            return null;
         }
     }
 
-    /** A byte buffer whose bytes can be taken without a copy. */
-    private static final class ByteArrayOutputStreamBuffer extends java.io.ByteArrayOutputStream {
-        byte[] bytes() {
-            return buf.length == count ? buf : java.util.Arrays.copyOf(buf, count);
+    private void closeData() {
+        if (data != null) {
+            try {
+                data.close();
+            } catch (IOException ignored) {
+                // closed anyway
+            }
+            data = null;
         }
     }
 
-    /** Kept as IBK1T (TextCode): about half the size of the plain table, and decoded back exactly. */
-    private void save() throws IOException {
-        if (file.getParentFile() != null) {
-            file.getParentFile().mkdirs();
-        }
-        StringBuilder b = new StringBuilder();
-        for (Answer a : all.values()) {
-            b.append(escape(a.question)).append('\t').append(escape(a.answer)).append('\n');
-        }
-        byte[] coded = TextCode.encode(b.toString());
+    /** Rewrites taught.ibk with only the answers still kept (an answer taught again leaves its old record behind). */
+    private void compact() throws IOException {
         File tmp = new File(file.getPath() + ".tmp");
-        try (java.io.OutputStream o = new java.io.FileOutputStream(tmp)) {
-            o.write(coded);
+        try (java.io.RandomAccessFile in = new java.io.RandomAccessFile(file, "r");
+             java.io.DataOutputStream out = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(tmp), 1 << 16))) {
+            out.write(MAGIC);
+            long pos = MAGIC.length;
+            byte[] buf = new byte[8192];
+            for (Answer a : all.values()) {
+                in.seek(a.at);
+                int ql = in.readInt();
+                if (buf.length < ql) {
+                    buf = new byte[ql];
+                }
+                in.readFully(buf, 0, ql);
+                out.writeInt(ql);
+                out.write(buf, 0, ql);
+                int al = in.readInt();
+                if (buf.length < al) {
+                    buf = new byte[al];
+                }
+                in.readFully(buf, 0, al);
+                out.writeInt(al);
+                out.write(buf, 0, al);
+                a.at = pos;
+                pos += 8L + ql + al;
+            }
         }
+        closeData();
         if (!tmp.renameTo(file)) {
             file.delete();
             if (!tmp.renameTo(file)) {
                 throw new IOException("couldn't save what was taught");
             }
         }
-        new File(file.getPath().replaceAll("\\.ibk$", "") + ".tsv").delete(); // the older plain file, now coded
     }
 
-    private static String escape(String s) {
-        return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n");
+    private void load() {
+        try {
+            if (file.isFile() && file.length() >= MAGIC.length && startsWithMagic()) {
+                try (java.io.DataInputStream d = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(file), 1 << 16))) {
+                    d.skipBytes(MAGIC.length);
+                    long pos = MAGIC.length;
+                    while (true) {
+                        int ql;
+                        try {
+                            ql = d.readInt();
+                        } catch (java.io.EOFException end) {
+                            break;
+                        }
+                        byte[] qb = new byte[ql];
+                        d.readFully(qb);
+                        int al = d.readInt();
+                        long skipped = 0;
+                        while (skipped < al) {
+                            long n = d.skip(al - skipped);
+                            if (n <= 0) {
+                                throw new java.io.EOFException();
+                            }
+                            skipped += n;
+                        }
+                        Answer a = new Answer(this, new String(qb, StandardCharsets.UTF_8), pos);
+                        Answer old = all.remove(a.key);
+                        if (old != null) {
+                            unindex(old);
+                        }
+                        add(a);
+                        pos += 8L + ql + al;
+                    }
+                }
+                mapVectors();
+            } else {
+                loadOlder();
+            }
+        } catch (IOException | RuntimeException e) {
+            // what was read so far is kept
+        }
+    }
+
+    private int dupes;
+
+    private boolean startsWithMagic() throws IOException {
+        byte[] m = new byte[MAGIC.length];
+        try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+            return in.read(m) == m.length && java.util.Arrays.equals(m, MAGIC);
+        }
+    }
+
+    /** An older store (IBK1T TextCode, or the plain table before it): read once and written again as records. */
+    private void loadOlder() throws IOException {
+        File plain = new File(file.getPath().replaceAll("\\.ibk$", "") + ".tsv");
+        java.io.InputStream in;
+        if (file.isFile()) {
+            java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream raw = new java.io.FileInputStream(file)) {
+                TextCode.decode(raw, buf);
+            }
+            in = new java.io.ByteArrayInputStream(buf.toByteArray());
+        } else if (plain.isFile()) {
+            in = new java.io.FileInputStream(plain);
+        } else {
+            return;
+        }
+        File tmp = new File(file.getPath() + ".tmp");
+        try (BufferedReader b = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+             java.io.DataOutputStream out = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(tmp), 1 << 16))) {
+            out.write(MAGIC);
+            long pos = MAGIC.length;
+            String line;
+            dupes = 0;
+            while ((line = b.readLine()) != null) {
+                int tab = line.indexOf('\t');
+                if (tab > 0) {
+                    String q = unescape(line.substring(0, tab)), a = unescape(line.substring(tab + 1));
+                    Answer old = all.remove(key(q));
+                    if (old != null) {
+                        unindex(old);
+                        dupes++;
+                    }
+                    long at = pos;
+                    pos += write(out, q, a);
+                    add(new Answer(this, q, at));
+                }
+            }
+        }
+        if (all.isEmpty()) {
+            tmp.delete();
+            return;
+        }
+        // records are written in reading order; an answer met twice keeps its later record
+        if (!tmp.renameTo(file)) {
+            file.delete();
+            tmp.renameTo(file);
+        }
+        plain.delete();
+        vectorFile().delete(); // the older vectors were in another layout: made again
+        if (dupes > 0) {
+            compact();
+        }
     }
 
     private static String unescape(String s) {
