@@ -60,7 +60,26 @@ public final class ModelDownloadService extends Service {
         Thread t = new Thread(() -> {
             // each source in turn (the project's own copies first), until one delivers the checked file
             ModelDownloader.Result r = ModelDownloader.Result.FAILED;
+            // each source tried three times, waiting a little longer each time: a phone's network drops for a moment
+            java.util.List<String> tries = new java.util.ArrayList<String>();
             for (String source : hub.model.spec.sources()) {
+                tries.add(source);
+                tries.add(source);
+                tries.add(source);
+            }
+            int attempt = 0;
+            for (String source : tries) {
+                if (attempt++ > 0) {
+                    try {
+                        Thread.sleep(2000L * attempt);
+                    } catch (InterruptedException e) {
+                        break;
+                    }
+                    if (hub.cancel || hub.model.state() == LocalModel.State.UNSUPPORTED
+                            || (ModelDownloader.lastError != null && ModelDownloader.lastError.startsWith("not enough free storage"))) {
+                        break;
+                    }
+                }
                 r = hub.model.download(ModelDownloader.https(source), (done, total) -> {
                     hub.status.update(done, System.currentTimeMillis());
                     long now = System.currentTimeMillis();
@@ -74,6 +93,9 @@ public final class ModelDownloadService extends Service {
                 if (r != ModelDownloader.Result.FAILED || hub.cancel) {
                     break;
                 }
+            }
+            if (r == ModelDownloader.Result.FAILED) {
+                hub.status.why(ModelDownloader.lastError);
             }
             hub.status.finish(r == ModelDownloader.Result.DONE ? DownloadStatus.Phase.DONE
                     : r == ModelDownloader.Result.STOPPED ? DownloadStatus.Phase.PAUSED
