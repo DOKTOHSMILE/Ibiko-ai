@@ -226,18 +226,18 @@ public class SentenceEncoderTest {
             Object[] c = t.closestByMeaning(p[0]);
             double s = (Double) c[1];
             Taught.Answer a = (Taught.Answer) c[0];
-            boolean ok = (a.question + " " + a.answer).toLowerCase().contains(p[1].toLowerCase());
+            boolean ok = (a.question() + " " + a.answer()).toLowerCase().contains(p[1].toLowerCase());
             right += ok ? 1 : 0;
             if (ok) {
                 minSame = Math.min(minSame, s);
             }
-            System.out.printf("  SAME  %.3f %s %s -> %s%n", s, ok ? "✓" : "✗", p[0], a.question);
+            System.out.printf("  SAME  %.3f %s %s -> %s%n", s, ok ? "✓" : "✗", p[0], a.question());
         }
         for (String q : other) {
             Object[] c = t.closestByMeaning(q);
             double s = (Double) c[1];
             maxOther = Math.max(maxOther, s);
-            System.out.printf("  OTHER %.3f %s -> %s%n", s, q, ((Taught.Answer) c[0]).question);
+            System.out.printf("  OTHER %.3f %s -> %s%n", s, q, ((Taught.Answer) c[0]).question());
         }
         System.out.printf("RESULT: %d/%d reworded found the right answer; lowest right %.3f; highest unrelated %.3f%n", right, same.length, minSame, maxOther);
     }

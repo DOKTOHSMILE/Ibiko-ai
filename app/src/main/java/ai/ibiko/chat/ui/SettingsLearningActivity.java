@@ -121,8 +121,12 @@ public class SettingsLearningActivity extends SettingsActivity {
             return;
         }
         new Thread(() -> {
-            int n = ai.ibiko.ibiko1.Taught.of(brainDir()).size();
-            final String s = n == 0 ? "Pick a JSONL training file (such as ibiko-training-final.jsonl): Ibiko v1 keeps its question-and-answer"
+            ai.ibiko.ibiko1.Taught t = ai.ibiko.ibiko1.Taught.of(brainDir());
+            int n = t.size();
+            int[] made = t.vectorsMade();
+            final String s = n > 0 && made[0] > 0 && made[0] < n
+                    ? String.format(java.util.Locale.US, "%,d answers taught from training files; %,d of them understood by meaning so far.", n, made[0])
+                    : n == 0 ? "Pick a JSONL training file (such as ibiko-training-final.jsonl): Ibiko v1 keeps its question-and-answer"
                     + " pairs and answers them offline, after anything you confirmed yourself. Lines that operate the app are left out."
                     : String.format(java.util.Locale.US, "%,d answers taught from training files.", n);
             runOnUiThread(() -> taughtSummary.setText(s));
@@ -158,8 +162,7 @@ public class SettingsLearningActivity extends SettingsActivity {
                             read += n;
                             if (read - shownAt > 256 * 1024) {
                                 shownAt = read;
-                                // reading is the first 70%; making the meaning vectors the rest
-                                shown.set(total > 0 ? (int) Math.min(70, read * 70 / total) : -1,
+                                shown.set(total > 0 ? (int) Math.min(99, read * 100 / total) : -1,
                                         String.format(java.util.Locale.US, "Reading the file · %,d KB", read / 1024));
                             }
                         }
@@ -180,7 +183,9 @@ public class SettingsLearningActivity extends SettingsActivity {
                     }
                 };
                 taught = ai.ibiko.ibiko1.Taught.of(brainDir());
-                said = taught.teach(in).said();
+                // the file's name and size: picking the same file again continues where a paused import stopped
+                String source = uri.getLastPathSegment() + " " + total;
+                said = taught.teach(in, source).said();
             } catch (OutOfMemoryError e) {
                 said = "The phone ran out of memory reading that file. Try a smaller file, or close other apps first.";
                 taught = null;
@@ -188,17 +193,28 @@ public class SettingsLearningActivity extends SettingsActivity {
                 said = "Couldn't teach from that file: " + e.getMessage();
                 taught = null;
             }
-            if (taught != null) {
-                shown.set(70, "Understanding the questions (meaning vectors)…");
-                try {
-                    taught.makeVectors((done, of) -> shown.set(70 + (int) (30L * done / Math.max(1, of)),
-                            String.format(java.util.Locale.US, "Understanding the questions · %,d of %,d", done, of)));
-                } catch (RuntimeException | OutOfMemoryError ignored) {
-                    // made again in the background at the next start
-                }
-            }
             shown.finish(said);
             runOnUiThread(this::fillTaught);
+            if (taught != null) {
+                // the meaning of each question: long for a big file, so in the background, its progress on the line below
+                final ai.ibiko.ibiko1.Taught t = taught;
+                Thread v = new Thread(() -> {
+                    try {
+                        t.makeVectors((done, of) -> runOnUiThread(() -> {
+                            if (taughtSummary != null) {
+                                taughtSummary.setText(String.format(java.util.Locale.US,
+                                        "%,d answers taught. Understanding the questions in the background: %,d of %,d (you can leave this screen).",
+                                        t.size(), done, of));
+                            }
+                        }));
+                    } catch (RuntimeException | OutOfMemoryError ignored) {
+                        // carried on at the next start
+                    }
+                    runOnUiThread(this::fillTaught);
+                }, "ibiko-taught-vectors");
+                v.setPriority(Thread.MIN_PRIORITY);
+                v.start();
+            }
         }, "ibiko-taught").start();
     }
     /** Settings: the Learning chat with the API model is on; and it was just turned on, so it opens. */
