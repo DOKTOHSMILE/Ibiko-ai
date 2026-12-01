@@ -22,6 +22,21 @@
         android:textSize="12sp"
         android:visibility="gone" />
 
+    <!-- "Editing your message ✕": an earlier message is in the box below; Send replaces it, a tap here cancels -->
+    <TextView
+        android:id="@+id/edit_banner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="40dp"
+        android:gravity="center_vertical"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:text="Editing your message  ✕"
+        android:contentDescription="Editing your message. Tap to cancel the edit"
+        android:textColor="@color/text_secondary"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
     <!-- quick actions over the message box: Tools, Code, Media, Explore, More (each opens its own sheet) -->
     <HorizontalScrollView
         android:id="@+id/quick_scroll"

@@ -695,6 +695,57 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         sendQueue.sendComposer();
     }
 
+    /** The message being edited in the box: {before, index, chat id}, or null. */
+    private Object[] editing;
+
+    /**
+     * Edit on one of the user's messages: its words go into the message box (not a dialog), ready to change, with
+     * "Editing your message ✕" above; Send replaces the message (SendQueue → sendEdit), the ✕ cancels.
+     */
+    void beginEdit(String before, int index) {
+        android.widget.EditText field = findViewById(R.id.et_message);
+        if (field == null) {
+            return;
+        }
+        if (editing == null) {
+            draftBeforeEdit = field.getText() == null ? "" : field.getText().toString();
+        }
+        editing = new Object[]{before, index, chatPane.openChatId()};
+        field.setText(before);
+        field.setSelection(field.length());
+        field.requestFocus();
+        android.view.inputmethod.InputMethodManager im = getSystemService(android.view.inputmethod.InputMethodManager.class);
+        if (im != null) {
+            im.showSoftInput(field, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        }
+        android.widget.TextView banner = findViewById(R.id.edit_banner);
+        if (banner != null) {
+            banner.setVisibility(android.view.View.VISIBLE);
+            banner.setOnClickListener(v -> endEdit(true));
+        }
+        refreshSend();
+    }
+
+    /** What was typed in the box before Edit, put back when the edit is cancelled. */
+    private String draftBeforeEdit = "";
+
+    /** Leaves edit mode; {@code cancelled}: the box gets back what it held before. */
+    void endEdit(boolean cancelled) {
+        editing = null;
+        android.widget.TextView banner = findViewById(R.id.edit_banner);
+        if (banner != null) {
+            banner.setVisibility(android.view.View.GONE);
+        }
+        if (cancelled) {
+            android.widget.EditText field = findViewById(R.id.et_message);
+            if (field != null) {
+                field.setText(draftBeforeEdit);
+                field.setSelection(field.length());
+            }
+        }
+        draftBeforeEdit = "";
+    }
+
     /** What main/SendQueue.java needs from this screen: views, the two ways a message goes out, and the stop. */
     final ai.ibiko.main.SendQueue.Host sendHost = new ai.ibiko.main.SendQueue.Host() {
         @Override
@@ -710,6 +761,25 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         @Override
         public android.widget.TextView findNote() {
             return findViewById(R.id.composer_note);
+        }
+
+        @Override
+        public boolean sendEdit(String text) {
+            if (editing == null) {
+                return false;
+            }
+            Object[] e = editing;
+            endEdit(false);
+            if (!e[2].equals(chatPane.openChatId())) {
+                return false; // another chat is open now: the words are sent there as a new message
+            }
+            if (busy()) {
+                stopGeneration(); // the old message's reply, still being written, stops: the edit replaces it
+            }
+            if (!chatPane.applyEdit((String) e[0], (Integer) e[1], text)) {
+                answer(text); // the old message is gone already: sent as a new one
+            }
+            return true;
         }
 
         @Override
@@ -1200,6 +1270,12 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             @Override
             public void onRate(String question, String answer, boolean right) {
                 ibiko1().endpoint().feedback(question, answer, right);
+            }
+
+            @Override
+            public boolean editInComposer(String before, int index) {
+                beginEdit(before, index);
+                return true;
             }
 
             @Override
