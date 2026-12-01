@@ -17,13 +17,36 @@ public final class Endpoint {
         this.model = model;
     }
 
+    /**
+     * Where answers are worked out: one thread of their own, in order, never the screen's. Reading a message searches
+     * hundreds of thousands of taught answers and may wait on the sentence encoder; on the screen's thread that froze the
+     * app (0.99.747: "not responding" after Send). Its steps and reply reach the screen through the host.
+     */
+    private static final java.util.concurrent.ExecutorService WORK = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "ibiko1-answer");
+        t.setDaemon(true);
+        return t;
+    });
+    /** Off for tests that check the answer right after asking. */
+    public static volatile boolean inBackground = true;
+
     /** One user message for the model to answer. */
-    public void chat(String message) {
-        try {
-            model.answer(message);
-        } catch (RuntimeException | LinkageError e) {
-            // one broken formula (a pattern Android can't compile, say) answers that it broke; it never closes the app
-            model.broke(e);
+    public void chat(final String message) {
+        model.queued(); // Stop shows at once, while it is worked out
+        Runnable work = () -> {
+            try {
+                model.answer(message);
+            } catch (RuntimeException | LinkageError e) {
+                // one broken formula (a pattern Android can't compile, say) answers that it broke; it never closes the app
+                model.broke(e);
+            } catch (OutOfMemoryError e) {
+                model.broke(new IllegalStateException("not enough memory for this question"));
+            }
+        };
+        if (inBackground) {
+            WORK.execute(work);
+        } else {
+            work.run();
         }
     }
 

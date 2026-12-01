@@ -105,7 +105,21 @@ public final class Ibiko1Screen implements Ibiko1.Host {
 
     @Override
     public void act(String message, String codeLine) {
-        parts.act(message, codeLine);
+        ui(() -> {
+            parts.act(message, codeLine);
+        });
+    }
+
+    /**
+     * Runs screen work on the screen's thread: Ibiko v1 answers on its own thread (Endpoint), so what it shows is handed
+     * over, in order.
+     */
+    private void ui(Runnable r) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            r.run();
+        } else {
+            activity.runOnUiThread(r);
+        }
     }
 
     private final android.app.Activity activity;
@@ -128,35 +142,45 @@ public final class Ibiko1Screen implements Ibiko1.Host {
 
     @Override
     public void step(String step) {
-        if (parts.chat() != null) {
-            parts.chat().activityStep(step);
-        }
+        ui(() -> {
+            if (parts.chat() != null) {
+                parts.chat().activityStep(step);
+            }
+        });
     }
 
     @Override
     public void stepsDone() {
-        if (parts.chat() != null) {
-            parts.chat().activityEnd();
-        }
+        ui(() -> {
+            if (parts.chat() != null) {
+                parts.chat().activityEnd();
+            }
+        });
     }
 
     @Override
     public void say(String persona, String text) {
-        parts.say(persona, text);
+        ui(() -> {
+            parts.say(persona, text);
+        });
     }
 
     @Override
     public void askRating(String question, String answer) {
-        if (parts.chat() != null) {
-            parts.chat().askRating(question, answer);
-        }
+        ui(() -> {
+            if (parts.chat() != null) {
+                parts.chat().askRating(question, answer);
+            }
+        });
     }
 
     @Override
     public void noRating(String text) {
-        if (parts.chat() != null) {
-            parts.chat().noRating(text);
-        }
+        ui(() -> {
+            if (parts.chat() != null) {
+                parts.chat().noRating(text);
+            }
+        });
     }
 
     @Override
@@ -166,9 +190,11 @@ public final class Ibiko1Screen implements Ibiko1.Host {
 
     @Override
     public void clearRating() {
-        if (parts.chat() != null) {
-            parts.chat().clearRating();
-        }
+        ui(() -> {
+            if (parts.chat() != null) {
+                parts.chat().clearRating();
+            }
+        });
     }
 
     @Override
@@ -217,12 +243,16 @@ public final class Ibiko1Screen implements Ibiko1.Host {
 
     @Override
     public void answered(Ibiko1.How how) {
-        parts.answered(how);
+        ui(() -> {
+            parts.answered(how);
+        });
     }
 
     @Override
     public void note(String text) {
-        parts.note(text);
+        ui(() -> {
+            parts.note(text);
+        });
     }
 
     @Override

@@ -179,6 +179,7 @@ public final class Ibiko1 {
         Thread neural = new Thread(() -> {
             // the sentence encoder out of the APK (once), then what it was taught from a training file
             ai.ibiko.ibiko1.neural.SentenceEncoder.install(Plug.asset);
+            ai.ibiko.ibiko1.neural.IbikoTokenizer.shared(); // built once here, not when the first message is counted
             Intents.warm(); // the examples' meanings, before the first message
             knowledge().warmMeaning(); // the confirmed answers' meanings, to find them when asked in other words
             Taught.ready(brain);
@@ -2148,6 +2149,11 @@ public final class Ibiko1 {
     public boolean isThinking() {
         long since = thinkingSince;
         return since != 0 && System.currentTimeMillis() - since < THINKING_MAX_MS;
+    }
+
+    /** A message is waiting to be read (Endpoint): it counts as thinking from now. */
+    void queued() {
+        thinkingSince = System.currentTimeMillis();
     }
 
     private void answeredNow(How h) {
