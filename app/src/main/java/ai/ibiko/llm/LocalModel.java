@@ -1162,8 +1162,23 @@ public final class LocalModel {
             msg = Math.max(0, u.promptTokens - sys - conversation);
         }
         int out = u != null && u.outputTokens >= 0 ? u.outputTokens : Math.max(pieces, UsageLog.estimate(answer));
+        long now = System.currentTimeMillis();
+        long[] t = writing(began, now, pieces);
         usage.record(new UsageLog.Call("API: " + sl.name + " (" + r.model + ")", sl.window, sys, conversation, msg, out, measured,
-                System.currentTimeMillis() - began, System.currentTimeMillis()));
+                t[1], now, t[0]));
+    }
+
+    /**
+     * {wait for the first word, time spent writing}: speed is the writing alone. Counting from Send (as before) put the
+     * reading of a 2,000-token prompt into it, and the phone's model showed 0.1 tokens a second. A reply that came in
+     * one piece (no streaming) has no first word to time from: its whole time is used.
+     */
+    private long[] writing(long began, long now, int pieces) {
+        long first = firstPieceAt;
+        if (first >= began && first <= now && pieces > 1 && now - first >= 200) {
+            return new long[]{first - began, now - first};
+        }
+        return new long[]{0, now - began};
     }
 
     /** Counts the pieces as they stream (the phone's brain sends one token a piece). */
@@ -1201,8 +1216,9 @@ public final class LocalModel {
         for (String[] t : turns) {
             conversation += UsageLog.estimate(t[1]);
         }
+        long[] t = writing(began, now, pieces);
         usage.record(new UsageLog.Call("On this device: " + spec.weights, localWindow(), UsageLog.estimate(system), conversation,
-                UsageLog.estimate(message), Math.max(pieces, 1), false, now - began, now));
+                UsageLog.estimate(message), Math.max(pieces, 1), false, t[1], now, t[0]));
         ai.ibiko.learn.LearningLog l = learning;
         if (l != null) {
             // the device's own answer is a lesson too, so a later turn can see where it and an API model disagreed
@@ -1211,7 +1227,7 @@ public final class LocalModel {
             l.record(system, kept, answer, "offline (" + spec.weights + ")", "LOCAL", now);
         }
         lesson("offline", message, answer);
-        noteSpeed(pieces, now - began);
+        noteSpeed(pieces, t[1]);
     }
 
     private void lesson(String source, String asked, String reply) {

@@ -12,9 +12,16 @@ public final class UsageLog {
         public final String brain;
         public final int window, system, conversation, message, reply;
         public final boolean measured;
-        public final long millis, at;
+        /** {@code millis}: the time spent writing the reply (from its first word); {@code firstMs}: the wait before it. */
+        public final long millis, at, firstMs;
 
-        Call(String brain, int window, int system, int conversation, int message, int reply, boolean measured, long millis, long at) {
+        public Call(String brain, int window, int system, int conversation, int message, int reply, boolean measured, long millis, long at) {
+            this(brain, window, system, conversation, message, reply, measured, millis, at, 0);
+        }
+
+        public Call(String brain, int window, int system, int conversation, int message, int reply, boolean measured, long millis, long at,
+                long firstMs) {
+            this.firstMs = Math.max(0, firstMs);
             this.brain = brain;
             this.window = window;
             this.system = system;
@@ -31,7 +38,7 @@ public final class UsageLog {
             return system + conversation + message + reply;
         }
 
-        /** Tokens written a second, or 0. */
+        /** Tokens written a second while writing (the wait for the first word not counted), or 0. */
         public float speed() {
             return millis <= 0 ? 0f : reply * 1000f / millis;
         }
@@ -43,6 +50,24 @@ public final class UsageLog {
     private long millis;
     /** Ibiko v1's own answers today: all of them, from its memory, from research. */
     private int own, ownMemory, ownResearch;
+
+    /**
+     * A call that isn't a chat reply (Ibiko v1 asking the API model, a Council review): counted in today's requests and
+     * tokens, without replacing the last reply's context window.
+     */
+    public synchronized void recordSide(int tokensSent, int tokensWritten, long writingMs, long at) {
+        roll(at);
+        calls++;
+        tokensIn += Math.max(0, tokensSent);
+        tokensOut += Math.max(0, tokensWritten);
+        millis += Math.max(0, writingMs);
+    }
+
+    /** Ibiko v1's answers today that were neither from memory nor researched: small talk, maths, app actions. */
+    public synchronized int ownOtherToday(long now) {
+        roll(now);
+        return Math.max(0, own - ownMemory - ownResearch);
+    }
 
     /** How Ibiko v1 answered: from what it knows, or by researching. */
     public enum Own { MEMORY, RESEARCH, OTHER }
@@ -134,7 +159,8 @@ public final class UsageLog {
             return totals;
         }
         return totals + "\n" + last.brain.replace('\t', ' ').replace('\n', ' ') + "\t" + last.window + "\t" + last.system + "\t"
-                + last.conversation + "\t" + last.message + "\t" + last.reply + "\t" + last.measured + "\t" + last.millis + "\t" + last.at;
+                + last.conversation + "\t" + last.message + "\t" + last.reply + "\t" + last.measured + "\t" + last.millis + "\t" + last.at
+                + "\t" + last.firstMs;
     }
 
     public synchronized void restore(String saved, long now) {
@@ -163,9 +189,10 @@ public final class UsageLog {
         if (lines.length > 1 && last == null) {
             String[] c = lines[1].split("\t");
             try {
-                if (c.length == 9) {
+                if (c.length == 9 || c.length == 10) {
                     last = new Call(c[0], Integer.parseInt(c[1]), Integer.parseInt(c[2]), Integer.parseInt(c[3]), Integer.parseInt(c[4]),
-                            Integer.parseInt(c[5]), Boolean.parseBoolean(c[6]), Long.parseLong(c[7]), Long.parseLong(c[8]));
+                            Integer.parseInt(c[5]), Boolean.parseBoolean(c[6]), Long.parseLong(c[7]), Long.parseLong(c[8]),
+                            c.length == 10 ? Long.parseLong(c[9]) : 0);
                 }
             } catch (NumberFormatException e) {
                 // the last call is shown again after the next one

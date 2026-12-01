@@ -62,6 +62,19 @@ public final class UsageActivity extends AppCompatActivity {
         fill();
     }
 
+    /** The model chosen now, as its last reply would name it ("gpt-5-mini", "Qwen3 0.6B"); "" for Ibiko v1. */
+    private String chosenBrain(ProviderStore store) {
+        String pick = getSharedPreferences("ibiko", MODE_PRIVATE).getString("brain_pick", "api");
+        java.util.List<Providers> apis = store.usable();
+        if ("ibiko".equals(pick)) {
+            return "";
+        }
+        if ("api".equals(pick) && !apis.isEmpty()) {
+            return store.model(apis.get(0));
+        }
+        return ModelHub.get(this).model.spec.weights;
+    }
+
     private void fill() {
         body.removeAllViews();
         ModelHub hub = ModelHub.get(this);
@@ -96,7 +109,15 @@ public final class UsageActivity extends AppCompatActivity {
             ctx.addView(legend(Ui.TRACK, "Free space", Math.max(0, window - used), window), Ui.wide(this, 10));
             divider(ctx);
             ctx.addView(row("Answered by", c.brain + ", " + WorkloadSheet.ago(now - c.at)), Ui.wide(this, 10));
-            ctx.addView(row("Speed", c.speed() <= 0 ? "-" : String.format(Locale.US, "%.1f tokens a second", c.speed())), Ui.wide(this, 8));
+            if (c.firstMs > 0) {
+                ctx.addView(row("First word after", String.format(Locale.US, "%.1f s", c.firstMs / 1000.0)), Ui.wide(this, 8));
+            }
+            ctx.addView(row("Writing speed", c.speed() <= 0 ? "-" : String.format(Locale.US, "%.1f tokens a second", c.speed())), Ui.wide(this, 8));
+            String chosen = chosenBrain(store);
+            String stale = WorkloadSheet.staleNote(c, chosen, now);
+            if (stale != null) {
+                ctx.addView(Ui.text(this, stale, 13, Ui.AMBER, false), Ui.wide(this, 10));
+            }
         }
         body.addView(ctx, Ui.wide(this, 8));
 
@@ -107,11 +128,12 @@ public final class UsageActivity extends AppCompatActivity {
         today.addView(row("Tokens sent", tokens(log.inToday(now))), Ui.wide(this, 8));
         today.addView(row("Tokens written", tokens(log.outToday(now))), Ui.wide(this, 8));
         float speed = log.speedToday(now);
-        today.addView(row("Average speed", speed <= 0 ? "-" : String.format(Locale.US, "%.1f tokens a second", speed)), Ui.wide(this, 8));
+        today.addView(row("Average writing speed", speed <= 0 ? "-" : String.format(Locale.US, "%.1f tokens a second", speed)), Ui.wide(this, 8));
         today.addView(row("Failed replies", String.valueOf(log.failedToday(now))), Ui.wide(this, 8));
         today.addView(row("Ibiko v1 answers", String.valueOf(log.ownToday(now))), Ui.wide(this, 8));
         today.addView(row("  from its memory", String.valueOf(log.ownMemoryToday(now))), Ui.wide(this, 6));
         today.addView(row("  researched", String.valueOf(log.ownResearchToday(now))), Ui.wide(this, 6));
+        today.addView(row("  other (small talk, maths, app actions)", String.valueOf(log.ownOtherToday(now))), Ui.wide(this, 6));
         today.addView(Ui.text(this, "Resets at midnight. API spending and limits are on your provider's own dashboard.", 13, Ui.SUB, false),
                 Ui.wide(this, 12));
         body.addView(today, Ui.wide(this, 8));

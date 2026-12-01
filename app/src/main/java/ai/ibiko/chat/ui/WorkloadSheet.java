@@ -57,6 +57,20 @@ public final class WorkloadSheet {
         return d;
     }
 
+    /**
+     * When the context shown is from another model than the one answering now (the last measured reply was the phone's
+     * model 8 hours ago, the chat now uses gpt-5-mini): said, so the numbers aren't read as the current model's. Null
+     * when they match, or nothing is chosen.
+     */
+    static String staleNote(UsageLog.Call c, String brainNow, long now) {
+        if (c == null || brainNow == null || brainNow.trim().isEmpty() || c.brain.toLowerCase(java.util.Locale.ROOT)
+                .contains(brainNow.trim().toLowerCase(java.util.Locale.ROOT))) {
+            return null;
+        }
+        return "These numbers are from the last reply measured, by " + c.brain + " " + ago(now - c.at) + ". " + brainNow.trim()
+                + " hasn't answered since: they update with its next reply.";
+    }
+
     static void fill(Activity a, LinearLayout body, LocalModel model) {
         fill(a, body, model, "", false);
     }
@@ -108,6 +122,10 @@ public final class WorkloadSheet {
                 }
                 card.addView(row(a, "Free", tokens(Math.max(0, window - used))), Ui.wide(a, 6));
                 card.addView(row(a, "Measured on", c.brain + ", " + ago(t - c.at)), Ui.wide(a, 10));
+                String stale = staleNote(c, brain, t);
+                if (stale != null) {
+                    card.addView(Ui.text(a, stale, 13, Ui.AMBER, false), Ui.wide(a, 8));
+                }
             }
             body.addView(card, Ui.wide(a, 4));
             card = null;
