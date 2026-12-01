@@ -169,7 +169,8 @@ public final class Reshape {
                 StringBuilder b = new StringBuilder();
                 for (String p : points) {
                     String q = p.replaceFirst("^(?:and|but|which|so)\\s+", "").replaceAll("[.;,]+$", "");
-                    b.append(b.length() == 0 ? "" : "\n").append("• ").append(Character.toUpperCase(q.charAt(0))).append(q.substring(1)).append('.');
+                    b.append(b.length() == 0 ? "" : "\n").append("• ").append(Character.toUpperCase(q.charAt(0))).append(q.substring(1))
+                            .append(q.matches("(?s).*[!?]$") ? "" : ".");
                 }
                 return b.toString();
             }
@@ -180,7 +181,8 @@ public final class Reshape {
                     for (String part : unbracket(s).split(";\\s+|,\\s+(?:and|so)\\s+(?=\\p{Ll}+ (?:is|are|was|were|has|have|can|will)\\b)")) {
                         String p = plainer(part.trim()).replaceAll("[.;,]+$", "");
                         if (!p.isEmpty()) {
-                            out.add(Character.toUpperCase(p.charAt(0)) + p.substring(1) + ".");
+                            // a sentence that already ends in "!" or "?" keeps it ("ride along!", not "ride along!.")
+                            out.add(Character.toUpperCase(p.charAt(0)) + p.substring(1) + (p.matches("(?s).*[!?]$") ? "" : "."));
                         }
                     }
                 }

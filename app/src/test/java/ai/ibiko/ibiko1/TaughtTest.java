@@ -153,6 +153,42 @@ public class TaughtTest {
         }
     }
 
+    @Test(timeout = 300000)
+    public void letsDriveThenWhat() throws Exception {
+        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
+        Plug.asset = p -> {
+            try {
+                return new java.io.FileInputStream(new File("src/main/assets/" + p));
+            } catch (java.io.IOException e) {
+                return null;
+            }
+        };
+        Plug.web = Plug.NONE;
+        try {
+            Store.reset();
+            File files = Files.createTempDirectory("drivebrain").toFile();
+            Ibiko1.warm(files);
+            Chat chat = new Chat();
+            Ibiko1 brain = new Ibiko1(chat, files);
+            String drive = ask(brain, chat, "Let's drive");
+            System.out.println("LET'S DRIVE: " + drive);
+            assertTrue(drive, drive.startsWith("I can't drive") || drive.startsWith("Sounds good"));
+            String what = ask(brain, chat, "What?");
+            System.out.println("WHAT: " + what);
+            assertTrue(what, !what.startsWith("Transport")); // said again, not a web search for "what transport"
+            assertTrue(what, !what.contains("!.") && !what.contains("?."));
+            String noted = ask(brain, chat, "Today is a good day");
+            assertTrue(noted, noted.startsWith("Noted"));
+            String unclear = ask(brain, chat, "What?");
+            System.out.println("WHAT AFTER NOTED: " + unclear);
+            assertTrue(unclear, unclear.startsWith("Sorry, I wasn't clear. About “Today is a good day”"));
+            assertTrue(ask(brain, chat, "Let's talk").matches("(?s)^(Sure|I'm all ears).*"));
+        } finally {
+            Plug.asset = was;
+            Store.reset();
+        }
+    }
+
     /** The real training file, when given (IBIKO_TAUGHT_FILE): how many are taught, and how fast a question is found. */
     @Test(timeout = 600000)
     public void theRealFile() throws Exception {

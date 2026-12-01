@@ -1179,6 +1179,17 @@ public final class Ibiko1 {
         // it covers, kept only when its answer was verified; anything else goes on down the usual readers
         // everyday talk ("lol", "bye", "tell me a joke", "can we be friends?"): answered as a person would, before the
         // word and encyclopedia readers take it for a word to define or an article to read
+        // "What?", "Huh?", "What do you mean?" right after a bare "Noted.": that reply said nothing, so say so and ask
+        // what's wanted, instead of reading "what" as a question about the conversation's subject (after a real answer,
+        // "What?" is answered further on by saying it again more simply)
+        if (pasted == null && snippet == null && previous != null && lastSaid != null && lastSaid.trim().endsWith("Noted.")
+                && message.trim().matches("(?i)(what|huh|eh|come again|what do you mean|i don'?t understand|i don'?t get it|meaning)[?!. ]*")) {
+            final String about = previous.trim().replaceAll("[?.!]+$", "");
+            final String clear = "Sorry, I wasn't clear. About “" + about + "”: what would you like me to do? I can answer a question about it,"
+                    + " look it up, or help you plan it.";
+            think(Arrays.asList("Reading your message", "My last reply wasn't clear"), () -> saysPlain(who, clear));
+            return;
+        }
         final String chatted = pasted == null && snippet == null ? SmallTalk.reply(message) : null;
         if (chatted != null) {
             think(Arrays.asList("Reading your message"), () -> saysPlain(who, chatted));
