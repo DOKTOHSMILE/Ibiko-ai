@@ -129,29 +129,76 @@ public class SettingsLearningActivity extends SettingsActivity {
         }, "ibiko-taught").start();
     }
 
-    /** Teaches Ibiko v1 the chats of a training file, off the main thread. */
+    /** Teaches Ibiko v1 the chats of a training file, off the main thread, with a progress bar. */
     private void teachFrom(final android.net.Uri uri) {
-        if (taughtSummary != null) {
-            taughtSummary.setText("Teaching Ibiko v1 from the file…");
-        }
         final android.content.Context app = getApplicationContext();
+        final ProgressShown shown = progress("Teaching Ibiko v1");
         new Thread(() -> {
+            long size = -1;
+            try (android.database.Cursor c = app.getContentResolver().query(uri,
+                    new String[]{android.provider.OpenableColumns.SIZE}, null, null, null)) {
+                if (c != null && c.moveToFirst() && !c.isNull(0)) {
+                    size = c.getLong(0);
+                }
+            } catch (RuntimeException ignored) {
+                // size unknown: the bar just moves
+            }
+            final long total = size;
             String said;
-            try (java.io.InputStream in = app.getContentResolver().openInputStream(uri)) {
-                if (in == null) {
+            ai.ibiko.ibiko1.Taught taught = null;
+            try (java.io.InputStream raw = app.getContentResolver().openInputStream(uri)) {
+                if (raw == null) {
                     throw new java.io.IOException("the file couldn't be opened");
                 }
-                ai.ibiko.ibiko1.Taught taught = ai.ibiko.ibiko1.Taught.of(brainDir());
+                java.io.InputStream in = new java.io.FilterInputStream(raw) {
+                    long read, shownAt;
+
+                    private void counted(long n) {
+                        if (n > 0) {
+                            read += n;
+                            if (read - shownAt > 256 * 1024) {
+                                shownAt = read;
+                                // reading is the first 70%; making the meaning vectors the rest
+                                shown.set(total > 0 ? (int) Math.min(70, read * 70 / total) : -1,
+                                        String.format(java.util.Locale.US, "Reading the file · %,d KB", read / 1024));
+                            }
+                        }
+                    }
+
+                    @Override
+                    public int read() throws java.io.IOException {
+                        int b = super.read();
+                        counted(b < 0 ? 0 : 1);
+                        return b;
+                    }
+
+                    @Override
+                    public int read(byte[] b, int off, int len) throws java.io.IOException {
+                        int n = super.read(b, off, len);
+                        counted(n);
+                        return n;
+                    }
+                };
+                taught = ai.ibiko.ibiko1.Taught.of(brainDir());
                 said = taught.teach(in).said();
-                new Thread(taught::makeVectors, "ibiko-taught-vectors").start(); // the meaning of each question, in the background
+            } catch (OutOfMemoryError e) {
+                said = "The phone ran out of memory reading that file. Try a smaller file, or close other apps first.";
+                taught = null;
             } catch (java.io.IOException | RuntimeException e) {
                 said = "Couldn't teach from that file: " + e.getMessage();
+                taught = null;
             }
-            final String s = said;
-            runOnUiThread(() -> {
-                android.widget.Toast.makeText(app, s, android.widget.Toast.LENGTH_LONG).show();
-                fillTaught();
-            });
+            if (taught != null) {
+                shown.set(70, "Understanding the questions (meaning vectors)…");
+                try {
+                    taught.makeVectors((done, of) -> shown.set(70 + (int) (30L * done / Math.max(1, of)),
+                            String.format(java.util.Locale.US, "Understanding the questions · %,d of %,d", done, of)));
+                } catch (RuntimeException | OutOfMemoryError ignored) {
+                    // made again in the background at the next start
+                }
+            }
+            shown.finish(said);
+            runOnUiThread(this::fillTaught);
         }, "ibiko-taught").start();
     }
     /** Settings: the Learning chat with the API model is on; and it was just turned on, so it opens. */

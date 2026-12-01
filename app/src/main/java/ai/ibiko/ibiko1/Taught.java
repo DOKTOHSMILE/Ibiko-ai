@@ -243,11 +243,20 @@ public final class Taught {
 
     /** Makes the meaning vectors the answers don't have yet, then keeps them. Run off the main thread. */
     public void makeVectors() {
-        makeVectors(false);
+        makeVectors(false, null);
+    }
+
+    /** The same, telling {@code done} how many of how many are made (for a progress bar). */
+    public void makeVectors(java.util.function.BiConsumer<Integer, Integer> done) {
+        makeVectors(false, done);
+    }
+
+    void makeVectors(boolean always) {
+        makeVectors(always, null);
     }
 
     /** {@code always}: made even while finding by meaning is off (to measure it). */
-    void makeVectors(boolean always) {
+    void makeVectors(boolean always, java.util.function.BiConsumer<Integer, Integer> done) {
         ai.ibiko.ibiko1.neural.SentenceEncoder n = always ? ai.ibiko.ibiko1.neural.SentenceEncoder.get() : encoder();
         if (n == null) {
             return; // no encoder: nothing would use them, so no time or battery spent
@@ -261,7 +270,11 @@ public final class Taught {
                 }
             }
         }
+        int made = 0;
         for (Answer a : todo) {
+            if (done != null && (made++ % 50 == 0)) {
+                done.accept(made - 1, todo.size());
+            }
             float[] v = n.encode(a.question);
             if (v == null) {
                 continue;
