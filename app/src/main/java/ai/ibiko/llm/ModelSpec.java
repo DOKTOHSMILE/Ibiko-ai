@@ -46,6 +46,12 @@ public final class ModelSpec {
             HF + "Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf",
             396705472L, "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a", "Apache 2.0",
             "Qwen3", "0.6B", "Fastest and smallest: quick replies, simple questions.", 2, true);
+    /** Qwen3 0.6B in the plain 4-bit layout (Q4_0) llama.cpp repacks for the ARM dot-product kernels: the quickest model. */
+    public static final ModelSpec QWEN3_0_6B_FAST = new ModelSpec("Ibiko model", "qwen3-0.6b-q4_0.gguf",
+            HF + "Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_0.gguf",
+            382156480L, "33bcc57074ec7b6eada5a90651ee546ec0c2b271002c22baf9f1b2dd1e8f75cb", "Apache 2.0",
+            "Qwen3", "0.6B Fast", "The smallest model in the layout this device reads fastest: the quickest replies, a little"
+                    + " less exact.", 2, true);
     public static final ModelSpec QWEN3_1_7B = new ModelSpec("Ibiko model", "qwen3-1.7b-q4km.gguf", // the file name stays: installed copies keep working
             HF + "Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/Qwen3-1.7B-Q4_K_M.gguf",
             1107409472L, "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897", "Apache 2.0",
@@ -91,7 +97,7 @@ public final class ModelSpec {
             "Phi-4", "mini", "Microsoft's Phi: maths and step-by-step reasoning.", 6, false);
 
     /** Every model on offer, family by family, smallest first. */
-    public static final ModelSpec[] ALL = {QWEN3_0_6B, QWEN3_1_7B, QWEN3_1_7B_FAST, QWEN3_4B, QWEN3_8B, LLAMA_3_2_1B, LLAMA_3_2_3B, GEMMA_3_1B, GEMMA_3_4B,
+    public static final ModelSpec[] ALL = {QWEN3_0_6B, QWEN3_0_6B_FAST, QWEN3_1_7B, QWEN3_1_7B_FAST, QWEN3_4B, QWEN3_8B, LLAMA_3_2_1B, LLAMA_3_2_3B, GEMMA_3_1B, GEMMA_3_4B,
             PHI_4_MINI};
 
     /** The families, in the order shown. */
