@@ -748,7 +748,7 @@ public final class ChatPane extends LinearLayout {
             liveMeta.setTextSize(13f);
             liveMeta.setPadding(dp(8), 0, 0, 0);
             liveBlock.addView(liveMeta);
-            liveBlock.setOnClickListener(v -> openSteps("Working", timedSteps(System.currentTimeMillis()), true));
+            liveBlock.setOnClickListener(v -> openSteps("Thinking", timedSteps(System.currentTimeMillis()), true));
             liveBlock.setContentDescription("What is happening now; tap for every step");
         }
         if (liveBlock.getParent() instanceof android.view.ViewGroup) {
@@ -803,10 +803,9 @@ public final class ChatPane extends LinearLayout {
         if (liveNow == null) {
             return;
         }
-        String now = brainstorming && steps.isEmpty() ? "Brainstorming"
-                : !steps.isEmpty() ? ai.ibiko.agent.StepDetail.words(steps.get(steps.size() - 1))
-                : thinkingText != null ? stripTimer(thinkingText) : "Working";
-        type(now);
+        // one word while it works, as other assistants show it: every step (searching, reading, checking) is inside
+        // "Thinking", a tap away, never a stream of lines
+        type("Thinking");
         if (brainstorming) {
             pulseNow();
         }
@@ -814,8 +813,7 @@ public final class ChatPane extends LinearLayout {
             liveFace.setMood(moodNow());
         }
         long secs = workStarted == 0 ? 0 : (System.currentTimeMillis() - workStarted) / 1000;
-        liveMeta.setText((secs > 0 ? duration(secs) : "") + (steps.isEmpty() ? "" : (secs > 0 ? " \u00B7 " : "") + steps.size()
-                + " step" + (steps.size() == 1 ? "" : "s")) + "  \u203A");
+        liveMeta.setText((secs > 0 ? duration(secs) : "") + "  \u203A");
     }
 
     private LinearLayout liveBlock;
@@ -2948,7 +2946,6 @@ public final class ChatPane extends LinearLayout {
     private View processRow(List<ChatBook.Message> all, int from, int to, boolean live) {
         final List<String> every = new ArrayList<String>();
         long secs = 0;
-        boolean tools = false;
         for (int k = from; k <= to; k++) {
             ChatBook.Message m = all.get(k);
             String[] lines = (m.body == null ? "" : m.body).split("\n");
@@ -2962,7 +2959,6 @@ public final class ChatPane extends LinearLayout {
                     String l = lines[i].trim();
                     if (!l.isEmpty() && !providerLine(l)) {
                         every.add(l);
-                        tools |= !ai.ibiko.agent.StepDetail.words(l.split("\t")[0]).matches("(?i)^(thinking|replying|writing).*");
                     }
                 }
             } else if (m.body != null && !m.body.trim().isEmpty()) {
@@ -2970,8 +2966,8 @@ public final class ChatPane extends LinearLayout {
                 every.add("Note: " + (note.length() > 400 ? note.substring(0, 400) + "\u2026" : note));
             }
         }
-        final String label = (live ? "Working for " : tools ? "Worked for " : "Thought for ") + duration(Math.max(1, secs))
-                + (every.size() > 2 ? "  \u00B7  " + every.size() + " steps" : "");
+        // "Thought for 6s": the whole process under one word, its steps inside (a tap opens them)
+        final String label = (live ? "Thinking for " : "Thought for ") + duration(Math.max(1, secs));
         TextView row = plain("");
         android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
         appendColoured(b, label + "  \u203A", color(R.color.text_secondary));
@@ -2992,7 +2988,7 @@ public final class ChatPane extends LinearLayout {
         }
         row.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         row.setContentDescription(label + ", open the process");
-        row.setOnClickListener(v -> openSteps("Process", every, false));
+        row.setOnClickListener(v -> openSteps("Thinking", every, false));
         return row;
     }
 

@@ -162,10 +162,12 @@ public class LaunchTest {
         float density = c.get().getResources().getDisplayMetrics().density;
         org.junit.Assert.assertEquals("big enough to see it blink", Math.round(38 * density), face.getLayoutParams().width);
         java.util.ArrayList<android.view.View> found = new java.util.ArrayList<android.view.View>();
-        root.findViewsWithText(found, "Read app/Main.java", android.view.View.FIND_VIEWS_WITH_TEXT);
-        org.junit.Assert.assertEquals(1, found.size()); // only the current step is in the chat, typed out
+        root.findViewsWithText(found, "Thinking", android.view.View.FIND_VIEWS_WITH_TEXT);
+        org.junit.Assert.assertFalse(found.isEmpty()); // the chat shows one word, "Thinking", as other assistants do
+        root.findViewsWithText(found = new java.util.ArrayList<android.view.View>(), "Read app/Main.java", android.view.View.FIND_VIEWS_WITH_TEXT);
+        org.junit.Assert.assertTrue(found.isEmpty()); // no step in the chat: every one is inside Thinking (the sheet)
         root.findViewsWithText(found = new java.util.ArrayList<android.view.View>(), "Cloned me/app", android.view.View.FIND_VIEWS_WITH_TEXT);
-        org.junit.Assert.assertTrue(found.isEmpty()); // the earlier steps are in the sheet, not the chat
+        org.junit.Assert.assertTrue(found.isEmpty());
         live.performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         android.app.Dialog sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog();
@@ -181,11 +183,8 @@ public class LaunchTest {
         sheet.dismiss();
         pane.activityEnd();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-        // the kept work, answered or not: one "Worked for …" row for the turn, its steps a tap away
-        android.view.View worked = describedStart(root, "Worked for ");
-        if (worked == null) {
-            worked = describedStart(root, "Thought for ");
-        }
+        // the kept work, answered or not: one "Thought for …" row for the turn, its steps a tap away
+        android.view.View worked = describedStart(root, "Thought for ");
         assertNotNull(worked);
         worked.performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
