@@ -91,6 +91,14 @@ public final class Ibiko1 {
             return false;
         }
 
+        /**
+         * The thinking level chosen under the message box: 0 Swift (from memory, instant), 1 Deep (the whole process,
+         * with the web, and its premises checked), 2 Council (Deep, then another model reviews the answer).
+         */
+        default int thinkLevel() {
+            return 1;
+        }
+
         /** Whether a model is downloaded on the device that Ibiko v1 can ask for what its own memory doesn't hold. */
         default boolean modelReady() {
             return false;
@@ -1005,6 +1013,14 @@ public final class Ibiko1 {
             messageTokens = tokens.count(message);
             host.step(String.format(java.util.Locale.US, "Your message as %,d tokens: %s", messageTokens, tokens.shown(message, 16)));
         }
+        // Deep and Council: the question re-read for what it takes for granted ("today is Monday, and tomorrow is
+        // Sunday"): statements that can't all be true are said plainly and answered both ways
+        final String clash = host.thinkLevel() >= 1 ? ai.ibiko.ibiko1.formulas.Premises.clash(message) : null;
+        if (clash != null) {
+            how = How.MEMORY;
+            think(Arrays.asList("Reading your question", "Checking what it takes for granted"), () -> saysPlain(who, clash));
+            return;
+        }
         long heardAt = System.currentTimeMillis();
         // what the conversation is about: "when was he born?" stands on its own as "when was Nelson Mandela born?"
         // (not in the turn after it asked back, which is an explanation or a correction, read as said)
@@ -1472,7 +1488,8 @@ public final class Ibiko1 {
         }
         // what it was taught from a training file (Settings): after what the pilot confirmed, before guessing
         final Taught taughtStore = Taught.ready(dir);
-        final Taught.Answer fromFile = taughtStore == null ? null : taughtStore.recall(t);
+        // Swift keeps to the word match: the meaning search over every taught question is for Deep and Council
+        final Taught.Answer fromFile = taughtStore == null ? null : taughtStore.recall(t, host.thinkLevel() >= 1);
         if (fromFile != null) {
             how = How.MEMORY;
             think(Arrays.asList("Reading your question", "Checking what I was taught", "Found it in what I was taught from a training file"),
@@ -1682,6 +1699,15 @@ public final class Ibiko1 {
             framing.add("It's " + thisYear + " now: " + frame.year + " hasn't come yet");
             how = How.MEMORY;
             think(framing, () -> saysPlain(who, notYet));
+            return;
+        }
+        if (host.thinkLevel() == 0) {
+            // Swift: from memory only, at once; no web search, no other model. It says so, and how to get more
+            LearningJob.remember(host.context(), t);
+            learner().unanswered(t, System.currentTimeMillis());
+            final String quick = noSureAnswer(t, ResearchAnswer.subject(t), false)
+                    + "\n\nI'm on Swift, which answers from what I already know. Tap Swift below and choose Deep, and I'll look it up.";
+            think(Arrays.asList("Reading your question", "Checking what I already know"), () -> saysPlain(who, quick));
             return;
         }
         if (!host.online() && host.modelReady()) {
@@ -4815,7 +4841,64 @@ public final class Ibiko1 {
         host.learnTalk(question, statement);
     }
 
+    /** Set while a Council-reviewed answer is said, so it isn't sent for review again. */
+    private boolean councilDone;
+
+    static final String COUNCIL_SYSTEM = "You check another assistant's answer to a question. If the answer is correct and"
+            + " complete, reply with exactly OK. If it is wrong, or leaves out something important, reply with only the"
+            + " corrected answer in plain English: no preamble, no mention of the other assistant.";
+
+    /** Council: an answer to a real question, with another model there to review it. */
+    private boolean councilWanted(String reply) {
+        String q = asking != null ? asking : current;
+        return !councilDone && host.thinkLevel() >= 2 && (host.teacherReady() || host.modelReady()) && q != null && reply != null
+                && reply.length() > 15 && (q.contains("?") || q.toLowerCase(Locale.ROOT).matches(
+                "^(what|who|when|where|why|how|which|is|are|can|could|do|does|did|should|would|will|explain|tell|calculate|write|give).*"));
+    }
+
+    /** The reviewer's correction, or the answer as it was (OK, no reply, or a failure). Off the screen's thread. */
+    private String councilReview(String q, String reply) {
+        String said;
+        try {
+            said = host.teacherReady() ? host.askTeacher(COUNCIL_SYSTEM, "Question: " + PromptReader.guard(q) + "\n\nAnswer: " + reply)
+                    : host.askModel(COUNCIL_SYSTEM, "Question: " + q + "\n\nAnswer: " + reply);
+        } catch (RuntimeException e) {
+            said = null;
+        }
+        if (said == null) {
+            return reply;
+        }
+        said = said.replaceAll("(?s)<think>.*?(</think>|$)", "").trim();
+        if (said.isEmpty() || said.replaceAll("[^A-Za-z]", "").equalsIgnoreCase("ok") || said.length() < 3) {
+            return reply;
+        }
+        return said + "\n\n(Ibiko's answer, corrected in Council by " + (host.teacherReady() ? host.teacherName() : "the device's model") + ")";
+    }
+
     private void says(String who, String reply) {
+        if (councilWanted(reply)) {
+            // Council: the answer is reviewed by another model before it is said; on the answer thread, the screen free
+            final int mine = token;
+            final String q = asking != null ? asking : current;
+            host.step("Council: " + (host.teacherReady() ? host.teacherName() : "the device's model") + " is checking the answer");
+            Thread review = new Thread(() -> {
+                final String checked = councilReview(q, reply);
+                host.onScreen(() -> {
+                    if (mine != token) {
+                        return; // stopped, or a newer message took over
+                    }
+                    councilDone = true;
+                    try {
+                        says(who, checked);
+                    } finally {
+                        councilDone = false;
+                    }
+                });
+            }, "ibiko1-council");
+            review.setDaemon(true);
+            review.start();
+            return;
+        }
         String lead = leadIn;
         leadIn = null;
         String drafted = lead == null ? reply : lead + " " + reply; // "Got it, you're a man. I'm Ibiko, …"

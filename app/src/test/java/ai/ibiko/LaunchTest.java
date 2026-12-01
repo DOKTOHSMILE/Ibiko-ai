@@ -745,11 +745,13 @@ public class LaunchTest {
         org.junit.Assert.assertEquals(android.view.View.VISIBLE, ((android.view.View) edit.getParent()).getVisibility());
         edit.performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-        androidx.appcompat.app.AlertDialog d = (androidx.appcompat.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
-        android.widget.EditText field = (android.widget.EditText) find(d.getWindow().getDecorView(), android.widget.EditText.class);
+        // the message goes into the chat's own message box (no dialog), and Send replaces it
+        org.junit.Assert.assertNull("no dialog", org.robolectric.shadows.ShadowDialog.getLatestDialog());
+        android.widget.EditText field = c.get().findViewById(R.id.et_message);
         org.junit.Assert.assertEquals("What is the capital of Ghana?", field.getText().toString());
         field.setText("What is the capital of Kenya?");
-        d.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+        ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS); // past the double-tap guard
+        c.get().findViewById(R.id.btn_send).performClick();
         ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
         java.util.List<String> said = new java.util.ArrayList<String>();
         for (ai.ibiko.chat.ChatBook.Message m : chats.current().messages) {

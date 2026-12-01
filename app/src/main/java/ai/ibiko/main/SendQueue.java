@@ -25,6 +25,11 @@ public final class SendQueue {
         /** The note line above the composer, or null when it isn't there. */
         android.widget.TextView findNote();
 
+        /** An earlier message is being edited in the box: Send replaces it with {@code text}; false when none is. */
+        default boolean sendEdit(String text) {
+            return false;
+        }
+
         /** Something is being worked on or still being written out: a reply, an agent's run, a build. */
         boolean busy();
 
@@ -87,6 +92,10 @@ public final class SendQueue {
         field.setText("");
         if (host.takeVoiceDraft()) {
             host.markVoiceTurn();
+        }
+        if (host.sendEdit(text)) {
+            field.requestFocus(); // the edited message replaces the old one (a reply still running for it is stopped)
+            return;
         }
         if (host.busy()) {
             // work is running: the message joins it. The task is not stopped, and the model reads this on its next step.

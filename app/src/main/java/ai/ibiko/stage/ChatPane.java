@@ -83,6 +83,14 @@ public final class ChatPane extends LinearLayout {
             onSend(edited);
         }
 
+        /**
+         * Edit was tapped on the user's message at {@code index}: the screen puts it in its own message box to change
+         * (as in ChatGPT), and calls {@link ChatPane#applyEdit} on Send; false when there is no box (a dialog opens).
+         */
+        default boolean editInComposer(String before, int index) {
+            return false;
+        }
+
         /** The hand-off button was tapped: the task goes to {@code persona} in a new chat of theirs. */
         default void onHandoff(String persona, String task) {
         }
@@ -3033,6 +3041,11 @@ public final class ChatPane extends LinearLayout {
      * everything after it in this chat (the old reply too) and sends the edited message in its place.
      */
     public void edit(final String before, final int index) {
+        openActions = null;
+        if (host != null && host.editInComposer(before, index)) {
+            show();
+            return;
+        }
         final android.widget.EditText field = new android.widget.EditText(getContext());
         field.setText(before);
         field.setSelection(before.length());
@@ -3057,6 +3070,25 @@ public final class ChatPane extends LinearLayout {
                 .setNegativeButton("Cancel", null)
                 .show();
         field.requestFocus();
+    }
+
+    /**
+     * Sends an edit made in the message box: the message at {@code index} and everything after it in this chat go, and
+     * {@code now} is sent in its place. False when that message isn't there any more (the chat changed meanwhile).
+     */
+    /** The open chat's id. */
+    public String openChatId() {
+        return book.current().id;
+    }
+
+    public boolean applyEdit(String before, int index, String now) {
+        if (now == null || now.trim().isEmpty() || !book.cutFrom(book.current().id, index)) {
+            return false;
+        }
+        openActions = null;
+        show();
+        host.onEdit(before, now.trim());
+        return true;
     }
 
     private View icon(int drawable, String label, View.OnClickListener click) {
