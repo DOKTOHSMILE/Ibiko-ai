@@ -183,7 +183,9 @@ public class SettingsLearningActivity extends SettingsActivity {
                     }
                 };
                 taught = ai.ibiko.ibiko1.Taught.of(brainDir());
-                said = taught.teach(in).said();
+                // the file's name and size: picking the same file again continues where a paused import stopped
+                String source = uri.getLastPathSegment() + " " + total;
+                said = taught.teach(in, source).said();
             } catch (OutOfMemoryError e) {
                 said = "The phone ran out of memory reading that file. Try a smaller file, or close other apps first.";
                 taught = null;

@@ -75,9 +75,18 @@ public final class Taught {
     /** How many lines an import took, and why the others were left. */
     public static final class Report {
         public int taken, replaced, operatesApp, multiTurn, broken, tooLong;
+        /** How many batches it was saved in; lines skipped because an earlier import already took them. */
+        public int stages, resumedAfter;
+        /** Memory ran low: it stopped after saving what it had; picking the same file again continues. */
+        public boolean paused;
 
         public String said() {
-            return String.format(java.util.Locale.US, "Taught %,d answers%s.", taken + replaced,
+            if (paused) {
+                return String.format(java.util.Locale.US, "Taught %,d answers in %,d stages, then paused because the phone's memory was low."
+                        + " What was taught is saved: pick the same file again to continue from line %,d.", taken + replaced, stages, resumedAfter);
+            }
+            return (resumedAfter > 0 ? String.format(java.util.Locale.US, "Continued from line %,d. ", resumedAfter) : "")
+                    + (stages > 1 ? String.format(java.util.Locale.US, "In %,d stages. ", stages) : "") + String.format(java.util.Locale.US, "Taught %,d answers%s.", taken + replaced,
                     (replaced > 0 ? String.format(java.util.Locale.US, " (%,d replaced older ones)", replaced) : "")
                             + (operatesApp + multiTurn + broken + tooLong > 0 ? String.format(java.util.Locale.US,
                             ". Left out: %,d that operate the app, %,d longer conversations, %,d unreadable, %,d too long",
@@ -487,15 +496,62 @@ public final class Taught {
         return out;
     }
 
+    /** Chats saved to the file at a time: a stop loses at most one batch. */
+    static final int BATCH = 5000;
+    /** Below this much free memory between batches it pauses (after saving) instead of running out. */
+    static long lowMemory = 48L << 20;
+
     /** Reads a JSONL training file and keeps its question-and-answer chats. */
-    public synchronized Report teach(InputStream in) throws IOException {
+    public Report teach(InputStream in) throws IOException {
+        return teach(in, null);
+    }
+
+    private File resumeFile() {
+        return new File(file.getPath().replaceAll("\\.ibk$", "") + ".resume");
+    }
+
+    /** Free memory left to the app, after a collection when it looks low. */
+    private static long freeMemory() {
+        Runtime rt = Runtime.getRuntime();
+        long free = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory());
+        if (free < lowMemory * 2) {
+            System.gc();
+            free = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory());
+        }
+        return free;
+    }
+
+    /**
+     * The same, stage by stage: the chats are saved in batches of {@link #BATCH}; when memory runs low between batches it
+     * pauses, and {@code source} (the file's name and size, say) lets the next import of the same file continue after the
+     * lines already taken instead of starting over. Null: no resuming.
+     */
+    public synchronized Report teach(InputStream in, String source) throws IOException {
         Report r = new Report();
+        int skip = 0;
+        if (source != null && resumeFile().isFile()) {
+            try {
+                String[] saved = new String(java.nio.file.Files.readAllBytes(resumeFile().toPath()), StandardCharsets.UTF_8).split("\t");
+                if (saved.length == 2 && saved[0].equals(source.replace('\t', ' '))) {
+                    skip = Integer.parseInt(saved[1].trim());
+                }
+            } catch (IOException | NumberFormatException ignored) {
+                // started from the top
+            }
+        }
+        r.resumedAfter = skip;
         generation++;
         java.nio.MappedByteBuffer oldVectors = vectors;
         int dead = 0;
+        closeData();
+        if (file.isFile() && goodEnd > 0 && file.length() > goodEnd) {
+            // a record cut off by a stop: dropped, so what is added next lines up
+            try (java.io.RandomAccessFile cut = new java.io.RandomAccessFile(file, "rw")) {
+                cut.setLength(goodEnd);
+            }
+        }
         boolean fresh = !file.isFile() || file.length() < MAGIC.length;
         long pos = fresh ? 0 : file.length();
-        closeData();
         if (file.getParentFile() != null) {
             file.getParentFile().mkdirs();
         }
@@ -506,10 +562,27 @@ public final class Taught {
                 pos = MAGIC.length;
             }
             String line;
+            int lineNo = 0, inBatch = 0;
             while ((line = b.readLine()) != null && all.size() < MOST) {
-                if (line.trim().isEmpty()) {
+                if (++lineNo <= skip || line.trim().isEmpty()) {
                     continue;
                 }
+                if (inBatch >= BATCH) {
+                    // a stage done: saved, and where it got to noted, before the next
+                    out.flush();
+                    goodEnd = pos;
+                    r.stages++;
+                    inBatch = 0;
+                    if (source != null) {
+                        java.nio.file.Files.write(resumeFile().toPath(), (source.replace('\t', ' ') + "\t" + (lineNo - 1)).getBytes(StandardCharsets.UTF_8));
+                    }
+                    if (freeMemory() < lowMemory) {
+                        r.paused = true;
+                        r.resumedAfter = lineNo - 1;
+                        break;
+                    }
+                }
+                inBatch++;
                 String[] qa = chat(line, r);
                 if (qa == null) {
                     continue;
@@ -526,10 +599,17 @@ public final class Taught {
                 pos += write(out, qa[0], qa[1]);
                 add(new Answer(this, qa[0], at));
             }
+            out.flush();
+            goodEnd = pos;
+            r.stages++;
+        }
+        if (!r.paused) {
+            resumeFile().delete(); // the whole file is in
         }
         if (dead > 0) {
             compact();
         }
+        goodEnd = file.length();
         // the vectors follow the answers' new order: the ones already made are kept
         if (oldVectors != null && dims > 0) {
             newVectorFile(dims, oldVectors);
@@ -555,6 +635,8 @@ public final class Taught {
             file.delete();
         }
         vectorFile().delete();
+        resumeFile().delete();
+        goodEnd = 0;
     }
 
     // ---- reading a line
@@ -757,6 +839,7 @@ public final class Taught {
                         }
                         add(a);
                         pos += 8L + ql + al;
+                        goodEnd = pos;
                     }
                 }
                 mapVectors();
@@ -769,6 +852,8 @@ public final class Taught {
     }
 
     private int dupes;
+    /** Where the last whole record ends in taught.ibk. */
+    private long goodEnd;
 
     private boolean startsWithMagic() throws IOException {
         byte[] m = new byte[MAGIC.length];
@@ -828,6 +913,7 @@ public final class Taught {
         if (dupes > 0) {
             compact();
         }
+        goodEnd = file.length();
     }
 
     private static String unescape(String s) {

@@ -298,4 +298,55 @@ public class TaughtTest {
         assertEquals(2, again.size());
         assertEquals("What is the Zorblax festival?", again.recall("what is the zorblax festival").question());
     }
+
+    /** Low memory between stages: it pauses with what it has saved, and the same file again continues after it. */
+    @Test
+    public void aBigImportPausesAndContinuesStageByStage() throws Exception {
+        File dir = java.nio.file.Files.createTempDirectory("stages").toFile();
+        StringBuilder file = new StringBuilder();
+        int n = Taught.BATCH * 2 + 300;
+        for (int i = 0; i < n; i++) {
+            file.append("{\"messages\":[{\"role\":\"user\",\"content\":\"What is made-up thing number ").append(i)
+                    .append("?\"},{\"role\":\"assistant\",\"content\":\"Thing ").append(i).append(" is made up.\"}]}\n");
+        }
+        byte[] bytes = file.toString().getBytes(StandardCharsets.UTF_8);
+        long was = Taught.lowMemory;
+        Taught t = new Taught(new File(dir, "taught.ibk"));
+        Taught.Report first;
+        try {
+            Taught.lowMemory = Long.MAX_VALUE; // memory always "low": pauses after the first stage
+            first = t.teach(new ByteArrayInputStream(bytes), "test.jsonl 1");
+        } finally {
+            Taught.lowMemory = was;
+        }
+        assertTrue(first.said(), first.paused);
+        assertEquals(Taught.BATCH, t.size());
+        assertEquals(Taught.BATCH, first.resumedAfter);
+        Taught.Report rest = new Taught(new File(dir, "taught.ibk")).teach(new ByteArrayInputStream(bytes), "test.jsonl 1");
+        assertTrue(rest.said(), !rest.paused && rest.said().startsWith("Continued from line"));
+        Taught all = new Taught(new File(dir, "taught.ibk"));
+        assertEquals(n, all.size());
+        assertEquals("Thing 7 is made up.", all.recall("What is made-up thing number 7?").answer());
+        assertEquals("Thing " + (n - 1) + " is made up.", all.recall("What is made-up thing number " + (n - 1) + "?").answer());
+        assertTrue(!new File(dir, "taught.resume").exists());
+    }
+
+    /** A record cut off by a stop (the app closed mid-stage) is dropped, and what is taught next lines up. */
+    @Test
+    public void aCutOffRecordIsDropped() throws Exception {
+        File dir = java.nio.file.Files.createTempDirectory("cut").toFile();
+        File f = new File(dir, "taught.ibk");
+        new Taught(f).teach(new ByteArrayInputStream(("{\"messages\":[{\"role\":\"user\",\"content\":\"What is Zorblax?\"},"
+                + "{\"role\":\"assistant\",\"content\":\"A made-up feast.\"}]}\n").getBytes(StandardCharsets.UTF_8)));
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(f, true)) {
+            o.write(new byte[]{0, 0, 0, 40, 'H', 'a'}); // half a record
+        }
+        Taught t = new Taught(f);
+        assertEquals(1, t.size());
+        t.teach(new ByteArrayInputStream(("{\"messages\":[{\"role\":\"user\",\"content\":\"Who is Quillon?\"},"
+                + "{\"role\":\"assistant\",\"content\":\"A made-up name.\"}]}\n").getBytes(StandardCharsets.UTF_8)));
+        Taught again = new Taught(f);
+        assertEquals(2, again.size());
+        assertEquals("A made-up name.", again.recall("Who is Quillon?").answer());
+    }
 }
