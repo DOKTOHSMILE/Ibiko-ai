@@ -2070,7 +2070,21 @@ public final class MainActivity extends AppCompatActivity implements StageListen
                 }
                 java.util.List<String[]> turns = new java.util.ArrayList<String[]>();
                 turns.add(new String[]{"user", question});
-                return b.chat(system, turns, 600, 0.2f, null);
+                long began = System.currentTimeMillis();
+                String a = b.chat(system, turns, 600, 0.2f, null);
+                if (model != null) {
+                    // Ibiko v1 asking the API model is a request too: counted in today's requests and tokens
+                    if (a == null) {
+                        model.usage.failure(System.currentTimeMillis());
+                    } else {
+                        ai.ibiko.llm.RemoteBrain.Used u = b.used();
+                        model.usage.recordSide(u != null && u.promptTokens > 0 ? u.promptTokens
+                                        : ai.ibiko.llm.UsageLog.estimate(system) + ai.ibiko.llm.UsageLog.estimate(question),
+                                u != null && u.outputTokens >= 0 ? u.outputTokens : ai.ibiko.llm.UsageLog.estimate(a),
+                                System.currentTimeMillis() - began, System.currentTimeMillis());
+                    }
+                }
+                return a;
             } catch (RuntimeException e) {
                 return null;
             }
