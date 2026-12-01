@@ -25,7 +25,9 @@ public class EveryMessageAnsweredTest {
         for (String w : said) {
             field.setText(w);
             send.performClick();
-            for (int i = 0; i < 30; i++) {
+            // Ibiko v1 answers on its own thread (Endpoint): wait, in real time, until the reply is on screen
+            long until = System.currentTimeMillis() + 20_000;
+            for (int i = 0; i < 30 || (!replied(chats, w) && System.currentTimeMillis() < until); i++) {
                 ShadowLooper.idleMainLooper(250, java.util.concurrent.TimeUnit.MILLISECONDS);
                 Thread.sleep(10);
             }
@@ -45,5 +47,24 @@ public class EveryMessageAnsweredTest {
         }
         org.junit.Assert.assertEquals(said.length, asked);
         c.pause().stop().destroy();
+    }
+
+    /** Whether the last message from the person, {@code w}, has a text reply after it. */
+    private static boolean replied(ai.ibiko.chat.ChatBook chats, String w) {
+        java.util.List<ai.ibiko.chat.ChatBook.Message> m = chats.current().messages;
+        for (int i = m.size() - 1; i >= 0; i--) {
+            if ("user".equals(m.get(i).role)) {
+                if (!w.equals(m.get(i).body.trim())) {
+                    return false;
+                }
+                for (int j = i + 1; j < m.size(); j++) {
+                    if ("text".equals(m.get(j).kind) && !m.get(j).body.trim().isEmpty()) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+        return false;
     }
 }

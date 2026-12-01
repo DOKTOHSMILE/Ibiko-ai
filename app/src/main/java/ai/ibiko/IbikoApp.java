@@ -12,6 +12,7 @@ public final class IbikoApp extends Application {
     public void onCreate() {
         super.onCreate();
         CrashLog.install(this); // first of all: nothing below can crash without leaving a report
+        MainThreadWatch.start(this); // a blocked screen thread leaves a report before Android calls it "not responding"
         // how the app closed last time that the catcher couldn't see (a native crash, a freeze, the system ending it for
         // memory), collected at once: a start that crashes quickly still gets it written
         Thread exits = new Thread(() -> {
