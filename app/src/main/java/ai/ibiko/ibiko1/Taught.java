@@ -8,7 +8,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -35,8 +34,8 @@ public final class Taught {
 
     /** One taught answer: in memory only what finding it needs; its words are read from the file when used. */
     public static final class Answer {
-        /** The question in plain lower case (the store's key). */
-        final String key;
+        /** The question's key (plain lower case), as a 64-bit hash: the words themselves stay on disk. */
+        final long hash;
         final Knowledge.Kind kind;
         final String[] meaning;
         final String numbers;
@@ -48,7 +47,7 @@ public final class Taught {
 
         Answer(Taught store, String question, long at) {
             this.store = store;
-            this.key = store.pooled(key(question));
+            this.hash = hash(key(question));
             this.kind = Knowledge.kind(question);
             List<String> m = Knowledge.meaning(plainNumbers(question));
             this.meaning = new String[m.size()];
@@ -62,7 +61,7 @@ public final class Taught {
         /** The question as it was taught (read from the file). */
         public String question() {
             String[] qa = store.read(this);
-            return qa == null ? key : qa[0];
+            return qa == null ? "" : qa[0];
         }
 
         /** The answer (read from the file). */
@@ -135,9 +134,139 @@ public final class Taught {
         return null;
     }
 
+    /** FNV-1a, 64 bits, of a key; never 0 (0 marks an empty slot). */
+    static long hash(String key) {
+        long h = 0xcbf29ce484222325L;
+        for (int i = 0; i < key.length(); i++) {
+            h ^= key.charAt(i);
+            h *= 0x100000001b3L;
+        }
+        return h == 0 ? 1 : h;
+    }
+
+    /**
+     * The answers in the order taught, found by their key's hash: one list and two plain arrays instead of a map entry
+     * and a key string each (471k answers were millions of small objects, and every memory collection walked them).
+     */
+    static final class Answers {
+        private final ArrayList<Answer> list = new ArrayList<Answer>();
+        private long[] keys = new long[1024];
+        private int[] slots = new int[1024];
+        private int live, used;
+
+        int size() {
+            return live;
+        }
+
+        boolean isEmpty() {
+            return live == 0;
+        }
+
+        private int find(long h) {
+            int mask = keys.length - 1, i = (int) (h ^ (h >>> 32)) & mask;
+            while (keys[i] != 0 && keys[i] != h) {
+                i = (i + 1) & mask;
+            }
+            return i;
+        }
+
+        Answer get(long h) {
+            int i = find(h);
+            if (keys[i] == 0 || slots[i] < 0) {
+                return null;
+            }
+            return list.get(slots[i]);
+        }
+
+        Answer remove(long h) {
+            int i = find(h);
+            if (keys[i] == 0 || slots[i] < 0) {
+                return null;
+            }
+            Answer a = list.get(slots[i]);
+            list.set(slots[i], null);
+            slots[i] = -1; // a tombstone: the key may come back
+            live--;
+            if (list.size() > 1024 && live < list.size() / 2) {
+                rebuild(keys.length);
+            }
+            return a;
+        }
+
+        void put(Answer a) {
+            remove(a.hash);
+            if ((used + 1) * 2 > keys.length) {
+                rebuild(Math.max(1024, Integer.highestOneBit(Math.max(1, live) * 4) * 2));
+            }
+            int i = find(a.hash);
+            if (keys[i] == 0) {
+                used++;
+            }
+            keys[i] = a.hash;
+            slots[i] = list.size();
+            list.add(a);
+            live++;
+        }
+
+        /** The table again, without the forgotten answers. */
+        private void rebuild(int size) {
+            ArrayList<Answer> kept = new ArrayList<Answer>(live);
+            for (Answer a : list) {
+                if (a != null) {
+                    kept.add(a);
+                }
+            }
+            list.clear();
+            list.addAll(kept);
+            list.trimToSize();
+            keys = new long[size];
+            slots = new int[size];
+            used = 0;
+            for (int n = 0; n < list.size(); n++) {
+                int i = find(list.get(n).hash);
+                keys[i] = list.get(n).hash;
+                slots[i] = n;
+                used++;
+            }
+        }
+
+        void clear() {
+            list.clear();
+            keys = new long[1024];
+            slots = new int[1024];
+            live = used = 0;
+        }
+
+        /** The answers kept, in the order taught. */
+        Iterable<Answer> values() {
+            return () -> new java.util.Iterator<Answer>() {
+                int i = skip(0);
+
+                private int skip(int from) {
+                    while (from < list.size() && list.get(from) == null) {
+                        from++;
+                    }
+                    return from;
+                }
+
+                @Override
+                public boolean hasNext() {
+                    return i < list.size();
+                }
+
+                @Override
+                public Answer next() {
+                    Answer a = list.get(i);
+                    i = skip(i + 1);
+                    return a;
+                }
+            };
+        }
+    }
+
     private final File file;
-    /** question key → its answer, in the order taught. */
-    private final LinkedHashMap<String, Answer> all = new LinkedHashMap<String, Answer>();
+    /** question key → its answer, in the order taught (compact: no key strings, no map entries). */
+    private final Answers all = new Answers();
     /** meaning word → the answers whose question has it. */
     private final Map<String, List<Answer>> index = new HashMap<String, List<Answer>>();
     /** One copy of each word and number string, however many questions use it. */
@@ -163,7 +292,7 @@ public final class Taught {
         if (all.isEmpty() || question == null) {
             return null;
         }
-        Answer exact = all.get(key(question));
+        Answer exact = all.get(hash(key(question)));
         if (exact != null) {
             return exact;
         }
@@ -199,9 +328,17 @@ public final class Taught {
         return byMeaning(question, k, nums, names);
     }
 
+    /** The taught question in lower case, read from the file (only for the few closest answers). */
+    private static String lower(Answer a) {
+        return a.question().toLowerCase(java.util.Locale.ROOT);
+    }
+
     private static boolean hasNames(Answer a, List<String> names) {
+        if (names.isEmpty()) {
+            return true;
+        }
         for (String n : names) {
-            if (!a.key.contains(n)) {
+            if (!lower(a).contains(n)) {
                 return false;
             }
         }
@@ -587,7 +724,7 @@ public final class Taught {
                 if (qa == null) {
                     continue;
                 }
-                Answer old = all.remove(key(qa[0]));
+                Answer old = all.remove(hash(key(qa[0])));
                 if (old != null) {
                     unindex(old);
                     dead++;
@@ -685,7 +822,7 @@ public final class Taught {
     // ---- the index and the file
 
     private void add(Answer a) {
-        all.put(a.key, a);
+        all.put(a);
         for (String w : new java.util.HashSet<String>(java.util.Arrays.asList(a.meaning))) {
             index.computeIfAbsent(w, x -> new ArrayList<Answer>(2)).add(a);
         }
@@ -833,7 +970,7 @@ public final class Taught {
                             skipped += n;
                         }
                         Answer a = new Answer(this, new String(qb, StandardCharsets.UTF_8), pos);
-                        Answer old = all.remove(a.key);
+                        Answer old = all.remove(a.hash);
                         if (old != null) {
                             unindex(old);
                         }
@@ -888,7 +1025,7 @@ public final class Taught {
                 int tab = line.indexOf('\t');
                 if (tab > 0) {
                     String q = unescape(line.substring(0, tab)), a = unescape(line.substring(tab + 1));
-                    Answer old = all.remove(key(q));
+                    Answer old = all.remove(hash(key(q)));
                     if (old != null) {
                         unindex(old);
                         dupes++;
