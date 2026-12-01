@@ -29,10 +29,33 @@ public final class ModelDownloader {
     private ModelDownloader() {
     }
 
+    /** Why the last download stopped, in words for the screen ("no internet", "HTTP 403"), or null. */
+    public static volatile String lastError;
+
+    /** A failure in plain words. */
+    static String said(IOException e) {
+        String m = e.getMessage() == null ? "" : e.getMessage();
+        if (e instanceof java.net.UnknownHostException) {
+            return "no internet (the server's name couldn't be found)";
+        }
+        if (e instanceof java.net.SocketTimeoutException) {
+            return "the connection timed out";
+        }
+        if (e instanceof javax.net.ssl.SSLException) {
+            return "a secure connection couldn't be made (" + m + ")";
+        }
+        if (e instanceof java.net.ConnectException) {
+            return "couldn't connect (" + m + ")";
+        }
+        return m.isEmpty() ? e.getClass().getSimpleName() : m;
+    }
+
     public static Result fetch(ModelSpec spec, File target, Source source, Progress progress) {
+        lastError = null;
         File part = new File(target.getPath() + ".part");
         File dir = target.getParentFile();
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
+            lastError = "the app's folder couldn't be made";
             return Result.FAILED;
         }
         MessageDigest sha;
@@ -61,6 +84,10 @@ public final class ModelDownloader {
             }
         }
         long done = have;
+        if (dir != null && done < spec.bytes && dir.getUsableSpace() < spec.bytes - done + (64L << 20)) {
+            lastError = String.format(java.util.Locale.US, "not enough free storage (needs %.1f GB free)", (spec.bytes - done) / 1e9);
+            return Result.FAILED;
+        }
         if (done < spec.bytes) {
             try (InputStream in = source.open(done); FileOutputStream out = new FileOutputStream(part, done > 0)) {
                 int n;
@@ -77,6 +104,7 @@ public final class ModelDownloader {
                     }
                 }
             } catch (IOException e) {
+                lastError = said(e);
                 return Result.FAILED; // keep the part: the next try resumes
             }
         }
@@ -84,10 +112,8 @@ public final class ModelDownloader {
             part.delete();
             return Result.BAD_FILE;
         }
-        if (target.exists() && !target.delete()) {
-            return Result.FAILED;
-        }
-        if (!part.renameTo(target)) {
+        if ((target.exists() && !target.delete()) || !part.renameTo(target)) {
+            lastError = "the finished file couldn't be put in place";
             return Result.FAILED;
         }
         if (progress != null) {
@@ -111,6 +137,7 @@ public final class ModelDownloader {
             c.setConnectTimeout(20000);
             c.setReadTimeout(30000);
             c.setInstanceFollowRedirects(true);
+            c.setRequestProperty("User-Agent", "Ibiko-Android");
             if (from > 0) {
                 c.setRequestProperty("Range", "bytes=" + from + "-");
             }

@@ -128,7 +128,8 @@ final class AgentWork {
             return;
         }
         // Ibiko v1 has no context window to fill; the models' is the last call's
-        final float load = a.ibikoOwn() ? 0f : a.model.workload();
+        // Ibiko v1: how full its conversation memory is, in its own tokens; the models': the last call's context window
+        final float load = a.ibikoOwn() ? (a.ibiko1 != null ? a.ibiko1.workload() : 0f) : a.model.workload();
         if (g != null) {
             g.set(load);
         }

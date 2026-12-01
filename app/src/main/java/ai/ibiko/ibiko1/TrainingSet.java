@@ -43,6 +43,44 @@ public final class TrainingSet {
     /** At most this many built-in facts of one kind (capital, population…), so no one kind drowns the rest. */
     public static int perKind = 1500;
 
+    /** How far the export is: the part being made, the percent done, and how many examples are written so far. */
+    public interface Progress {
+        void at(String part, int percent, int written);
+    }
+
+    private Progress progress;
+    private String part = "";
+    private int from, to, written;
+    private long lastShown;
+
+    /** Tells {@code p} how far it is as it goes (null: nobody listens). */
+    public TrainingSet listen(Progress p) {
+        progress = p;
+        return this;
+    }
+
+    /** A new part, taking the export from {@code fromPercent} to {@code toPercent}. */
+    private void part(String name, int fromPercent, int toPercent) {
+        part = name;
+        from = fromPercent;
+        to = toPercent;
+        lastShown = 0;
+        tick(0, 1);
+    }
+
+    /** {@code i} of {@code n} of this part done: shown at most every tenth of a second. */
+    private void tick(int i, int n) {
+        if (progress == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (i != 0 && i < n && now - lastShown < 100) {
+            return;
+        }
+        lastShown = now;
+        progress.at(part, from + (int) ((long) (to - from) * Math.min(i, n) / Math.max(1, n)), written);
+    }
+
     private final OutputStream train, test;
     private final List<Truth.Witness> witnesses;
     private final Set<String> asked = new HashSet<String>();
@@ -83,13 +121,23 @@ public final class TrainingSet {
      * facts as the truth check.
      */
     public static TrainingSet write(java.io.File brainDir, OutputStream out) throws IOException {
+        return write(brainDir, out, null);
+    }
+
+    /** The same, telling {@code p} how far it is. */
+    public static TrainingSet write(java.io.File brainDir, OutputStream out, Progress p) throws IOException {
         List<Truth.Witness> w = new ArrayList<Truth.Witness>();
         w.add(Ibiko1.builtIn()::check);
-        TrainingSet set = new TrainingSet(out, null, w);
+        TrainingSet set = new TrainingSet(out, null, w).listen(p);
+        set.part("Confirmed answers", 0, 5);
         set.confirmed(Store.knowledge(brainDir));
+        set.part("Built-in facts", 5, 45);
         set.builtIn(Ibiko1.builtIn());
+        set.part("Facts read", 45, 65);
         set.facts(Store.facts(brainDir));
+        set.part("Words learned", 65, 75);
         set.words(Store.lexicon(brainDir));
+        set.part("Sayings", 75, 82);
         java.io.InputStream sayings = null;
         try {
             sayings = TextCode.open(Plug.asset, "knowledge/language/expressions.tsv");
@@ -97,14 +145,19 @@ public final class TrainingSet {
             // none shipped here
         }
         set.sayings(new ai.ibiko.ibiko1.formulas.Expressions(sayings).all());
+        set.part("Phrasal verbs", 82, 85);
         set.phrasalVerbs();
+        set.part("Figures of speech", 85, 88);
         try {
             set.figures(TextCode.open(Plug.asset, "knowledge/language/figures.tsv"));
         } catch (RuntimeException ignored) {
             // none shipped here
         }
+        set.part("Percentages", 88, 90);
         set.percentages();
+        set.part("Truth corrections", 90, 100);
         set.corrections(Ibiko1.builtIn());
+        set.part("Done", 100, 100);
         return set;
     }
 
@@ -129,7 +182,10 @@ public final class TrainingSet {
 
     /** Answers the pilot confirmed: the most trusted, first. */
     public void confirmed(Knowledge knowledge) throws IOException {
-        for (Knowledge.Fact f : knowledge.confirmed()) {
+        List<Knowledge.Fact> all = new ArrayList<Knowledge.Fact>(knowledge.confirmed());
+        int i = 0;
+        for (Knowledge.Fact f : all) {
+            tick(i++, all.size());
             add("confirmed answers", f.question, f.answer);
         }
     }
@@ -159,7 +215,10 @@ public final class TrainingSet {
     /** The built-in facts: each question asked of the real reader, kept only when its answer says the fact. */
     public void builtIn(BuiltIn facts) throws IOException {
         Map<BuiltIn.About, Integer> made = new LinkedHashMap<BuiltIn.About, Integer>();
-        for (String key : facts.keys()) {
+        List<String> keys = new ArrayList<String>(facts.keys());
+        int i = 0;
+        for (String key : keys) {
+            tick(i++, keys.size());
             for (Map.Entry<BuiltIn.About, String> ask : ASK.entrySet()) {
                 List<String> values = facts.get(key, ask.getKey());
                 Integer n = made.get(ask.getKey());
@@ -182,7 +241,10 @@ public final class TrainingSet {
 
     /** The facts Ibiko read: each asked by the focus formulas and answered by the sentence formula. */
     public void facts(Facts facts) throws IOException {
-        for (Grammar.Triple t : facts.all()) {
+        List<Grammar.Triple> all = new ArrayList<Grammar.Triple>(facts.all());
+        int i = 0;
+        for (Grammar.Triple t : all) {
+            tick(i++, all.size());
             String q = Facts.question(t);
             String a = q == null ? null : facts.answerFrom(q, t);
             if (a != null) {
@@ -192,7 +254,10 @@ public final class TrainingSet {
     }
 
     public void words(Lexicon lexicon) throws IOException {
-        for (Lexicon.Word w : lexicon.words()) {
+        List<Lexicon.Word> all = new ArrayList<Lexicon.Word>(lexicon.words());
+        int i = 0;
+        for (Lexicon.Word w : all) {
+            tick(i++, all.size());
             add("words", "What does " + w.word + " mean?", w.said());
         }
     }
@@ -267,7 +332,9 @@ public final class TrainingSet {
 
     /** Sayings and idioms, Nigerian English ones too: phrase, meaning, note. */
     public void sayings(List<String[]> sayings) throws IOException {
+        int i = 0;
         for (String[] s : sayings) {
+            tick(i++, sayings.size());
             if (s[1] == null || s[1].trim().isEmpty()) {
                 continue;
             }
@@ -333,6 +400,7 @@ public final class TrainingSet {
         }
         int n = capitals.size();
         for (int i = 0; i < n; i++) {
+            tick(i, n);
             String country = capitals.get(i)[0], right = capitals.get(i)[1], wrong = capitals.get((i * 7 + 3) % n)[1];
             String rightly = "The capital of " + country + " is " + right + ".";
             if (!wrong.equalsIgnoreCase(right)) {
@@ -369,7 +437,9 @@ public final class TrainingSet {
             c.repeated++;
             return false;
         }
-        if (!witnesses.isEmpty() && !source.equals("truth corrections")) { // a correction quotes the wrong claim by design
+        // a correction quotes the wrong claim by design; a built-in fact was just answered by the same facts the check
+        // reads, so checking it again only cost time and memory
+        if (!witnesses.isEmpty() && !source.equals("truth corrections") && !source.equals("built-in facts")) {
             try {
                 for (Truth.Checked t : Truth.question(answer, witnesses)) {
                     if (t.verdict == Truth.Verdict.FALSE) {
@@ -385,6 +455,7 @@ public final class TrainingSet {
         String l = "{\"messages\":[{\"role\":\"user\",\"content\":" + Training.quote(question.trim()) + "},{\"role\":\"assistant\",\"content\":"
                 + Training.quote(answer.trim()) + "}]}\n";
         (held ? test : train).write(l.getBytes(StandardCharsets.UTF_8));
+        written++;
         if (held) {
             c.held++;
         } else {

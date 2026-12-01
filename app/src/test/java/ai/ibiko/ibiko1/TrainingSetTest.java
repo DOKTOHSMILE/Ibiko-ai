@@ -28,6 +28,44 @@ import ai.ibiko.ibiko1.formulas.Truth;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35)
 public class TrainingSetTest {
+    /** The Settings export (0.99.736 ran out of memory there): it finishes, and its progress only goes forward to 100%. */
+    @Test(timeout = 600000)
+    public void settingsExportShowsItsProgressAndFinishes() throws Exception {
+        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
+        Plug.asset = p -> {
+            try {
+                return new java.io.FileInputStream(new File("src/main/assets/" + p));
+            } catch (java.io.IOException e) {
+                return null;
+            }
+        };
+        try {
+            Store.reset();
+            File files = Files.createTempDirectory("export").toFile();
+            Ibiko1.warm(files);
+            File brain = new File(files, "brain");
+            brain.mkdirs();
+            final java.util.List<Integer> percents = new java.util.ArrayList<Integer>();
+            final java.util.List<String> parts = new java.util.ArrayList<String>();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            long start = System.currentTimeMillis();
+            TrainingSet set = TrainingSet.write(brain, out, (part, percent, written) -> {
+                percents.add(percent);
+                parts.add(part);
+            });
+            System.out.println("export: " + set.total() + " examples in " + (System.currentTimeMillis() - start) + " ms");
+            assertTrue(set.total() > 1000);
+            for (int i = 1; i < percents.size(); i++) {
+                assertTrue("went back at " + parts.get(i), percents.get(i) >= percents.get(i - 1));
+            }
+            assertEquals(Integer.valueOf(100), percents.get(percents.size() - 1));
+            assertTrue(parts.contains("Built-in facts"));
+        } finally {
+            Plug.asset = was;
+            Store.reset();
+        }
+    }
+
     @Test(timeout = 600000)
     public void everySourceGivesCheckedExamplesWithATestSetHeldBack() throws Exception {
         java.util.function.Function<String, java.io.InputStream> was = Plug.asset;

@@ -47,4 +47,19 @@ public class DownloadStatusTest {
         assertEquals("3 min", DownloadStatus.etaShort(170));
         assertEquals("1.10 GB", DownloadStatus.mb(1_100_000_000L));
     }
+
+    /** A download that fails says why ("Not downloaded · stopped at 0 MB" with no reason, seen on 0.99.736). */
+    @Test
+    public void aFailedDownloadSaysWhy() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("dl").toFile();
+        ModelDownloader.Result r = ModelDownloader.fetch(ModelSpec.QWEN3_0_6B, new java.io.File(dir, "m.gguf"), from -> {
+            throw new java.net.UnknownHostException("huggingface.co");
+        }, null);
+        assertEquals(ModelDownloader.Result.FAILED, r);
+        DownloadStatus s = new DownloadStatus();
+        s.begin(ModelSpec.QWEN3_0_6B.bytes, 0, 0);
+        s.why(ModelDownloader.lastError);
+        s.finish(DownloadStatus.Phase.FAILED);
+        assertTrue(s.detail(), s.detail().contains("no internet") || s.detail().contains("not enough free storage"));
+    }
 }

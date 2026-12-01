@@ -105,6 +105,65 @@ public final class IbikoTokenizer {
         }
     }
 
+    private static volatile IbikoTokenizer shared;
+
+    /**
+     * The app's tokenizer, built once from Ibiko's own files (the word vectors' 50,000 words, the extra lexicon, the
+     * phrasal verbs as units, the subword pieces), off the main thread; null when the neural files aren't there.
+     */
+    public static IbikoTokenizer shared() {
+        if (shared == null) {
+            synchronized (IbikoTokenizer.class) {
+                if (shared == null) {
+                    Neural n = Neural.get();
+                    if (n == null) {
+                        return null;
+                    }
+                    List<String> words = new ArrayList<String>(n.embeddings.words());
+                    try (java.io.InputStream in = ai.ibiko.ibiko1.TextCode.open(ai.ibiko.ibiko1.Plug.asset, "knowledge/lexicon_more.tsv")) {
+                        if (in != null) {
+                            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+                            String line;
+                            while ((line = r.readLine()) != null) {
+                                String w = line.split("\t")[0].trim();
+                                if (!w.isEmpty() && !w.contains(" ")) {
+                                    words.add(w);
+                                }
+                            }
+                        }
+                    } catch (java.io.IOException | RuntimeException ignored) {
+                        // the vectors' words alone
+                    }
+                    shared = new IbikoTokenizer(words, ai.ibiko.ibiko1.language.PhrasalVerbs.TABLE_KEYS(), n.tokenizer);
+                }
+            }
+        }
+        return shared;
+    }
+
+    /** How many tokens a text is (0 for none). */
+    public int count(String text) {
+        return text == null || text.isEmpty() ? 0 : encode(text).size();
+    }
+
+    /** A text's tokens as people read them, at most {@code most}: "Let's · drive" (subword pieces marked, bytes as ·). */
+    public String shown(String text, int most) {
+        List<Token> t = encode(text);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < t.size() && i < most; i++) {
+            String p = t.get(i).piece.replaceFirst("^##", "");
+            if (p.matches("<0x[0-9A-F]{2}>")) {
+                int c = Integer.parseInt(p.substring(3, 5), 16);
+                p = c > 32 && c < 127 ? String.valueOf((char) c) : "·"; // "?" shown as itself; other bytes as a dot
+            }
+            b.append(i == 0 ? "" : " | ").append(p);
+        }
+        if (t.size() > most) {
+            b.append(" | …");
+        }
+        return b.toString();
+    }
+
     private void add(String piece) {
         if (!ids.containsKey(piece)) {
             ids.put(piece, pieces.size());

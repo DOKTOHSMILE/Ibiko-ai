@@ -242,8 +242,9 @@ public class SettingsActivity extends AppCompatActivity {
         v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
         v.put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/jsonl");
         v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Ibiko");
-        android.widget.Toast.makeText(this, "Building the training file…", android.widget.Toast.LENGTH_SHORT).show();
         final android.content.Context app = getApplicationContext();
+        final ProgressShown shown = progress("Building the training file");
+        final int[] soFar = {0};
         new Thread(() -> { // thousands of examples, each checked: never on the main thread
             String said;
             try {
@@ -252,17 +253,75 @@ public class SettingsActivity extends AppCompatActivity {
                     throw new java.io.IOException("no Downloads folder");
                 }
                 int n;
-                try (java.io.OutputStream o = app.getContentResolver().openOutputStream(uri)) {
-                    n = ai.ibiko.ibiko1.TrainingSet.write(dir, o).total();
+                try (java.io.OutputStream o = new java.io.BufferedOutputStream(app.getContentResolver().openOutputStream(uri), 1 << 16)) {
+                    n = ai.ibiko.ibiko1.TrainingSet.write(dir, o, (part, percent, written) -> {
+                        soFar[0] = written;
+                        shown.set(percent, part + String.format(java.util.Locale.US, " · %,d examples", written));
+                    }).total();
                 }
-                said = n == 0 ? "Nothing learned yet." : "Saved " + n + " examples to Downloads/Ibiko/" + name;
+                said = n == 0 ? "Nothing learned yet." : String.format(java.util.Locale.US, "Saved %,d examples to Downloads/Ibiko/%s", n, name);
+            } catch (OutOfMemoryError e) {
+                // the phone's memory ran out: what was written so far stays in the file, the app keeps running
+                said = String.format(java.util.Locale.US, "The phone ran out of memory after %,d examples; those are in Downloads/Ibiko/%s."
+                        + " Close other apps and try again for the rest.", soFar[0], name);
             } catch (java.io.IOException | RuntimeException e) {
                 said = "Couldn't export: " + e.getMessage();
             }
-            final String shown = said;
-            new android.os.Handler(android.os.Looper.getMainLooper()).post(
-                    () -> android.widget.Toast.makeText(app, shown, android.widget.Toast.LENGTH_LONG).show());
+            shown.finish(said);
         }, "training-export").start();
+    }
+
+    /** A progress bar in a window that stays until the work is done; safe to update from any thread. */
+    protected final class ProgressShown {
+        private final android.app.Dialog dialog;
+        private final android.widget.ProgressBar bar;
+        private final TextView line;
+
+        ProgressShown(String title) {
+            LinearLayout box = new LinearLayout(SettingsActivity.this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            int pad = Ui.dp(SettingsActivity.this, 20);
+            box.setPadding(pad, pad / 2, pad, 0);
+            bar = new android.widget.ProgressBar(SettingsActivity.this, null, android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(100);
+            bar.setIndeterminate(true);
+            box.addView(bar);
+            line = Ui.text(SettingsActivity.this, "Starting…", 13, Ui.SUB, false);
+            box.addView(line, Ui.wide(SettingsActivity.this, 8));
+            dialog = new androidx.appcompat.app.AlertDialog.Builder(SettingsActivity.this).setTitle(title).setView(box)
+                    .setCancelable(false).create();
+            dialog.show();
+        }
+
+        /** {@code percent} done (below 0: not known yet), and what is happening. */
+        public void set(final int percent, final String what) {
+            runOnUiThread(() -> {
+                if (percent >= 0) {
+                    bar.setIndeterminate(false);
+                    bar.setProgress(percent);
+                }
+                line.setText(percent >= 0 ? percent + "% · " + what : what);
+            });
+        }
+
+        /** Closes the window and says how it went. */
+        public void finish(final String said) {
+            final android.content.Context app = getApplicationContext();
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                try {
+                    dialog.dismiss();
+                } catch (RuntimeException ignored) {
+                    // the screen was closed meanwhile
+                }
+                if (said != null) {
+                    android.widget.Toast.makeText(app, said, android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+    }
+
+    protected ProgressShown progress(String title) {
+        return new ProgressShown(title);
     }
 
     protected View toggle(String title, String about, final String key, boolean def, final java.util.function.Consumer<Boolean> changed) {

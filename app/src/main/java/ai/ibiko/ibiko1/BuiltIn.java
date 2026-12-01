@@ -398,6 +398,25 @@ public final class BuiltIn {
         return v;
     }
 
+    private String[][] padded;
+
+    /**
+     * Each name and the same with a space either side, made once: check() runs for every sentence of an export (tens
+     * of thousands), and making " name " afresh for every name each time filled the phone's memory (0.99.736).
+     */
+    private synchronized String[][] paddedNames() {
+        if (padded == null || padded.length > facts.size()) {
+            List<String[]> l = new ArrayList<String[]>();
+            for (String n : facts.keySet()) {
+                if (n.length() >= 3) {
+                    l.add(new String[]{n, " " + n + " "});
+                }
+            }
+            padded = l.toArray(new String[0][]);
+        }
+        return padded;
+    }
+
     private static String plain(String s) {
         return " " + s.toLowerCase(Locale.US).replaceAll("[\u2019']s\\b", " ").replaceAll("[^\\p{L}\\p{Nd} -]", " ").replaceAll("\\s+", " ") + " ";
     }
@@ -425,9 +444,10 @@ public final class BuiltIn {
             return unknown; // the past: a capital or a currency that changed
         }
         List<String> named = new ArrayList<String>();
-        for (String n : facts.keySet()) {
-            if (n.length() >= 3 && q.contains(" " + n + " ")) {
-                named.add(n);
+        String[][] names = paddedNames();
+        for (String[] n : names) {
+            if (q.contains(n[1])) {
+                named.add(n[0]);
             }
         }
         named.removeIf(n -> {

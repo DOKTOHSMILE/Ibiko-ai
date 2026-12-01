@@ -94,6 +94,22 @@ public final class SmallTalk {
         EARLY.add(new Rule("(?:you'?re|you are) (?:so |very |really )?(?:stupid|dumb|useless|bad|annoying|slow|terrible|rubbish|wrong)|you suck|you don'?t know anything",
                 "Sorry I let you down. Tell me what I got wrong and I'll do better.",
                 "I hear you. Show me where I went wrong and I'll learn from it."));
+        // "let's …": an invitation, answered as one (it used to be kept as a statement: "Noted.")
+        EARLY.add(new Rule("let'?s (?:go for a )?(?:drive|ride|road ?trip|go for a ride|hit the road)(?: .{0,30})?",
+                "I can't drive, but I can ride along! Where are you going? I can check the distance, the weather there, or find a good stop on the way.",
+                "Sounds good! Where to? I can help with the route, the weather or places to stop."));
+        EARLY.add(new Rule("let'?s (?:go|go out|go somewhere|hang out)(?: now| today| out)?",
+                "I'd love to come along, in your pocket at least! Where are you thinking of going?"));
+        EARLY.add(new Rule("let'?s (?:talk|chat|gist|have a chat|have a conversation)(?: .{0,30})?",
+                "Sure! What's on your mind?", "I'm all ears. What shall we talk about?"));
+        EARLY.add(new Rule("let'?s (?:play|play a game|play something)(?: .{0,30})?",
+                "Let's play! I can quiz you on general knowledge, give you riddles, or play a word game. Which one?"));
+        EARLY.add(new Rule("let'?s (?:start|begin|do it|do this|get started|get to work|go ahead|continue)",
+                "Ready when you are! What are we starting?"));
+        EARLY.add(new Rule("let'?s (?:eat|have lunch|have dinner|have breakfast|get food)",
+                "Enjoy your meal! If you need ideas for what to cook, just ask."));
+        EARLY.add(new Rule("let'?s learn(?: something)?(?: new)?",
+                "Great idea! Pick a topic, or I can tell you an interesting fact to start. What would you like to learn?"));
         EARLY.add(new Rule("(?:sorry|i'?m sorry|my bad|my apologies|forgive me|pardon)" + me,
                 "No problem at all.", "It's all good, don't worry."));
         EARLY.add(new Rule("(?:nice|good|great|pleased|glad) to meet you(?: too)?" + me,

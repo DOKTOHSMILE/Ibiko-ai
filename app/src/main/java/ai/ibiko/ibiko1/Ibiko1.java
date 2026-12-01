@@ -999,6 +999,11 @@ public final class Ibiko1 {
         understood = null; // worked out again for this message
         final String message = typosFixed(asQuestion(person().fillIn(typed))); // "the country I live in": the country they said // "capital of france", typed as a search: "What is the capital of france?"
         final String who = host.persona();
+        ai.ibiko.ibiko1.neural.IbikoTokenizer tokens = ai.ibiko.ibiko1.neural.IbikoTokenizer.shared();
+        if (tokens != null && message != null) {
+            messageTokens = tokens.count(message);
+            host.step(String.format(java.util.Locale.US, "Your message as %,d tokens: %s", messageTokens, tokens.shown(message, 16)));
+        }
         long heardAt = System.currentTimeMillis();
         // what the conversation is about: "when was he born?" stands on its own as "when was Nelson Mandela born?"
         // (not in the turn after it asked back, which is an explanation or a correction, read as said)
@@ -1179,6 +1184,17 @@ public final class Ibiko1 {
         // it covers, kept only when its answer was verified; anything else goes on down the usual readers
         // everyday talk ("lol", "bye", "tell me a joke", "can we be friends?"): answered as a person would, before the
         // word and encyclopedia readers take it for a word to define or an article to read
+        // "What?", "Huh?", "What do you mean?" right after a bare "Noted.": that reply said nothing, so say so and ask
+        // what's wanted, instead of reading "what" as a question about the conversation's subject (after a real answer,
+        // "What?" is answered further on by saying it again more simply)
+        if (pasted == null && snippet == null && previous != null && lastSaid != null && lastSaid.trim().endsWith("Noted.")
+                && message.trim().matches("(?i)(what|huh|eh|come again|what do you mean|i don'?t understand|i don'?t get it|meaning)[?!. ]*")) {
+            final String about = previous.trim().replaceAll("[?.!]+$", "");
+            final String clear = "Sorry, I wasn't clear. About “" + about + "”: what would you like me to do? I can answer a question about it,"
+                    + " look it up, or help you plan it.";
+            think(Arrays.asList("Reading your message", "My last reply wasn't clear"), () -> saysPlain(who, clear));
+            return;
+        }
         final String chatted = pasted == null && snippet == null ? SmallTalk.reply(message) : null;
         if (chatted != null) {
             think(Arrays.asList("Reading your message"), () -> saysPlain(who, chatted));
@@ -2232,6 +2248,7 @@ public final class Ibiko1 {
         String all = (lastSaid == null ? "" : lastSaid + "\n") + text;
         lastSaid = all.length() > 6000 ? all.substring(all.length() - 6000) : all;
         kept(text);
+        countTokens(text);
         host.stepsDone();
         if (worker != null) {
             Plug.workers.end(worker, true);
@@ -2245,6 +2262,29 @@ public final class Ibiko1 {
      * The last guard before a reply is shown: adult text (from the web or the encyclopedia) never answers a question
      * that wasn't about that ("what can you do about clothes?" once brought back an article on fetish fashion).
      */
+    /** Ibiko v1's conversation memory, in tokens: the replies it keeps to read follow-ups with (lastSaid). */
+    public static final int MEMORY_TOKENS = 1536;
+    private volatile int memoryTokens, messageTokens;
+    private volatile long tokensToday;
+
+    /** The reply's tokens, and the memory's, shown in the Process steps; kept for the gauge in the header. */
+    private void countTokens(String reply) {
+        ai.ibiko.ibiko1.neural.IbikoTokenizer tok = ai.ibiko.ibiko1.neural.IbikoTokenizer.shared();
+        if (tok == null || reply == null) {
+            return;
+        }
+        int out = tok.count(reply);
+        memoryTokens = tok.count(lastSaid);
+        tokensToday += out + messageTokens;
+        host.step(String.format(java.util.Locale.US, "Reply: %,d tokens · memory %,d of %,d tokens · today %,d tokens",
+                out, Math.min(memoryTokens, MEMORY_TOKENS), MEMORY_TOKENS, tokensToday));
+    }
+
+    /** How full the conversation memory is, 0..1, for the gauge in the header. */
+    public float workload() {
+        return Math.min(1f, memoryTokens / (float) MEMORY_TOKENS);
+    }
+
     String suitable(String text) {
         String asked = (asking != null ? asking : current == null ? "" : current);
         if (text != null && !asked.matches(ResearchAnswer.ADULT_ASKED) && text.toLowerCase(Locale.ROOT).matches(ResearchAnswer.ADULT)) {
@@ -4798,6 +4838,7 @@ public final class Ibiko1 {
         String all = (lastSaid == null ? "" : lastSaid + "\n") + text;
         lastSaid = all.length() > 6000 ? all.substring(all.length() - 6000) : all; // what was said lately
         kept(text);
+        countTokens(text);
         host.stepsDone();
         if (worker != null) {
             Plug.workers.end(worker, true);

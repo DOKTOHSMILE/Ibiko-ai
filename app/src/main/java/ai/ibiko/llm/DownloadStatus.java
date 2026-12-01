@@ -12,6 +12,12 @@ public final class DownloadStatus {
     private Phase phase = Phase.IDLE;
     private long done, total, markTime, markDone;
     private double speed; // bytes per second, smoothed
+    private String why;
+
+    /** Why it stopped (shown after "stopped at…"), or null. */
+    public synchronized void why(String reason) {
+        why = reason;
+    }
 
     public synchronized void begin(long total, long already, long nowMs) {
         this.total = total;
@@ -19,6 +25,7 @@ public final class DownloadStatus {
         markTime = nowMs;
         markDone = already;
         speed = 0;
+        why = null;
         phase = Phase.CONNECTING;
     }
 
@@ -79,7 +86,7 @@ public final class DownloadStatus {
             case PAUSED:
                 return "paused at " + sizeText() + "; say continue the download";
             case FAILED:
-                return "stopped at " + sizeText() + "; it resumes from there";
+                return "stopped at " + sizeText() + (why == null ? "" : ": " + why) + ". Tap Download to try again; it resumes from there";
             case BAD_FILE:
                 return "the file didn't match its checksum and was deleted";
             case IDLE:

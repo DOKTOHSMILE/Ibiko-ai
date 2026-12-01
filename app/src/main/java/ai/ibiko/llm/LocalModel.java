@@ -518,6 +518,7 @@ public final class LocalModel {
     /** Downloads and verifies the model (blocking); the progress callback may stop it. */
     public ModelDownloader.Result download(ModelDownloader.Source source, ModelDownloader.Progress progress) {
         if (state == State.UNSUPPORTED) {
+            ModelDownloader.lastError = problem == null ? "this phone can't run offline models" : problem;
             return ModelDownloader.Result.FAILED;
         }
         state = State.DOWNLOADING;
