@@ -68,6 +68,22 @@ public final class MainThreadWatch {
         return st.length > 0 ? st[0].toString() : "?";
     }
 
+    /** Ibiko v1's answer thread still working after {@code ms}: where it is, in Download/Ibiko (ibiko-slow-….txt). */
+    public static void reportAnswer(Context app, Thread answering, long ms) {
+        StackTraceElement[] st = answering.getStackTrace();
+        StringBuilder trace = new StringBuilder();
+        for (StackTraceElement e : st) {
+            trace.append("\tat ").append(e).append('\n');
+        }
+        try {
+            String text = CrashLog.report(app, "Ibiko v1 was still working out an answer after " + ms / 1000 + " s. Its thread was here:",
+                    trace.toString(), null);
+            CrashLog.toDownloads(app, "ibiko-slow-" + CrashLog.stamp(System.currentTimeMillis()) + ".txt", text);
+        } catch (RuntimeException ignored) {
+            // the watch never troubles the app
+        }
+    }
+
     private static void report(Context app, long ms, StackTraceElement[] st) {
         StringBuilder trace = new StringBuilder();
         for (StackTraceElement e : st) {

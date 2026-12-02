@@ -349,4 +349,28 @@ public class TaughtTest {
         assertEquals(2, again.size());
         assertEquals("A made-up name.", again.recall("Who is Quillon?").answer());
     }
+
+    /**
+     * A question asked while a big store is still being read goes on at once (0.99.764: "what planet are we on?" waited
+     * minutes behind the reading of 471k taught answers, which held the lock every question needs).
+     */
+    @Test(timeout = 120000)
+    public void aQuestionDoesNotWaitWhileABigStoreIsRead() throws Exception {
+        File dir = java.nio.file.Files.createTempDirectory("loading").toFile();
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 150_000; i++) {
+            b.append("{\"messages\":[{\"role\":\"user\",\"content\":\"What is made-up thing number ").append(i)
+                    .append("?\"},{\"role\":\"assistant\",\"content\":\"Thing ").append(i).append(" is made up.\"}]}\n");
+        }
+        new Taught(new File(dir, "taught.ibk")).teach(new ByteArrayInputStream(b.toString().getBytes(StandardCharsets.UTF_8)));
+        Thread reading = new Thread(() -> Taught.of(dir));
+        reading.start();
+        Thread.sleep(150); // the store is being read now
+        long start = System.currentTimeMillis();
+        Taught.ready(dir);
+        long waited = System.currentTimeMillis() - start;
+        assertTrue("a question waited " + waited + " ms for the store", waited < 500);
+        reading.join();
+        assertEquals(150_000, Taught.of(dir).size());
+    }
 }
