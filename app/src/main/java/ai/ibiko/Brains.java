@@ -146,6 +146,16 @@ final class Brains {
             windows.clear();
         }
         a.model.useRemotes(brains, fasts, names, windows, () -> a.connectivity != null && a.connectivity.isOnline());
+        // a provider whose free limit ran out keeps resting after a restart, until its limit resets
+        final ai.ibiko.llm.ProviderStore keep = providers;
+        long restedAt = System.currentTimeMillis();
+        for (String n : names) {
+            long until = keep.restUntil(n);
+            if (until > restedAt) {
+                a.model.restore(n, until, keep.restWhy(n));
+            }
+        }
+        a.model.restListener = (n, until, why) -> keep.setRest(n, until, why);
         if (!brains.isEmpty() && "api".equals(brainPick())) {
             ai.ibiko.llm.Providers primary = providers.usable().get(0);
             a.model.bench(providers.models(primary));

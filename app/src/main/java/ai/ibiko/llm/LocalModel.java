@@ -72,6 +72,56 @@ public final class LocalModel {
     /** How long a provider rests after failing: a minute, or five when it is out of credit or rate-limited. */
     static final long REST_MS = 60_000, REST_LONG_MS = 300_000;
 
+    /**
+     * Until when a provider that failed with {@code why} rests: until the next day (UTC) when its daily quota ran out (a
+     * free tier's "per day" limit, or "quota exceeded"); for exactly as long as it asks ("try again in 7m12.5s",
+     * "retry after 30 seconds"); five minutes for other rate limits and lack of credit; a minute otherwise.
+     */
+    static long restUntil(String why, long now) {
+        String w = why == null ? "" : why.toLowerCase(java.util.Locale.ROOT);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:try again in|retry after|retry in|reset in|resets in)\\s*"
+                + "(?:(\\d+)h)?\\s*(?:(\\d+)m(?!s))?\\s*(?:(\\d+(?:\\.\\d+)?)\\s*(?:s|sec|secs|seconds?)\\b)?").matcher(w);
+        if (m.find() && (m.group(1) != null || m.group(2) != null || m.group(3) != null)) {
+            double secs = (m.group(1) == null ? 0 : Integer.parseInt(m.group(1)) * 3600)
+                    + (m.group(2) == null ? 0 : Integer.parseInt(m.group(2)) * 60)
+                    + (m.group(3) == null ? 0 : Double.parseDouble(m.group(3)));
+            return now + Math.max(5_000L, Math.round(secs * 1000) + 1_000L);
+        }
+        if (w.matches("(?s).*(per day|per-day|daily|requests per day|tokens per day|\\brpd\\b|\\btpd\\b|quota exceeded|exceeded your"
+                + " current quota|insufficient_quota|quota).*")) {
+            long day = 86_400_000L;
+            return (Math.floorDiv(now, day) + 1) * day + 60_000L; // free tiers reset at midnight UTC
+        }
+        boolean credit = w.contains("(402") || w.contains("(429") || w.contains("credit") || w.contains("too many") || w.contains("rate limit");
+        return now + (credit ? REST_LONG_MS : REST_MS);
+    }
+
+    /** Told when a provider starts resting (its name, until when, why), so it is kept across restarts. */
+    public volatile RestListener restListener;
+
+    public interface RestListener {
+        void rested(String name, long until, String why);
+    }
+
+    /** Where each provider in the order is now: {name, rest until (0 = ready), last problem or ""}. */
+    public java.util.List<String[]> chainStatus() {
+        java.util.List<String[]> out = new java.util.ArrayList<String[]>();
+        for (Slot sl : chain) {
+            out.add(new String[]{sl.name, String.valueOf(sl.restUntil), sl.lastProblem == null ? "" : sl.lastProblem});
+        }
+        return out;
+    }
+
+    /** A provider rested from an earlier run (kept by the app), set again when the order is built. */
+    public void restore(String name, long until, String why) {
+        for (Slot sl : chain) {
+            if (sl.name.equals(name) && until > sl.restUntil) {
+                sl.restUntil = until;
+                sl.lastProblem = why;
+            }
+        }
+    }
+
     /** One API in the switching order. */
     static final class Slot {
         final RemoteBrain brain;
@@ -80,6 +130,7 @@ public final class LocalModel {
         final String name;
         final int window;
         volatile long restUntil;
+        volatile String lastProblem;
 
         Slot(RemoteBrain brain, String name, int window) {
             this.brain = brain;
@@ -240,7 +291,7 @@ public final class LocalModel {
     public void useRemotes(List<RemoteBrain> brains, List<RemoteBrain> fasts, List<String> names, List<Integer> windows,
             java.util.function.BooleanSupplier online) {
         List<Slot> next = new ArrayList<Slot>();
-        for (int i = 0; i < brains.size() && next.size() < 3; i++) {
+        for (int i = 0; i < brains.size() && next.size() < ProviderStore.MOST; i++) {
             if (brains.get(i) != null) {
                 Slot sl = new Slot(brains.get(i), i < names.size() ? names.get(i) : brains.get(i).model,
                         i < windows.size() ? windows.get(i) : 32_768);
@@ -1082,7 +1133,9 @@ public final class LocalModel {
             if (answer != null && !answer.trim().isEmpty() && ticket == epoch.get()) {
                 if (failedName != null && !failedName.equals(sl.name)) {
                     switchNote = failedName + " didn't answer (" + firstFailure + "), so " + sl.name + " did.";
+                    usage.providerSwitchedTo(sl.name, System.currentTimeMillis());
                 }
+                sl.lastProblem = null;
                 record(sl, r, system, fitted, answer, pieces[0], began);
                 ai.ibiko.learn.LearningLog l = learning;
                 if (l != null) {
@@ -1094,8 +1147,18 @@ public final class LocalModel {
             String why = timedOut ? quiet[0] : r.problem() == null ? "it sent nothing back" : r.problem();
             usage.failure(System.currentTimeMillis());
             boolean credit = why.contains("(402") || why.contains("(429") || why.contains("credit") || why.contains("too many");
+            usage.providerFailed(sl.name, System.currentTimeMillis());
             if (shared == sl.brain) { // a provider rests when its main model fails (its fast model failing alone doesn't)
-                sl.restUntil = System.currentTimeMillis() + (credit ? REST_LONG_MS : REST_MS);
+                sl.restUntil = restUntil(why, System.currentTimeMillis());
+                sl.lastProblem = why;
+                RestListener l = restListener;
+                if (l != null) {
+                    try {
+                        l.rested(sl.name, sl.restUntil, why);
+                    } catch (RuntimeException ignored) {
+                        // kept in memory at least
+                    }
+                }
             }
             if (!credit) {
                 step(sl.name + " didn't answer (" + why + ")"); // a credit error is said once, in the reply, not also as a step
@@ -1166,6 +1229,7 @@ public final class LocalModel {
         long[] t = writing(began, now, pieces);
         usage.record(new UsageLog.Call("API: " + sl.name + " (" + r.model + ")", sl.window, sys, conversation, msg, out, measured,
                 t[1], now, t[0]));
+        usage.providerUsed(sl.name, sys + conversation + msg, out, now);
     }
 
     /**

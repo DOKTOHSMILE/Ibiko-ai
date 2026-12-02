@@ -40,18 +40,26 @@ public class ProviderOrderTest {
     }
 
     @Test
-    public void primaryThenBackupsAtMostThree() {
+    public void primaryThenAsManyBackupsAsWanted() {
         ProviderStore s = new ProviderStore(RuntimeEnvironment.getApplication());
         assertEquals(Providers.ON_PHONE, s.active());
         assertTrue(s.order().isEmpty());
         s.setActive(Providers.ANTHROPIC);
         assertTrue(s.addBackup(Providers.OPENAI));
         assertTrue(s.addBackup(Providers.GEMINI));
-        assertFalse(s.addBackup(Providers.OPENROUTER)); // three is the most
-        assertEquals(Arrays.asList(Providers.ANTHROPIC, Providers.OPENAI, Providers.GEMINI), s.order());
+        assertTrue(s.addBackup(Providers.GROQ)); // no limit of three: every free tier can join the pool
+        assertTrue(s.addBackup(Providers.CEREBRAS));
+        assertEquals(Arrays.asList(Providers.ANTHROPIC, Providers.OPENAI, Providers.GEMINI, Providers.GROQ, Providers.CEREBRAS), s.order());
         assertEquals(2, s.place(Providers.GEMINI));
+        s.move(Providers.CEREBRAS, true); // one place earlier
+        assertEquals(Arrays.asList(Providers.ANTHROPIC, Providers.OPENAI, Providers.GEMINI, Providers.CEREBRAS, Providers.GROQ), s.order());
+        s.removeBackup(Providers.GROQ);
+        s.removeBackup(Providers.CEREBRAS);
         s.setActive(Providers.GEMINI); // a backup made primary moves to the front
         assertEquals(Arrays.asList(Providers.GEMINI, Providers.ANTHROPIC, Providers.OPENAI), s.order());
+        s.move(Providers.ANTHROPIC, true); // moved to the top: it becomes the primary
+        assertEquals(Providers.ANTHROPIC, s.active());
+        s.setActive(Providers.GEMINI);
         s.removeBackup(Providers.ANTHROPIC);
         assertEquals(Arrays.asList(Providers.GEMINI, Providers.OPENAI), s.order());
         s.clear(Providers.GEMINI); // forgetting the primary hands the lead on
