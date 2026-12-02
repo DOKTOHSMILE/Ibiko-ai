@@ -651,6 +651,9 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     }
 
     /** Ibiko v1 is working out an answer: Stop shows for it as it does for a model's reply. */
+    /** Until when the API is taken as unreachable (it just failed to connect): Ibiko v1 answers without asking it. */
+    volatile long apiDownUntil;
+
     boolean ibikoThinking() {
         ai.ibiko.ibiko1.Ibiko1 own = ibiko1; // never started just to ask
         return own != null && own.isThinking();
@@ -2048,7 +2051,9 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         public boolean teacherReady() {
             // an API model set up, online, and Settings hasn't turned it off: Ibiko v1 asks it what it doesn't know,
             // checks the answer and keeps it, so the same question costs nothing next time
-            return prefs.getBoolean("ibiko1_asks_api", true) && online()
+            // not while the API is unreachable: Ibiko v1 is answering because it failed, and asking it again only waited
+            // (twice, as the teacher and as Council's reviewer) for the same failure
+            return prefs.getBoolean("ibiko1_asks_api", true) && online() && System.currentTimeMillis() >= apiDownUntil
                     && !new ai.ibiko.llm.ProviderStore(MainActivity.this).usable().isEmpty();
         }
 
