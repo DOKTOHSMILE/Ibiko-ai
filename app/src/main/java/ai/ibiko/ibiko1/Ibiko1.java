@@ -1675,7 +1675,8 @@ public final class Ibiko1 {
         if (learned != null && !knowledge().rejected(t, learned)) {
             how = How.MEMORY;
             think(Arrays.asList("Reading your question", "Checking what I already know", "Found an answer an earlier model gave"), () -> {
-                saysSure(who, learned, ai.ibiko.ibiko1.formulas.Critical.Ground.UNCHECKED, "Learned from an earlier model");
+                // the words are an API model's, kept from an earlier chat: said under the reply, not hidden in the steps
+                saysSure(who, learned + FROM_EARLIER, ai.ibiko.ibiko1.formulas.Critical.Ground.UNCHECKED, "Learned from an earlier model");
                 rateable(t, learned);
             });
             return;
@@ -2009,6 +2010,9 @@ public final class Ibiko1 {
      * its own reading backs is kept as known; a new one is kept as unsure until the pilot says it's right. Next time the
      * question is answered from memory: no tokens, offline, at once.
      */
+    /** Under a reply whose words an API model gave in an earlier chat (Settings › Learn from the API models). */
+    static final String FROM_EARLIER = "\n\n(Your API model's words from an earlier chat, reused: I didn't ask it again)";
+
     private void fromTeacher(final String who, final String t, final String subject) {
         final int mine = token;
         final Understanding reading = understood;
@@ -2048,7 +2052,8 @@ public final class Ibiko1 {
                 how = How.OTHER;
                 switch (r.verdict) {
                     case CONFIRMED:
-                        saysSure(who, said, ai.ibiko.ibiko1.formulas.Critical.Ground.TWO_SOURCES,
+                        saysSure(who, said + "\n\n(" + name + "'s answer, checked against what I know)",
+                                ai.ibiko.ibiko1.formulas.Critical.Ground.TWO_SOURCES,
                                 "From " + name + ", checked against " + r.because + ": it agrees. I'll know it from now on.");
                         break;
                     case CONFLICT:
@@ -2056,7 +2061,8 @@ public final class Ibiko1 {
                                 + ". I've kept what I had. Tell me which is right, and I'll remember it.");
                         break;
                     default:
-                        saysSure(who, said, ai.ibiko.ibiko1.formulas.Critical.Ground.UNCHECKED,
+                        saysSure(who, said + "\n\n(" + name + "'s answer: I couldn't check it, so tell me if it's right)",
+                                ai.ibiko.ibiko1.formulas.Critical.Ground.UNCHECKED,
                                 "From " + name + ". I couldn't check it against what I know, so I've kept it as unsure: tell me if it's right.");
                         rateable(t, said);
                         break;
