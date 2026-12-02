@@ -63,6 +63,44 @@ public final class UsageLog {
         millis += Math.max(0, writingMs);
     }
 
+    /** Today, per provider: {requests answered, tokens sent, tokens written, failures, times it took over}. */
+    private final java.util.LinkedHashMap<String, long[]> providers = new java.util.LinkedHashMap<String, long[]>();
+
+    private long[] provider(String name) {
+        return providers.computeIfAbsent(name == null ? "?" : name, k -> new long[5]);
+    }
+
+    /** A provider answered: its share of today's requests and tokens. */
+    public synchronized void providerUsed(String name, int sent, int written, long at) {
+        roll(at);
+        long[] p = provider(name);
+        p[0]++;
+        p[1] += Math.max(0, sent);
+        p[2] += Math.max(0, written);
+    }
+
+    /** A provider failed (out of credit, rate-limited, quiet…) and the next one was asked. */
+    public synchronized void providerFailed(String name, long at) {
+        roll(at);
+        provider(name)[3]++;
+    }
+
+    /** A provider answered after the one before it failed. */
+    public synchronized void providerSwitchedTo(String name, long at) {
+        roll(at);
+        provider(name)[4]++;
+    }
+
+    /** Today's numbers per provider, in the order they were first used: name → {requests, sent, written, failures, took over}. */
+    public synchronized java.util.Map<String, long[]> providersToday(long now) {
+        roll(now);
+        java.util.LinkedHashMap<String, long[]> out = new java.util.LinkedHashMap<String, long[]>();
+        for (java.util.Map.Entry<String, long[]> e : providers.entrySet()) {
+            out.put(e.getKey(), e.getValue().clone());
+        }
+        return out;
+    }
+
     /** Ibiko v1's answers today that were neither from memory nor researched: small talk, maths, app actions. */
     public synchronized int ownOtherToday(long now) {
         roll(now);
@@ -155,12 +193,18 @@ public final class UsageLog {
     public synchronized String save() {
         String totals = day + " " + calls + " " + tokensIn + " " + tokensOut + " " + failed + " " + millis + " " + own + " " + ownMemory
                 + " " + ownResearch;
+        StringBuilder per = new StringBuilder();
+        for (java.util.Map.Entry<String, long[]> e : providers.entrySet()) {
+            long[] v = e.getValue();
+            per.append("\nP\t").append(e.getKey().replace('\t', ' ').replace('\n', ' ')).append('\t').append(v[0]).append('\t')
+                    .append(v[1]).append('\t').append(v[2]).append('\t').append(v[3]).append('\t').append(v[4]);
+        }
         if (last == null) {
-            return totals;
+            return totals + (per.length() == 0 ? "" : "\n-" + per);
         }
         return totals + "\n" + last.brain.replace('\t', ' ').replace('\n', ' ') + "\t" + last.window + "\t" + last.system + "\t"
                 + last.conversation + "\t" + last.message + "\t" + last.reply + "\t" + last.measured + "\t" + last.millis + "\t" + last.at
-                + "\t" + last.firstMs;
+                + "\t" + last.firstMs + per;
     }
 
     public synchronized void restore(String saved, long now) {
@@ -186,7 +230,21 @@ public final class UsageLog {
         } catch (NumberFormatException e) {
             // a damaged line: start the day from zero
         }
-        if (lines.length > 1 && last == null) {
+        boolean today = day == dayOf(now);
+        for (String l : lines) {
+            String[] p = l.split("\t");
+            if (today && p.length == 7 && "P".equals(p[0])) {
+                try {
+                    long[] v = provider(p[1]);
+                    for (int i = 0; i < 5; i++) {
+                        v[i] = Long.parseLong(p[2 + i]);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // that provider starts the day from zero
+                }
+            }
+        }
+        if (lines.length > 1 && last == null && !lines[1].startsWith("P\t") && !"-".equals(lines[1])) {
             String[] c = lines[1].split("\t");
             try {
                 if (c.length == 9 || c.length == 10) {
@@ -206,6 +264,7 @@ public final class UsageLog {
         if (d != day) {
             day = d;
             calls = tokensIn = tokensOut = failed = own = ownMemory = ownResearch = 0;
+            providers.clear();
             millis = 0;
         }
     }

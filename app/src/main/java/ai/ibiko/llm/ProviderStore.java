@@ -42,9 +42,12 @@ public final class ProviderStore {
         prefs.edit().putString("active", p.name()).putString("order", join(trim(o))).apply();
     }
 
+    /** How many APIs the switching order holds: every provider can be in it (FreeLLM-style pooling of free tiers). */
+    public static final int MOST = 16;
+
     /**
-     * The APIs in the order they are tried (at most three): the primary first, then the backups. With automatic
-     * switching off, only the primary.
+     * The APIs in the order they are tried: the primary first, then the backups. With automatic switching off, only the
+     * primary.
      */
     public java.util.List<Providers> order() {
         java.util.List<Providers> o = new java.util.ArrayList<Providers>();
@@ -67,18 +70,43 @@ public final class ProviderStore {
         return order().indexOf(p);
     }
 
-    /** Adds an API as the next backup (at most three in all); false when the order is full. */
+    /** Adds an API as the next backup; false when the order is full. */
     public boolean addBackup(Providers p) {
         java.util.List<Providers> o = order();
         if (!p.api() || o.contains(p)) {
             return o.contains(p);
         }
-        if (o.size() >= 3) {
+        if (o.size() >= MOST) {
             return false;
         }
         o.add(p);
         prefs.edit().putString("order", join(o)).apply();
         return true;
+    }
+
+    /** Moves an API one place earlier ({@code up}) or later in the order; the first is the primary. */
+    public void move(Providers p, boolean up) {
+        java.util.List<Providers> o = order();
+        int i = o.indexOf(p), j = up ? i - 1 : i + 1;
+        if (i < 0 || j < 0 || j >= o.size()) {
+            return;
+        }
+        java.util.Collections.swap(o, i, j);
+        prefs.edit().putString("order", join(o)).putString("active", o.get(0).name()).apply();
+    }
+
+    /** Until when this provider rests (its limit ran out), kept across restarts; 0 when it doesn't. */
+    public long restUntil(String title) {
+        return prefs.getLong("rest_" + title, 0);
+    }
+
+    /** Why it rests, as the provider said it. */
+    public String restWhy(String title) {
+        return prefs.getString("rest_why_" + title, "");
+    }
+
+    public void setRest(String title, long until, String why) {
+        prefs.edit().putLong("rest_" + title, until).putString("rest_why_" + title, why == null ? "" : why).apply();
     }
 
     public void removeBackup(Providers p) {
@@ -116,7 +144,7 @@ public final class ProviderStore {
     }
 
     private static java.util.List<Providers> trim(java.util.List<Providers> o) {
-        while (o.size() > 3) {
+        while (o.size() > MOST) {
             o.remove(o.size() - 1);
         }
         return o;

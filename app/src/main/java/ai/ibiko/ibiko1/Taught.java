@@ -96,15 +96,37 @@ public final class Taught {
     private static final Map<String, Taught> OPEN = new HashMap<String, Taught>();
 
     /** The store in a brain folder, read once and shared (the chat sees an import from Settings at once). */
-    public static synchronized Taught of(File brainDir) {
+    public static Taught of(File brainDir) {
         File f = new File(brainDir, "taught.ibk");
-        Taught t = OPEN.get(f.getAbsolutePath());
-        if (t == null) {
-            t = new Taught(f);
-            OPEN.put(f.getAbsolutePath(), t);
+        String k = f.getAbsolutePath();
+        Object reading;
+        synchronized (Taught.class) {
+            Taught t = OPEN.get(k);
+            if (t != null) {
+                return t;
+            }
+            reading = READING.computeIfAbsent(k, x -> new Object());
         }
-        return t;
+        // read under this store's own lock, never the class's: reading 471k answers takes minutes on a phone, and every
+        // question asks ready() (the class's lock) whether the store is there; it must answer at once (0.99.764 hung)
+        synchronized (reading) {
+            synchronized (Taught.class) {
+                Taught t = OPEN.get(k);
+                if (t != null) {
+                    return t;
+                }
+            }
+            Taught t = new Taught(f);
+            synchronized (Taught.class) {
+                OPEN.put(k, t);
+                READING.remove(k);
+            }
+            return t;
+        }
     }
+
+    /** One lock per store being read, so two callers read it once. */
+    private static final Map<String, Object> READING = new HashMap<String, Object>();
 
     private static final java.util.Set<String> LOADING = new java.util.HashSet<String>();
 
