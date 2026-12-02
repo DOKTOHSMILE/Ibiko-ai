@@ -138,6 +138,31 @@ public final class UsageActivity extends AppCompatActivity {
                 Ui.wide(this, 12));
         body.addView(today, Ui.wide(this, 8));
 
+        // ---- each provider today: who answered, who failed and who took over (the free tiers pooled)
+        java.util.Map<String, long[]> per = log.providersToday(now);
+        if (!per.isEmpty()) {
+            section("By provider, today");
+            LinearLayout byp = card();
+            boolean first = true;
+            for (java.util.Map.Entry<String, long[]> e : per.entrySet()) {
+                long[] v = e.getValue();
+                if (!first) {
+                    divider(byp);
+                }
+                first = false;
+                byp.addView(Ui.text(this, e.getKey(), 16, Ui.TEXT, false), Ui.wide(this, first ? 0 : 6));
+                byp.addView(row("Answered", v[0] + (v[4] > 0 ? " (" + v[4] + " after another failed)" : "")), Ui.wide(this, 6));
+                byp.addView(row("Tokens sent \u00B7 written", tokens((int) Math.min(Integer.MAX_VALUE, v[1])) + " \u00B7 "
+                        + tokens((int) Math.min(Integer.MAX_VALUE, v[2]))), Ui.wide(this, 6));
+                if (v[3] > 0) {
+                    byp.addView(row("Failed (limit, credit or no answer)", String.valueOf(v[3])), Ui.wide(this, 6));
+                }
+            }
+            byp.addView(Ui.text(this, "Each provider's own free limits are on its dashboard. When one runs out, the next in your order"
+                    + " (Settings \u203A AI providers) answers.", 13, Ui.SUB, false), Ui.wide(this, 12));
+            body.addView(byp, Ui.wide(this, 8));
+        }
+
         // ---- model
         section("Model");
         LinearLayout brain = card();

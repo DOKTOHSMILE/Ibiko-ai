@@ -77,7 +77,7 @@ public final class LocalModel {
      * free tier's "per day" limit, or "quota exceeded"); for exactly as long as it asks ("try again in 7m12.5s",
      * "retry after 30 seconds"); five minutes for other rate limits and lack of credit; a minute otherwise.
      */
-    static long restUntil(String why, long now) {
+    public static long restUntil(String why, long now) {
         String w = why == null ? "" : why.toLowerCase(java.util.Locale.ROOT);
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:try again in|retry after|retry in|reset in|resets in)\\s*"
                 + "(?:(\\d+)h)?\\s*(?:(\\d+)m(?!s))?\\s*(?:(\\d+(?:\\.\\d+)?)\\s*(?:s|sec|secs|seconds?)\\b)?").matcher(w);

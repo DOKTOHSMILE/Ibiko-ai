@@ -99,8 +99,8 @@ public final class ProvidersActivity extends AppCompatActivity {
         LinearLayout autoText = new LinearLayout(this);
         autoText.setOrientation(LinearLayout.VERTICAL);
         autoText.addView(Ui.text(this, "Switch automatically", 16, Ui.TEXT, true));
-        autoText.addView(Ui.text(this, "If the primary fails, is out of credit or goes quiet, a backup answers. Up to three.",
-                12, Ui.SUB, false));
+        autoText.addView(Ui.text(this, "When one runs out of its free limit, is out of credit or goes quiet, the next in your"
+                + " order answers, and it rests until its limit resets.", 12, Ui.SUB, false));
         auto.addView(autoText, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         android.widget.Switch toggle = new android.widget.Switch(this);
         toggle.setChecked(store.autoSwitch());
@@ -159,13 +159,180 @@ public final class ProvidersActivity extends AppCompatActivity {
         fill();
     }
 
+    /** What Check all found, per provider ("Checking…", "Healthy…", "Failing: …"), until the sheet closes. */
+    private final Map<Providers, String> checked = new EnumMap<Providers, String>(Providers.class);
+
+    /**
+     * The sheet: the switching order first (each provider's place, state and arrows, and Check all), then every
+     * provider grouped as free tiers, paid and other, each opening to its key and models.
+     */
     private void fill() {
         saveAll();
         cards.removeAllViews();
         forms.clear();
-        for (Providers p : Providers.values()) {
-            cards.addView(card(p), Ui.wide(this, cards.getChildCount() == 0 ? 0 : 12));
+        java.util.List<Providers> order = store.order();
+        if (!order.isEmpty()) {
+            cards.addView(orderCard(order));
         }
+        group("Free tiers", "Free with daily or per-minute limits. Add several: when one runs out, the next answers.",
+                q -> q.api() && q.free);
+        group("Paid", "Billed by the provider for what you use.", q -> q.api() && !q.free && q != Providers.CUSTOM
+                && q != Providers.IBIKO_SERVER);
+        group("Other", null, q -> !q.api() || q == Providers.CUSTOM || q == Providers.IBIKO_SERVER);
+    }
+
+    private void group(String title, String about, java.util.function.Predicate<Providers> in) {
+        TextView head = Ui.text(this, title, 15, Ui.TEXT, true);
+        cards.addView(head, Ui.wide(this, cards.getChildCount() == 0 ? 4 : 22));
+        if (about != null) {
+            cards.addView(Ui.text(this, about, 12, Ui.SUB, false), Ui.wide(this, 2));
+        }
+        for (Providers p : Providers.values()) {
+            if (in.test(p)) {
+                cards.addView(card(p), Ui.wide(this, 10));
+            }
+        }
+    }
+
+    /** The order providers are asked in: number, name, state, and arrows to move each; Check all tests them together. */
+    private View orderCard(final java.util.List<Providers> order) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.round(this, Ui.CARD, Ui.BORDER, 18));
+        int pad = Ui.dp(this, 16);
+        box.setPadding(pad, Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 8));
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(Ui.text(this, "Your switching order", 16, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView all = Ui.text(this, "Check all", 15, Ui.ACCENT, true);
+        all.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10));
+        all.setContentDescription("Check every provider in the order");
+        all.setOnClickListener(v -> checkAll(order));
+        head.addView(all);
+        box.addView(head);
+        boolean switching = store.autoSwitch();
+        for (int i = 0; i < order.size(); i++) {
+            final Providers p = order.get(i);
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(Ui.dp(this, 52));
+            TextView num = Ui.text(this, String.valueOf(i + 1), 15, i == 0 ? Ui.CORAL : Ui.SUB, true);
+            num.setMinWidth(Ui.dp(this, 22));
+            row.addView(num);
+            LinearLayout words = new LinearLayout(this);
+            words.setOrientation(LinearLayout.VERTICAL);
+            words.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 4), 0);
+            words.addView(Ui.text(this, p.title + (i == 0 ? "  \u00B7 primary" : !switching ? "  \u00B7 off (switching is off)" : ""),
+                    15, Ui.TEXT, false));
+            String[] st = state(p);
+            words.addView(Ui.text(this, st[0], 12, Integer.parseInt(st[1]), false));
+            row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+            words.setOnClickListener(v -> {
+                chosen = p;
+                fill();
+            });
+            row.addView(arrow("\u2191", "Move " + p.title + " up", i > 0, () -> {
+                saveAll();
+                store.move(p, true);
+                fill();
+            }));
+            row.addView(arrow("\u2193", "Move " + p.title + " down", i < order.size() - 1, () -> {
+                saveAll();
+                store.move(p, false);
+                fill();
+            }));
+            box.addView(row);
+        }
+        return box;
+    }
+
+    private View arrow(String glyph, String label, boolean enabled, Runnable go) {
+        TextView a = Ui.text(this, glyph, 20, enabled ? Ui.ACCENT : Ui.GREY, true);
+        a.setGravity(Gravity.CENTER);
+        a.setMinWidth(Ui.dp(this, 44));
+        a.setMinHeight(Ui.dp(this, 44));
+        a.setContentDescription(label);
+        a.setEnabled(enabled);
+        if (enabled) {
+            a.setOnClickListener(v -> go.run());
+        }
+        return a;
+    }
+
+    /** {words, colour} for a provider now: what Check all found, resting and until when, healthy, or not checked. */
+    private String[] state(Providers p) {
+        long now = System.currentTimeMillis();
+        String c = checked.get(p);
+        if (c != null) {
+            return new String[]{c, String.valueOf(c.startsWith("Healthy") ? Ui.GREEN : c.startsWith("Checking") ? Ui.SUB : Ui.AMBER)};
+        }
+        long until = store.restUntil(p.title);
+        for (String[] sl : ModelHub.get(this).model.chainStatus()) {
+            if (sl[0].equals(p.title)) {
+                until = Math.max(until, Long.parseLong(sl[1]));
+            }
+        }
+        if (until > now) {
+            String why = store.restWhy(p.title);
+            String when = new java.text.SimpleDateFormat(until - now > 86_400_000L ? "EEE HH:mm" : "HH:mm", java.util.Locale.getDefault())
+                    .format(new java.util.Date(until));
+            return new String[]{"Resting until " + when + (why.isEmpty() ? "" : ": " + shortWhy(why)), String.valueOf(Ui.AMBER)};
+        }
+        if (store.connected(p)) {
+            return new String[]{"Healthy", String.valueOf(Ui.GREEN)};
+        }
+        return new String[]{store.hasKey(p) || p == Providers.IBIKO_SERVER ? "Not checked yet" : "No key yet", String.valueOf(Ui.SUB)};
+    }
+
+    private static String shortWhy(String why) {
+        String w = why.replaceAll("\\s+", " ").trim();
+        return w.length() > 70 ? w.substring(0, 70) + "\u2026" : w;
+    }
+
+    /** Tests every provider in the order at once; each row shows what came back, and a used-up limit rests it. */
+    private void checkAll(java.util.List<Providers> order) {
+        saveAll();
+        for (final Providers p : order) {
+            String why = p == Providers.IBIKO_SERVER ? null : RemoteBrain.check(store.address(p), store.model(p), store.key(p));
+            if (why != null) {
+                checked.put(p, "Can't check: " + why);
+                continue;
+            }
+            checked.put(p, "Checking\u2026");
+            final RemoteBrain brain = store.brain(p);
+            if (brain == null) {
+                checked.put(p, "Can't check: not set up");
+                continue;
+            }
+            new Thread(() -> {
+                java.util.List<String[]> turns = new java.util.ArrayList<String[]>();
+                turns.add(new String[]{"user", "Reply with the single word OK."});
+                long began = System.currentTimeMillis();
+                String answer = brain.chat("You are a connection test.", turns, 16, 0.2f, null);
+                long took = System.currentTimeMillis() - began;
+                String problem = brain.problem();
+                boolean ok = answer != null && !answer.trim().isEmpty();
+                store.setConnected(p, ok);
+                if (ok) {
+                    store.setRest(p.title, 0, "");
+                } else if (problem != null) {
+                    long until = ai.ibiko.llm.LocalModel.restUntil(problem, System.currentTimeMillis());
+                    if (until - System.currentTimeMillis() > 120_000L) {
+                        store.setRest(p.title, until, problem); // its limit is used up: it rests, and the next answers
+                    }
+                }
+                final String said = ok ? String.format(java.util.Locale.US, "Healthy: %s answered in %.1f s", brain.model, took / 1000.0)
+                        : "Failing: " + shortWhy(problem == null ? "no answer" : problem);
+                main.post(() -> {
+                    if (isFinishing()) {
+                        return;
+                    }
+                    checked.put(p, said);
+                    fill();
+                });
+            }, "ibiko-provider-check").start();
+        }
+        fill();
     }
 
     private View card(final Providers p) {
@@ -423,7 +590,7 @@ public final class ProvidersActivity extends AppCompatActivity {
                 Ui.wide(this, 12));
     }
 
-    /** "Primary", "Backup 1", "Backup 2" (or, with switching off, only "Primary"); null when not used. */
+    /** "Primary", "Backup 1", "Backup 2"… (or, with switching off, only "Primary"); null when not used. */
     private String place(Providers p) {
         if (!p.api()) {
             return store.order().isEmpty() ? "In use" : null;
@@ -462,7 +629,7 @@ public final class ProvidersActivity extends AppCompatActivity {
                         store.setActive(rest.isEmpty() ? Providers.ON_PHONE : rest.get(0));
                     }
                     if (!store.addBackup(p)) {
-                        android.widget.Toast.makeText(this, "Three are already in the order. Turn one off first.",
+                        android.widget.Toast.makeText(this, "The order is full. Turn one off first.",
                                 android.widget.Toast.LENGTH_SHORT).show();
                     }
                 } else {
