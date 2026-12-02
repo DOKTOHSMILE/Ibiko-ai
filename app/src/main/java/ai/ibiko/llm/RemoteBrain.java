@@ -1234,9 +1234,40 @@ public final class RemoteBrain {
             if (!"https".equalsIgnoreCase(u.getProtocol())) {
                 throw new IOException("only https is allowed");
             }
-            javax.net.ssl.HttpsURLConnection c = (javax.net.ssl.HttpsURLConnection) u.openConnection();
-            if (sockets != null) {
-                c.setSSLSocketFactory(sockets);
+            try {
+                return post(u, null, sockets, headers, body, timeoutMs);
+            } catch (java.net.UnknownHostException e) {
+                // the phone's DNS can't find the host (a carrier resolver failing for one name while the server is up):
+                // asked of DNS-over-HTTPS instead, then reached by address with its own name kept for TLS
+                java.net.InetAddress at = ai.ibiko.net.DnsRescue.lookup(u.getHost());
+                if (at == null) {
+                    throw e;
+                }
+                return post(u, at, sockets, headers, body, timeoutMs);
+            }
+        };
+    }
+
+    private static Response post(java.net.URL u, java.net.InetAddress at, javax.net.ssl.SSLSocketFactory sockets, Map<String, String> headers,
+            byte[] body, int timeoutMs) throws IOException {
+        {
+            javax.net.ssl.HttpsURLConnection c;
+            if (at != null) {
+                // asked by address (so the phone's DNS isn't), while the server still sees its own name: in TLS (SNI) and
+                // in the Host header; and the certificate is checked against that name, as on any other call
+                final String name = u.getHost();
+                java.net.URL byAddress = new java.net.URL("https", at.getHostAddress(), u.getPort(), u.getFile());
+                c = (javax.net.ssl.HttpsURLConnection) byAddress.openConnection();
+                javax.net.ssl.SSLSocketFactory base = sockets != null ? sockets : javax.net.ssl.HttpsURLConnection.getDefaultSSLSocketFactory();
+                c.setSSLSocketFactory(new ai.ibiko.net.DnsRescue.Sockets(base, name, at));
+                final javax.net.ssl.HostnameVerifier check = javax.net.ssl.HttpsURLConnection.getDefaultHostnameVerifier();
+                c.setHostnameVerifier((h, session) -> check.verify(name, session));
+                c.setRequestProperty("Host", u.getPort() > 0 && u.getPort() != 443 ? name + ":" + u.getPort() : name);
+            } else {
+                c = (javax.net.ssl.HttpsURLConnection) u.openConnection();
+                if (sockets != null) {
+                    c.setSSLSocketFactory(sockets);
+                }
             }
             c.setRequestMethod("POST");
             c.setDoOutput(true);
@@ -1268,6 +1299,6 @@ public final class RemoteBrain {
                 ai.ibiko.net.NetSwitch.done(c);
                 throw e;
             }
-        };
+        }
     }
 }

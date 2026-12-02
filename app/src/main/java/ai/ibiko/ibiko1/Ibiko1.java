@@ -1755,11 +1755,11 @@ public final class Ibiko1 {
                             int year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
                             List<String> searches = reading == null ? null
                                     : reading.searches(ai.ibiko.ibiko1.formulas.SearchPhrase.get(), year);
-                            r = LearningJob.research(host.context(), asked, searches, q -> host.onScreen(() -> {
+                            r = within(RESEARCH_MS, () -> LearningJob.research(host.context(), asked, searches, q -> host.onScreen(() -> {
                                 if (mine == token) {
                                     host.step("Searching the web for: " + q);
                                 }
-                            }));
+                            })));
                         }
                         if (r != null) {
                             long now = System.currentTimeMillis();
@@ -1938,7 +1938,8 @@ public final class Ibiko1 {
         think(Arrays.asList("Reading what you explained", "Searching on what you said", "Comparing it with what I found first"), () -> {
             final int mine = token;
             new Thread(() -> {
-                ResearchAnswer second = host.online() ? LearningJob.research(host.context(), Inquiry.explanationQuery(p, explanation)) : null;
+                ResearchAnswer second = host.online() ? within(RESEARCH_MS, () -> LearningJob.research(host.context(),
+                        Inquiry.explanationQuery(p, explanation))) : null;
                 if (second != null && knowledge().rejected(p.question, second.shown())) {
                     second = null;
                 }
@@ -2010,6 +2011,32 @@ public final class Ibiko1 {
      * its own reading backs is kept as known; a new one is kept as unsure until the pilot says it's right. Next time the
      * question is answered from memory: no tokens, offline, at once.
      */
+    /**
+     * The longest a web search may take before it is given up on (a search once took 23 minutes on a slow network while
+     * the question waited): what it found by then, or nothing, and the answer goes on.
+     */
+    static final long RESEARCH_MS = 25_000;
+
+    /** {@code work}'s result if it finishes within {@code ms}, else null (it is left to stop on its own). */
+    static <T> T within(long ms, java.util.concurrent.Callable<T> work) {
+        java.util.concurrent.FutureTask<T> task = new java.util.concurrent.FutureTask<T>(work);
+        Thread t = new Thread(task, "ibiko1-research");
+        t.setDaemon(true);
+        t.start();
+        try {
+            return task.get(ms, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            task.cancel(true);
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            task.cancel(true);
+            return null;
+        } catch (java.util.concurrent.ExecutionException e) {
+            return null;
+        }
+    }
+
     /** Under a reply whose words an API model gave in an earlier chat (Settings › Learn from the API models). */
     static final String FROM_EARLIER = "\n\n(Your API model's words from an earlier chat, reused: I didn't ask it again)";
 

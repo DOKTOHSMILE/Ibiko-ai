@@ -116,4 +116,17 @@ public class ThinkLevelsTest {
         assertNotNull(b);
         assertTrue(b, b.contains("on the Seine") && b.contains("corrected in Council by Claude"));
     }
+
+    /** A web search that takes too long is given up on (one took 23 minutes while the question waited). */
+    @Test(timeout = 10000)
+    public void aSlowSearchIsGivenUpOn() {
+        long start = System.currentTimeMillis();
+        String r = Ibiko1.within(300, () -> {
+            Thread.sleep(8000);
+            return "late";
+        });
+        assertEquals(null, r);
+        assertTrue(System.currentTimeMillis() - start < 2000);
+        assertEquals("soon", Ibiko1.within(2000, () -> "soon"));
+    }
 }

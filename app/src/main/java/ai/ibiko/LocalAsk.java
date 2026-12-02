@@ -534,8 +534,10 @@ final class LocalAsk {
                         said = "My connection is down for a moment, so I'm answering from this device. Tap Retry for the"
                                 + " full answer once it's back.";
                         final String again = question;
+                        act.apiDownUntil = System.currentTimeMillis() + 120_000L; // Ibiko v1 doesn't ask it again meanwhile
                         act.handler.postDelayed(() -> {
                             if (!act.isFinishing()) {
+                                act.runChat = act.pageKey(); // its answer belongs to this chat
                                 act.ibiko1().endpoint().chat(again);
                             }
                         }, 1200);
