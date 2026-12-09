@@ -86,4 +86,15 @@ public class BrandTest {
         store.remove(tolu.id);
         assertEquals(1, store.all().size());
     }
+
+    @Test
+    public void businessesSavedInTheSameMomentAreAllKept() throws Exception {
+        Brand.Store store = new Brand.Store(Files.createTempDirectory("brands").toFile());
+        for (int i = 0; i < 50; i++) {
+            Brand b = new Brand();
+            b.name = "Shop " + i;
+            store.put(b);
+        }
+        assertEquals(50, store.all().size());
+    }
 }

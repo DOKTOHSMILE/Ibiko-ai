@@ -196,7 +196,12 @@ public final class Brand {
         /** Saves {@code b} (a new one gets an id). */
         public synchronized void put(Brand b) throws IOException {
             if (b.id.isEmpty()) {
-                b.id = "b" + System.currentTimeMillis();
+                // unique even for two saved in the same millisecond (one would have replaced the other)
+            String id;
+            do {
+                id = "b" + System.currentTimeMillis() + "-" + Integer.toHexString(java.util.concurrent.ThreadLocalRandom.current().nextInt(0x10000));
+            } while (new File(dir, Catalog.safe(id) + ".json").exists());
+            b.id = id;
             }
             if (!dir.isDirectory() && !dir.mkdirs()) {
                 throw new IOException("Can't make " + dir);
