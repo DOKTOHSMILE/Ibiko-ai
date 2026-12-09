@@ -29,6 +29,15 @@ public final class Funnel {
         public Stage stage = Stage.TALKING;
         /** What they paid, in the person's own words or number ("₦15,000"), when a customer. */
         public String amount = "";
+        /** The conversation so far, oldest first: {"them" or "us", the words, when}. At most {@link #LOG} kept. */
+        public final List<String[]> log = new ArrayList<String[]>();
+        /** The sales bot's replies today, and the day they were counted on. */
+        public int botToday;
+        public long botDay;
+        /** The bot keeps out of this chat (handed to the person: a complaint, a deal, they asked for a person). */
+        public boolean handedOver;
+        /** A reply the bot drafted that waits for the person's tap, or "". */
+        public String pending = "";
 
         Map<String, Object> json() {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -41,6 +50,15 @@ public final class Funnel {
             m.put("at", (double) at);
             m.put("stage", stage.name());
             m.put("amount", amount);
+            List<Object> l = new ArrayList<Object>();
+            for (String[] e : log) {
+                l.add(java.util.Arrays.asList((Object) e[0], e[1], e[2]));
+            }
+            m.put("log", l);
+            m.put("botToday", (double) botToday);
+            m.put("botDay", (double) botDay);
+            m.put("handedOver", handedOver);
+            m.put("pending", pending);
             return m;
         }
 
@@ -60,6 +78,16 @@ public final class Funnel {
                 c.stage = Stage.TALKING;
             }
             c.amount = MiniJson.str(m.get("amount"), "");
+            for (Object e : MiniJson.list(m.get("log"))) {
+                List<String> v = MiniJson.strings(e);
+                if (v.size() == 3) {
+                    c.log.add(new String[]{v.get(0), v.get(1), v.get(2)});
+                }
+            }
+            c.botToday = (int) MiniJson.num(m.get("botToday"), 0);
+            c.botDay = (long) MiniJson.num(m.get("botDay"), 0);
+            c.handedOver = Boolean.TRUE.equals(m.get("handedOver"));
+            c.pending = MiniJson.str(m.get("pending"), "");
             return c;
         }
     }
@@ -181,8 +209,43 @@ public final class Funnel {
         String m = message.replaceAll("\\s+", " ").trim();
         c.first = m.length() > 140 ? m.substring(0, 140) + "…" : m;
         c.at = at;
+        c.log.add(new String[]{"them", m, String.valueOf(at)});
         chats.add(c);
         return true;
+    }
+
+    /** Messages kept in a chat's conversation. */
+    static final int LOG = 24;
+    /** A chat goes on (a later message without its reference) for this long after it began. */
+    static final long FOLLOWS_MS = 7 * 24 * 3_600_000L;
+
+    /** The chat {@code who} is in now (begun from a post within a week), or null. */
+    public synchronized Chat open(String who, long now) {
+        Chat best = null;
+        for (Chat c : chats) {
+            if (c.who.equalsIgnoreCase(who == null ? "" : who.trim()) && now - c.at < FOLLOWS_MS && c.stage != Stage.LOST
+                    && (best == null || c.at > best.at)) {
+                best = c;
+            }
+        }
+        return best;
+    }
+
+    /** Adds a message to a chat's conversation. */
+    public synchronized void said(Chat c, String who, String words, long at) {
+        c.log.add(new String[]{who, words == null ? "" : words.trim(), String.valueOf(at)});
+        while (c.log.size() > LOG) {
+            c.log.remove(0);
+        }
+    }
+
+    public synchronized Chat get(String chatId) {
+        for (Chat c : chats) {
+            if (c.id.equals(chatId)) {
+                return c;
+            }
+        }
+        return null;
     }
 
     public synchronized List<Chat> of(String campaignId) {

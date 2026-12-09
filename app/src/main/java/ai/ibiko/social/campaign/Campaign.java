@@ -242,6 +242,11 @@ public final class Campaign {
      * price, whether it's available or how to order go out alone; the rest wait), "all" (every reply goes out).
      */
     public String replyMode = "simple";
+    /**
+     * The WhatsApp sales bot for chats from this campaign's posts: "off", "ask" (every reply waits for a tap) or
+     * "simple" (greetings, prices, availability and how to order go out alone; the rest wait).
+     */
+    public String botMode = "simple";
 
     /** The posts still to go out, earliest first. */
     public List<Item> planned() {
@@ -300,6 +305,7 @@ public final class Campaign {
         m.put("goalTarget", (double) goalTarget);
         m.put("goalKind", goalKind);
         m.put("replyMode", replyMode);
+        m.put("botMode", botMode);
         return m;
     }
 
@@ -336,6 +342,7 @@ public final class Campaign {
         c.goalTarget = (int) MiniJson.num(m.get("goalTarget"), 0);
         c.goalKind = MiniJson.str(m.get("goalKind"), "chats");
         c.replyMode = MiniJson.str(m.get("replyMode"), "simple");
+        c.botMode = MiniJson.str(m.get("botMode"), "simple");
         return c;
     }
 }

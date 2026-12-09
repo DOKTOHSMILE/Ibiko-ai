@@ -1,43 +1,119 @@
 package ai.ibiko.social.campaign;
 
 /**
- * Counts the chats the campaigns' posts start: with the person's permission (Android's notification access, turned on
- * from the campaign's screen), WhatsApp's new-message notifications are looked at, and only one carrying a campaign's
- * reference ("ref Q4-7") is kept, as a chat from that post ({@link Funnel}). Any other message is ignored and nothing
- * of it is kept. Nothing is sent anywhere.
+ * Counts the chats the campaigns' posts start, and runs the sales bot in them: with the person's permission (Android's
+ * notification access, turned on from the campaign's screen), WhatsApp's new-message notifications are looked at. A
+ * message carrying a campaign's reference ("ref Q4-7") starts a chat from that post ({@link Funnel}); later messages from
+ * the same person within a week go on in it. Any other message is ignored and nothing of it is kept. In those chats the
+ * sales bot ({@link SalesBot}) answers through WhatsApp's own Reply on the notification, alone for simple questions when
+ * the campaign allows, else the person gets the drafted reply to send with a tap. Nothing is sent anywhere else.
  */
 public final class WhatsAppChats extends android.service.notification.NotificationListenerService {
     /** WhatsApp and WhatsApp Business. */
     static final java.util.Set<String> APPS = new java.util.HashSet<String>(java.util.Arrays.asList("com.whatsapp", "com.whatsapp.w4b"));
+
+    /** Each chat's Reply on its latest notification (good while the notification is there), by chat id. */
+    static final java.util.Map<String, android.app.Notification.Action> REPLY = new java.util.concurrent.ConcurrentHashMap<String,
+            android.app.Notification.Action>();
 
     @Override
     public void onNotificationPosted(android.service.notification.StatusBarNotification sbn) {
         if (sbn == null || !APPS.contains(sbn.getPackageName())) {
             return;
         }
-        android.os.Bundle x = sbn.getNotification().extras;
-        if (x == null) {
-            return;
+        android.app.Notification n = sbn.getNotification();
+        android.os.Bundle x = n.extras;
+        if (x == null || x.getBoolean(android.app.Notification.EXTRA_IS_GROUP_CONVERSATION, false)) {
+            return; // groups are never answered
         }
         CharSequence title = x.getCharSequence(android.app.Notification.EXTRA_TITLE);
         CharSequence text = x.getCharSequence(android.app.Notification.EXTRA_TEXT);
-        String message = text == null ? "" : text.toString();
-        if (Funnel.refIn(message) == null) {
-            return; // not a campaign's chat: not read any further, not kept
-        }
+        final String message = text == null ? "" : text.toString();
         final String who = title == null ? "" : title.toString();
         final long at = sbn.getPostTime();
+        if (message.isEmpty() || message.matches("(?i)\\d+ new messages?.*")) {
+            return; // a summary, not a message
+        }
         final android.content.Context app = getApplicationContext();
-        new Thread(() -> {
-            Funnel f = CampaignRunner.funnel(app);
-            if (f.heard(who, message, at, CampaignRunner.store(app).all())) {
-                try {
-                    f.save();
-                } catch (java.io.IOException ignored) {
-                    // counted when the next message comes
-                }
+        final Funnel f = CampaignRunner.funnel(app);
+        boolean campaigns = Funnel.refIn(message) != null || f.open(who, at) != null;
+        if (!campaigns) {
+            return; // not a campaign's chat: not read any further, not kept
+        }
+        final android.app.Notification.Action reply = replyAction(n);
+        new Thread(() -> handle(app, f, who, message, at, reply), "ibiko-whatsapp-chat").start();
+    }
+
+    /** The notification's Reply (the action that takes typed words), or null. */
+    static android.app.Notification.Action replyAction(android.app.Notification n) {
+        if (n.actions == null) {
+            return null;
+        }
+        for (android.app.Notification.Action a : n.actions) {
+            if (a.getRemoteInputs() != null && a.getRemoteInputs().length > 0) {
+                return a;
             }
-        }, "ibiko-whatsapp-chat").start();
+        }
+        return null;
+    }
+
+    private static void handle(android.content.Context app, Funnel f, String who, String message, long at,
+            android.app.Notification.Action reply) {
+        java.util.List<Campaign> all = CampaignRunner.store(app).all();
+        Funnel.Chat ch;
+        if (f.heard(who, message, at, all)) {
+            ch = f.open(who, at);
+        } else {
+            ch = f.open(who, at);
+            if (ch == null) {
+                return;
+            }
+            f.said(ch, "them", message, at);
+        }
+        if (ch == null) {
+            return;
+        }
+        if (reply != null) {
+            REPLY.put(ch.id, reply);
+        }
+        Campaign c = CampaignRunner.store(app).get(ch.campaign);
+        if (c != null && !"off".equals(c.botMode)) {
+            Object[] step = SalesBot.next(c, ch, CampaignStudio.background(ai.ibiko.llm.ModelHub.get(app).model), at);
+            SalesBot.Draft d = (SalesBot.Draft) step[0];
+            String what = (String) step[1];
+            if (d != null && "send".equals(what) && send(app, ch.id, d.reply)) {
+                SalesBot.sent(f, ch, d.reply, System.currentTimeMillis());
+            } else if (d != null && !"none".equals(what)) {
+                ch.pending = d.reply;
+                BotReplies.ask(app, c, ch, d);
+            }
+        }
+        try {
+            f.save();
+        } catch (java.io.IOException ignored) {
+            // kept when the next message comes
+        }
+    }
+
+    /** Sends {@code words} in the chat through WhatsApp's Reply; false when that chat's Reply isn't there any more. */
+    static boolean send(android.content.Context c, String chatId, String words) {
+        android.app.Notification.Action a = REPLY.get(chatId);
+        if (a == null || a.actionIntent == null) {
+            return false;
+        }
+        android.content.Intent fill = new android.content.Intent();
+        android.os.Bundle b = new android.os.Bundle();
+        for (android.app.RemoteInput ri : a.getRemoteInputs()) {
+            b.putCharSequence(ri.getResultKey(), words);
+        }
+        android.app.RemoteInput.addResultsToIntent(a.getRemoteInputs(), fill, b);
+        try {
+            a.actionIntent.send(c, 0, fill);
+            return true;
+        } catch (android.app.PendingIntent.CanceledException e) {
+            REPLY.remove(chatId);
+            return false;
+        }
     }
 
     /** Whether the person has let Ibiko see notifications (Android's notification access for this app). */

@@ -244,6 +244,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="An AI assistant the user keeps running: replies, coding jobs and the Linux shell carry on in the background until the user closes it from the notification." />
         </service>
+        <!-- Send on a sales-bot reply waiting for approval -->
+        <receiver
+            android:name=".social.campaign.BotReplies"
+            android:exported="false" />
+
         <!-- WhatsApp chats a campaign's post started (only messages carrying a campaign's reference are kept) -->
         <service
             android:name=".social.campaign.WhatsAppChats"

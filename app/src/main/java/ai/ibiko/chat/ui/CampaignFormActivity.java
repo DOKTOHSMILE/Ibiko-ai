@@ -40,6 +40,8 @@ public final class CampaignFormActivity extends AppCompatActivity {
     private EditText business, offer, audience, goal, tone, link, whatsapp, days, perDay, goalTarget;
     private android.widget.Spinner goalKind, replyMode;
     static final String[] REPLY_MODES = {"simple", "ask", "all"};
+    static final String[] BOT_MODES = {"simple", "ask", "off"};
+    private android.widget.Spinner botMode;
     private CheckBox engage, prospect, autoPitch, whatsappShare, instagram, linkedin, optimize;
     private LinearLayout productsBox;
     /** The products ticked (by id): kept while the list is drawn again after a visit to Products. */
@@ -142,6 +144,12 @@ public final class CampaignFormActivity extends AppCompatActivity {
         whatsapp.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         box.addView(Ui.text(this, "Posts and replies get a link that opens a WhatsApp chat with you in one tap. Free: no"
                 + " WhatsApp Business account needed.", 12, Ui.SUB, false), Ui.wide(this, 4));
+        box.addView(Ui.text(this, "WhatsApp sales assistant, in chats from your posts", 13, Ui.SUB, false), Ui.wide(this, 10));
+        botMode = new android.widget.Spinner(this);
+        botMode.setAdapter(new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item,
+                new String[]{"Answers greetings, prices, availability and orders alone; asks me for the rest",
+                    "Drafts every reply for me to send", "Off"}));
+        box.addView(botMode, Ui.wide(this, 4));
 
         box.addView(Ui.text(this, "Post from", 15, Ui.TEXT, true), Ui.wide(this, 20));
         if (usable.isEmpty()) {
@@ -360,6 +368,7 @@ public final class CampaignFormActivity extends AppCompatActivity {
         c.perDay = number(perDay, 1, 1, CampaignPlanner.MOST_PER_DAY);
         c.engage = engage.isChecked();
         c.replyMode = REPLY_MODES[Math.max(0, replyMode.getSelectedItemPosition())];
+        c.botMode = BOT_MODES[Math.max(0, botMode.getSelectedItemPosition())];
         c.prospect = prospect.isChecked();
         c.autoPitch = prospect.isChecked() && autoPitch.isChecked();
         c.optimize = optimize.isChecked();
