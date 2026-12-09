@@ -88,7 +88,13 @@ public class CampaignFormTest {
         List<EditText> boxes = new ArrayList<EditText>();
         collect(a.getWindow().getDecorView(), boxes);
         boxes.get(1).setText("Cakes");
-        EditText wa = boxes.get(6);
+        EditText wa = null; // found by its hint, not its place: a new field above it doesn't move it
+        for (EditText e : boxes) {
+            if (e.getHint() != null && e.getHint().toString().contains("wa.me")) {
+                wa = e;
+            }
+        }
+        assertNotNull(wa);
         wa.setText("0803 123 4567");
         ((TextView) byText(a.getWindow().getDecorView(), "Plan it")).performClick();
         assertNotNull(wa.getError());
