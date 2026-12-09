@@ -141,4 +141,35 @@ public class CampaignCommandTest {
         assertTrue(said, said.contains("1 picture added"));
         CampaignRunner.store(app).remove("pic");
     }
+
+    @Test
+    public void competitorsAreCheckedAndKeptForTheNextPlan() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        Brand b = new Brand();
+        b.name = "Ada's Bakery";
+        b.about = "custom cakes in Lekki";
+        b.competitors = "Cake House, Sweet Lagos";
+        CampaignRunner.brands(app).put(b);
+        CampaignCommand.Search before = CampaignCommand.search;
+        java.util.List<String> asked = new java.util.ArrayList<String>();
+        CampaignCommand.search = (ctx, q) -> {
+            asked.add(q);
+            return q + ": birthday cakes from 30,000, 120 likes";
+        };
+        try {
+            String said = CampaignCommand.run(app, "what are my competitors posting?", (system, prompt, tokens) ->
+                    system.equals(CampaignCommand.RIVALS_SYSTEM) ? "They post birthday cakes. Stand apart with same-day delivery."
+                            : "{\"do\":\"rivals\",\"brand\":{\"id\":\"" + b.id + "\"}}");
+            assertEquals(Arrays.asList("Cake House", "Sweet Lagos"), asked);
+            assertTrue(said, said.contains("same-day delivery") && said.contains("Saved on Ada's Bakery"));
+            Brand kept = CampaignRunner.brands(app).get(b.id);
+            assertTrue(kept.watch.contains("same-day delivery"));
+            Campaign.Brief brief = new Campaign.Brief();
+            kept.into(brief);
+            assertTrue(brief.words().contains("same-day delivery"));
+        } finally {
+            CampaignCommand.search = before;
+            CampaignRunner.brands(app).remove(b.id);
+        }
+    }
 }

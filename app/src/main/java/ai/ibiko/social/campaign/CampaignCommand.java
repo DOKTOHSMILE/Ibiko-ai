@@ -21,7 +21,7 @@ import ai.ibiko.social.SocialWeb;
  */
 public final class CampaignCommand {
     static final String SYSTEM = "You run the owner's social media marketing inside the Ibiko app. Read what they want and"
-            + " reply with one JSON object only: {\"reply\":\"one or two friendly sentences\",\"do\":\"new|change|list|ads|brand|none\","
+            + " reply with one JSON object only: {\"reply\":\"one or two friendly sentences\",\"do\":\"new|change|list|ads|brand|rivals|none\","
             + "\"campaign\":\"<id from the list>\",\"instruction\":\"<for change: what to do to that campaign, in plain words>\","
             + "\"brief\":{\"business\":\"\",\"offer\":\"\",\"audience\":\"\",\"goal\":\"\",\"tone\":\"\",\"link\":\"\",\"whatsapp\":\"\","
             + "\"facts\":\"\",\"avoid\":\"\",\"days\":7,\"perDay\":1,\"networks\":[\"facebook\",\"x\",\"instagram\",\"linkedin\"],\"brand\":\"<id>\"},"
@@ -35,7 +35,8 @@ public final class CampaignCommand {
             + " its goal, its facts. list: how the campaigns are doing. ads: plan paid ads for a campaign (Ibiko never"
             + " spends; the owner pays and runs them in each network's own ads account; launched lists networks the owner"
             + " says they have paid for and started). images: use when they want the pictures they sent in this chat on"
-            + " the campaign's posts, generate when they want them made. brand: save or change a business profile. none: just"
+            + " the campaign's posts, generate when they want them made. brand: save or change a business profile. rivals: check what the competitors are posting (brand.id: the business;"
+            + " brand.competitors: any competitor names they give now). none: just"
             + " answer in reply. Pick the campaign they name; if they name none and one is running or waiting, that one."
             + " Leave out parts you don't use.";
 
@@ -133,6 +134,8 @@ public final class CampaignCommand {
                 return join(reply, ads(app, c, ad, brain));
             case "brand":
                 return join(reply, brand(app, MiniJson.obj(m.get("brand"))));
+            case "rivals":
+                return join(reply, rivals(app, MiniJson.obj(m.get("brand")), brands, brain));
             default:
                 return reply.isEmpty() ? "Tell me what to do with your campaigns." : reply;
         }
@@ -502,6 +505,84 @@ public final class CampaignCommand {
             return "The business couldn't be saved.";
         }
         return (fresh ? "Saved " : "Updated ") + b.name + ". New campaigns for it start from this.";
+    }
+
+    /** Searches with the owner's signed-in accounts (set in tests): the results page as text. */
+    public interface Search {
+        String find(Context ctx, String query);
+    }
+
+    public static volatile Search search = (ctx, q) -> ai.ibiko.social.SocialWeb.search(ctx, null, q, 4000);
+
+    /** Competitors checked in one go. */
+    static final int MOST_RIVALS = 4;
+
+    static final String RIVALS_SYSTEM = "You are a social media strategist for a small business. From search results of"
+            + " its competitors' recent posts, write a short plain-text brief for the owner, under 160 words: what they"
+            + " post about, their offers and prices as shown, what seems to get people talking, and then three concrete"
+            + " ways this business can stand apart. Use only what the results show; when they show little, say so."
+            + " No markdown headings.";
+
+    /**
+     * What the competitors are posting, read with the owner's own accounts and put into a short brief by the brain;
+     * kept on the business, so its next campaigns plan around it.
+     */
+    static String rivals(Context app, Map<String, Object> m, List<Brand> brands, CampaignPlanner.Brain brain) {
+        Brand.Store store = CampaignRunner.brands(app);
+        String id = MiniJson.str(m.get("id"), "");
+        Brand b = id.isEmpty() ? (brands.size() == 1 ? brands.get(0) : null) : store.get(id);
+        String given = MiniJson.str(m.get("competitors"), "").trim();
+        if (b != null && !given.isEmpty()) {
+            b.competitors = given;
+        }
+        String names = !given.isEmpty() ? given : b == null ? "" : b.competitors;
+        List<String> list = new ArrayList<String>();
+        for (String n : names.split("[,;\\n]|\\band\\b")) {
+            String t = n.trim();
+            if (!t.isEmpty() && list.size() < MOST_RIVALS) {
+                list.add(t);
+            }
+        }
+        if (list.isEmpty()) {
+            return "Which competitors should I check? Name them (a business name or their @handle).";
+        }
+        StringBuilder found = new StringBuilder();
+        for (String n : list) {
+            String page;
+            try {
+                page = search.find(app, n);
+            } catch (RuntimeException e) {
+                page = null;
+            }
+            if (page != null && !page.trim().isEmpty()) {
+                String t = page.trim();
+                found.append("Results for ").append(n).append(":\n").append(t.length() > 3000 ? t.substring(0, 3000) : t).append("\n\n");
+            }
+        }
+        if (found.length() == 0) {
+            return "I couldn't read anything about " + String.join(", ", list) + " with your accounts just now. Try again later?";
+        }
+        String brief;
+        try {
+            brief = brain.ask(RIVALS_SYSTEM, (b == null ? "" : "Our business: " + b.business() + "\n\n") + found, 700);
+        } catch (RuntimeException e) {
+            return "The competitor check didn't finish (" + e.getMessage() + "). Try again?";
+        }
+        brief = brief == null ? "" : brief.trim();
+        if (brief.isEmpty()) {
+            return "The competitor check came back empty. Try again?";
+        }
+        if (b != null) {
+            b.watch = brief.length() > 1500 ? brief.substring(0, 1500) : brief;
+            b.watchedAt = System.currentTimeMillis();
+            try {
+                store.put(b);
+            } catch (java.io.IOException ignored) {
+                // said all the same
+            }
+        }
+        return "What " + String.join(", ", list) + (list.size() == 1 ? " is" : " are") + " posting:\n" + brief
+                + (b == null ? "" : "\n\nSaved on " + b.name + ": its next campaigns plan around this.");
     }
 
     private static String names(List<Campaign> all) {
