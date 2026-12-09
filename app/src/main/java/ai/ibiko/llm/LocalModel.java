@@ -832,6 +832,21 @@ public final class LocalModel {
         return remoteTask(system, prompt, maxTokens, null);
     }
 
+    /**
+     * A task for the app's own API order, whichever screen is open (campaigns, ads, the sales assistant work in the
+     * background): the same switching, resting and usage counts as the chat. Null when no API is set or every one
+     * failed; the caller falls back to the phone's model.
+     */
+    public String chainTask(String system, String prompt, int maxTokens) {
+        if (chain.isEmpty()) {
+            return null;
+        }
+        List<String[]> turns = new ArrayList<String[]>();
+        turns.add(new String[]{"user", prompt});
+        String answer = askRemote(system, turns, maxTokens, 0.7f, null, TaskSize.ofCall(prompt, maxTokens, coding));
+        return answer == null || answer.trim().isEmpty() ? null : answer.trim();
+    }
+
     /** As {@link #remoteTask(String, String, int)}, but the caller picks the fast or the strong model. */
     public String remoteTask(String system, String prompt, int maxTokens, TaskSize.Tier tier) {
         if (!remoteOn()) {

@@ -99,6 +99,7 @@ public final class CampaignDraft {
                 .setAutoCancel(!ongoing)
                 .build();
         try {
+            ai.ibiko.main.Notices.log(c, ("plan-" + id).hashCode(), n);
             nm.notify(("plan-" + id).hashCode(), n);
         } catch (SecurityException noPermission) {
             // notifications off: Social accounts › Campaigns shows it

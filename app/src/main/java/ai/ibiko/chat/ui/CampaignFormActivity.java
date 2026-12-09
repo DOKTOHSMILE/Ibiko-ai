@@ -37,6 +37,12 @@ public final class CampaignFormActivity extends AppCompatActivity {
 
     private final List<SocialAccounts.Account> usable = new ArrayList<SocialAccounts.Account>();
     private final List<CheckBox> picks = new ArrayList<CheckBox>();
+    private EditText facts, avoid, competitors;
+    private CheckBox remember;
+    /** The saved businesses, picked from at the top ("New business" first); the one picked fills the form. */
+    private final List<ai.ibiko.social.campaign.Brand> brands = new ArrayList<ai.ibiko.social.campaign.Brand>();
+    private android.widget.Spinner brandPick;
+    private int brandShown;
     private EditText business, offer, audience, goal, tone, link, whatsapp, days, perDay, goalTarget;
     private android.widget.Spinner goalKind, replyMode;
     static final String[] REPLY_MODES = {"simple", "ask", "all"};
@@ -120,6 +126,21 @@ public final class CampaignFormActivity extends AppCompatActivity {
         box.addView(Ui.text(this, "Tell Ibiko about the business and what you want. The more you say, the better the posts."
                 + " Nothing is posted until you approve the plan.", 14, Ui.SUB, false));
 
+        brands.addAll(CampaignRunner.brands(this).all());
+        brandShown = savedInstanceState == null ? 0 : savedInstanceState.getInt("brand", 0);
+        if (!brands.isEmpty()) {
+            List<String> names = new ArrayList<String>();
+            names.add("New business");
+            for (ai.ibiko.social.campaign.Brand b : brands) {
+                names.add(b.name.isEmpty() ? b.business() : b.name);
+            }
+            brandPick = new android.widget.Spinner(this);
+            brandPick.setContentDescription("Which business");
+            brandPick.setAdapter(new android.widget.ArrayAdapter<String>(this,
+                    android.R.layout.simple_spinner_dropdown_item, names));
+            box.addView(Ui.text(this, "Business", 13, Ui.SUB, true), Ui.wide(this, 16));
+            box.addView(brandPick, Ui.wide(this, 6));
+        }
         business = big(box, "Your business", "Name, what you do, where you are. E.g. Ada's Bakery, custom cakes in Lekki, Lagos", 3);
         offer = big(box, "What this campaign promotes", "Products, prices, a sale, what makes it worth buying", 4);
         audience = big(box, "Who it's for", "E.g. young professionals in Lagos who shop online", 2);
@@ -139,6 +160,27 @@ public final class CampaignFormActivity extends AppCompatActivity {
         box.addView(Ui.text(this, "Goal as a number (optional)", 13, Ui.SUB, false), Ui.wide(this, 12));
         box.addView(target, Ui.wide(this, 6));
         tone = big(box, "Tone", "Friendly, expert, playful…", 1);
+        facts = big(box, "Prices, offers and facts (Ibiko states only these)",
+                "E.g. Birthday cakes from ₦25,000. Free delivery in Lekki. Open Mon–Sat 9am–7pm", 3);
+        avoid = big(box, "Never say (optional)", "Claims, words or promises to stay away from", 1);
+        competitors = big(box, "Competitors (optional)", "Who else sells this near you: posts stand apart, never name them", 1);
+        remember = check(box, "Remember this business for my next campaigns", true);
+        if (brandPick != null) {
+            brandPick.setSelection(brandShown);
+            brandPick.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+                @Override
+                public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View v, int pos, long id) {
+                    if (pos != brandShown) {
+                        brandShown = pos;
+                        fill(pos == 0 ? null : brands.get(pos - 1));
+                    }
+                }
+
+                @Override
+                public void onNothingSelected(android.widget.AdapterView<?> parent) {
+                }
+            });
+        }
         link = label(box, "Website or other link (optional)", Ui.field(this, "https://…", "", false, false));
         whatsapp = label(box, "WhatsApp (optional)", Ui.field(this, "+234 803 123 4567 or a wa.me link", "", false, false));
         whatsapp.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -269,7 +311,47 @@ public final class CampaignFormActivity extends AppCompatActivity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putLong("start", start);
+        out.putInt("brand", brandShown);
         out.putStringArrayList("chosen", new java.util.ArrayList<String>(chosen));
+    }
+
+    /** The picked business fills the form (null, "New business", empties its parts). */
+    void fill(ai.ibiko.social.campaign.Brand b) {
+        business.setText(b == null ? "" : b.business());
+        audience.setText(b == null ? "" : b.audience);
+        tone.setText(b == null ? "" : b.voice);
+        link.setText(b == null ? "" : b.link);
+        whatsapp.setText(b == null ? "" : b.whatsapp);
+        facts.setText(b == null ? "" : b.facts);
+        avoid.setText(b == null ? "" : b.avoid);
+        competitors.setText(b == null ? "" : b.competitors);
+    }
+
+    /** The business as typed, saved (the picked one updated, or a new one), so the next campaign starts from it. */
+    private String keep(Campaign c) {
+        ai.ibiko.social.campaign.Brand b = brandShown > 0 && brandShown <= brands.size()
+                ? brands.get(brandShown - 1) : new ai.ibiko.social.campaign.Brand();
+        b.about = c.brief.business;
+        b.name = nameOf(c.brief.business);
+        b.audience = c.brief.audience;
+        b.voice = c.brief.tone;
+        b.link = c.brief.link;
+        b.whatsapp = c.brief.whatsapp;
+        b.facts = c.brief.facts;
+        b.avoid = c.brief.avoid;
+        b.competitors = c.brief.competitors;
+        try {
+            CampaignRunner.brands(this).put(b);
+            return b.id;
+        } catch (java.io.IOException e) {
+            return "";
+        }
+    }
+
+    /** The business's name: its words before the first comma or dash ("Ada's Bakery, cakes in Lekki" gives "Ada's Bakery"). */
+    static String nameOf(String business) {
+        String n = business.split("[,\n]| [-–—] ", 2)[0].trim();
+        return n.length() > 40 ? n.substring(0, 40).trim() : n;
     }
 
     /** The catalog's products, each to tick; a line to add some when there are none. */
@@ -357,6 +439,9 @@ public final class CampaignFormActivity extends AppCompatActivity {
         c.brief.tone = words(tone);
         c.brief.link = words(link);
         c.brief.whatsapp = words(whatsapp);
+        c.brief.facts = words(facts);
+        c.brief.avoid = words(avoid);
+        c.brief.competitors = words(competitors);
         for (int i = 0; i < picks.size(); i++) {
             if (picks.get(i).isChecked()) {
                 c.accounts.add(usable.get(i).id);
@@ -399,6 +484,11 @@ public final class CampaignFormActivity extends AppCompatActivity {
         if (c.accounts.isEmpty() && c.handoff.isEmpty()) {
             Toast.makeText(this, "Choose at least one account to post from, or Instagram or LinkedIn.", Toast.LENGTH_LONG).show();
             return;
+        }
+        if (remember.isChecked() && !c.brief.business.isEmpty()) {
+            c.brief.brandId = keep(c);
+        } else if (brandShown > 0 && brandShown <= brands.size()) {
+            c.brief.brandId = brands.get(brandShown - 1).id;
         }
         hand(c);
     }

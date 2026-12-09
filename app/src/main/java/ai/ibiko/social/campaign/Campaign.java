@@ -30,6 +30,10 @@ public final class Campaign {
         public String lessons = "";
         /** Hashtags people use for this now, found by searching the niche before planning ("#LagosCakes …"). */
         public String hashtags = "";
+        /** The saved business this campaign is for ({@link Brand}), or "" when it was typed in for this campaign only. */
+        public String brandId = "";
+        /** From the business's profile: the facts it may state, what it never says, its competitors, its colours. */
+        public String facts = "", avoid = "", competitors = "", colours = "";
 
         Map<String, Object> json() {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -47,6 +51,11 @@ public final class Campaign {
             m.put("products", ps);
             m.put("lessons", lessons);
             m.put("hashtags", hashtags);
+            m.put("brandId", brandId);
+            m.put("facts", facts);
+            m.put("avoid", avoid);
+            m.put("competitors", competitors);
+            m.put("colours", colours);
             return m;
         }
 
@@ -65,6 +74,11 @@ public final class Campaign {
             }
             b.lessons = MiniJson.str(m.get("lessons"), "");
             b.hashtags = MiniJson.str(m.get("hashtags"), "");
+            b.brandId = MiniJson.str(m.get("brandId"), "");
+            b.facts = MiniJson.str(m.get("facts"), "");
+            b.avoid = MiniJson.str(m.get("avoid"), "");
+            b.competitors = MiniJson.str(m.get("competitors"), "");
+            b.colours = MiniJson.str(m.get("colours"), "");
             return b;
         }
 
@@ -78,6 +92,11 @@ public final class Campaign {
             line(s, "Tone", tone);
             line(s, "Link", link);
             line(s, "WhatsApp chat link", chat());
+            line(s, "Facts the business gave (prices, offers, delivery, hours: state only these, exactly; never make up"
+                    + " a price, discount, stock or promise)", facts);
+            line(s, "Never say or claim", avoid);
+            line(s, "Competitors (never name or run them down; stand apart from them)", competitors);
+            line(s, "Brand colours", colours);
             if (!products.isEmpty()) {
                 s.append("Products (use these exact names and prices; never make up a price):\n");
                 for (int i = 0; i < products.size(); i++) {

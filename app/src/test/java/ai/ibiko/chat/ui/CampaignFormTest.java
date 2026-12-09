@@ -108,6 +108,47 @@ public class CampaignFormTest {
         accounts.remove(x.id); // the accounts list is shared with other tests
     }
 
+    @Test
+    public void theBusinessIsRememberedAndFillsTheNextCampaign() {
+        CampaignDraft.take();
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        SocialAccounts accounts = SocialWeb.accounts(app);
+        SocialAccounts.Account x = accounts.add(Platform.X, "Brand", System.currentTimeMillis());
+        accounts.signedIn(x.id, true);
+        accounts.use(x.id);
+        ActivityController<CampaignFormActivity> c = Robolectric.buildActivity(CampaignFormActivity.class).create().start().resume().visible();
+        CampaignFormActivity a = c.get();
+        List<EditText> boxes = new ArrayList<EditText>();
+        collect(a.getWindow().getDecorView(), boxes);
+        boxes.get(0).setText("Ada's Bakery, custom cakes in Lekki");
+        EditText facts = null;
+        for (EditText e : boxes) {
+            if (e.getHint() != null && e.getHint().toString().contains("Free delivery")) {
+                facts = e;
+            }
+        }
+        assertNotNull(facts);
+        facts.setText("Cakes from ₦25,000");
+        ((TextView) byText(a.getWindow().getDecorView(), "Plan it")).performClick();
+        Campaign got = CampaignDraft.take();
+        assertNotNull(got);
+        assertEquals("Cakes from ₦25,000", got.brief.facts);
+        ai.ibiko.social.campaign.Brand saved = ai.ibiko.social.campaign.CampaignRunner.brands(app).get(got.brief.brandId);
+        assertNotNull(saved);
+        assertEquals("Ada's Bakery", saved.name);
+        c.pause().stop().destroy();
+
+        ActivityController<CampaignFormActivity> c2 = Robolectric.buildActivity(CampaignFormActivity.class).create().start().resume().visible();
+        CampaignFormActivity b = c2.get();
+        b.fill(saved);
+        List<EditText> again = new ArrayList<EditText>();
+        collect(b.getWindow().getDecorView(), again);
+        assertEquals("Ada's Bakery, custom cakes in Lekki", again.get(0).getText().toString());
+        c2.pause().stop().destroy();
+        ai.ibiko.social.campaign.CampaignRunner.brands(app).remove(saved.id);
+        accounts.remove(x.id);
+    }
+
     private static void collect(View v, List<EditText> out) {
         if (v instanceof EditText) {
             out.add((EditText) v);

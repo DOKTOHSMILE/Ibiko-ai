@@ -128,6 +128,8 @@ public final class CampaignBoard {
         line(s, "For", c.brief.audience);
         line(s, "Goal", c.brief.goal);
         line(s, "Tone", c.brief.tone);
+        line(s, "Facts", c.brief.facts);
+        line(s, "Never says", c.brief.avoid);
         line(s, "Link", c.brief.link);
         line(s, "WhatsApp", c.brief.whatsapp);
         if (!c.brief.products.isEmpty()) {

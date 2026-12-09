@@ -52,6 +52,12 @@ final class ChatChrome {
                 a.closeDrawer();
                 a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.WorkspaceActivity.class));
             });
+        android.view.View noticesRow = a.findViewById(R.id.btnDrawerNotices);
+        if (noticesRow != null)
+            noticesRow.setOnClickListener(v -> {
+                a.closeDrawer();
+                a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.NotificationsActivity.class));
+            });
         android.view.View socialRow = a.findViewById(R.id.btnDrawerSocial);
         if (socialRow != null)
             socialRow.setOnClickListener(v -> {
