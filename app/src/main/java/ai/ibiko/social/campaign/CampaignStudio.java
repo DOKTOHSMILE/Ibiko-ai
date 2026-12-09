@@ -439,11 +439,16 @@ public final class CampaignStudio {
                     save(app, now);
                     CampaignRunner.arm(app, 0);
                 }
+                if (d.approve && CampaignDraft.planning(campaignId) == null) {
+                    String why = CampaignRunner.start(app, now); // the owner approved it in words
+                    d.reply += why == null ? "" : "\n\n" + why;
+                    d.started = why == null;
+                }
                 for (Campaign.Item it : d.newItems) {
                     newPicture(app, now, it); // each added post's own picture, designed by the model
                 }
                 StringBuilder what = new StringBuilder(d.reply);
-                if (d.changed()) {
+                if (d.changed() || d.started) {
                     what.append("\n\n").append(summary(d));
                 }
                 chat.add(CampaignChat.STUDIO, "text", what.toString(), System.currentTimeMillis());
@@ -467,6 +472,21 @@ public final class CampaignStudio {
         }
         if (d.added > 0) {
             parts.add(d.added + " added");
+        }
+        if (d.held > 0) {
+            parts.add(d.held + " held");
+        }
+        if (d.letGo > 0) {
+            parts.add(d.letGo + " let go");
+        }
+        if (d.moved > 0) {
+            parts.add(d.moved + " moved");
+        }
+        if (d.settings > 0) {
+            parts.add(d.settings + (d.settings == 1 ? " setting changed" : " settings changed"));
+        }
+        if (d.started) {
+            parts.add("approved and started");
         }
         if (d.removed > 0) {
             parts.add(d.removed + " taken out");

@@ -119,6 +119,9 @@ final class PhoneActs {
             case SCHEDULEPOST:
                 a.schedulePost(order.arg);
                 return;
+            case CAMPAIGN:
+                a.campaignCommand(agent, question, order.arg);
+                return;
             case NEWCHAT:
                 a.startNewChatSafely();
                 return;

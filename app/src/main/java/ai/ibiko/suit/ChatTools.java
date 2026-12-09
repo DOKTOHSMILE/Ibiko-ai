@@ -41,7 +41,7 @@ public final class ChatTools {
     }
 
     /** The suit's own controls: always available, whatever tools are on. */
-    static final Set<FunctionCode> ALWAYS = EnumSet.of(FunctionCode.CA, FunctionCode.TM, FunctionCode.NM, FunctionCode.NC,
+    static final Set<FunctionCode> ALWAYS = EnumSet.of(FunctionCode.CM, FunctionCode.CA, FunctionCode.TM, FunctionCode.NM, FunctionCode.NC,
             FunctionCode.RT, FunctionCode.OS, FunctionCode.WK, FunctionCode.WP, FunctionCode.TT, FunctionCode.RF,
             FunctionCode.CO, FunctionCode.YS, FunctionCode.CX);
 

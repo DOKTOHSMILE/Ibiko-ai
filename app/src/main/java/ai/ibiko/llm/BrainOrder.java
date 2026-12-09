@@ -8,7 +8,7 @@ public final class BrainOrder {
         SAY, PHOTO, UNZIP, FINDZIP, NAME, GREET, TIME, SHELL, SEARCH, TOOL, IMAGE, SOCIAL, CANNOT,
         // the suit's controls, only ever from a brain's code (never from the user's words)
         CALC, MAKEFILE, STAGE, SOCIALINTEL, SCHEDULEPOST, NEWCHAT, SWITCH, PLANMODE, AUTOON, AUTOOFF, RETRY, SETTINGS,
-        HANDOVER, WORK, WRITEPLAN, THINKTOGETHER, READFILES, CARRYON, CONFIRM, CANCEL, STEER
+        CAMPAIGN, HANDOVER, WORK, WRITEPLAN, THINKTOGETHER, READFILES, CARRYON, CONFIRM, CANCEL, STEER
     }
 
     public final Kind kind;
@@ -68,6 +68,7 @@ public final class BrainOrder {
             case AC: return new BrainOrder(Kind.STAGE, c.args, "");
             case SI: return new BrainOrder(Kind.SOCIALINTEL, c.args, "");
             case SP: return new BrainOrder(Kind.SCHEDULEPOST, c.args, "");
+            case CM: return new BrainOrder(Kind.CAMPAIGN, c.args, "");
             case NC: return new BrainOrder(Kind.NEWCHAT, "", "");
             case SW: return new BrainOrder(Kind.SWITCH, c.args.trim().toLowerCase(java.util.Locale.US), "");
             case HO: return new BrainOrder(Kind.HANDOVER, c.args.trim().toLowerCase(java.util.Locale.US).replaceAll("[^a-z].*$", ""), "");

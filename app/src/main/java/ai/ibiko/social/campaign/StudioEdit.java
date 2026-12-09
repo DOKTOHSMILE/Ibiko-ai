@@ -21,7 +21,16 @@ public final class StudioEdit {
             + " brief's tone, within its network's length, with no made-up prices or facts. Reply with one JSON object only:"
             + " {\"reply\":\"one or two friendly sentences saying what you changed\",\"edit\":[{\"n\":3,\"text\":\"new words\"}],"
             + "\"add\":[{\"day\":2,\"time\":\"18:30\",\"account\":\"<id>\",\"theme\":\"...\",\"text\":\"...\",\"headline\":\"...\","
-            + "\"line\":\"...\",\"design\":{...}}],\"remove\":[5],\"pause\":false,\"resume\":false}. " + DesignGen.HOW
+            + "\"line\":\"...\",\"design\":{...}}],\"remove\":[5],\"hold\":[2],\"letgo\":[4],"
+            + "\"move\":[{\"n\":6,\"day\":3,\"time\":\"19:00\"}],\"pause\":false,\"resume\":false,\"approve\":false,"
+            + "\"settings\":{\"replyMode\":\"simple|ask|all\",\"botMode\":\"simple|ask|off\",\"engage\":true,\"prospect\":true,"
+            + "\"autoPitch\":false,\"optimize\":true,\"whatsappShare\":false,\"goalTarget\":30,\"goalKind\":\"chats|leads|customers\"},"
+            + "\"brief\":{\"tone\":\"...\",\"facts\":\"...\",\"avoid\":\"...\",\"audience\":\"...\",\"offer\":\"...\"}}."
+            + " hold keeps a post off the schedule until let go; letgo puts a held one back; move gives a post a new day and"
+            + " time; approve starts a campaign waiting for approval (only when the owner clearly approves); settings change"
+            + " how it runs (replyMode: who answers comments, simple ones alone, ask first, or all alone; botMode: the WhatsApp"
+            + " sales assistant; autoPitch: send lead replies without asking; goalTarget and goalKind: the goal as a number);"
+            + " brief changes the business facts the posts may state. " + DesignGen.HOW
             + " Leave out any part you don't use. If they only"
             + " ask a question, answer it in reply and change nothing.";
 
@@ -29,11 +38,12 @@ public final class StudioEdit {
     public static final class Done {
         public String reply = "";
         public int edited, added, removed;
-        public boolean paused, resumed;
+        public boolean paused, resumed, approve, started;
+        public int held, letGo, moved, settings;
         public final List<Campaign.Item> newItems = new ArrayList<Campaign.Item>();
 
         public boolean changed() {
-            return edited + added + removed > 0 || paused || resumed;
+            return edited + added + removed + held + letGo + moved + settings > 0 || paused || resumed;
         }
     }
 
@@ -44,7 +54,7 @@ public final class StudioEdit {
     static List<Campaign.Item> open(Campaign c) {
         List<Campaign.Item> out = new ArrayList<Campaign.Item>();
         for (Campaign.Item it : c.items) {
-            if (it.state == Campaign.State.PLANNED || it.state == Campaign.State.FAILED) {
+            if (it.state == Campaign.State.PLANNED || it.state == Campaign.State.FAILED || ContentCalendar.held(it)) {
                 out.add(it);
             }
         }
@@ -66,7 +76,8 @@ public final class StudioEdit {
         for (int i = 0; i < open.size() && i < 80; i++) {
             Campaign.Item it = open.get(i);
             s.append(i + 1).append(". ").append(when.format(new java.util.Date(it.at))).append(" · ").append(it.network).append(" · ")
-                    .append(it.theme).append(" · ").append(it.text.replace('\n', ' ')).append('\n');
+                    .append(it.theme).append(ContentCalendar.held(it) ? " · (held)" : it.state == Campaign.State.FAILED ? " · (failed)" : "")
+                    .append(" · ").append(it.text.replace('\n', ' ')).append('\n');
         }
         if (open.isEmpty()) {
             s.append("(none)\n");
@@ -101,6 +112,38 @@ public final class StudioEdit {
             it.text = WhatsApp.withLink(text.length() > most ? text.substring(0, most - 1).trim() + "…" : text, c.brief.chat(), most);
             d.edited++;
         }
+        for (Object o : MiniJson.list(m.get("hold"))) {
+            int n = (int) MiniJson.num(o, -1);
+            if (n >= 1 && n <= open.size() && !ContentCalendar.held(open.get(n - 1))) {
+                ContentCalendar.hold(open.get(n - 1));
+                d.held++;
+            }
+        }
+        for (Object o : MiniJson.list(m.get("letgo"))) {
+            int n = (int) MiniJson.num(o, -1);
+            if (n >= 1 && n <= open.size() && ContentCalendar.held(open.get(n - 1))) {
+                ContentCalendar.letGo(c, open.get(n - 1), System.currentTimeMillis());
+                d.letGo++;
+            }
+        }
+        for (Object o : MiniJson.list(m.get("move"))) {
+            Map<String, Object> mv = MiniJson.obj(o);
+            int n = (int) MiniJson.num(mv.get("n"), -1);
+            int day = (int) MiniJson.num(mv.get("day"), -1);
+            int minute = CampaignPlanner.minute(MiniJson.str(mv.get("time"), ""));
+            if (n < 1 || n > open.size() || day < 1 || minute < 0) {
+                continue;
+            }
+            Campaign.Item it = open.get(n - 1);
+            it.at = Math.max(CampaignPlanner.at(c.startAt, day, minute, zone), System.currentTimeMillis() + 5 * 60_000L);
+            if (it.state == Campaign.State.FAILED) {
+                it.state = Campaign.State.PLANNED; // a new time is a new try
+                it.result = "";
+            }
+            d.moved++;
+        }
+        d.settings = settings(c, MiniJson.obj(m.get("settings"))) + brief(c, MiniJson.obj(m.get("brief")));
+        d.approve = Boolean.TRUE.equals(m.get("approve")) && c.status == Campaign.Status.DRAFT && !c.items.isEmpty();
         java.util.Set<String> drop = new java.util.HashSet<String>();
         for (Object o : MiniJson.list(m.get("remove"))) {
             int n = (int) MiniJson.num(o, -1);
@@ -161,5 +204,72 @@ public final class StudioEdit {
             d.reply = d.changed() ? "Done." : "Nothing needed changing.";
         }
         return d;
+    }
+
+    /** How the campaign runs, as asked: only known values are taken. Returns how many changed. */
+    static int settings(Campaign c, Map<String, Object> m) {
+        int n = 0;
+        String reply = MiniJson.str(m.get("replyMode"), "");
+        if (java.util.Arrays.asList("simple", "ask", "all").contains(reply) && !reply.equals(c.replyMode)) {
+            c.replyMode = reply;
+            n++;
+        }
+        String bot = MiniJson.str(m.get("botMode"), "");
+        if (java.util.Arrays.asList("simple", "ask", "off").contains(bot) && !bot.equals(c.botMode)) {
+            c.botMode = bot;
+            n++;
+        }
+        if (m.get("engage") instanceof Boolean && (Boolean) m.get("engage") != c.engage) {
+            c.engage = (Boolean) m.get("engage");
+            n++;
+        }
+        if (m.get("prospect") instanceof Boolean && (Boolean) m.get("prospect") != c.prospect) {
+            c.prospect = (Boolean) m.get("prospect");
+            n++;
+        }
+        if (m.get("autoPitch") instanceof Boolean && (Boolean) m.get("autoPitch") != c.autoPitch) {
+            c.autoPitch = (Boolean) m.get("autoPitch") && c.prospect;
+            n++;
+        }
+        if (m.get("optimize") instanceof Boolean && (Boolean) m.get("optimize") != c.optimize) {
+            c.optimize = (Boolean) m.get("optimize");
+            n++;
+        }
+        if (m.get("whatsappShare") instanceof Boolean && (Boolean) m.get("whatsappShare") != c.whatsappShare) {
+            c.whatsappShare = (Boolean) m.get("whatsappShare");
+            n++;
+        }
+        int target = (int) MiniJson.num(m.get("goalTarget"), -1);
+        if (target >= 0 && target <= 100_000 && target != c.goalTarget) {
+            c.goalTarget = target;
+            n++;
+        }
+        String kind = MiniJson.str(m.get("goalKind"), "");
+        if (java.util.Arrays.asList(Funnel.GOALS).contains(kind) && !kind.equals(c.goalKind)) {
+            c.goalKind = kind;
+            n++;
+        }
+        return n;
+    }
+
+    /** The business facts the posts may state, as asked. Returns how many changed. */
+    static int brief(Campaign c, Map<String, Object> m) {
+        int n = 0;
+        String[] keys = {"tone", "facts", "avoid", "audience", "offer"};
+        for (String k : keys) {
+            String v = MiniJson.str(m.get(k), "").trim();
+            if (v.isEmpty()) {
+                continue;
+            }
+            switch (k) {
+                case "tone": c.brief.tone = v; break;
+                case "facts": c.brief.facts = v; break;
+                case "avoid": c.brief.avoid = v; break;
+                case "audience": c.brief.audience = v; break;
+                default: c.brief.offer = v; break;
+            }
+            n++;
+        }
+        return n;
     }
 }
