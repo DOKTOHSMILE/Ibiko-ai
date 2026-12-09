@@ -97,19 +97,21 @@ public final class CampaignStudio {
      * loaded. Null when there is neither.
      */
     public static CampaignPlanner.Brain brain(Context c) {
-        final Choice ch = chosen(c);
-        final ai.ibiko.llm.ProviderStore store = new ai.ibiko.llm.ProviderStore(c);
-        final LocalModel model = ai.ibiko.llm.ModelHub.get(c).model;
-        if (ch != null) {
+        final Context app = c.getApplicationContext();
+        final LocalModel model = ai.ibiko.llm.ModelHub.get(app).model;
+        if (model != null && model.apiChosen()) {
+            // the app's one brain: the chat's API order, switching and resting exactly as the chat does
+            return (system, prompt, tokens) -> LocalModel.inBackground(() -> {
+                String got = model.chainTask(system, prompt, tokens);
+                return got != null || !model.ready() ? got : model.task(system, prompt, tokens, null);
+            });
+        }
+        final List<ai.ibiko.llm.Providers> order = usable(app);
+        if (!order.isEmpty()) {
+            // the chat screen isn't loaded (an alarm woke Ibiko): the same order, asked here
             return (system, prompt, tokens) -> {
-                ai.ibiko.llm.RemoteBrain b = store.brainWith(ch.provider, ch.model); // one a call: calls run side by side
-                String got = null;
-                if (b != null) {
-                    List<String[]> turns = new ArrayList<String[]>();
-                    turns.add(new String[]{"user", prompt});
-                    got = b.chat(system, turns, tokens, 0.7f, null);
-                }
-                if ((got == null || got.trim().isEmpty()) && model != null && model.ready()) {
+                String got = ordered(app, order, system, prompt, tokens, System.currentTimeMillis());
+                if (got == null && model != null && model.ready()) {
                     got = LocalModel.inBackground(() -> model.task(system, prompt, tokens, null));
                 }
                 return got;
@@ -119,6 +121,46 @@ public final class CampaignStudio {
             return null;
         }
         return background(model);
+    }
+
+    /** The providers set up, in the app's order (AI providers screen): the primary, then its backups. */
+    static List<ai.ibiko.llm.Providers> usable(Context c) {
+        ai.ibiko.llm.ProviderStore store = new ai.ibiko.llm.ProviderStore(c);
+        List<ai.ibiko.llm.Providers> out = new ArrayList<ai.ibiko.llm.Providers>();
+        for (ai.ibiko.llm.Providers p : store.usable()) {
+            if (store.brain(p) != null) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Asks the providers in {@code order}, resting ones last; one that fails rests as the chat's would (its daily
+     * limit until it resets, a short wait otherwise), and the next is asked. Null when none answered.
+     */
+    static String ordered(Context c, List<ai.ibiko.llm.Providers> order, String system, String prompt, int tokens, long now) {
+        ai.ibiko.llm.ProviderStore store = new ai.ibiko.llm.ProviderStore(c);
+        List<ai.ibiko.llm.Providers> ready = new ArrayList<ai.ibiko.llm.Providers>(), resting = new ArrayList<ai.ibiko.llm.Providers>();
+        for (ai.ibiko.llm.Providers p : order) {
+            (store.restUntil(p.title) > now ? resting : ready).add(p);
+        }
+        ready.addAll(resting);
+        for (ai.ibiko.llm.Providers p : ready) {
+            ai.ibiko.llm.RemoteBrain b = store.brain(p);
+            if (b == null) {
+                continue;
+            }
+            List<String[]> turns = new ArrayList<String[]>();
+            turns.add(new String[]{"user", prompt});
+            String got = b.chat(system, turns, tokens, 0.7f, null);
+            if (got != null && !got.trim().isEmpty()) {
+                return got;
+            }
+            String why = b.problem() == null ? "it sent nothing back" : b.problem();
+            store.setRest(p.title, LocalModel.restUntil(why, System.currentTimeMillis()), why);
+        }
+        return null;
     }
 
     /** Whether an API model does the studio's work (calls can run side by side). */

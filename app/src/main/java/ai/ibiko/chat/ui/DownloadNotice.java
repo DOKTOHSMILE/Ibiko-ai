@@ -73,6 +73,7 @@ public final class DownloadNotice implements ai.ibiko.net.Transfers.Sink {
                 .setOnlyAlertOnce(true)
                 .setContentIntent(open())
                 .build();
+        ai.ibiko.main.Notices.log(app, id(key), n);
         app.getSystemService(NotificationManager.class).notify(id(key), n);
     }
 }

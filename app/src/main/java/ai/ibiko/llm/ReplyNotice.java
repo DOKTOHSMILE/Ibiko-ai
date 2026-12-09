@@ -46,6 +46,7 @@ public final class ReplyNotice {
                 .setCategory(Notification.CATEGORY_MESSAGE)
                 .build();
         try {
+            ai.ibiko.main.Notices.log(c, ID, n);
             nm.notify(ID, n);
         } catch (SecurityException noPermission) {
             // notifications are off: the reply is in the chat all the same

@@ -95,7 +95,8 @@ final class SocialCampaigns {
         count(ctx, c, seats);
         ai.ibiko.social.campaign.LeadStore store = ai.ibiko.social.campaign.LeadSender.store(ctx);
         ai.ibiko.social.campaign.Prospector.Reader reader = reader(ctx);
-        CampaignPlanner.Brain brain = background(a.model);
+        CampaignPlanner.Brain shared = ai.ibiko.social.campaign.CampaignStudio.brain(ctx); // the app's one brain
+        CampaignPlanner.Brain brain = shared != null ? shared : background(a.model);
         optimize(ctx, c, brain);
         long now = System.currentTimeMillis();
         long day = now - 24 * 3_600_000L;

@@ -78,7 +78,7 @@ public final class WhatsAppChats extends android.service.notification.Notificati
         }
         Campaign c = CampaignRunner.store(app).get(ch.campaign);
         if (c != null && !"off".equals(c.botMode)) {
-            Object[] step = SalesBot.next(c, ch, CampaignStudio.background(ai.ibiko.llm.ModelHub.get(app).model), at);
+            Object[] step = SalesBot.next(c, ch, brainFor(app), at);
             SalesBot.Draft d = (SalesBot.Draft) step[0];
             String what = (String) step[1];
             if (d != null && "send".equals(what) && send(app, ch.id, d.reply)) {
@@ -131,5 +131,11 @@ public final class WhatsAppChats extends android.service.notification.Notificati
         } catch (RuntimeException e) {
             c.startActivity(new android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
         }
+    }
+
+    /** The app's one brain (its API order, else the phone's model), as every campaign tool uses it. */
+    static CampaignPlanner.Brain brainFor(android.content.Context app) {
+        CampaignPlanner.Brain b = CampaignStudio.brain(app);
+        return b != null ? b : CampaignStudio.background(ai.ibiko.llm.ModelHub.get(app).model);
     }
 }

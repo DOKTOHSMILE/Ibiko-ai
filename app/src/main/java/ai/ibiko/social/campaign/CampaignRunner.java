@@ -730,6 +730,7 @@ public final class CampaignRunner extends BroadcastReceiver {
                 .setAutoCancel(true)
                 .build();
         try {
+            ai.ibiko.main.Notices.log(c, id, n);
             nm.notify(id, n);
         } catch (SecurityException noPermission) {
             // notifications off: the campaign screen shows it

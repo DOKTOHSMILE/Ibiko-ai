@@ -37,7 +37,9 @@ public final class BotReplies extends android.content.BroadcastReceiver {
         if (open != null) {
             b.addAction(new android.app.Notification.Action.Builder(null, "Open WhatsApp", open).build());
         }
-        nm.notify(id, b.build());
+        android.app.Notification built = b.build();
+        ai.ibiko.main.Notices.log(c, id, built);
+        nm.notify(id, built);
     }
 
     @Override

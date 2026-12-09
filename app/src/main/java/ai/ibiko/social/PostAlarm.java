@@ -145,6 +145,7 @@ public final class PostAlarm extends BroadcastReceiver {
                 .setAutoCancel(true)
                 .build();
         try {
+            ai.ibiko.main.Notices.log(c, p.id.hashCode(), n);
             nm.notify(p.id.hashCode(), n);
         } catch (SecurityException noPermission) {
             // notifications off: the action log has it
@@ -176,6 +177,7 @@ public final class PostAlarm extends BroadcastReceiver {
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .build();
         try {
+            ai.ibiko.main.Notices.log(c, p.id.hashCode(), n);
             nm.notify(p.id.hashCode(), n);
         } catch (SecurityException noPermission) {
             // notifications are off for Ibiko: the post waits in the list

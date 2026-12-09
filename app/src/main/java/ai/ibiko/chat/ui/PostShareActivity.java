@@ -283,6 +283,7 @@ public final class PostShareActivity extends Activity {
         }
         Notification n = nb.build();
         try {
+            ai.ibiko.main.Notices.log(c, id, n);
             nm.notify(id, n);
         } catch (SecurityException noPermission) {
             // notifications off: the campaign's posts can still be shared from Social accounts

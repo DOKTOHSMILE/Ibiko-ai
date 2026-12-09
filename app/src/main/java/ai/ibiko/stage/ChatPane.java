@@ -1864,9 +1864,16 @@ public final class ChatPane extends LinearLayout {
             badge.setVisibility(needs > 0 ? VISIBLE : GONE);
             badge.setContentDescription(needs + (needs == 1 ? " post needs you" : " posts need you"));
         }
+        int unread = ai.ibiko.main.Notices.unread(act);
+        TextView nb = act.findViewById(R.id.noticeBadge);
+        if (nb != null) {
+            nb.setText(unread > 99 ? "99+" : String.valueOf(unread));
+            nb.setVisibility(unread > 0 ? VISIBLE : GONE);
+            nb.setContentDescription(unread + (unread == 1 ? " unread notification" : " unread notifications"));
+        }
         View dot = act.findViewById(R.id.menuDot);
         if (dot != null) {
-            dot.setVisibility(needs > 0 ? VISIBLE : GONE);
+            dot.setVisibility(needs > 0 || unread > 0 ? VISIBLE : GONE);
         }
         View menu = act.findViewById(R.id.btnMenu);
         if (menu != null) {

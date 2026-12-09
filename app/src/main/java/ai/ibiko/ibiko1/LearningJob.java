@@ -364,6 +364,7 @@ public final class LearningJob extends JobService {
                 .setAutoCancel(true)
                 .build();
         try {
+            ai.ibiko.main.Notices.log(this, JOB, note);
             nm.notify(JOB, note);
         } catch (SecurityException noPermission) {
             // shown in the chat in the morning all the same

@@ -103,7 +103,9 @@ public final class ModelDownloadService extends Service {
             hub.running = false;
             unlock();
             stopForeground(STOP_FOREGROUND_REMOVE);
-            manager().notify(RESULT_ID, result(this, hub.status));
+            android.app.Notification done = result(this, hub.status);
+            ai.ibiko.main.Notices.log(this, RESULT_ID, done);
+            manager().notify(RESULT_ID, done);
             hub.changed();
             stopSelf();
         }, "ibiko-model-download");
