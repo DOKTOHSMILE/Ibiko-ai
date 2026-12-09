@@ -14,93 +14,39 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-
-import javax.crypto.Cipher;
-import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.PBEKeySpec;
-import javax.crypto.spec.SecretKeySpec;
 
 import ai.ibiko.brain.MiniJson;
 import ai.ibiko.llm.ProviderStore;
 
 /**
- * A backup that survives uninstalling: the API keys and settings (sealed with a password the owner chooses, since the
- * phone's own key store is wiped with the app) and the downloaded models, written to a folder the owner picks
- * ("Ibiko backup" inside it). Restoring reads the same folder back after a reinstall.
+ * A backup that survives uninstalling, written to a folder the owner picks ("Ibiko backup" inside it): everything the
+ * app keeps (chats, campaigns, businesses, memory, learning, settings, API keys, social sign-ins) in one compressed
+ * zip sealed with a password the owner chooses ({@link Sealed}; the phone's own key store is wiped with the app, so
+ * keys are opened and sealed by the password instead), and the downloaded models beside it. Restoring reads it back.
  */
 public final class Backup {
     /** The settings kept: the app's own, the AI providers (keys included) and the connectors (tokens included). */
     static final String[] PREFS = {"ibiko", "ibiko_providers", "ibiko_connectors"};
-    static final String FOLDER = "Ibiko backup", SETTINGS = "ibiko-settings.backup", MODELS = "models";
-    private static final int ROUNDS = 120_000;
+    static final String FOLDER = "Ibiko backup", MODELS = "models";
 
     private Backup() {
-    }
-
-    // ---- the sealed settings file: pure Java
-
-    /** The settings, sealed with {@code password} (PBKDF2 + AES-GCM), as the file's text. */
-    public static String pack(Map<String, Object> settings, String password) throws Exception {
-        byte[] salt = new byte[16], iv = new byte[12];
-        SecureRandom r = new SecureRandom();
-        r.nextBytes(salt);
-        r.nextBytes(iv);
-        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-        c.init(Cipher.ENCRYPT_MODE, key(password, salt), new GCMParameterSpec(128, iv));
-        byte[] data = c.doFinal(MiniJson.write(settings).getBytes(StandardCharsets.UTF_8));
-        Map<String, Object> out = new LinkedHashMap<String, Object>();
-        out.put("ibikoBackup", 1.0);
-        out.put("salt", Base64.getEncoder().encodeToString(salt));
-        out.put("iv", Base64.getEncoder().encodeToString(iv));
-        out.put("data", Base64.getEncoder().encodeToString(data));
-        return MiniJson.write(out);
-    }
-
-    /** The settings from a file's text; throws {@link WrongPassword} when the password doesn't open it. */
-    public static Map<String, Object> unpack(String text, String password) throws Exception {
-        Map<String, Object> m = MiniJson.obj(MiniJson.parse(text));
-        if (MiniJson.num(m.get("ibikoBackup"), 0) < 1) {
-            throw new IOException("That isn't an Ibiko backup.");
-        }
-        byte[] salt = Base64.getDecoder().decode(MiniJson.str(m.get("salt"), ""));
-        byte[] iv = Base64.getDecoder().decode(MiniJson.str(m.get("iv"), ""));
-        byte[] data = Base64.getDecoder().decode(MiniJson.str(m.get("data"), ""));
-        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-        c.init(Cipher.DECRYPT_MODE, key(password, salt), new GCMParameterSpec(128, iv));
-        try {
-            return MiniJson.obj(MiniJson.parse(new String(c.doFinal(data), StandardCharsets.UTF_8)));
-        } catch (javax.crypto.AEADBadTagException e) {
-            throw new WrongPassword();
-        }
-    }
-
-    public static final class WrongPassword extends Exception {
-        WrongPassword() {
-            super("Wrong password for this backup.");
-        }
-    }
-
-    private static SecretKeySpec key(String password, byte[] salt) throws Exception {
-        PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, ROUNDS, 256);
-        byte[] k = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
-        return new SecretKeySpec(k, "AES");
     }
 
     // ---- the settings on the phone
 
     /** Every kept setting, typed; values sealed with the phone's key store are opened (the backup seals them again). */
     static Map<String, Object> collect(Context ctx) {
+        return collect(ctx, java.util.Arrays.asList(PREFS));
+    }
+
+    static Map<String, Object> collect(Context ctx, List<String> names) {
         Map<String, Object> all = new LinkedHashMap<String, Object>();
-        for (String name : PREFS) {
+        for (String name : names) {
             Map<String, Object> one = new LinkedHashMap<String, Object>();
             for (Map.Entry<String, ?> e : ctx.getSharedPreferences(name, Context.MODE_PRIVATE).getAll().entrySet()) {
                 Object v = e.getValue();
@@ -127,9 +73,9 @@ public final class Backup {
                 } else if (v instanceof Float) {
                     t.put("t", "f");
                     t.put("v", ((Float) v).doubleValue());
-                } else if (v instanceof Set) {
+                } else if (v instanceof java.util.Set) {
                     t.put("t", "set");
-                    t.put("v", new ArrayList<Object>((Set<?>) v));
+                    t.put("v", new ArrayList<Object>((java.util.Set<?>) v));
                 } else {
                     continue;
                 }
@@ -148,7 +94,10 @@ public final class Backup {
     /** Puts the backed-up settings back (sealing keys with this install's key store); the number of settings restored. */
     static int apply(Context ctx, Map<String, Object> all) {
         int n = 0;
-        for (String name : PREFS) {
+        for (String name : all.keySet()) {
+            if (name.startsWith("_") || name.contains("/") || name.contains("..")) {
+                continue;
+            }
             Map<String, Object> one = MiniJson.obj(all.get(name));
             if (one.isEmpty()) {
                 continue;
@@ -187,32 +136,176 @@ public final class Backup {
         void say(String what);
     }
 
-    /** Writes the backup into {@code tree}/Ibiko backup: the sealed settings, then each model not already there. */
+    /** Everything kept, in one compressed, password-sealed file; the models beside it (they hardly compress). */
+    static final String ARCHIVE = "ibiko-backup.ibk";
+
+    /** Folders under the app's files not backed up: the models (copied beside the archive), and what Ibiko makes again. */
+    static final java.util.Set<String> SKIP = new HashSet<String>(java.util.Arrays.asList(MODELS, "linux", "cache", "pause"));
+
+    /** Every settings file the app keeps (shared_prefs), not the system's own. */
+    static List<String> prefs(Context ctx) {
+        List<String> out = new ArrayList<String>();
+        java.util.Collections.addAll(out, PREFS);
+        File[] xs = new File(ctx.getApplicationInfo().dataDir, "shared_prefs").listFiles();
+        if (xs != null) {
+            for (File x : xs) {
+                String n = x.getName().replaceFirst("\\.xml$", "");
+                if (x.getName().endsWith(".xml") && !out.contains(n) && !n.startsWith("WebView") && !n.startsWith("androidx.")
+                        && !n.startsWith("com.google.")) {
+                    out.add(n);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The signed-in social accounts' cookies, so they come back signed in (best effort: a site may ask again). */
+    static Map<String, Object> cookies() {
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        try {
+            android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+            for (ai.ibiko.social.Platform p : ai.ibiko.social.Platform.values()) {
+                for (String site : p.sites) {
+                    String line = cm.getCookie(site);
+                    if (line != null && !line.trim().isEmpty()) {
+                        out.put(site, line);
+                    }
+                }
+            }
+        } catch (RuntimeException noWebView) {
+            // no WebView here: nothing to keep
+        }
+        return out;
+    }
+
+    static void cookies(Map<String, Object> saved) {
+        if (saved.isEmpty()) {
+            return;
+        }
+        try {
+            android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+            for (Map.Entry<String, Object> e : saved.entrySet()) {
+                for (String one : MiniJson.str(e.getValue(), "").split(";\\s*")) {
+                    if (one.contains("=")) {
+                        cm.setCookie(e.getKey(), one.trim() + "; Max-Age=31536000; Secure");
+                    }
+                }
+            }
+            cm.flush();
+        } catch (RuntimeException noWebView) {
+            // signing in again works
+        }
+    }
+
+    /** Writes the whole backup as a zip (best compression) into {@code out}: settings, cookies and every kept file. */
+    static int archive(Context ctx, OutputStream out, Progress p) throws IOException {
+        int files = 0;
+        java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(out, 1 << 16));
+        zip.setLevel(java.util.zip.Deflater.BEST_COMPRESSION);
+        Map<String, Object> settings = collect(ctx, prefs(ctx));
+        settings.put("_cookies", cookies());
+        zip.putNextEntry(new java.util.zip.ZipEntry("settings.json"));
+        zip.write(MiniJson.write(settings).getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+        File base = ctx.getFilesDir();
+        java.util.ArrayDeque<File> todo = new java.util.ArrayDeque<File>();
+        File[] top = base.listFiles();
+        if (top != null) {
+            for (File f : top) {
+                if (!SKIP.contains(f.getName())) {
+                    todo.add(f);
+                }
+            }
+        }
+        while (!todo.isEmpty()) {
+            File f = todo.poll();
+            if (java.nio.file.Files.isSymbolicLink(f.toPath())) {
+                continue;
+            }
+            if (f.isDirectory()) {
+                File[] kids = f.listFiles();
+                if (kids != null) {
+                    java.util.Collections.addAll(todo, kids);
+                }
+                continue;
+            }
+            String name = f.getName();
+            if (!f.isFile() || name.endsWith(".part") || name.endsWith(".tmp") || name.endsWith(".restoring")) {
+                continue;
+            }
+            String rel = base.toURI().relativize(f.toURI()).getPath();
+            if (files % 50 == 0) {
+                p.say("Packing " + rel + "\u2026");
+            }
+            zip.putNextEntry(new java.util.zip.ZipEntry("files/" + rel));
+            try (InputStream in = new FileInputStream(f)) {
+                copy(in, zip);
+            }
+            zip.closeEntry();
+            files++;
+        }
+        zip.finish();
+        zip.flush();
+        return files;
+    }
+
+    /** Puts a backup's zip back: settings, cookies, then the files (never outside the app's own folder). */
+    static int unarchive(Context ctx, InputStream in, Progress p) throws IOException {
+        File base = ctx.getFilesDir().getCanonicalFile();
+        int n = 0;
+        java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(new java.io.BufferedInputStream(in, 1 << 16));
+        java.util.zip.ZipEntry e;
+        while ((e = zip.getNextEntry()) != null) {
+            if (e.isDirectory()) {
+                continue;
+            }
+            if ("settings.json".equals(e.getName())) {
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                copy(zip, b);
+                Map<String, Object> all = MiniJson.obj(MiniJson.parse(new String(b.toByteArray(), StandardCharsets.UTF_8)));
+                n += apply(ctx, all);
+                cookies(MiniJson.obj(all.get("_cookies")));
+            } else if (e.getName().startsWith("files/")) {
+                File dest = new File(base, e.getName().substring(6)).getCanonicalFile();
+                if (!dest.getPath().startsWith(base.getPath() + File.separator)) {
+                    continue; // a name reaching outside the app's folder: never written
+                }
+                dest.getParentFile().mkdirs();
+                if (n % 50 == 0) {
+                    p.say("Restoring " + e.getName().substring(6) + "\u2026");
+                }
+                try (OutputStream out = new FileOutputStream(dest)) {
+                    copy(zip, out);
+                }
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /**
+     * Writes the backup into {@code tree}/Ibiko backup: everything (chats, campaigns, businesses, memory, what Ibiko
+     * learned, settings, API keys, social sign-ins) in one compressed file sealed with the password, then each
+     * downloaded model not already there.
+     */
     public static String save(Context ctx, Uri tree, String password, Progress p) throws Exception {
         ContentResolver cr = ctx.getContentResolver();
         Uri root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
         Uri folder = dir(cr, tree, root, FOLDER);
-        Map<String, Object> settings = collect(ctx);
-        Uri file = replace(cr, tree, folder, SETTINGS, "application/octet-stream");
-        try (OutputStream out = cr.openOutputStream(file, "wt")) {
-            out.write(pack(settings, password).getBytes(StandardCharsets.UTF_8));
+        Uri file = replace(cr, tree, folder, ARCHIVE, "application/octet-stream");
+        int files;
+        try (OutputStream out = Sealed.writer(cr.openOutputStream(file, "wt"), password)) {
+            files = archive(ctx, out, p);
         }
-        int keys = 0;
-        for (Object one : settings.values()) {
-            for (Object t : MiniJson.obj(one).values()) {
-                if ("sealed".equals(MiniJson.str(MiniJson.obj(t).get("t"), ""))) {
-                    keys++;
-                }
-            }
-        }
+        long packed = children(cr, tree, folder).getOrDefault(ARCHIVE, 0L);
         File models = new File(ctx.getFilesDir(), MODELS);
         int copied = 0;
         long bytes = 0;
-        File[] files = models.listFiles();
-        if (files != null && files.length > 0) {
+        File[] list = models.listFiles();
+        if (list != null && list.length > 0) {
             Uri to = dir(cr, tree, folder, MODELS);
             Map<String, Long> there = children(cr, tree, to);
-            for (File f : files) {
+            for (File f : list) {
                 if (!f.isFile() || f.getName().endsWith(".part") || f.getName().endsWith(".tmp")) {
                     continue;
                 }
@@ -220,7 +313,7 @@ public final class Backup {
                 if (size != null && size == f.length()) {
                     continue; // already backed up
                 }
-                p.say("Copying " + f.getName() + " (" + mb(f.length()) + ")…");
+                p.say("Copying " + f.getName() + " (" + mb(f.length()) + ")\u2026");
                 Uri dest = replace(cr, tree, to, f.getName(), "application/octet-stream");
                 try (InputStream in = new FileInputStream(f); OutputStream out = cr.openOutputStream(dest, "wt")) {
                     copy(in, out);
@@ -229,42 +322,41 @@ public final class Backup {
                 bytes += f.length();
             }
         }
-        return "Backed up " + keys + (keys == 1 ? " key" : " keys") + " and your settings"
+        return "Backed up everything (" + files + " files, keys and settings), compressed to " + mb(packed)
                 + (copied > 0 ? ", and " + copied + (copied == 1 ? " model" : " models") + " (" + mb(bytes) + ")" : "")
-                + " to “" + FOLDER + "”. After reinstalling, restore from the same folder with the same password.";
+                + ", in \u201c" + FOLDER + "\u201d. After reinstalling, restore from the same folder with the same password.";
     }
 
     /** Reads a backup back from {@code tree} (the folder holding "Ibiko backup", or that folder itself). */
-    public static String restore(Context ctx, Uri tree, String password, Progress p) throws Exception {
-        ContentResolver cr = ctx.getContentResolver();
+    public static String restore(Context ctx, final Uri tree, String password, Progress p) throws Exception {
+        final ContentResolver cr = ctx.getContentResolver();
         Uri root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
         Uri folder = find(cr, tree, root, FOLDER);
         if (folder == null) {
             folder = root; // they picked "Ibiko backup" itself
         }
-        Uri file = find(cr, tree, folder, SETTINGS);
+        final Uri file = find(cr, tree, folder, ARCHIVE);
         if (file == null) {
             return "No Ibiko backup in that folder. Pick the folder you backed up to.";
         }
-        String text;
-        try (InputStream in = cr.openInputStream(file)) {
-            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
-            copy(in, b);
-            text = new String(b.toByteArray(), StandardCharsets.UTF_8);
+        long length = children(cr, tree, folder).getOrDefault(ARCHIVE, 0L);
+        p.say("Checking the password\u2026");
+        Sealed.check(() -> cr.openInputStream(file), length, password);
+        int restored;
+        try (InputStream in = Sealed.reader(() -> cr.openInputStream(file), length, password)) {
+            restored = unarchive(ctx, in, p);
         }
-        int restored = apply(ctx, unpack(text, password));
         int copied = 0;
         Uri models = find(cr, tree, folder, MODELS);
         if (models != null) {
             File into = new File(ctx.getFilesDir(), MODELS);
             into.mkdirs();
-            Map<String, Long> there = children(cr, tree, models);
-            for (Map.Entry<String, Long> e : there.entrySet()) {
+            for (Map.Entry<String, Long> e : children(cr, tree, models).entrySet()) {
                 File dest = new File(into, e.getKey());
-                if (dest.isFile() && dest.length() == e.getValue()) {
+                if (e.getKey().contains("/") || dest.isFile() && dest.length() == e.getValue()) {
                     continue;
                 }
-                p.say("Restoring " + e.getKey() + " (" + mb(e.getValue()) + ")…");
+                p.say("Restoring " + e.getKey() + " (" + mb(e.getValue()) + ")\u2026");
                 File part = new File(into, e.getKey() + ".restoring");
                 try (InputStream in = cr.openInputStream(find(cr, tree, models, e.getKey()));
                      OutputStream out = new FileOutputStream(part)) {
@@ -277,7 +369,7 @@ public final class Backup {
                 copied++;
             }
         }
-        return "Restored " + restored + " settings and keys" + (copied > 0 ? " and " + copied + (copied == 1 ? " model" : " models") : "")
+        return "Restored " + restored + " files, settings and keys" + (copied > 0 ? " and " + copied + (copied == 1 ? " model" : " models") : "")
                 + ". Restart Ibiko to use them.";
     }
 

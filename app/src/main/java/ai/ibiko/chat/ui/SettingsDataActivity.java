@@ -34,8 +34,9 @@ public class SettingsDataActivity extends SettingsActivity {
             data.addView(link("What Ibiko remembers", "Notes, facts you taught, how it reads your words: forget any of them",
                     MemoryActivity.class), Ui.wide(this, 10));
             data.addView(link("Usage and learning", "Context, tokens today, what was learned, export", UsageActivity.class), Ui.wide(this, 10));
-            data.addView(action("Back up keys and models", "API keys, settings and downloaded models, to a folder you pick."
-                    + " Keep it to restore after reinstalling.", () -> askPassword(true)), Ui.wide(this, 6));
+            data.addView(action("Back up everything", "Chats, campaigns, businesses, memory, settings, API keys, social sign-ins"
+                    + " and downloaded models, compressed and sealed with a password, to a folder you pick. Restore it after"
+                    + " reinstalling.", () -> askPassword(true)), Ui.wide(this, 6));
             data.addView(action("Restore from a backup", "Pick the folder you backed up to and enter its password.",
                     () -> askPassword(false)), Ui.wide(this, 6));
             data.addView(action("Export chats", "Saves all chats to Downloads/Ibiko.", this::exportChats), Ui.wide(this, 6));
@@ -64,8 +65,8 @@ public class SettingsDataActivity extends SettingsActivity {
         wrap.setPadding(p, p / 2, p, 0);
         wrap.addView(box);
         new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle(backup ? "Back up keys and models" : "Restore from a backup")
-                .setMessage(backup ? "This password seals your API keys in the backup. You need it to restore; Ibiko can't recover it."
+                .setTitle(backup ? "Back up everything" : "Restore from a backup")
+                .setMessage(backup ? "This password seals the backup (your chats and API keys are in it). You need it to restore; Ibiko can't recover it."
                         : "Then pick the folder you backed up to (the one holding \u201cIbiko backup\u201d).")
                 .setView(wrap)
                 .setPositiveButton("Choose folder", (d, w) -> {
@@ -110,7 +111,7 @@ public class SettingsDataActivity extends SettingsActivity {
             try {
                 ai.ibiko.backup.Backup.Progress tell = what -> runOnUiThread(() -> said.setText(what));
                 out = backup ? ai.ibiko.backup.Backup.save(app, tree, pw, tell) : ai.ibiko.backup.Backup.restore(app, tree, pw, tell);
-            } catch (ai.ibiko.backup.Backup.WrongPassword e) {
+            } catch (ai.ibiko.backup.Sealed.WrongPassword e) {
                 out = e.getMessage();
             } catch (Exception e) {
                 out = (backup ? "The backup didn't finish: " : "The restore didn't finish: ") + e.getMessage();
