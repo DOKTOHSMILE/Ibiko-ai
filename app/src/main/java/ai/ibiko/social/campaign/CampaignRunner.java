@@ -72,15 +72,51 @@ public final class CampaignRunner extends BroadcastReceiver {
         // broadcast is let go at once rather than held open for all of it (which froze the app on a long run)
         safety(app, System.currentTimeMillis() + SAFETY_MS);
         new Thread(() -> {
+            // kept alive for the run: the phone stays awake, and Ibiko's one running notification (where Android
+            // allows it from here) keeps the app from being closed mid-post
+            android.os.PowerManager.WakeLock wake = awake(app);
+            try {
+                ai.ibiko.main.KeepAlive.status(app, KEEP, "Posting campaign posts", "Ibiko is putting out due posts", -1);
+            } catch (RuntimeException ignored) {
+                // the wake lock still holds the run
+            }
             try {
                 run(app, System.currentTimeMillis());
                 LeadSender.remind(app, System.currentTimeMillis()); // pitches waiting for a follow-up
             } catch (RuntimeException e) {
                 // the safety alarm tries again
             } finally {
+                try {
+                    ai.ibiko.main.KeepAlive.done(app, KEEP);
+                } catch (RuntimeException ignored) {
+                    // nothing was shown
+                }
+                if (wake != null && wake.isHeld()) {
+                    wake.release();
+                }
                 RUNNING.set(false);
             }
         }, "ibiko-campaign").start();
+    }
+
+    /** The run's key in Ibiko's one running notification. */
+    static final String KEEP = "campaign-run";
+    /** Longest a run keeps the phone awake: the safety alarm covers a run cut off after that. */
+    static final long AWAKE_MS = SAFETY_MS;
+
+    /** Keeps the processor awake while a run posts (the screen may be off); null when it can't be had. */
+    static android.os.PowerManager.WakeLock awake(Context c) {
+        try {
+            android.os.PowerManager pm = c.getSystemService(android.os.PowerManager.class);
+            if (pm == null) {
+                return null;
+            }
+            android.os.PowerManager.WakeLock w = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "ibiko:campaign");
+            w.acquire(AWAKE_MS);
+            return w;
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** The alarm, set for exactly {@code at}: replaced by {@link #arm} when the run ends. */

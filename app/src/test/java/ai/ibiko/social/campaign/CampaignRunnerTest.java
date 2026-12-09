@@ -110,4 +110,22 @@ public class CampaignRunnerTest {
         org.junit.Assert.assertFalse(CampaignRunner.handOver("Your X account is signed out here. Sign in again under Social accounts."));
         org.junit.Assert.assertFalse(CampaignRunner.handOver("Not posted: X allows 50 posts a day."));
     }
+
+    @Test
+    public void aRunKeepsThePhoneAwakeAndLetsGoAfter() throws Exception {
+        Context ctx = RuntimeEnvironment.getApplication();
+        new CampaignRunner().onReceive(ctx, new android.content.Intent(CampaignRunner.DUE));
+        long end = System.currentTimeMillis() + 10_000;
+        android.os.PowerManager.WakeLock w = null;
+        while (System.currentTimeMillis() < end) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            w = org.robolectric.shadows.ShadowPowerManager.getLatestWakeLock();
+            if (w != null && !w.isHeld()) {
+                break;
+            }
+            Thread.sleep(20);
+        }
+        assertTrue("the run took a wake lock", w != null);
+        assertTrue("and let it go when done", !w.isHeld());
+    }
 }
