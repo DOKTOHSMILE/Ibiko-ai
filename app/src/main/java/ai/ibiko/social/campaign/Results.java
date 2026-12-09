@@ -24,6 +24,10 @@ public final class Results {
     /** One post's counts. */
     public static final class Count {
         public int reactions, talk;
+        /** Views (or impressions, plays, people reached) the post's own page showed when last read; 0 when unread. */
+        public int views;
+        /** When the post's page was last read for its views (0: never). */
+        public long viewsAt;
         /** Each notification counted: its key and the number it showed. */
         final Map<String, Integer> seen = new LinkedHashMap<String, Integer>();
 
@@ -60,6 +64,8 @@ public final class Results {
                 Count c = new Count();
                 c.reactions = (int) MiniJson.num(m.get("reactions"), 0);
                 c.talk = (int) MiniJson.num(m.get("talk"), 0);
+                c.views = (int) MiniJson.num(m.get("views"), 0);
+                c.viewsAt = (long) MiniJson.num(m.get("viewsAt"), 0);
                 for (Map.Entry<String, Object> s : MiniJson.obj(m.get("seen")).entrySet()) {
                     c.seen.put(s.getKey(), (int) MiniJson.num(s.getValue(), 1));
                 }
@@ -80,6 +86,8 @@ public final class Results {
         if (c != null) {
             out.reactions = c.reactions;
             out.talk = c.talk;
+            out.views = c.views;
+            out.viewsAt = c.viewsAt;
         }
         return out;
     }
@@ -156,6 +164,57 @@ public final class Results {
         return changed;
     }
 
+    private static final Pattern VIEWS = Pattern.compile(
+            "(?i)(\\d[\\d,.]*)\\s*([KMB])?\\s+(views?|impressions?|plays?|people reached|reach(?:ed)?|accounts reached)\\b");
+
+    /**
+     * The views a post's own page shows ("1.2K Views", "350 impressions", "2,431 plays"): the first such count on the
+     * page, which is the post's own (replies below it come later); -1 when the page shows none.
+     */
+    static int viewsOn(String page) {
+        if (page == null) {
+            return -1;
+        }
+        Matcher m = VIEWS.matcher(page);
+        if (!m.find()) {
+            return -1;
+        }
+        String n = m.group(1);
+        String unit = m.group(2) == null ? "" : m.group(2).toUpperCase(Locale.ROOT);
+        try {
+            double v;
+            if (unit.isEmpty()) {
+                v = Double.parseDouble(n.replace(",", "").replaceAll("\\.(?=\\d{3}\\b)", ""));
+            } else {
+                v = Double.parseDouble(n.replace(",", ".")) * (unit.equals("K") ? 1e3 : unit.equals("M") ? 1e6 : 1e9);
+            }
+            return v > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) Math.round(v);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /** Hours between reads of the same post's page for its views. */
+    static final long VIEWS_EVERY_MS = 6 * 3_600_000L;
+
+    /** True when this post's page is due to be read for its views again. */
+    public synchronized boolean viewsDue(String itemId, long now) {
+        Count c = counts.get(itemId);
+        return c == null || now - c.viewsAt >= VIEWS_EVERY_MS;
+    }
+
+    /** Takes the views a post's own page showed (and when it was read: save after); true when they grew. Views only grow: a smaller number is a misread. */
+    public synchronized boolean views(String itemId, String page, long now) {
+        Count c = counts.computeIfAbsent(itemId, k -> new Count());
+        c.viewsAt = now;
+        int v = viewsOn(page);
+        if (v > c.views) {
+            c.views = v;
+            return true;
+        }
+        return false;
+    }
+
     /** The post's first words as a notification would quote them (about 30 characters). */
     static String opening(String text) {
         String p = plain(text);
@@ -181,6 +240,8 @@ public final class Results {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
             m.put("reactions", (double) e.getValue().reactions);
             m.put("talk", (double) e.getValue().talk);
+            m.put("views", (double) e.getValue().views);
+            m.put("viewsAt", (double) e.getValue().viewsAt);
             Map<String, Object> seen = new LinkedHashMap<String, Object>();
             for (Map.Entry<String, Integer> s : e.getValue().seen.entrySet()) {
                 seen.put(s.getKey(), (double) s.getValue());
@@ -243,6 +304,7 @@ public final class Results {
     /** A campaign's results in a few lines: totals, the best post, and which themes and times worked. */
     public synchronized String summary(Campaign c, java.util.TimeZone zone) {
         int posted = 0, reactions = 0, talk = 0;
+        long views = 0;
         Campaign.Item best = null;
         int bestScore = -1;
         Map<String, int[]> themes = new LinkedHashMap<String, int[]>(), times = new LinkedHashMap<String, int[]>();
@@ -255,6 +317,7 @@ public final class Results {
             int score = n == null ? 0 : n.score();
             reactions += n == null ? 0 : n.reactions;
             talk += n == null ? 0 : n.talk;
+            views += n == null ? 0 : n.views;
             if (score > bestScore) {
                 bestScore = score;
                 best = it;
@@ -268,6 +331,10 @@ public final class Results {
         StringBuilder s = new StringBuilder().append(posted).append(posted == 1 ? " post" : " posts").append(" out: ")
                 .append(reactions).append(reactions == 1 ? " reaction, " : " reactions, ").append(talk)
                 .append(talk == 1 ? " comment or share." : " comments or shares.");
+        if (views > 0) {
+            s.append(" Seen ").append(String.format(Locale.US, "%,d", views)).append(views == 1 ? " time" : " times")
+                    .append(" (the views each post's page shows).");
+        }
         if (best != null && bestScore > 0) {
             String t = best.text.replaceAll("\\s+", " ").trim();
             s.append("\nBest post: “").append(t.length() > 80 ? t.substring(0, 80) + "…" : t).append("”");
@@ -321,8 +388,8 @@ public final class Results {
     /**
      * Every campaign's response, put together: posts out, reactions and comments or shares, the best posts, and for
      * each kind of difference (theme, network, time, day, length, picture, a question, hashtags, emoji, a link) which
-     * did best and least. Counts are from the accounts' notifications (reactions, comments, replies, shares); the
-     * networks don't show views to Ibiko, so reach isn't counted.
+     * did best and least. Counts are from the accounts' notifications (reactions, comments, replies, shares); views are
+     * those each post's own page shows.
      */
     public synchronized String insights(List<Campaign> all, java.util.TimeZone zone) {
         List<Map<String, int[]>> groups = new java.util.ArrayList<Map<String, int[]>>();
