@@ -30,7 +30,8 @@ on:
     - cron: '30 3 * * *'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # the nightly run has its own group: a late nightly must never cancel a push to main, which publishes the release
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'schedule' && 'nightly' || 'run' }}
   cancel-in-progress: true
 
 jobs:
