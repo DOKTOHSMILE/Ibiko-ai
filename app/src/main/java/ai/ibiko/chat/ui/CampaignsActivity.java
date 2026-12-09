@@ -122,7 +122,7 @@ public final class CampaignsActivity extends AppCompatActivity {
         List<Lead> leads = LeadSender.store(this).all();
         int waitingLeads = 0;
         for (Lead l : leads) {
-            waitingLeads += l.kind == Lead.Kind.LEAD && l.state == Lead.State.NEW ? 1 : 0;
+            waitingLeads += l.state == Lead.State.NEW ? 1 : 0; // leads and replies waiting for a tap
         }
         List<Campaign> running = CampaignBoard.of(all, CampaignBoard.Bucket.RUNNING, planning, now);
         List<Campaign> upcoming = CampaignBoard.of(all, CampaignBoard.Bucket.UPCOMING, planning, now);

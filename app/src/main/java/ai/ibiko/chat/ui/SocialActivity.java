@@ -312,13 +312,15 @@ public final class SocialActivity extends AppCompatActivity {
         java.util.List<ai.ibiko.social.campaign.Lead> waiting = new java.util.ArrayList<ai.ibiko.social.campaign.Lead>();
         int sent = 0;
         for (ai.ibiko.social.campaign.Lead l : ai.ibiko.social.campaign.LeadSender.store(this).all()) {
-            if (l.state == ai.ibiko.social.campaign.Lead.State.NEW && l.kind == ai.ibiko.social.campaign.Lead.Kind.LEAD) {
-                waiting.add(l);
+            if (l.state == ai.ibiko.social.campaign.Lead.State.NEW) {
+                waiting.add(l); // people who may need the offer, and replies to comments waiting for a tap
             } else if (l.state == ai.ibiko.social.campaign.Lead.State.SENT) {
                 sent++;
             }
         }
-        waiting.sort((x, y) -> Double.compare(y.fit, x.fit));
+        // replies to people who spoke to the business first (they are waiting for an answer), then leads by fit
+        waiting.sort((x, y) -> x.kind != y.kind ? (x.kind == ai.ibiko.social.campaign.Lead.Kind.REPLY ? -1 : 1)
+                : Double.compare(y.fit, x.fit));
         card.addView(Ui.text(this, waiting.isEmpty() ? "No leads waiting. While a campaign runs, Ibiko looks for people who"
                 + " need your offer about every 45 minutes (Ibiko has to be running, with a brain)." + (sent > 0 ? " Sent so far: " + sent + "." : "")
                 : waiting.size() + " waiting, best fit first · tap one to read the post and the reply drafted for it"
@@ -326,8 +328,10 @@ public final class SocialActivity extends AppCompatActivity {
         followUps(card);
         for (int i = 0; i < waiting.size() && i < 30; i++) {
             final ai.ibiko.social.campaign.Lead l = waiting.get(i);
+            boolean reply = l.kind == ai.ibiko.social.campaign.Lead.Kind.REPLY;
             LinearLayout r = iconRow(l.network.equals("x") ? ai.ibiko.R.drawable.ic_net_x : ai.ibiko.R.drawable.ic_net_facebook,
-                    Math.round(l.fit * 100) + "% fit · " + (l.why.isEmpty() ? "may need your offer" : l.why),
+                    reply ? "Reply waiting · " + (l.topic.isEmpty() ? "a comment" : l.topic) + " · tap to read and send"
+                            : Math.round(l.fit * 100) + "% fit · " + (l.why.isEmpty() ? "may need your offer" : l.why),
                     l.snippet.length() > 140 ? l.snippet.substring(0, 140) + "…" : l.snippet);
             r.setMinimumHeight(Ui.dp(this, 52));
             Ui.press(r);

@@ -103,8 +103,11 @@ final class SocialCampaigns {
         if (c.engage) {
             for (ai.ibiko.social.campaign.Lead l : ai.ibiko.social.campaign.Prospector.engage(c, seats, reader, brain, store, now)) {
                 keep(store, l);
-                if (store.sentSince(c.id, ai.ibiko.social.campaign.Lead.Kind.REPLY, day) < ai.ibiko.social.campaign.LeadSender.MOST_REPLIES) {
+                if (ai.ibiko.social.campaign.Prospector.sendsAlone(c, l)
+                        && store.sentSince(c.id, ai.ibiko.social.campaign.Lead.Kind.REPLY, day) < ai.ibiko.social.campaign.LeadSender.MOST_REPLIES) {
                     ai.ibiko.social.campaign.LeadSender.send(ctx, l); // an answer to someone who spoke to the business
+                } else {
+                    waiting++; // waits under Leads for a tap: a question, a complaint, or the person asked to approve replies
                 }
             }
         }

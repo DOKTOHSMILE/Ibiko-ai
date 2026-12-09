@@ -228,6 +228,11 @@ public final class Campaign {
     /** The goal as a number: how many {@link #goalKind} ("chats", "leads", "customers"); 0 for none. */
     public int goalTarget;
     public String goalKind = "chats";
+    /**
+     * What a reply to a comment may do without the person: "ask" (every reply waits for a tap), "simple" (thanks, a
+     * price, whether it's available or how to order go out alone; the rest wait), "all" (every reply goes out).
+     */
+    public String replyMode = "simple";
 
     /** The posts still to go out, earliest first. */
     public List<Item> planned() {
@@ -285,6 +290,7 @@ public final class Campaign {
         m.put("tunedAt", (double) tunedAt);
         m.put("goalTarget", (double) goalTarget);
         m.put("goalKind", goalKind);
+        m.put("replyMode", replyMode);
         return m;
     }
 
@@ -320,6 +326,7 @@ public final class Campaign {
         c.tunedAt = (long) MiniJson.num(m.get("tunedAt"), 0);
         c.goalTarget = (int) MiniJson.num(m.get("goalTarget"), 0);
         c.goalKind = MiniJson.str(m.get("goalKind"), "chats");
+        c.replyMode = MiniJson.str(m.get("replyMode"), "simple");
         return c;
     }
 }

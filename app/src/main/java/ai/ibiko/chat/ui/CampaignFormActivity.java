@@ -38,7 +38,8 @@ public final class CampaignFormActivity extends AppCompatActivity {
     private final List<SocialAccounts.Account> usable = new ArrayList<SocialAccounts.Account>();
     private final List<CheckBox> picks = new ArrayList<CheckBox>();
     private EditText business, offer, audience, goal, tone, link, whatsapp, days, perDay, goalTarget;
-    private android.widget.Spinner goalKind;
+    private android.widget.Spinner goalKind, replyMode;
+    static final String[] REPLY_MODES = {"simple", "ask", "all"};
     private CheckBox engage, prospect, autoPitch, whatsappShare, instagram, linkedin, optimize;
     private LinearLayout productsBox;
     /** The products ticked (by id): kept while the list is drawn again after a visit to Products. */
@@ -207,6 +208,14 @@ public final class CampaignFormActivity extends AppCompatActivity {
 
         box.addView(Ui.text(this, "Beyond posting", 15, Ui.TEXT, true), Ui.wide(this, 20));
         engage = check(box, "Answer comments on its posts", true);
+        replyMode = new android.widget.Spinner(this);
+        replyMode.setAdapter(new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item,
+                new String[]{"Simple ones alone (thanks, price, availability, how to order); I approve the rest",
+                    "Ask me before every reply", "Send every reply without asking"}));
+        LinearLayout.LayoutParams rm = new LinearLayout.LayoutParams(-1, -2);
+        rm.setMarginStart(Ui.dp(this, 32));
+        box.addView(replyMode, rm);
+        engage.setOnCheckedChangeListener((b, on) -> replyMode.setEnabled(on));
         prospect = check(box, "Find people who need this, and draft a reply for each", true);
         autoPitch = check(box, "Send those replies without asking (up to " + LeadSender.MOST_AUTO_PITCHES + " a day)", false);
         prospect.setOnCheckedChangeListener((b, on) -> autoPitch.setEnabled(on));
@@ -350,6 +359,7 @@ public final class CampaignFormActivity extends AppCompatActivity {
         c.days = number(days, 7, 1, CampaignPlanner.MOST_DAYS);
         c.perDay = number(perDay, 1, 1, CampaignPlanner.MOST_PER_DAY);
         c.engage = engage.isChecked();
+        c.replyMode = REPLY_MODES[Math.max(0, replyMode.getSelectedItemPosition())];
         c.prospect = prospect.isChecked();
         c.autoPitch = prospect.isChecked() && autoPitch.isChecked();
         c.optimize = optimize.isChecked();

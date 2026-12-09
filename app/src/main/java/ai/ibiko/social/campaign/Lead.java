@@ -32,6 +32,8 @@ public final class Lead {
     public long followUpAt, remindedAt;
     /** The person's own note ("asked for the price in blue"). */
     public String note = "";
+    /** For a reply: what the comment was (thanks, price, availability, order, question, complaint, other). */
+    public String topic = "";
 
     Map<String, Object> json() {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -53,6 +55,7 @@ public final class Lead {
         m.put("followUpAt", (double) followUpAt);
         m.put("remindedAt", (double) remindedAt);
         m.put("note", note);
+        m.put("topic", topic);
         return m;
     }
 
@@ -85,6 +88,7 @@ public final class Lead {
         } catch (IllegalArgumentException e) {
             l.state = State.DISMISSED; // a value this build doesn't know: never sent by itself
         }
+        l.topic = MiniJson.str(m.get("topic"), "");
         return l;
     }
 
