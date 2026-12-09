@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
-import android.provider.DocumentsContract;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -24,15 +23,15 @@ import ai.ibiko.brain.MiniJson;
 import ai.ibiko.llm.ProviderStore;
 
 /**
- * A backup that survives uninstalling, written to a folder the owner picks ("Ibiko backup" inside it): everything the
- * app keeps (chats, campaigns, businesses, memory, learning, settings, API keys, social sign-ins) in one compressed
- * zip sealed with a password the owner chooses ({@link Sealed}; the phone's own key store is wiped with the app, so
- * keys are opened and sealed by the password instead), and the downloaded models beside it. Restoring reads it back.
+ * A backup that survives uninstalling: one zip file the owner saves where they like. Inside, everything the app keeps
+ * (chats, campaigns, businesses, memory, learning, settings, API keys, social sign-ins), compressed and sealed with a
+ * password the owner chooses ({@link Sealed}; the phone's own key store is wiped with the app, so keys are opened and
+ * sealed by the password instead), then the downloaded models, compressed. Restoring reads the same file back.
  */
 public final class Backup {
     /** The settings kept: the app's own, the AI providers (keys included) and the connectors (tokens included). */
     static final String[] PREFS = {"ibiko", "ibiko_providers", "ibiko_connectors"};
-    static final String FOLDER = "Ibiko backup", MODELS = "models";
+    static final String MODELS = "models";
 
     private Backup() {
     }
@@ -136,10 +135,7 @@ public final class Backup {
         void say(String what);
     }
 
-    /** Everything kept, in one compressed, password-sealed file; the models beside it (they hardly compress). */
-    static final String ARCHIVE = "ibiko-backup.ibk";
-
-    /** Folders under the app's files not backed up: the models (copied beside the archive), and what Ibiko makes again. */
+    /** Folders under the app's files not in the sealed data: the models (their own zip entries), and what Ibiko makes again. */
     static final java.util.Set<String> SKIP = new HashSet<String>(java.util.Arrays.asList(MODELS, "linux", "cache", "pause"));
 
     /** Every settings file the app keeps (shared_prefs), not the system's own. */
@@ -283,94 +279,144 @@ public final class Backup {
         return n;
     }
 
+    /** The sealed data's entry in the backup zip, written first so restoring checks the password before anything else. */
+    static final String DATA = "ibiko-data.ibk";
+
+    /** The backup's file name for today. */
+    public static String fileName() {
+        return "Ibiko-backup-" + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".zip";
+    }
+
     /**
-     * Writes the backup into {@code tree}/Ibiko backup: everything (chats, campaigns, businesses, memory, what Ibiko
-     * learned, settings, API keys, social sign-ins) in one compressed file sealed with the password, then each
-     * downloaded model not already there.
+     * Writes the whole backup as one zip into {@code out}: first the data (chats, campaigns, businesses, memory, what
+     * Ibiko learned, settings, API keys, social sign-ins), compressed and sealed with the password; then the downloaded
+     * models, compressed as far as they go. Returns what was written, in words.
      */
-    public static String save(Context ctx, Uri tree, String password, Progress p) throws Exception {
-        ContentResolver cr = ctx.getContentResolver();
-        Uri root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
-        Uri folder = dir(cr, tree, root, FOLDER);
-        Uri file = replace(cr, tree, folder, ARCHIVE, "application/octet-stream");
+    public static String write(Context ctx, OutputStream out, String password, Progress p) throws Exception {
+        java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(out, 1 << 16));
+        zip.putNextEntry(new java.util.zip.ZipEntry(DATA));
         int files;
-        try (OutputStream out = Sealed.writer(cr.openOutputStream(file, "wt"), password)) {
-            files = archive(ctx, out, p);
-        }
-        long packed = children(cr, tree, folder).getOrDefault(ARCHIVE, 0L);
-        File models = new File(ctx.getFilesDir(), MODELS);
-        int copied = 0;
+        OutputStream sealed = Sealed.writer(new java.io.FilterOutputStream(zip) {
+            @Override
+            public void write(byte[] b, int off, int len) throws IOException {
+                zip.write(b, off, len);
+            }
+
+            @Override
+            public void close() {
+                // the zip stays open for the models
+            }
+        }, password);
+        files = archive(ctx, sealed, p);
+        sealed.close();
+        zip.closeEntry();
+        int models = 0;
         long bytes = 0;
-        File[] list = models.listFiles();
-        if (list != null && list.length > 0) {
-            Uri to = dir(cr, tree, folder, MODELS);
-            Map<String, Long> there = children(cr, tree, to);
+        File[] list = new File(ctx.getFilesDir(), MODELS).listFiles();
+        if (list != null) {
+            zip.setLevel(java.util.zip.Deflater.BEST_SPEED); // models hardly compress: the fast setting saves as much
             for (File f : list) {
-                if (!f.isFile() || f.getName().endsWith(".part") || f.getName().endsWith(".tmp")) {
+                if (!f.isFile() || f.getName().endsWith(".part") || f.getName().endsWith(".tmp") || f.getName().endsWith(".restoring")) {
                     continue;
                 }
-                Long size = there.get(f.getName());
-                if (size != null && size == f.length()) {
-                    continue; // already backed up
+                p.say("Adding " + f.getName() + " (" + mb(f.length()) + ")\u2026");
+                zip.putNextEntry(new java.util.zip.ZipEntry(MODELS + "/" + f.getName()));
+                try (InputStream in = new FileInputStream(f)) {
+                    copy(in, zip);
                 }
-                p.say("Copying " + f.getName() + " (" + mb(f.length()) + ")\u2026");
-                Uri dest = replace(cr, tree, to, f.getName(), "application/octet-stream");
-                try (InputStream in = new FileInputStream(f); OutputStream out = cr.openOutputStream(dest, "wt")) {
-                    copy(in, out);
-                }
-                copied++;
+                zip.closeEntry();
+                models++;
                 bytes += f.length();
             }
         }
-        return "Backed up everything (" + files + " files, keys and settings), compressed to " + mb(packed)
-                + (copied > 0 ? ", and " + copied + (copied == 1 ? " model" : " models") + " (" + mb(bytes) + ")" : "")
-                + ", in \u201c" + FOLDER + "\u201d. After reinstalling, restore from the same folder with the same password.";
+        zip.close();
+        return files + " files, settings and keys" + (models > 0 ? ", and " + models + (models == 1 ? " model" : " models")
+                + " (" + mb(bytes) + " before compressing)" : "");
     }
 
-    /** Reads a backup back from {@code tree} (the folder holding "Ibiko backup", or that folder itself). */
-    public static String restore(Context ctx, final Uri tree, String password, Progress p) throws Exception {
-        final ContentResolver cr = ctx.getContentResolver();
-        Uri root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
-        Uri folder = find(cr, tree, root, FOLDER);
-        if (folder == null) {
-            folder = root; // they picked "Ibiko backup" itself
+    /** Backs up into the file the owner chose. */
+    public static String save(Context ctx, Uri file, String password, Progress p) throws Exception {
+        ContentResolver cr = ctx.getContentResolver();
+        String what;
+        try (OutputStream out = cr.openOutputStream(file, "wt")) {
+            if (out == null) {
+                throw new IOException("Couldn't write the backup there.");
+            }
+            what = write(ctx, out, password, p);
         }
-        final Uri file = find(cr, tree, folder, ARCHIVE);
-        if (file == null) {
-            return "No Ibiko backup in that folder. Pick the folder you backed up to.";
+        long size = -1;
+        try (Cursor c = cr.query(file, new String[]{android.provider.OpenableColumns.SIZE}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) {
+                size = c.getLong(0);
+            }
+        } catch (RuntimeException ignored) {
+            // the size is only said
         }
-        long length = children(cr, tree, folder).getOrDefault(ARCHIVE, 0L);
-        p.say("Checking the password\u2026");
-        Sealed.check(() -> cr.openInputStream(file), length, password);
-        int restored;
-        try (InputStream in = Sealed.reader(() -> cr.openInputStream(file), length, password)) {
-            restored = unarchive(ctx, in, p);
-        }
-        int copied = 0;
-        Uri models = find(cr, tree, folder, MODELS);
-        if (models != null) {
-            File into = new File(ctx.getFilesDir(), MODELS);
-            into.mkdirs();
-            for (Map.Entry<String, Long> e : children(cr, tree, models).entrySet()) {
-                File dest = new File(into, e.getKey());
-                if (e.getKey().contains("/") || dest.isFile() && dest.length() == e.getValue()) {
+        return "Backed up " + what + (size > 0 ? ", in one " + mb(size) + " zip" : "")
+                + ". After reinstalling, choose Restore and pick this file, with the same password.";
+    }
+
+    /**
+     * Puts a backup zip back. The sealed data comes first and is checked with the password before anything is touched;
+     * models are written beside the old ones and put in place only when whole.
+     */
+    public static String read(Context ctx, InputStream from, String password, Progress p) throws Exception {
+        java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(new java.io.BufferedInputStream(from, 1 << 16));
+        java.util.zip.ZipEntry e;
+        int restored = -1, models = 0;
+        File into = new File(ctx.getFilesDir(), MODELS);
+        while ((e = zip.getNextEntry()) != null) {
+            if (DATA.equals(e.getName())) {
+                final File tmp = File.createTempFile("restore", ".ibk", ctx.getCacheDir());
+                try {
+                    try (OutputStream o = new FileOutputStream(tmp)) {
+                        copy(zip, o);
+                    }
+                    p.say("Checking the password\u2026");
+                    Sealed.check(() -> new FileInputStream(tmp), tmp.length(), password);
+                    try (InputStream in = Sealed.reader(() -> new FileInputStream(tmp), tmp.length(), password)) {
+                        restored = unarchive(ctx, in, p);
+                    }
+                } finally {
+                    tmp.delete();
+                }
+            } else if (e.getName().startsWith(MODELS + "/") && !e.isDirectory()) {
+                if (restored < 0) {
+                    throw new IOException("That backup is out of order: its data must come first.");
+                }
+                String name = e.getName().substring(MODELS.length() + 1);
+                if (name.isEmpty() || name.contains("/") || name.contains("..")) {
                     continue;
                 }
-                p.say("Restoring " + e.getKey() + " (" + mb(e.getValue()) + ")\u2026");
-                File part = new File(into, e.getKey() + ".restoring");
-                try (InputStream in = cr.openInputStream(find(cr, tree, models, e.getKey()));
-                     OutputStream out = new FileOutputStream(part)) {
-                    copy(in, out);
+                into.mkdirs();
+                p.say("Restoring " + name + "\u2026");
+                File part = new File(into, name + ".restoring"), dest = new File(into, name);
+                try (OutputStream o = new FileOutputStream(part)) {
+                    copy(zip, o);
                 }
+                dest.delete();
                 if (!part.renameTo(dest)) {
                     part.delete();
-                    throw new IOException("Couldn't put " + e.getKey() + " in place.");
+                    throw new IOException("Couldn't put " + name + " in place.");
                 }
-                copied++;
+                models++;
             }
         }
-        return "Restored " + restored + " files, settings and keys" + (copied > 0 ? " and " + copied + (copied == 1 ? " model" : " models") : "")
+        if (restored < 0) {
+            return "That file isn't an Ibiko backup.";
+        }
+        return "Restored " + restored + " files, settings and keys" + (models > 0 ? " and " + models + (models == 1 ? " model" : " models") : "")
                 + ". Restart Ibiko to use them.";
+    }
+
+    /** Restores from the file the owner picked. */
+    public static String restore(Context ctx, Uri file, String password, Progress p) throws Exception {
+        try (InputStream in = ctx.getContentResolver().openInputStream(file)) {
+            if (in == null) {
+                throw new IOException("Couldn't open that file.");
+            }
+            return read(ctx, in, password, p);
+        }
     }
 
     private static String mb(long bytes) {
@@ -386,53 +432,4 @@ public final class Backup {
         }
     }
 
-    /** The children of a folder: name to size. */
-    private static Map<String, Long> children(ContentResolver cr, Uri tree, Uri folder) {
-        Map<String, Long> out = new LinkedHashMap<String, Long>();
-        Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(folder));
-        try (Cursor c = cr.query(kids, new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null)) {
-            while (c != null && c.moveToNext()) {
-                if (!DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2))) {
-                    out.put(c.getString(0), c.getLong(1));
-                }
-            }
-        }
-        return out;
-    }
-
-    private static Uri find(ContentResolver cr, Uri tree, Uri folder, String name) {
-        Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(folder));
-        try (Cursor c = cr.query(kids, new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
-            while (c != null && c.moveToNext()) {
-                if (name.equals(c.getString(1))) {
-                    return DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0));
-                }
-            }
-        }
-        return null;
-    }
-
-    private static Uri dir(ContentResolver cr, Uri tree, Uri parent, String name) throws IOException {
-        Uri d = find(cr, tree, parent, name);
-        if (d == null) {
-            d = DocumentsContract.createDocument(cr, parent, DocumentsContract.Document.MIME_TYPE_DIR, name);
-        }
-        if (d == null) {
-            throw new IOException("Couldn't make the folder “" + name + "” there.");
-        }
-        return d;
-    }
-
-    private static Uri replace(ContentResolver cr, Uri tree, Uri parent, String name, String mime) throws IOException {
-        Uri f = find(cr, tree, parent, name);
-        if (f == null) {
-            f = DocumentsContract.createDocument(cr, parent, mime, name);
-        }
-        if (f == null) {
-            throw new IOException("Couldn't write " + name + " there.");
-        }
-        return f;
-    }
 }

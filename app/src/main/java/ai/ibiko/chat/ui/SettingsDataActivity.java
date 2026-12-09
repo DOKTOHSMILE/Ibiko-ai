@@ -35,9 +35,9 @@ public class SettingsDataActivity extends SettingsActivity {
                     MemoryActivity.class), Ui.wide(this, 10));
             data.addView(link("Usage and learning", "Context, tokens today, what was learned, export", UsageActivity.class), Ui.wide(this, 10));
             data.addView(action("Back up everything", "Chats, campaigns, businesses, memory, settings, API keys, social sign-ins"
-                    + " and downloaded models, compressed and sealed with a password, to a folder you pick. Restore it after"
-                    + " reinstalling.", () -> askPassword(true)), Ui.wide(this, 6));
-            data.addView(action("Restore from a backup", "Pick the folder you backed up to and enter its password.",
+                    + " and downloaded models, in one zip file sealed with a password. Keep it to restore after reinstalling.",
+                    () -> askPassword(true)), Ui.wide(this, 6));
+            data.addView(action("Restore from a backup", "Pick your Ibiko backup zip and enter its password.",
                     () -> askPassword(false)), Ui.wide(this, 6));
             data.addView(action("Export chats", "Saves all chats to Downloads/Ibiko.", this::exportChats), Ui.wide(this, 6));
             data.addView(action("Delete all chats", "Every chat and attached image on this device.",
@@ -67,9 +67,9 @@ public class SettingsDataActivity extends SettingsActivity {
         new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(backup ? "Back up everything" : "Restore from a backup")
                 .setMessage(backup ? "This password seals the backup (your chats and API keys are in it). You need it to restore; Ibiko can't recover it."
-                        : "Then pick the folder you backed up to (the one holding \u201cIbiko backup\u201d).")
+                        : "Then pick the backup zip.")
                 .setView(wrap)
-                .setPositiveButton("Choose folder", (d, w) -> {
+                .setPositiveButton(backup ? "Save backup" : "Choose file", (d, w) -> {
                     password = box.getText().toString();
                     if (backup && password.length() < 6) {
                         toast("Use at least 6 characters.");
@@ -80,11 +80,14 @@ public class SettingsDataActivity extends SettingsActivity {
                         return;
                     }
                     try {
-                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION),
-                                backup ? BACKUP : RESTORE);
+                        Intent pick = backup
+                                ? new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                                        .setType("application/zip").putExtra(Intent.EXTRA_TITLE, ai.ibiko.backup.Backup.fileName())
+                                : new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                                        .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/octet-stream"});
+                        startActivityForResult(pick, backup ? BACKUP : RESTORE);
                     } catch (android.content.ActivityNotFoundException e) {
-                        toast("No folder picker on this phone.");
+                        toast("No file picker on this phone.");
                     }
                 })
                 .setNegativeButton("Cancel", null).show();
@@ -96,7 +99,7 @@ public class SettingsDataActivity extends SettingsActivity {
         if ((request != BACKUP && request != RESTORE) || result != RESULT_OK || data == null || data.getData() == null) {
             return;
         }
-        final android.net.Uri tree = data.getData();
+        final android.net.Uri file = data.getData();
         final boolean backup = request == BACKUP;
         final String pw = password;
         password = "";
@@ -110,7 +113,7 @@ public class SettingsDataActivity extends SettingsActivity {
             String out;
             try {
                 ai.ibiko.backup.Backup.Progress tell = what -> runOnUiThread(() -> said.setText(what));
-                out = backup ? ai.ibiko.backup.Backup.save(app, tree, pw, tell) : ai.ibiko.backup.Backup.restore(app, tree, pw, tell);
+                out = backup ? ai.ibiko.backup.Backup.save(app, file, pw, tell) : ai.ibiko.backup.Backup.restore(app, file, pw, tell);
             } catch (ai.ibiko.backup.Sealed.WrongPassword e) {
                 out = e.getMessage();
             } catch (Exception e) {

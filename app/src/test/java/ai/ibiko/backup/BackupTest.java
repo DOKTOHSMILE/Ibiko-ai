@@ -131,4 +131,41 @@ public class BackupTest {
         assertFalse(Backup.sealed("https://api.example.com"));
         assertFalse(Backup.sealed("gpt-x"));
     }
+
+    @Test
+    public void oneZipHoldsTheSealedDataAndTheModels() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        File chats = new File(app.getFilesDir(), "chats.json");
+        Files.write(chats.toPath(), "[{\"text\":\"hi\"}]".getBytes(StandardCharsets.UTF_8));
+        File model = new File(app.getFilesDir(), "models/m.gguf");
+        model.getParentFile().mkdirs();
+        byte[] weights = new byte[50_000];
+        Files.write(model.toPath(), weights);
+        ByteArrayOutputStream zip = new ByteArrayOutputStream();
+        Backup.write(app, zip, "secret-pass", what -> { });
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        try (java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new ByteArrayInputStream(zip.toByteArray()))) {
+            java.util.zip.ZipEntry e;
+            while ((e = z.getNextEntry()) != null) {
+                names.add(e.getName());
+            }
+        }
+        assertEquals(Arrays.asList(Backup.DATA, "models/m.gguf"), names);
+        assertTrue("compressed", zip.size() < weights.length);
+        assertFalse(new String(zip.toByteArray(), StandardCharsets.ISO_8859_1).contains("\"text\":\"hi\""));
+
+        chats.delete();
+        model.delete();
+        try {
+            Backup.read(app, new ByteArrayInputStream(zip.toByteArray()), "wrong-pass", what -> { });
+            fail();
+        } catch (Sealed.WrongPassword expected) {
+            assertFalse(chats.exists());
+            assertFalse(model.exists());
+        }
+        String said = Backup.read(app, new ByteArrayInputStream(zip.toByteArray()), "secret-pass", what -> { });
+        assertTrue(said, said.contains("1 model"));
+        assertTrue(chats.isFile());
+        assertEquals(weights.length, model.length());
+    }
 }
