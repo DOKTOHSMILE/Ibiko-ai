@@ -41,7 +41,7 @@ public final class Results {
     private static final Pattern OTHERS = Pattern.compile("(?i)\\band (\\d{1,6}) others?\\b");
 
     private final File file;
-    private final Map<String, Count> counts = new LinkedHashMap<String, Count>();
+    final Map<String, Count> counts = new LinkedHashMap<String, Count>();
     private final Map<String, Long> summarized = new LinkedHashMap<String, Long>();
 
     public Results(File dir) {

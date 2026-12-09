@@ -37,8 +37,12 @@ public final class CampaignFormActivity extends AppCompatActivity {
 
     private final List<SocialAccounts.Account> usable = new ArrayList<SocialAccounts.Account>();
     private final List<CheckBox> picks = new ArrayList<CheckBox>();
-    private EditText business, offer, audience, goal, tone, link, whatsapp, days, perDay;
-    private CheckBox engage, prospect, autoPitch, whatsappShare, instagram, linkedin;
+    private EditText business, offer, audience, goal, tone, link, whatsapp, days, perDay, goalTarget;
+    private android.widget.Spinner goalKind, replyMode;
+    static final String[] REPLY_MODES = {"simple", "ask", "all"};
+    static final String[] BOT_MODES = {"simple", "ask", "off"};
+    private android.widget.Spinner botMode;
+    private CheckBox engage, prospect, autoPitch, whatsappShare, instagram, linkedin, optimize;
     private LinearLayout productsBox;
     /** The products ticked (by id): kept while the list is drawn again after a visit to Products. */
     private final java.util.Set<String> chosen = new java.util.LinkedHashSet<String>();
@@ -120,12 +124,32 @@ public final class CampaignFormActivity extends AppCompatActivity {
         offer = big(box, "What this campaign promotes", "Products, prices, a sale, what makes it worth buying", 4);
         audience = big(box, "Who it's for", "E.g. young professionals in Lagos who shop online", 2);
         goal = big(box, "The goal", "Orders, enquiries, sign-ups, visits…", 2);
+        // the goal as a number, so the campaign's screen shows how far it has got
+        LinearLayout target = new LinearLayout(this);
+        target.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        goalTarget = number("");
+        goalTarget.setHint("e.g. 30");
+        target.addView(goalTarget, new LinearLayout.LayoutParams(Ui.dp(this, 110), -2));
+        goalKind = new android.widget.Spinner(this);
+        goalKind.setAdapter(new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item,
+                new String[]{"WhatsApp chats", "leads found", "customers"}));
+        LinearLayout.LayoutParams gk = new LinearLayout.LayoutParams(0, -2, 1f);
+        gk.setMarginStart(Ui.dp(this, 10));
+        target.addView(goalKind, gk);
+        box.addView(Ui.text(this, "Goal as a number (optional)", 13, Ui.SUB, false), Ui.wide(this, 12));
+        box.addView(target, Ui.wide(this, 6));
         tone = big(box, "Tone", "Friendly, expert, playful…", 1);
         link = label(box, "Website or other link (optional)", Ui.field(this, "https://…", "", false, false));
         whatsapp = label(box, "WhatsApp (optional)", Ui.field(this, "+234 803 123 4567 or a wa.me link", "", false, false));
         whatsapp.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         box.addView(Ui.text(this, "Posts and replies get a link that opens a WhatsApp chat with you in one tap. Free: no"
                 + " WhatsApp Business account needed.", 12, Ui.SUB, false), Ui.wide(this, 4));
+        box.addView(Ui.text(this, "WhatsApp sales assistant, in chats from your posts", 13, Ui.SUB, false), Ui.wide(this, 10));
+        botMode = new android.widget.Spinner(this);
+        botMode.setAdapter(new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item,
+                new String[]{"Answers greetings, prices, availability and orders alone; asks me for the rest",
+                    "Drafts every reply for me to send", "Off"}));
+        box.addView(botMode, Ui.wide(this, 4));
 
         box.addView(Ui.text(this, "Post from", 15, Ui.TEXT, true), Ui.wide(this, 20));
         if (usable.isEmpty()) {
@@ -192,9 +216,19 @@ public final class CampaignFormActivity extends AppCompatActivity {
 
         box.addView(Ui.text(this, "Beyond posting", 15, Ui.TEXT, true), Ui.wide(this, 20));
         engage = check(box, "Answer comments on its posts", true);
+        replyMode = new android.widget.Spinner(this);
+        replyMode.setAdapter(new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item,
+                new String[]{"Simple ones alone (thanks, price, availability, how to order); I approve the rest",
+                    "Ask me before every reply", "Send every reply without asking"}));
+        LinearLayout.LayoutParams rm = new LinearLayout.LayoutParams(-1, -2);
+        rm.setMarginStart(Ui.dp(this, 32));
+        box.addView(replyMode, rm);
+        engage.setOnCheckedChangeListener((b, on) -> replyMode.setEnabled(on));
         prospect = check(box, "Find people who need this, and draft a reply for each", true);
         autoPitch = check(box, "Send those replies without asking (up to " + LeadSender.MOST_AUTO_PITCHES + " a day)", false);
         prospect.setOnCheckedChangeListener((b, on) -> autoPitch.setEnabled(on));
+        optimize = check(box, "Improve it while it runs: test two writing styles, then move posts to the best times and write"
+                + " the rest in the style and theme people answer most", true);
         whatsappShare = check(box, "When a post goes out, offer it to share to my WhatsApp Status or groups", false);
         drawn = true;
         products();
@@ -328,11 +362,16 @@ public final class CampaignFormActivity extends AppCompatActivity {
                 c.accounts.add(usable.get(i).id);
             }
         }
+        c.goalTarget = number(goalTarget, 0, 0, 100_000);
+        c.goalKind = ai.ibiko.social.campaign.Funnel.GOALS[Math.max(0, goalKind.getSelectedItemPosition())];
         c.days = number(days, 7, 1, CampaignPlanner.MOST_DAYS);
         c.perDay = number(perDay, 1, 1, CampaignPlanner.MOST_PER_DAY);
         c.engage = engage.isChecked();
+        c.replyMode = REPLY_MODES[Math.max(0, replyMode.getSelectedItemPosition())];
+        c.botMode = BOT_MODES[Math.max(0, botMode.getSelectedItemPosition())];
         c.prospect = prospect.isChecked();
         c.autoPitch = prospect.isChecked() && autoPitch.isChecked();
+        c.optimize = optimize.isChecked();
         c.whatsappShare = whatsappShare.isChecked();
         if (instagram.isChecked()) {
             c.handoff.add("instagram");

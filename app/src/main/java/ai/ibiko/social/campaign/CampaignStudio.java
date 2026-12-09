@@ -96,7 +96,7 @@ public final class CampaignStudio {
      * chat's API connection only counts as online while the chat is on screen), else the phone's own model when it is
      * loaded. Null when there is neither.
      */
-    static CampaignPlanner.Brain brain(Context c) {
+    public static CampaignPlanner.Brain brain(Context c) {
         final Choice ch = chosen(c);
         final ai.ibiko.llm.ProviderStore store = new ai.ibiko.llm.ProviderStore(c);
         final LocalModel model = ai.ibiko.llm.ModelHub.get(c).model;
@@ -198,6 +198,13 @@ public final class CampaignStudio {
                 c.brief.lessons = CampaignRunner.results(app).lessons(CampaignRunner.store(app).all(), TimeZone.getDefault());
             } catch (RuntimeException e) {
                 c.brief.lessons = "";
+            }
+            // the niche's hashtags people use now, searched with one of the campaign's accounts that can search
+            try {
+                CampaignDraft.at(app, c.id, title, "Looking up the hashtags people use for this");
+                c.brief.hashtags = Hashtags.find(c.brief, hashtagSearch(app, c));
+            } catch (RuntimeException e) {
+                c.brief.hashtags = "";
             }
             final boolean api = api(app);
             final java.util.Set<String> shown = new java.util.HashSet<String>();
@@ -429,5 +436,16 @@ public final class CampaignStudio {
             parts.add("running again");
         }
         return String.join(" · ", parts);
+    }
+
+    /** A search with the first of the campaign's accounts on X or Facebook (they can search), or null when it has none. */
+    static Hashtags.Search hashtagSearch(final Context app, Campaign c) {
+        for (String id : c.accounts) {
+            final ai.ibiko.social.SocialAccounts.Account acc = SocialWeb.accounts(app).get(id);
+            if (acc != null && (acc.platform == Platform.X || acc.platform == Platform.FACEBOOK)) {
+                return query -> LeadSender.as(app, acc, () -> SocialWeb.search(app, acc.platform, query, 6000), null);
+            }
+        }
+        return null;
     }
 }

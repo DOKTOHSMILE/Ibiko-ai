@@ -62,6 +62,11 @@ public final class LeadSender {
 
     /** Sends {@code lead} (its reply as it stands, edited or not) and keeps what happened. */
     public static synchronized SocialPoster.Result send(Context c, Lead lead) {
+        // the reply's WhatsApp link carries the campaign's lead reference, so a chat it starts is counted (Funnel)
+        Campaign camp = CampaignRunner.store(c).get(lead.campaign);
+        if (camp != null && !camp.brief.chat().isEmpty() && lead.reply.contains(camp.brief.chat())) {
+            lead.reply = lead.reply.replace(camp.brief.chat(), Funnel.link(camp, Funnel.leadRef(camp.id)));
+        }
         SocialPoster.Result r = post(c, lead);
         lead.state = r.posted ? Lead.State.SENT : Lead.State.FAILED;
         lead.result = r.said;

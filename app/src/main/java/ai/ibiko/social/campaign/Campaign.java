@@ -28,6 +28,8 @@ public final class Campaign {
         public final List<Product> products = new ArrayList<Product>();
         /** What earlier campaigns showed works (themes, times), for the brain; set when planning. */
         public String lessons = "";
+        /** Hashtags people use for this now, found by searching the niche before planning ("#LagosCakes …"). */
+        public String hashtags = "";
 
         Map<String, Object> json() {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -44,6 +46,7 @@ public final class Campaign {
             }
             m.put("products", ps);
             m.put("lessons", lessons);
+            m.put("hashtags", hashtags);
             return m;
         }
 
@@ -61,6 +64,7 @@ public final class Campaign {
                 b.products.add(Product.of(p));
             }
             b.lessons = MiniJson.str(m.get("lessons"), "");
+            b.hashtags = MiniJson.str(m.get("hashtags"), "");
             return b;
         }
 
@@ -81,6 +85,7 @@ public final class Campaign {
                 }
             }
             line(s, "What worked in earlier campaigns", lessons);
+            line(s, "Hashtags people use for this now (use the fitting ones; never invent trending tags)", hashtags);
             return s.toString().trim();
         }
 
@@ -117,6 +122,14 @@ public final class Campaign {
         public String url = "";
         /** The picture is the person's own (uploaded): {@link #imagePath} is posted as it is, never drawn or redrawn. */
         public boolean own;
+        /** Its writing style in the campaign's A/B test ({@link Optimizer#STYLES}): "A", "B", or "" (none). */
+        public String style = "";
+        /** Moved by the optimizer already (not moved twice). */
+        public boolean tuned;
+        /** How the optimizer wants it written again ("in style B", "for the theme …"), or "" when it doesn't. */
+        public String rewrite = "";
+        /** More pictures the person added to this post (files on the phone), posted with its own picture, in order. */
+        public final List<String> photos = new ArrayList<String>();
 
         Map<String, Object> json() {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -140,6 +153,10 @@ public final class Campaign {
             m.put("checked", (double) checked);
             m.put("url", url);
             m.put("own", own);
+            m.put("style", style);
+            m.put("tuned", tuned);
+            m.put("rewrite", rewrite);
+            m.put("photos", new ArrayList<Object>(photos));
             return m;
         }
 
@@ -170,6 +187,10 @@ public final class Campaign {
             i.checked = (int) MiniJson.num(m.get("checked"), 0);
             i.url = MiniJson.str(m.get("url"), "");
             i.own = Boolean.TRUE.equals(m.get("own"));
+            i.style = MiniJson.str(m.get("style"), "");
+            i.tuned = Boolean.TRUE.equals(m.get("tuned"));
+            i.rewrite = MiniJson.str(m.get("rewrite"), "");
+            i.photos.addAll(MiniJson.strings(m.get("photos")));
             return i;
         }
 
@@ -209,6 +230,23 @@ public final class Campaign {
     public final List<Item> items = new ArrayList<Item>();
     /** Pictures the person uploaded that no post carries yet (files on the phone): the next posts written take them. */
     public final List<String> media = new ArrayList<String>();
+    /** The optimizer may change the plan while it runs (times, style, themes); on unless the person turns it off. */
+    public boolean optimize = true;
+    /** When the optimizer last changed the plan (it waits a day between changes). */
+    public long tunedAt;
+    /** The goal as a number: how many {@link #goalKind} ("chats", "leads", "customers"); 0 for none. */
+    public int goalTarget;
+    public String goalKind = "chats";
+    /**
+     * What a reply to a comment may do without the person: "ask" (every reply waits for a tap), "simple" (thanks, a
+     * price, whether it's available or how to order go out alone; the rest wait), "all" (every reply goes out).
+     */
+    public String replyMode = "simple";
+    /**
+     * The WhatsApp sales bot for chats from this campaign's posts: "off", "ask" (every reply waits for a tap) or
+     * "simple" (greetings, prices, availability and how to order go out alone; the rest wait).
+     */
+    public String botMode = "simple";
 
     /** The posts still to go out, earliest first. */
     public List<Item> planned() {
@@ -262,6 +300,12 @@ public final class Campaign {
         }
         m.put("items", its);
         m.put("media", new ArrayList<Object>(media));
+        m.put("optimize", optimize);
+        m.put("tunedAt", (double) tunedAt);
+        m.put("goalTarget", (double) goalTarget);
+        m.put("goalKind", goalKind);
+        m.put("replyMode", replyMode);
+        m.put("botMode", botMode);
         return m;
     }
 
@@ -293,6 +337,12 @@ public final class Campaign {
             c.items.add(Item.of(i));
         }
         c.media.addAll(MiniJson.strings(m.get("media")));
+        c.optimize = !Boolean.FALSE.equals(m.get("optimize"));
+        c.tunedAt = (long) MiniJson.num(m.get("tunedAt"), 0);
+        c.goalTarget = (int) MiniJson.num(m.get("goalTarget"), 0);
+        c.goalKind = MiniJson.str(m.get("goalKind"), "chats");
+        c.replyMode = MiniJson.str(m.get("replyMode"), "simple");
+        c.botMode = MiniJson.str(m.get("botMode"), "simple");
         return c;
     }
 }

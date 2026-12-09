@@ -111,6 +111,7 @@ public final class CampaignActivity extends AppCompatActivity {
         }
         acts.addView(action("Studio chat", false, v -> startActivity(ai.ibiko.CampaignRoom.intent(this, c.id))),
                 grow(acts.getChildCount() > 0 ? 8 : 0));
+        acts.addView(action("Paid ads", false, v -> AdsActivity.open(this, c)), grow(8));
         acts.addView(action("Delete", false, v -> new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setMessage("Delete “" + c.name + "”? Posts already out stay on the networks; the rest won't go out.")
                 .setPositiveButton("Delete", (d, w) -> {
@@ -124,6 +125,7 @@ public final class CampaignActivity extends AppCompatActivity {
         // how it is doing
         Results results = CampaignRunner.results(this);
         body.addView(card("How it's doing", results.summary(c, java.util.TimeZone.getDefault())), Ui.wide(this, 16));
+        body.addView(funnelCard(c), Ui.wide(this, 12));
         body.addView(card("Made from", CampaignBoard.brief(c, SocialWeb.accounts(this)).replaceFirst("^New social media campaign\\s*", "")),
                 Ui.wide(this, 12));
 
@@ -152,6 +154,114 @@ public final class CampaignActivity extends AppCompatActivity {
         b.setOnClickListener(tap);
         Ui.press(b);
         return b;
+    }
+
+    /**
+     * The goal and the funnel: how far it has got, leads found, chats started from the posts (with which post brought
+     * them), interested and customers; each chat a tap away from its next stage. Counting WhatsApp chats needs the
+     * person's notification access, asked for here.
+     */
+    private View funnelCard(final Campaign c) {
+        final ai.ibiko.social.campaign.Funnel f = CampaignRunner.funnel(this);
+        java.util.List<ai.ibiko.social.campaign.Lead> leads = ai.ibiko.social.campaign.LeadSender.store(this).all();
+        int[] n = f.counts(c, leads);
+        int[] goal = f.progress(c, leads);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.round(this, Ui.SURFACE, 0, 18));
+        int p = Ui.dp(this, 14);
+        card.setPadding(p, p, p, p);
+        card.addView(Ui.text(this, "Goal and funnel", 13, Ui.SUB, true));
+        if (goal[1] > 0) {
+            String kind = "leads".equals(c.goalKind) ? "leads found" : "customers".equals(c.goalKind) ? "customers" : "WhatsApp chats";
+            card.addView(Ui.text(this, goal[0] + " of " + goal[1] + " " + kind + " (" + Math.min(100, goal[0] * 100 / goal[1]) + "%)",
+                    17, Ui.TEXT, true), Ui.wide(this, 6));
+            android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(goal[1]);
+            bar.setProgress(Math.min(goal[0], goal[1]));
+            card.addView(bar, Ui.wide(this, 6));
+        }
+        card.addView(Ui.text(this, n[0] + " leads found \u00B7 " + n[1] + " contacted \u00B7 " + n[2] + " chats \u00B7 " + n[3]
+                + " interested \u00B7 " + n[4] + (n[4] == 1 ? " customer" : " customers"), 14, Ui.TEXT, false), Ui.wide(this, 8));
+        // which posts brought chats, best first
+        java.util.List<Campaign.Item> bringing = new java.util.ArrayList<Campaign.Item>();
+        for (Campaign.Item it : c.items) {
+            if (f.chatsFrom(it.id) > 0) {
+                bringing.add(it);
+            }
+        }
+        bringing.sort((x, y) -> f.chatsFrom(y.id) - f.chatsFrom(x.id));
+        for (int i = 0; i < Math.min(3, bringing.size()); i++) {
+            Campaign.Item it = bringing.get(i);
+            String t = it.text.replaceAll("https?://\\S+", "").replaceAll("\\s+", " ").trim();
+            card.addView(Ui.text(this, f.chatsFrom(it.id) + " from \u201c" + (t.length() > 60 ? t.substring(0, 60) + "\u2026" : t)
+                    + "\u201d (ref " + ai.ibiko.social.campaign.Funnel.ref(c, it) + ")", 13, Ui.SUB, false), Ui.wide(this, 6));
+        }
+        for (final ai.ibiko.social.campaign.Funnel.Chat ch : f.of(c.id)) {
+            TextView row = Ui.text(this, ch.who + " \u00B7 " + stageName(ch.stage) + (ch.amount.isEmpty() ? "" : " \u00B7 " + ch.amount)
+                    + "\n" + ch.first, 14, Ui.TEXT, false);
+            row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            row.setOnClickListener(v -> moveChat(f, ch));
+            Ui.press(row);
+            card.addView(row);
+        }
+        if (!c.brief.whatsapp.isEmpty() && !ai.ibiko.social.campaign.WhatsAppChats.allowed(this)) {
+            TextView on = Ui.text(this, "Count WhatsApp chats from the posts: turn on", 15, Ui.ACCENT, true);
+            on.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
+            on.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setMessage("Each post's WhatsApp link starts the chat with a short reference (like \u201cref "
+                            + ai.ibiko.social.campaign.Funnel.code(c.id) + "-3\u201d). With notification access, Ibiko sees new"
+                            + " WhatsApp messages and counts only the ones carrying a reference, as a chat from that post. Every"
+                            + " other message is ignored and nothing is kept or sent anywhere.\n\nOn the next screen, turn Ibiko on.")
+                    .setPositiveButton("Open settings", (d, w) -> ai.ibiko.social.campaign.WhatsAppChats.ask(this))
+                    .setNegativeButton("Not now", null)
+                    .show());
+            card.addView(on);
+        }
+        return card;
+    }
+
+    private static String stageName(ai.ibiko.social.campaign.Funnel.Stage s) {
+        switch (s) {
+            case INTERESTED:
+                return "interested";
+            case CUSTOMER:
+                return "customer";
+            case LOST:
+                return "not interested";
+            default:
+                return "talking";
+        }
+    }
+
+    /** Moves a chat to its next stage; a customer is asked what they paid. */
+    private void moveChat(final ai.ibiko.social.campaign.Funnel f, final ai.ibiko.social.campaign.Funnel.Chat ch) {
+        final ai.ibiko.social.campaign.Funnel.Stage[] all = ai.ibiko.social.campaign.Funnel.Stage.values();
+        String[] names = new String[all.length];
+        for (int i = 0; i < all.length; i++) {
+            names[i] = stageName(all[i]);
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle(ch.who).setItems(names, (d, which) -> {
+            if (all[which] == ai.ibiko.social.campaign.Funnel.Stage.CUSTOMER) {
+                final android.widget.EditText paid = Ui.field(this, "What they paid (optional)", ch.amount, false, false);
+                new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("A customer").setView(paid)
+                        .setPositiveButton("Save", (d2, w2) -> keepStage(f, ch, all[which], paid.getText().toString()))
+                        .setNegativeButton("Cancel", null).show();
+            } else {
+                keepStage(f, ch, all[which], "");
+            }
+        }).show();
+    }
+
+    private void keepStage(ai.ibiko.social.campaign.Funnel f, ai.ibiko.social.campaign.Funnel.Chat ch,
+            ai.ibiko.social.campaign.Funnel.Stage s, String amount) {
+        f.stage(ch.id, s, amount);
+        try {
+            f.save();
+        } catch (java.io.IOException ignored) {
+            // shown as changed until the app closes
+        }
+        fill();
     }
 
     private View card(String head, String text) {

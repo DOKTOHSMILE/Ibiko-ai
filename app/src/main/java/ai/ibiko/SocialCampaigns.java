@@ -96,14 +96,18 @@ final class SocialCampaigns {
         ai.ibiko.social.campaign.LeadStore store = ai.ibiko.social.campaign.LeadSender.store(ctx);
         ai.ibiko.social.campaign.Prospector.Reader reader = reader(ctx);
         CampaignPlanner.Brain brain = background(a.model);
+        optimize(ctx, c, brain);
         long now = System.currentTimeMillis();
         long day = now - 24 * 3_600_000L;
         int waiting = 0;
         if (c.engage) {
             for (ai.ibiko.social.campaign.Lead l : ai.ibiko.social.campaign.Prospector.engage(c, seats, reader, brain, store, now)) {
                 keep(store, l);
-                if (store.sentSince(c.id, ai.ibiko.social.campaign.Lead.Kind.REPLY, day) < ai.ibiko.social.campaign.LeadSender.MOST_REPLIES) {
+                if (ai.ibiko.social.campaign.Prospector.sendsAlone(c, l)
+                        && store.sentSince(c.id, ai.ibiko.social.campaign.Lead.Kind.REPLY, day) < ai.ibiko.social.campaign.LeadSender.MOST_REPLIES) {
                     ai.ibiko.social.campaign.LeadSender.send(ctx, l); // an answer to someone who spoke to the business
+                } else {
+                    waiting++; // waits under Leads for a tap: a question, a complaint, or the person asked to approve replies
                 }
             }
         }
@@ -175,6 +179,45 @@ final class SocialCampaigns {
             } catch (java.io.IOException ignored) {
                 // counted again next round
             }
+        }
+    }
+
+    /** Rewrites a round may make: the rest wait for the next round, so a round stays short. */
+    static final int REWRITES_A_ROUND = 6;
+
+    /**
+     * The campaign tunes itself while it runs ({@link ai.ibiko.social.campaign.Optimizer}): posts to come move to the
+     * time people answer most, and the ones marked are written again (the winning style, the best theme). What changed
+     * is said in the campaign's own conversation.
+     */
+    private static void optimize(android.content.Context ctx, Campaign c, CampaignPlanner.Brain brain) {
+        long now = System.currentTimeMillis();
+        ai.ibiko.social.campaign.Optimizer.Change ch = ai.ibiko.social.campaign.Optimizer.tune(c, CampaignRunner.results(ctx),
+                CampaignRunner.funnel(ctx), java.util.TimeZone.getDefault(), now);
+        int rewritten = 0;
+        for (Campaign.Item it : c.planned()) {
+            if (it.rewrite.isEmpty() || rewritten >= REWRITES_A_ROUND) {
+                continue;
+            }
+            String t = ai.ibiko.social.campaign.Optimizer.rewritten(c, it, brain);
+            if (t != null) {
+                it.text = t;
+                it.rewrite = "";
+                rewritten++;
+            }
+        }
+        if (!ch.any() && rewritten == 0) {
+            return;
+        }
+        try {
+            CampaignRunner.store(ctx).put(c);
+        } catch (java.io.IOException e) {
+            return; // tuned again next round
+        }
+        CampaignRunner.arm(ctx, 0); // a post moved earlier gets its alarm
+        if (!ch.notes.isEmpty()) {
+            ai.ibiko.social.campaign.CampaignStudio.chat(ctx, c.id).add(ai.ibiko.social.campaign.CampaignChat.STUDIO, "text",
+                    "Tuning the campaign from its results so far:\n\u2022 " + String.join("\n\u2022 ", ch.notes), now);
         }
     }
 

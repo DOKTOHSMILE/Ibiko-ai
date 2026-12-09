@@ -154,6 +154,9 @@ public final class CampaignBoard {
         if (c.engage) {
             also.add("answer comments");
         }
+        if (c.optimize) {
+            also.add("test two writing styles and tune the plan to what people answer");
+        }
         if (c.prospect) {
             also.add(c.autoPitch ? "find people who need it and pitch them (up to " + LeadSender.MOST_AUTO_PITCHES
                     + " a day)" : "find people who need it (pitches wait for you)");

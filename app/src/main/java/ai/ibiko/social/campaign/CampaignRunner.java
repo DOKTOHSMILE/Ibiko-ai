@@ -42,6 +42,16 @@ public final class CampaignRunner extends BroadcastReceiver {
         return new Results(new File(c.getFilesDir(), "campaigns"));
     }
 
+    private static Funnel funnel;
+
+    /** The campaigns' sales funnel: chats started from their posts, and their stages. One for the app. */
+    public static synchronized Funnel funnel(Context c) {
+        if (funnel == null) {
+            funnel = new Funnel(new File(c.getFilesDir(), "campaigns"));
+        }
+        return funnel;
+    }
+
     /** The business's products and their photos. */
     public static Catalog catalog(Context c) {
         return new Catalog(new File(c.getFilesDir(), "catalog"));
@@ -303,7 +313,7 @@ public final class CampaignRunner extends BroadcastReceiver {
                 return;
             }
             try {
-                r = SocialPoster.post(c, net, it.text, null, null, picture);
+                r = SocialPoster.post(c, net, it.text, null, null, pictures(picture, it));
                 if (r.posted) {
                     seen = PostCheck.verify(c, net, it.text); // pressing Post is not proof: it is looked for
                 }
@@ -547,6 +557,21 @@ public final class CampaignRunner extends BroadcastReceiver {
         return made;
     }
 
+    /** The post's pictures in order: its own (drawn or the person's), then the ones the person added that are still there. */
+    public static java.util.List<File> pictures(File main, Campaign.Item it) {
+        java.util.List<File> out = new java.util.ArrayList<File>();
+        if (main != null) {
+            out.add(main);
+        }
+        for (String p : it.photos) {
+            File f = new File(p);
+            if (f.isFile()) {
+                out.add(f);
+            }
+        }
+        return out;
+    }
+
     /** Deletes a campaign with its leads and results; posts already out stay on the networks. */
     public static void delete(Context c, Campaign camp) {
         CampaignDraft.stop(camp.id); // planning it stops at the next post, and what it writes after is refused
@@ -557,6 +582,8 @@ public final class CampaignRunner extends BroadcastReceiver {
             Results r = results(c);
             r.forget(camp);
             r.save();
+            funnel(c).forget(camp.id);
+            funnel(c).save();
             CampaignStudio.chat(c, camp.id).delete();
         } catch (IOException ignored) {
             // the list shows what was kept
@@ -615,6 +642,7 @@ public final class CampaignRunner extends BroadcastReceiver {
     /** Starts an approved campaign: its pictures are drawn as it starts, and the alarm is set. Off the main thread. */
     public static String start(Context c, Campaign camp) {
         camp.status = Campaign.Status.ACTIVE;
+        Funnel.track(camp); // each post's WhatsApp link with its own reference, so a chat it starts says which post
         for (Campaign.Item it : camp.items) {
             picture(c, camp, it); // drawn now, so a picture that can't be drawn shows up before its day
         }
