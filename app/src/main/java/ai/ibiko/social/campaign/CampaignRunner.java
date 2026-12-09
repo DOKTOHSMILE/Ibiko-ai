@@ -52,6 +52,11 @@ public final class CampaignRunner extends BroadcastReceiver {
         return funnel;
     }
 
+    /** The businesses Ibiko markets for, each with its profile. */
+    public static Brand.Store brands(Context c) {
+        return new Brand.Store(new File(c.getFilesDir(), "brands"));
+    }
+
     /** The business's products and their photos. */
     public static Catalog catalog(Context c) {
         return new Catalog(new File(c.getFilesDir(), "catalog"));

@@ -195,7 +195,7 @@ public final class CampaignStudio {
                 + " for people who need it. You can leave this screen; it carries on.", System.currentTimeMillis());
         new Thread(() -> {
             try {
-                c.brief.lessons = CampaignRunner.results(app).lessons(CampaignRunner.store(app).all(), TimeZone.getDefault());
+                c.brief.lessons = CampaignRunner.results(app).lessons(sameBusiness(CampaignRunner.store(app).all(), c), TimeZone.getDefault());
             } catch (RuntimeException e) {
                 c.brief.lessons = "";
             }
@@ -447,5 +447,19 @@ public final class CampaignStudio {
             }
         }
         return null;
+    }
+
+    /** Earlier campaigns of the same business: one business never learns from another's results. */
+    static java.util.List<Campaign> sameBusiness(java.util.List<Campaign> all, Campaign c) {
+        if (c.brief.brandId.isEmpty()) {
+            return all;
+        }
+        java.util.List<Campaign> out = new java.util.ArrayList<Campaign>();
+        for (Campaign e : all) {
+            if (c.brief.brandId.equals(e.brief.brandId)) {
+                out.add(e);
+            }
+        }
+        return out;
     }
 }

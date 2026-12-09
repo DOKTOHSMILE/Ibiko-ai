@@ -759,6 +759,18 @@ public final class CampaignPlanner {
                         n--;
                         continue;
                     }
+                    // a price the business never gave is written again (asked once more); still there, it is
+                    // flagged on the post for the person to fix before approving
+                    List<String> wrong = Brand.madeUpPrices(it.text, c.brief);
+                    if (!wrong.isEmpty()) {
+                        if (!d.again) {
+                            missing.add(d.slots.get(k));
+                            n--;
+                            continue;
+                        }
+                        it.result = "Check the price: " + String.join(", ", wrong)
+                                + " isn't one of the business's prices. Edit the post before approving.";
+                    }
                     if (sameHeadline(c, it)) {
                         String own = CampaignRunner.firstWords(it.text, 6);
                         if (!own.isEmpty()) {
