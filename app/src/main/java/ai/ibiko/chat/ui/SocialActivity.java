@@ -288,7 +288,7 @@ public final class SocialActivity extends AppCompatActivity {
         Ui.press(open);
         open.setOnClickListener(v -> startActivity(new Intent(this, CampaignsActivity.class)));
         card.addView(open);
-        TextView add = Ui.text(this, "New campaign", 15, Ui.ACCENT, false);
+        TextView add = Ui.text(this, "Create with AI", 15, Ui.ACCENT, false);
         add.setGravity(Gravity.CENTER_VERTICAL);
         add.setMinHeight(Ui.dp(this, 48));
         Ui.press(add);
@@ -504,8 +504,9 @@ public final class SocialActivity extends AppCompatActivity {
     private static final int FORM = 41;
 
     /** The brief, on its own screen (roomy boxes for long answers). */
+    /** Campaigns are made by asking Ibiko: the chat opens with the request started. They are managed here. */
     private void newCampaign() {
-        startActivityForResult(new Intent(this, CampaignFormActivity.class), FORM);
+        startActivity(ai.ibiko.CampaignRoom.create(this));
     }
 
     @Override

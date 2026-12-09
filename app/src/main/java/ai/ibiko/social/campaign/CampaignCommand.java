@@ -25,14 +25,17 @@ public final class CampaignCommand {
             + "\"campaign\":\"<id from the list>\",\"instruction\":\"<for change: what to do to that campaign, in plain words>\","
             + "\"brief\":{\"business\":\"\",\"offer\":\"\",\"audience\":\"\",\"goal\":\"\",\"tone\":\"\",\"link\":\"\",\"whatsapp\":\"\","
             + "\"facts\":\"\",\"avoid\":\"\",\"days\":7,\"perDay\":1,\"networks\":[\"facebook\",\"x\",\"instagram\",\"linkedin\"],\"brand\":\"<id>\"},"
-            + "\"ads\":{\"budget\":50000,\"networks\":[\"META\",\"GOOGLE\",\"TIKTOK\",\"LINKEDIN\",\"X\"]},"
+            + "\"ads\":{\"budget\":50000,\"currency\":\"NGN\",\"days\":7,\"networks\":[\"META\",\"GOOGLE\",\"TIKTOK\",\"LINKEDIN\",\"X\"],"
+            + "\"launched\":[\"META\"]},\"images\":\"use|generate\","
             + "\"brand\":{\"id\":\"<id, or empty for a new business>\",\"name\":\"\",\"about\":\"\",\"voice\":\"\",\"audience\":\"\","
             + "\"facts\":\"\",\"avoid\":\"\",\"competitors\":\"\"}}."
             + " new: start a new campaign (fill brief from their words and the saved business; never invent prices or facts;"
             + " leave unknown parts empty). change: anything about one existing campaign: its posts (rewrite, add, remove,"
             + " hold, let go, move), pausing, resuming, approving its plan, how it replies to comments and WhatsApp chats,"
             + " its goal, its facts. list: how the campaigns are doing. ads: plan paid ads for a campaign (Ibiko never"
-            + " spends; the owner runs them in each Ads Manager). brand: save or change a business profile. none: just"
+            + " spends; the owner pays and runs them in each network's own ads account; launched lists networks the owner"
+            + " says they have paid for and started). images: use when they want the pictures they sent in this chat on"
+            + " the campaign's posts, generate when they want them made. brand: save or change a business profile. none: just"
             + " answer in reply. Pick the campaign they name; if they name none and one is running or waiting, that one."
             + " Leave out parts you don't use.";
 
@@ -41,6 +44,10 @@ public final class CampaignCommand {
 
     /** What the brain sees: the campaigns, the saved businesses and the accounts, then the owner's words. */
     static String prompt(List<Campaign> campaigns, List<Brand> brands, List<String> networks, String said) {
+        return prompt(campaigns, brands, networks, said, 0);
+    }
+
+    static String prompt(List<Campaign> campaigns, List<Brand> brands, List<String> networks, String said, int sent) {
         StringBuilder s = new StringBuilder("Campaigns:\n");
         for (Campaign c : campaigns) {
             s.append("- ").append(c.id).append(": ").append(c.name).append(" · ").append(c.status.name().toLowerCase(Locale.US))
@@ -57,6 +64,7 @@ public final class CampaignCommand {
         if (brands.isEmpty()) {
             s.append("(none)\n");
         }
+        s.append("Pictures the owner sent in this chat: ").append(sent).append('\n');
         s.append("Accounts Ibiko posts from: ").append(networks.isEmpty() ? "none signed in" : String.join(", ", networks))
                 .append(" (Instagram and LinkedIn are shared from their app when due)\n\nThe owner says: ").append(said == null ? "" : said.trim());
         return s.toString();
@@ -64,6 +72,14 @@ public final class CampaignCommand {
 
     /** Carries out the owner's words; returns what to say. Blocks (the brain, a studio change): call it off the main thread. */
     public static String run(Context ctx, String said, CampaignPlanner.Brain brain) {
+        return run(ctx, said, brain, new ArrayList<String>());
+    }
+
+    /**
+     * As above, with the pictures the owner sent in this chat ({@code images}, files on the phone): put on the
+     * campaign's posts when they ask for them to be used.
+     */
+    public static String run(Context ctx, String said, CampaignPlanner.Brain brain, List<String> images) {
         Context app = ctx.getApplicationContext();
         if (brain == null) {
             return "I need a brain for that: choose an API model or download one for the phone.";
@@ -74,29 +90,47 @@ public final class CampaignCommand {
         for (SocialAccounts.Account a : usable(app)) {
             nets.add(a.label + " (" + a.platform.shown + ")");
         }
-        Map<String, Object> m = CampaignPlanner.json(brain.ask(SYSTEM, prompt(all, brands, nets, said), 1500));
+        Map<String, Object> m = CampaignPlanner.json(brain.ask(SYSTEM, prompt(all, brands, nets, said, images.size()), 1500));
         if (m == null) {
             return "I couldn't work out what to do with the campaigns. Say it another way?";
         }
         String reply = MiniJson.str(m.get("reply"), "").trim();
         String what = MiniJson.str(m.get("do"), "none");
         Campaign c = pick(all, MiniJson.str(m.get("campaign"), ""));
+        boolean useImages = "use".equals(MiniJson.str(m.get("images"), "")) && !images.isEmpty();
         switch (what) {
-            case "new":
-                return join(reply, create(app, MiniJson.obj(m.get("brief")), brands));
+            case "new": {
+                String made = create(app, MiniJson.obj(m.get("brief")), brands, useImages ? images : new ArrayList<String>());
+                Map<String, Object> ad = MiniJson.obj(m.get("ads"));
+                Campaign fresh = latest(app);
+                if (fresh != null && MiniJson.num(ad.get("budget"), 0) > 0) {
+                    made = join(made, ads(app, fresh, ad, brain)); // "run it for 50,000": the paid ads planned with it
+                }
+                return join(reply, made);
+            }
             case "change":
                 if (c == null) {
                     return join(reply, "Which campaign? " + names(all));
                 }
                 String instruction = MiniJson.str(m.get("instruction"), "").trim();
-                return join(reply, change(app, c, instruction.isEmpty() ? said : instruction));
+                String pics = useImages ? pictures(app, c, images) : "";
+                Map<String, Object> launched = MiniJson.obj(m.get("ads"));
+                String paid = launched(app, c, MiniJson.strings(launched.get("launched")));
+                if (instruction.isEmpty() && (!pics.isEmpty() || !paid.isEmpty())) {
+                    return join(reply, join(pics, paid));
+                }
+                return join(reply, join(join(pics, paid), change(app, c, instruction.isEmpty() ? said : instruction)));
             case "list":
                 return join(reply, report(all));
             case "ads":
                 if (c == null) {
                     return join(reply, "Which campaign are the ads for? " + names(all));
                 }
-                return join(reply, ads(c, MiniJson.obj(m.get("ads")), brain));
+                Map<String, Object> ad = MiniJson.obj(m.get("ads"));
+                if (!MiniJson.strings(ad.get("launched")).isEmpty() && MiniJson.num(ad.get("budget"), 0) <= 0) {
+                    return join(reply, launched(app, c, MiniJson.strings(ad.get("launched"))));
+                }
+                return join(reply, ads(app, c, ad, brain));
             case "brand":
                 return join(reply, brand(app, MiniJson.obj(m.get("brand"))));
             default:
@@ -135,7 +169,7 @@ public final class CampaignCommand {
     }
 
     /** A new campaign from the brain's brief: planned in the background, waiting for approval. */
-    static String create(Context app, Map<String, Object> b, List<Brand> brands) {
+    static String create(Context app, Map<String, Object> b, List<Brand> brands, List<String> images) {
         Campaign c = new Campaign();
         long now = System.currentTimeMillis();
         c.id = "c" + now;
@@ -213,6 +247,10 @@ public final class CampaignCommand {
             return "There's no account to post from yet. Sign in to Facebook or X in Social accounts, or ask for Instagram"
                     + " or LinkedIn posts you share from their app.";
         }
+        if (!images.isEmpty()) {
+            // the owner's own pictures: copied into the campaign, and the posts written take them first
+            c.media.addAll(CampaignMedia.bring(app, c.id, uris(images)));
+        }
         CampaignDraft.offer(c);
         String id = CampaignStudio.startWaiting(app);
         if (id == null) {
@@ -220,6 +258,7 @@ public final class CampaignCommand {
         }
         Campaign made = CampaignRunner.store(app).get(id);
         return "Planning \u201c" + (made == null ? c.name : made.name) + "\u201d now (" + c.days + (c.days == 1 ? " day" : " days")
+                + (c.media.isEmpty() ? "" : ", with your " + c.media.size() + (c.media.size() == 1 ? " picture" : " pictures"))
                 + "). I'll notify you when the plan is ready to read. Nothing is posted until you approve it: say \u201capprove it\u201d.";
     }
 
@@ -269,12 +308,16 @@ public final class CampaignCommand {
         }
     }
 
-    /** Paid ads for a campaign, written and budgeted; run by the owner in each network's Ads Manager. */
-    static String ads(Campaign c, Map<String, Object> m, CampaignPlanner.Brain brain) {
+    /**
+     * Paid ads for a campaign, written and budgeted for each network, saved on the campaign (its screen shows them),
+     * with where to pay and start each. Ibiko never spends: each network charges the owner in their own ads account.
+     */
+    static String ads(Context app, Campaign c, Map<String, Object> m, CampaignPlanner.Brain brain) {
         List<AdPlan.Network> nets = new ArrayList<AdPlan.Network>();
         for (String n : MiniJson.strings(m.get("networks"))) {
             for (AdPlan.Network x : AdPlan.Network.values()) {
-                if (x.name().equalsIgnoreCase(n.trim()) && !nets.contains(x)) {
+                if ((x.name().equalsIgnoreCase(n.trim()) || x.shown.toLowerCase(Locale.US).contains(n.trim().toLowerCase(Locale.US)))
+                        && !nets.contains(x)) {
                     nets.add(x);
                 }
             }
@@ -283,13 +326,30 @@ public final class CampaignCommand {
             nets.add(AdPlan.Network.META);
         }
         long budget = Math.max(0, (long) MiniJson.num(m.get("budget"), 0));
+        int days = clamp((int) MiniJson.num(m.get("days"), c.days > 0 ? c.days : 7), 1, 365);
+        String currency = MiniJson.str(m.get("currency"), "").trim().toUpperCase(Locale.US);
         List<AdPlan.Ad> ads = AdPlan.make(c, nets, budget, new java.util.HashMap<AdPlan.Network, Integer>(), brain);
         if (ads.isEmpty()) {
             return "The ads couldn't be written this time. Try again?";
         }
-        StringBuilder s = new StringBuilder("Ads for \u201c").append(c.name).append("\u201d:\n");
+        c.ads = saved(ads, budget, days, currency);
+        Campaign now = CampaignRunner.store(app).get(c.id);
+        if (now != null) {
+            now.ads = c.ads;
+            try {
+                CampaignRunner.store(app).put(now);
+            } catch (java.io.IOException ignored) {
+                // said all the same
+            }
+        }
+        StringBuilder s = new StringBuilder("Paid ads for \u201c").append(c.name).append("\u201d")
+                .append(budget > 0 ? ", " + money(budget, currency) + " over " + days + (days == 1 ? " day" : " days") : "").append(":\n");
         for (AdPlan.Ad a : ads) {
-            s.append("\n").append(a.network.shown).append(budget > 0 ? " · budget " + a.budget : "").append('\n');
+            s.append("\n").append(a.network.shown);
+            if (budget > 0) {
+                s.append(": ").append(money(a.budget, currency)).append(" (about ").append(money(a.budget / days, currency)).append(" a day)");
+            }
+            s.append('\n');
             if (!a.headlines.isEmpty()) {
                 s.append("Headline: ").append(a.headlines.get(0)).append('\n');
             }
@@ -297,10 +357,110 @@ public final class CampaignCommand {
             if (!a.audience.isEmpty()) {
                 s.append("Audience: ").append(a.audience).append('\n');
             }
-            s.append("Run it: ").append(a.network.manager).append('\n');
+            s.append("Pay and start: ").append(a.network.billing).append('\n');
+            if (!a.network.billing.equals(a.network.manager)) {
+                s.append("Ads Manager: ").append(a.network.manager).append('\n');
+            }
         }
-        return s.append("\nIbiko never spends money: you run these in each Ads Manager. Ads Studio on the campaign's screen copies each part.")
+        return s.append("\nEach network shows the exact charge and takes payment in your own ads account; Ibiko never spends."
+                + " When you've paid and started one, tell me (\u201cthe Facebook ads are live\u201d) and I'll track it on the campaign.")
                 .toString().trim();
+    }
+
+    /** The plan as kept on the campaign. */
+    static String saved(List<AdPlan.Ad> ads, long budget, int days, String currency) {
+        Map<String, Object> root = new java.util.LinkedHashMap<String, Object>();
+        root.put("budget", budget);
+        root.put("days", days);
+        root.put("currency", currency);
+        List<Object> list = new ArrayList<Object>();
+        for (AdPlan.Ad a : ads) {
+            Map<String, Object> e = new java.util.LinkedHashMap<String, Object>();
+            e.put("network", a.network.name());
+            e.put("budget", a.budget);
+            e.put("headline", a.headlines.isEmpty() ? "" : a.headlines.get(0));
+            e.put("text", a.text);
+            e.put("audience", a.audience);
+            e.put("status", "waiting for payment");
+            list.add(e);
+        }
+        root.put("ads", list);
+        return MiniJson.write(root);
+    }
+
+    /** Marks the networks the owner says they paid for and started as live on the campaign's plan. */
+    static String launched(Context app, Campaign c, List<String> networks) {
+        if (networks.isEmpty() || c.ads.isEmpty()) {
+            return "";
+        }
+        Map<String, Object> root = MiniJson.obj(MiniJson.parse(c.ads));
+        List<String> live = new ArrayList<String>();
+        for (Object o : MiniJson.list(root.get("ads"))) {
+            Map<String, Object> e = MiniJson.obj(o);
+            for (String n : networks) {
+                if (n.trim().equalsIgnoreCase(MiniJson.str(e.get("network"), ""))) {
+                    e.put("status", "live");
+                    live.add(AdPlan.Network.valueOf(MiniJson.str(e.get("network"), "META")).shown);
+                }
+            }
+        }
+        if (live.isEmpty()) {
+            return "";
+        }
+        c.ads = MiniJson.write(root);
+        Campaign now = CampaignRunner.store(app).get(c.id);
+        if (now != null) {
+            now.ads = c.ads;
+            try {
+                CampaignRunner.store(app).put(now);
+            } catch (java.io.IOException ignored) {
+                // said all the same
+            }
+        }
+        return "Marked live: " + String.join(", ", live) + ".";
+    }
+
+    /** The owner's pictures put on the campaign's next posts (the rest wait for posts still to be written). */
+    static String pictures(Context app, Campaign c, List<String> images) {
+        Campaign now = CampaignRunner.store(app).get(c.id);
+        if (now == null) {
+            return "";
+        }
+        String said = CampaignMedia.place(now, CampaignMedia.bring(app, now.id, uris(images)));
+        try {
+            CampaignRunner.store(app).put(now);
+        } catch (java.io.IOException e) {
+            return "Your pictures couldn't be saved on the campaign.";
+        }
+        return said;
+    }
+
+    private static List<android.net.Uri> uris(List<String> paths) {
+        List<android.net.Uri> out = new ArrayList<android.net.Uri>();
+        for (String p : paths) {
+            out.add(android.net.Uri.fromFile(new java.io.File(p)));
+        }
+        return out;
+    }
+
+    /** The campaign made last (the one just created). */
+    private static Campaign latest(Context app) {
+        Campaign best = null;
+        for (Campaign c : CampaignRunner.store(app).all()) {
+            if (best == null || c.createdAt > best.createdAt) {
+                best = c;
+            }
+        }
+        return best;
+    }
+
+    public static String money(long amount, String currency) {
+        String n = String.format(Locale.US, "%,d", amount);
+        if (currency == null || currency.isEmpty()) {
+            return n;
+        }
+        return "NGN".equals(currency) ? "\u20A6" + n : "USD".equals(currency) ? "$" + n : "GBP".equals(currency) ? "\u00A3" + n
+                : "EUR".equals(currency) ? "\u20AC" + n : n + " " + currency;
     }
 
     /** Saves or changes a business profile from the brain's fields. */

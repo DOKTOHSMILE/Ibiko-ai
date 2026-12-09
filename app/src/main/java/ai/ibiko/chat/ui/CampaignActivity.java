@@ -126,6 +126,9 @@ public final class CampaignActivity extends AppCompatActivity {
         Results results = CampaignRunner.results(this);
         body.addView(card("How it's doing", results.summary(c, java.util.TimeZone.getDefault())), Ui.wide(this, 16));
         body.addView(funnelCard(c), Ui.wide(this, 12));
+        if (!c.ads.isEmpty()) {
+            body.addView(adsCard(c), Ui.wide(this, 12));
+        }
         body.addView(card("Made from", CampaignBoard.brief(c, SocialWeb.accounts(this)).replaceFirst("^New social media campaign\\s*", "")),
                 Ui.wide(this, 12));
 
@@ -262,6 +265,49 @@ public final class CampaignActivity extends AppCompatActivity {
             // shown as changed until the app closes
         }
         fill();
+    }
+
+    /** The paid ads planned from chat: each network's amount and its pay-and-start button. */
+    private View adsCard(Campaign c) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.round(this, Ui.SURFACE, 0, 18));
+        int p = Ui.dp(this, 14);
+        card.setPadding(p, p, p, p);
+        java.util.Map<String, Object> root = ai.ibiko.brain.MiniJson.obj(ai.ibiko.brain.MiniJson.parse(c.ads));
+        String cur = ai.ibiko.brain.MiniJson.str(root.get("currency"), "");
+        int days = Math.max(1, (int) ai.ibiko.brain.MiniJson.num(root.get("days"), 7));
+        long total = (long) ai.ibiko.brain.MiniJson.num(root.get("budget"), 0);
+        card.addView(Ui.text(this, "Paid ads plan" + (total > 0 ? " \u00B7 " + ai.ibiko.social.campaign.CampaignCommand.money(total, cur)
+                + " over " + days + (days == 1 ? " day" : " days") : ""), 13, Ui.SUB, true));
+        for (Object o : ai.ibiko.brain.MiniJson.list(root.get("ads"))) {
+            java.util.Map<String, Object> e = ai.ibiko.brain.MiniJson.obj(o);
+            final ai.ibiko.social.campaign.AdPlan.Network n;
+            try {
+                n = ai.ibiko.social.campaign.AdPlan.Network.valueOf(ai.ibiko.brain.MiniJson.str(e.get("network"), ""));
+            } catch (IllegalArgumentException bad) {
+                continue;
+            }
+            long b = (long) ai.ibiko.brain.MiniJson.num(e.get("budget"), 0);
+            card.addView(Ui.text(this, n.shown + (b > 0 ? " \u00B7 " + ai.ibiko.social.campaign.CampaignCommand.money(b, cur) : "")
+                    + " \u00B7 " + ai.ibiko.brain.MiniJson.str(e.get("status"), ""), 14, Ui.TEXT, true), Ui.wide(this, 10));
+            String h = ai.ibiko.brain.MiniJson.str(e.get("headline"), "");
+            if (!h.isEmpty()) {
+                card.addView(Ui.text(this, h, 14, Ui.TEXT, false), Ui.wide(this, 4));
+            }
+            card.addView(action("Pay & launch on " + n.shown, true, v -> open(n.billing)), Ui.wide(this, 6));
+        }
+        card.addView(Ui.text(this, "Each network shows the exact charge and takes payment in your own ads account. Tell Ibiko"
+                + " in chat when one is live.", 12, Ui.SUB, false), Ui.wide(this, 8));
+        return card;
+    }
+
+    private void open(String url) {
+        try {
+            startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+        } catch (android.content.ActivityNotFoundException e) {
+            android.widget.Toast.makeText(this, url, android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     private View card(String head, String text) {

@@ -20,17 +20,25 @@ public final class AdPlan {
 
     /** A network ads can run on: its name, where its Ads Manager opens, and its text limits. */
     public enum Network {
-        META("Facebook & Instagram", "https://adsmanager.facebook.com/adsmanager/manage/campaigns", 40, 125, 30, 3),
-        GOOGLE("Google", "https://ads.google.com/aw/campaigns/new", 30, 90, 90, 2),
+        META("Facebook & Instagram", "https://adsmanager.facebook.com/adsmanager/manage/campaigns", 40, 125, 30, 3,
+                "https://business.facebook.com/billing_hub/payment_settings"),
+        GOOGLE("Google", "https://ads.google.com/aw/campaigns/new", 30, 90, 90, 2, "https://ads.google.com/aw/billing/summary"),
         TIKTOK("TikTok", "https://ads.tiktok.com/i18n/manage/campaign", 40, 100, 0, 1),
         LINKEDIN("LinkedIn", "https://www.linkedin.com/campaignmanager/", 70, 150, 100, 2),
         X("X", "https://ads.x.com/", 50, 280, 0, 1);
 
         public final String shown, manager;
+        /** Where the owner adds a payment method and pays (the Ads Manager itself where there is no separate page). */
+        public final String billing;
         /** Most characters for a headline, the main text, the description; how much of the budget it weighs by default. */
         public final int headline, text, description, weight;
 
         Network(String shown, String manager, int headline, int text, int description, int weight) {
+            this(shown, manager, headline, text, description, weight, manager);
+        }
+
+        Network(String shown, String manager, int headline, int text, int description, int weight, String billing) {
+            this.billing = billing;
             this.shown = shown;
             this.manager = manager;
             this.headline = headline;

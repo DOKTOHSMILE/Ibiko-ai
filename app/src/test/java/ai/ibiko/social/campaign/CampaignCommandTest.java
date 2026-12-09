@@ -103,4 +103,42 @@ public class CampaignCommandTest {
         assertTrue(none, none.contains("what the business is"));
         assertNotNull(CampaignCommand.run(app, "x", null));
     }
+
+    @Test
+    public void adsByPromptAreSavedWithAmountsAndPayLinksAndMarkedLive() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        Campaign c = running("ad", "Cakes week");
+        CampaignRunner.store(app).put(c);
+        CampaignPlanner.Brain brain = (system, prompt, tokens) -> system.equals(AdPlan.SYSTEM)
+                ? "{\"ads\":[{\"network\":\"META\",\"headlines\":[\"Cakes for every party\"],\"text\":\"Order today.\","
+                        + "\"audience\":\"Lagos, 25-45\"}]}"
+                : "{\"do\":\"ads\",\"ads\":{\"budget\":70000,\"currency\":\"NGN\",\"days\":7,\"networks\":[\"META\"]}}";
+        String said = CampaignCommand.run(app, "run facebook ads for 70k for a week", brain);
+        assertTrue(said, said.contains("\u20A670,000") && said.contains("\u20A610,000 a day"));
+        assertTrue(said, said.contains("Pay and start: " + AdPlan.Network.META.billing));
+        assertTrue(CampaignRunner.store(app).get("ad").ads.contains("waiting for payment"));
+
+        String live = CampaignCommand.run(app, "the facebook ads are live",
+                (system, prompt, tokens) -> "{\"do\":\"ads\",\"ads\":{\"launched\":[\"META\"]}}");
+        assertTrue(live, live.contains("Marked live: Meta") || live.contains("Marked live"));
+        assertTrue(CampaignRunner.store(app).get("ad").ads.contains("\"live\""));
+        CampaignRunner.store(app).remove("ad");
+    }
+
+    @Test
+    public void picturesSentInChatGoOnTheCampaign() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        Campaign c = running("pic", "Cakes week");
+        CampaignRunner.store(app).put(c);
+        java.io.File f = new java.io.File(app.getCacheDir(), "cake.png");
+        android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+            bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+        }
+        String said = CampaignCommand.run(app, "use these pictures for the campaign",
+                (system, prompt, tokens) -> "{\"do\":\"change\",\"images\":\"use\"}", Arrays.asList(f.getPath()));
+        assertNotNull(said);
+        assertTrue(said, said.contains("1 picture added"));
+        CampaignRunner.store(app).remove("pic");
+    }
 }
