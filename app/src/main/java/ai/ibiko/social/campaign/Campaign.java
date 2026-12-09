@@ -225,6 +225,9 @@ public final class Campaign {
     public boolean optimize = true;
     /** When the optimizer last changed the plan (it waits a day between changes). */
     public long tunedAt;
+    /** The goal as a number: how many {@link #goalKind} ("chats", "leads", "customers"); 0 for none. */
+    public int goalTarget;
+    public String goalKind = "chats";
 
     /** The posts still to go out, earliest first. */
     public List<Item> planned() {
@@ -280,6 +283,8 @@ public final class Campaign {
         m.put("media", new ArrayList<Object>(media));
         m.put("optimize", optimize);
         m.put("tunedAt", (double) tunedAt);
+        m.put("goalTarget", (double) goalTarget);
+        m.put("goalKind", goalKind);
         return m;
     }
 
@@ -313,6 +318,8 @@ public final class Campaign {
         c.media.addAll(MiniJson.strings(m.get("media")));
         c.optimize = !Boolean.FALSE.equals(m.get("optimize"));
         c.tunedAt = (long) MiniJson.num(m.get("tunedAt"), 0);
+        c.goalTarget = (int) MiniJson.num(m.get("goalTarget"), 0);
+        c.goalKind = MiniJson.str(m.get("goalKind"), "chats");
         return c;
     }
 }

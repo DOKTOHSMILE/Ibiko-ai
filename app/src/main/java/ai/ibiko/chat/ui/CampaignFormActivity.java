@@ -37,7 +37,8 @@ public final class CampaignFormActivity extends AppCompatActivity {
 
     private final List<SocialAccounts.Account> usable = new ArrayList<SocialAccounts.Account>();
     private final List<CheckBox> picks = new ArrayList<CheckBox>();
-    private EditText business, offer, audience, goal, tone, link, whatsapp, days, perDay;
+    private EditText business, offer, audience, goal, tone, link, whatsapp, days, perDay, goalTarget;
+    private android.widget.Spinner goalKind;
     private CheckBox engage, prospect, autoPitch, whatsappShare, instagram, linkedin, optimize;
     private LinearLayout productsBox;
     /** The products ticked (by id): kept while the list is drawn again after a visit to Products. */
@@ -120,6 +121,20 @@ public final class CampaignFormActivity extends AppCompatActivity {
         offer = big(box, "What this campaign promotes", "Products, prices, a sale, what makes it worth buying", 4);
         audience = big(box, "Who it's for", "E.g. young professionals in Lagos who shop online", 2);
         goal = big(box, "The goal", "Orders, enquiries, sign-ups, visits…", 2);
+        // the goal as a number, so the campaign's screen shows how far it has got
+        LinearLayout target = new LinearLayout(this);
+        target.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        goalTarget = number("");
+        goalTarget.setHint("e.g. 30");
+        target.addView(goalTarget, new LinearLayout.LayoutParams(Ui.dp(this, 110), -2));
+        goalKind = new android.widget.Spinner(this);
+        goalKind.setAdapter(new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item,
+                new String[]{"WhatsApp chats", "leads found", "customers"}));
+        LinearLayout.LayoutParams gk = new LinearLayout.LayoutParams(0, -2, 1f);
+        gk.setMarginStart(Ui.dp(this, 10));
+        target.addView(goalKind, gk);
+        box.addView(Ui.text(this, "Goal as a number (optional)", 13, Ui.SUB, false), Ui.wide(this, 12));
+        box.addView(target, Ui.wide(this, 6));
         tone = big(box, "Tone", "Friendly, expert, playful…", 1);
         link = label(box, "Website or other link (optional)", Ui.field(this, "https://…", "", false, false));
         whatsapp = label(box, "WhatsApp (optional)", Ui.field(this, "+234 803 123 4567 or a wa.me link", "", false, false));
@@ -330,6 +345,8 @@ public final class CampaignFormActivity extends AppCompatActivity {
                 c.accounts.add(usable.get(i).id);
             }
         }
+        c.goalTarget = number(goalTarget, 0, 0, 100_000);
+        c.goalKind = ai.ibiko.social.campaign.Funnel.GOALS[Math.max(0, goalKind.getSelectedItemPosition())];
         c.days = number(days, 7, 1, CampaignPlanner.MOST_DAYS);
         c.perDay = number(perDay, 1, 1, CampaignPlanner.MOST_PER_DAY);
         c.engage = engage.isChecked();

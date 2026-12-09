@@ -59,6 +59,23 @@ public final class Optimizer {
 
     /** One round of tuning a running campaign (the campaign is changed in place; save it when {@link Change#any}). */
     public static Change tune(Campaign c, Results r, TimeZone zone, long now) {
+        return tune(c, r, null, zone, now);
+    }
+
+    /** A chat a post started is worth this much response: someone wrote to the business. */
+    static final int CHAT_WORTH = 10;
+
+    private static Funnel chats;
+
+    /** A post's response: its reactions and comments, and the chats it started ({@link Funnel}). */
+    static int score(Results r, Campaign.Item it) {
+        Funnel f = chats;
+        return r.of(it.id).score() + (f == null ? 0 : CHAT_WORTH * f.chatsFrom(it.id));
+    }
+
+    /** The same, counting the chats each post started (the strongest sign of all) when {@code funnel} is given. */
+    public static synchronized Change tune(Campaign c, Results r, Funnel funnel, TimeZone zone, long now) {
+        chats = funnel;
         Change ch = new Change();
         if (!c.optimize || c.status != Campaign.Status.ACTIVE || now - c.tunedAt < WAIT_MS) {
             return ch;
@@ -68,7 +85,7 @@ public final class Optimizer {
         for (Campaign.Item it : c.items) {
             if (it.state == Campaign.State.POSTED && !it.handoff) {
                 out.add(it);
-                total += r.of(it.id).score();
+                total += score(r, it);
             }
         }
         if (out.size() < MIN_POSTED || total < MIN_SCORE) {
@@ -92,7 +109,7 @@ public final class Optimizer {
                 continue;
             }
             int[] v = g.computeIfAbsent(k, x -> new int[2]);
-            v[0] += r.of(it.id).score();
+            v[0] += score(r, it);
             v[1]++;
         }
         return g;
@@ -137,7 +154,7 @@ public final class Optimizer {
         // the hour and minute of the best-scoring post in that part of the day
         Campaign.Item model = null;
         for (Campaign.Item it : out) {
-            if (Results.partOfDay(it.at, zone).equals(w[0]) && (model == null || r.of(it.id).score() > r.of(model.id).score())) {
+            if (Results.partOfDay(it.at, zone).equals(w[0]) && (model == null || score(r, it) > score(r, model))) {
                 model = it;
             }
         }

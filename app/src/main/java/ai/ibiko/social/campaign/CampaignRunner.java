@@ -42,6 +42,16 @@ public final class CampaignRunner extends BroadcastReceiver {
         return new Results(new File(c.getFilesDir(), "campaigns"));
     }
 
+    private static Funnel funnel;
+
+    /** The campaigns' sales funnel: chats started from their posts, and their stages. One for the app. */
+    public static synchronized Funnel funnel(Context c) {
+        if (funnel == null) {
+            funnel = new Funnel(new File(c.getFilesDir(), "campaigns"));
+        }
+        return funnel;
+    }
+
     /** The business's products and their photos. */
     public static Catalog catalog(Context c) {
         return new Catalog(new File(c.getFilesDir(), "catalog"));
@@ -557,6 +567,8 @@ public final class CampaignRunner extends BroadcastReceiver {
             Results r = results(c);
             r.forget(camp);
             r.save();
+            funnel(c).forget(camp.id);
+            funnel(c).save();
             CampaignStudio.chat(c, camp.id).delete();
         } catch (IOException ignored) {
             // the list shows what was kept
@@ -615,6 +627,7 @@ public final class CampaignRunner extends BroadcastReceiver {
     /** Starts an approved campaign: its pictures are drawn as it starts, and the alarm is set. Off the main thread. */
     public static String start(Context c, Campaign camp) {
         camp.status = Campaign.Status.ACTIVE;
+        Funnel.track(camp); // each post's WhatsApp link with its own reference, so a chat it starts says which post
         for (Campaign.Item it : camp.items) {
             picture(c, camp, it); // drawn now, so a picture that can't be drawn shows up before its day
         }

@@ -239,6 +239,17 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="An AI assistant the user keeps running: replies, coding jobs and the Linux shell carry on in the background until the user closes it from the notification." />
         </service>
+        <!-- WhatsApp chats a campaign's post started (only messages carrying a campaign's reference are kept) -->
+        <service
+            android:name=".social.campaign.WhatsAppChats"
+            android:exported="true"
+            android:label="Ibiko: count WhatsApp chats from campaigns"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".llm.ModelDownloadService"
             android:exported="false"

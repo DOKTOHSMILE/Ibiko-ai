@@ -190,7 +190,7 @@ final class SocialCampaigns {
     private static void optimize(android.content.Context ctx, Campaign c, CampaignPlanner.Brain brain) {
         long now = System.currentTimeMillis();
         ai.ibiko.social.campaign.Optimizer.Change ch = ai.ibiko.social.campaign.Optimizer.tune(c, CampaignRunner.results(ctx),
-                java.util.TimeZone.getDefault(), now);
+                CampaignRunner.funnel(ctx), java.util.TimeZone.getDefault(), now);
         int rewritten = 0;
         for (Campaign.Item it : c.planned()) {
             if (it.rewrite.isEmpty() || rewritten >= REWRITES_A_ROUND) {
