@@ -178,7 +178,9 @@ final class PostGrid {
         if (it.state == Campaign.State.POSTED && !it.handoff) {
             Results.Count n = results.of(it.id);
             box.addView(Ui.text(a, n.reactions + (n.reactions == 1 ? " reaction" : " reactions") + " · " + n.talk
-                    + (n.talk == 1 ? " comment or share" : " comments or shares"), 13, Ui.SUB, false), Ui.wide(a, 8));
+                    + (n.talk == 1 ? " comment or share" : " comments or shares")
+                    + (n.views > 0 ? " · " + String.format(java.util.Locale.US, "%,d", n.views) + (n.views == 1 ? " view" : " views") : ""),
+                    13, Ui.SUB, false), Ui.wide(a, 8));
         } else if (!it.result.isEmpty()) {
             box.addView(Ui.text(a, it.result.replaceFirst("^waiting:\\s*", ""), 13, Ui.SUB, false), Ui.wide(a, 8));
         }

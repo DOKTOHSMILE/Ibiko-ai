@@ -138,6 +138,8 @@ final class SocialCampaigns {
 
     /** Days a post is still worth counting responses for (notifications pages show the recent ones). */
     static final long COUNT_DAYS_MS = 14 * 24 * 3_600_000L;
+    /** Post pages opened for their views in one round, so a round stays short and light on the network. */
+    static final int VIEW_PAGES_A_ROUND = 4;
 
     /**
      * Reads each account's notifications and counts how people responded to the campaign's posts from it; once a week
@@ -163,6 +165,26 @@ final class SocialCampaigns {
             if (!posted.isEmpty()) {
                 changed |= results.read(reader.activity(s.id), posted);
             }
+        }
+        // views: each post's own page shows them (X views, TikTok plays, LinkedIn impressions, Facebook reach to the page)
+        int pages = 0;
+        for (Campaign.Item it : c.items) {
+            if (pages >= VIEW_PAGES_A_ROUND) {
+                break;
+            }
+            if (it.state != Campaign.State.POSTED || it.handoff || it.url.isEmpty() || now - it.at >= COUNT_DAYS_MS
+                    || !results.viewsDue(it.id, now)) {
+                continue;
+            }
+            final ai.ibiko.social.SocialAccounts.Account acc = ai.ibiko.social.SocialWeb.accounts(ctx).get(it.account);
+            if (acc == null) {
+                continue;
+            }
+            final String url = it.url;
+            String page = ai.ibiko.social.campaign.LeadSender.as(ctx, acc, () -> ai.ibiko.social.SocialWeb.open(ctx, url, 6000), null);
+            pages++;
+            results.views(it.id, page, now);
+            changed = true;
         }
         long last = results.summarizedAt(c.id);
         if (last == 0) {
