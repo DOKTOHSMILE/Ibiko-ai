@@ -163,13 +163,31 @@ public final class CampaignPlanner {
     private static final String TEMPLATE_SYSTEM = "You design one picture template for a campaign theme, as a single"
             + " self-contained HTML document. Reply with the HTML only.";
 
+    /** How a post is written on each network: one idea, in the form that network's people read. */
+    static String format(String network) {
+        switch (network == null ? "" : network.toLowerCase(java.util.Locale.ROOT)) {
+            case "x":
+                return "one punchy tweet, the hook first, 1-2 hashtags at most";
+            case "instagram":
+                return "a caption: a strong first line, short lines with breaks, the call to action, then 5-10 fitting hashtags at the end";
+            case "telegram":
+                return "2-3 short lines and the link, no hashtags";
+            case "linkedin":
+                return "professional and insight-led: a lesson or result first, short paragraphs, 3-5 hashtags at the end";
+            case "reddit":
+                return "helpful and plain, like a member of the community, no hashtags and no hard selling";
+            default:
+                return "a short story in 2-4 short paragraphs, ending with a question to the reader, 1-3 hashtags";
+        }
+    }
+
     /** The request for a batch of posts: each slot's network, theme and angle, numbered. */
     static String postsPrompt(Campaign.Brief brief, List<String[]> slots) {
         StringBuilder s = new StringBuilder(brief.words()).append("\n\nWrite these posts (number, network, theme, angle):\n");
         for (int i = 0; i < slots.size(); i++) {
             String[] sl = slots.get(i);
-            s.append(i + 1).append(". ").append(sl[0]).append(" (at most ").append(maxChars(sl[0])).append(" characters)")
-                    .append(" | ").append(sl[1]).append(" | ").append(sl[2]).append('\n');
+            s.append(i + 1).append(". ").append(sl[0]).append(" (at most ").append(maxChars(sl[0])).append(" characters; ")
+                    .append(format(sl[0])).append(")").append(" | ").append(sl[1]).append(" | ").append(sl[2]).append('\n');
         }
         s.append("\nEach post in the brief's tone and in the style given for it, written for its network, with a clear call to action")
                 .append(brief.link.isEmpty() ? "" : " and the link")

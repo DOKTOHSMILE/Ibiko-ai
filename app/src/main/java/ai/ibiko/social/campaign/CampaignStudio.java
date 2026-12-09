@@ -199,6 +199,13 @@ public final class CampaignStudio {
             } catch (RuntimeException e) {
                 c.brief.lessons = "";
             }
+            // the niche's hashtags people use now, searched with one of the campaign's accounts that can search
+            try {
+                CampaignDraft.at(app, c.id, title, "Looking up the hashtags people use for this");
+                c.brief.hashtags = Hashtags.find(c.brief, hashtagSearch(app, c));
+            } catch (RuntimeException e) {
+                c.brief.hashtags = "";
+            }
             final boolean api = api(app);
             final java.util.Set<String> shown = new java.util.HashSet<String>();
             final int[] told = {0};
@@ -429,5 +436,16 @@ public final class CampaignStudio {
             parts.add("running again");
         }
         return String.join(" · ", parts);
+    }
+
+    /** A search with the first of the campaign's accounts on X or Facebook (they can search), or null when it has none. */
+    static Hashtags.Search hashtagSearch(final Context app, Campaign c) {
+        for (String id : c.accounts) {
+            final ai.ibiko.social.SocialAccounts.Account acc = SocialWeb.accounts(app).get(id);
+            if (acc != null && (acc.platform == Platform.X || acc.platform == Platform.FACEBOOK)) {
+                return query -> LeadSender.as(app, acc, () -> SocialWeb.search(app, acc.platform, query, 6000), null);
+            }
+        }
+        return null;
     }
 }

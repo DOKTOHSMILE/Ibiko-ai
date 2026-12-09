@@ -28,6 +28,8 @@ public final class Campaign {
         public final List<Product> products = new ArrayList<Product>();
         /** What earlier campaigns showed works (themes, times), for the brain; set when planning. */
         public String lessons = "";
+        /** Hashtags people use for this now, found by searching the niche before planning ("#LagosCakes …"). */
+        public String hashtags = "";
 
         Map<String, Object> json() {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -44,6 +46,7 @@ public final class Campaign {
             }
             m.put("products", ps);
             m.put("lessons", lessons);
+            m.put("hashtags", hashtags);
             return m;
         }
 
@@ -61,6 +64,7 @@ public final class Campaign {
                 b.products.add(Product.of(p));
             }
             b.lessons = MiniJson.str(m.get("lessons"), "");
+            b.hashtags = MiniJson.str(m.get("hashtags"), "");
             return b;
         }
 
@@ -81,6 +85,7 @@ public final class Campaign {
                 }
             }
             line(s, "What worked in earlier campaigns", lessons);
+            line(s, "Hashtags people use for this now (use the fitting ones; never invent trending tags)", hashtags);
             return s.toString().trim();
         }
 
