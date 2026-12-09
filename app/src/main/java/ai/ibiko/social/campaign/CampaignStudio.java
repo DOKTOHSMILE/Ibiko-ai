@@ -96,7 +96,7 @@ public final class CampaignStudio {
      * chat's API connection only counts as online while the chat is on screen), else the phone's own model when it is
      * loaded. Null when there is neither.
      */
-    static CampaignPlanner.Brain brain(Context c) {
+    public static CampaignPlanner.Brain brain(Context c) {
         final Choice ch = chosen(c);
         final ai.ibiko.llm.ProviderStore store = new ai.ibiko.llm.ProviderStore(c);
         final LocalModel model = ai.ibiko.llm.ModelHub.get(c).model;

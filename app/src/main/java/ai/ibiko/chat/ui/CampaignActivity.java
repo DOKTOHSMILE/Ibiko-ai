@@ -111,6 +111,7 @@ public final class CampaignActivity extends AppCompatActivity {
         }
         acts.addView(action("Studio chat", false, v -> startActivity(ai.ibiko.CampaignRoom.intent(this, c.id))),
                 grow(acts.getChildCount() > 0 ? 8 : 0));
+        acts.addView(action("Paid ads", false, v -> AdsActivity.open(this, c)), grow(8));
         acts.addView(action("Delete", false, v -> new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setMessage("Delete “" + c.name + "”? Posts already out stay on the networks; the rest won't go out.")
                 .setPositiveButton("Delete", (d, w) -> {
