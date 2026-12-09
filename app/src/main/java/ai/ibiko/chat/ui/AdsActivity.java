@@ -100,8 +100,8 @@ public final class AdsActivity extends AppCompatActivity {
                 chosen.add(e.getKey());
             }
         }
-        final long total = CampaignFormActivity.number(budget, 0, 0, Integer.MAX_VALUE);
-        final int d = CampaignFormActivity.number(days, 7, 1, 365);
+        final long total = number(budget, 0, 0, Integer.MAX_VALUE);
+        final int d = number(days, 7, 1, 365);
         if (chosen.isEmpty() || total <= 0) {
             Toast.makeText(this, chosen.isEmpty() ? "Pick at least one network." : "Enter the total budget.", Toast.LENGTH_SHORT).show();
             return;
@@ -229,5 +229,15 @@ public final class AdsActivity extends AppCompatActivity {
             runOnUiThread(() -> Toast.makeText(app, saved + " pictures are in your gallery (Pictures › Ibiko).",
                     Toast.LENGTH_LONG).show());
         }, "ibiko-ads-pictures").start();
+    }
+
+    static int number(android.widget.EditText f, int fallback, int least, int most) {
+        try {
+            String t = f.getText().toString().trim();
+            int n = t.isEmpty() ? fallback : Integer.parseInt(t);
+            return Math.max(least, Math.min(most, n));
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 }

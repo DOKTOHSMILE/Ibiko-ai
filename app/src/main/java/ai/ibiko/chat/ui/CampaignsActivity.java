@@ -34,7 +34,6 @@ import ai.ibiko.social.campaign.Results;
  * responded) that opens to its studio conversation. New campaign, Products and Leads are one tap away.
  */
 public final class CampaignsActivity extends AppCompatActivity {
-    private static final int FORM = 51;
     private LinearLayout body;
     private CampaignBoard.Bucket tab = CampaignBoard.Bucket.RUNNING;
     private boolean planningNow;
@@ -348,17 +347,5 @@ public final class CampaignsActivity extends AppCompatActivity {
     /** Campaigns are made by asking Ibiko: the chat opens with the request started. They are managed here. */
     private void newCampaign() {
         startActivity(ai.ibiko.CampaignRoom.create(this));
-    }
-
-    @Override
-    protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        if (request == FORM && result == RESULT_OK) {
-            // the campaign studio plans it on its own; its conversation opens, showing the plan as it is made
-            String id = ai.ibiko.social.campaign.CampaignStudio.startWaiting(this);
-            if (id != null) {
-                startActivity(ai.ibiko.CampaignRoom.intent(this, id));
-            }
-        }
     }
 }

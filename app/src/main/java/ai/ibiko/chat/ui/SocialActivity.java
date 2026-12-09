@@ -501,24 +501,9 @@ public final class SocialActivity extends AppCompatActivity {
                 .show();
     }
 
-    private static final int FORM = 41;
-
-    /** The brief, on its own screen (roomy boxes for long answers). */
     /** Campaigns are made by asking Ibiko: the chat opens with the request started. They are managed here. */
     private void newCampaign() {
         startActivity(ai.ibiko.CampaignRoom.create(this));
-    }
-
-    @Override
-    protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        if (request == FORM && result == RESULT_OK) {
-            // the campaign studio plans it on its own; its conversation opens, showing the plan as it is made
-            String id = ai.ibiko.social.campaign.CampaignStudio.startWaiting(this);
-            if (id != null) {
-                startActivity(ai.ibiko.CampaignRoom.intent(this, id));
-            }
-        }
     }
 
     /** To the chat, nothing put in its message box (whatever was typed there stays). */
