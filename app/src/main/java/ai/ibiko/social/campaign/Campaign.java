@@ -117,6 +117,12 @@ public final class Campaign {
         public String url = "";
         /** The picture is the person's own (uploaded): {@link #imagePath} is posted as it is, never drawn or redrawn. */
         public boolean own;
+        /** Its writing style in the campaign's A/B test ({@link Optimizer#STYLES}): "A", "B", or "" (none). */
+        public String style = "";
+        /** Moved by the optimizer already (not moved twice). */
+        public boolean tuned;
+        /** How the optimizer wants it written again ("in style B", "for the theme …"), or "" when it doesn't. */
+        public String rewrite = "";
 
         Map<String, Object> json() {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -140,6 +146,9 @@ public final class Campaign {
             m.put("checked", (double) checked);
             m.put("url", url);
             m.put("own", own);
+            m.put("style", style);
+            m.put("tuned", tuned);
+            m.put("rewrite", rewrite);
             return m;
         }
 
@@ -170,6 +179,9 @@ public final class Campaign {
             i.checked = (int) MiniJson.num(m.get("checked"), 0);
             i.url = MiniJson.str(m.get("url"), "");
             i.own = Boolean.TRUE.equals(m.get("own"));
+            i.style = MiniJson.str(m.get("style"), "");
+            i.tuned = Boolean.TRUE.equals(m.get("tuned"));
+            i.rewrite = MiniJson.str(m.get("rewrite"), "");
             return i;
         }
 
@@ -209,6 +221,10 @@ public final class Campaign {
     public final List<Item> items = new ArrayList<Item>();
     /** Pictures the person uploaded that no post carries yet (files on the phone): the next posts written take them. */
     public final List<String> media = new ArrayList<String>();
+    /** The optimizer may change the plan while it runs (times, style, themes); on unless the person turns it off. */
+    public boolean optimize = true;
+    /** When the optimizer last changed the plan (it waits a day between changes). */
+    public long tunedAt;
 
     /** The posts still to go out, earliest first. */
     public List<Item> planned() {
@@ -262,6 +278,8 @@ public final class Campaign {
         }
         m.put("items", its);
         m.put("media", new ArrayList<Object>(media));
+        m.put("optimize", optimize);
+        m.put("tunedAt", (double) tunedAt);
         return m;
     }
 
@@ -293,6 +311,8 @@ public final class Campaign {
             c.items.add(Item.of(i));
         }
         c.media.addAll(MiniJson.strings(m.get("media")));
+        c.optimize = !Boolean.FALSE.equals(m.get("optimize"));
+        c.tunedAt = (long) MiniJson.num(m.get("tunedAt"), 0);
         return c;
     }
 }

@@ -171,7 +171,7 @@ public final class CampaignPlanner {
             s.append(i + 1).append(". ").append(sl[0]).append(" (at most ").append(maxChars(sl[0])).append(" characters)")
                     .append(" | ").append(sl[1]).append(" | ").append(sl[2]).append('\n');
         }
-        s.append("\nEach post in the brief's tone, written for its network, with a clear call to action")
+        s.append("\nEach post in the brief's tone and in the style given for it, written for its network, with a clear call to action")
                 .append(brief.link.isEmpty() ? "" : " and the link")
                 .append(brief.chat().isEmpty() ? "" : "; where it fits, invite people to chat on WhatsApp with the WhatsApp chat link exactly as given")
                 .append("; no two alike in opening or format.")
@@ -725,6 +725,7 @@ public final class CampaignPlanner {
                     it.account = slot.account;
                     it.network = network.get(slot.account);
                     it.theme = slot.theme;
+                    it.style = Optimizer.styleFor(d.slots.get(k));
                     it.text = WhatsApp.withLink(p[0], c.brief.chat(), maxChars(it.network));
                     Product shown = slot.product >= 0 ? c.brief.products.get(slot.product) : null;
                     it.product = shown == null ? "" : shown.id;
@@ -804,7 +805,8 @@ public final class CampaignPlanner {
         for (int i : slots) {
             Slot slot = o.slots.get(i);
             part.add(new String[]{network.get(slot.account), slot.theme, slot.angle
-                    + (slot.product >= 0 ? " (shows P" + (slot.product + 1) + ": " + c.brief.products.get(slot.product).name + ")" : "")});
+                    + (slot.product >= 0 ? " (shows P" + (slot.product + 1) + ": " + c.brief.products.get(slot.product).name + ")" : "")
+                    + " | " + Optimizer.describe(Optimizer.styleFor(i))}); // the A/B test: every other post in the other style
         }
         return () -> {
             java.util.Map<Integer, String[]> got;

@@ -38,7 +38,7 @@ public final class CampaignFormActivity extends AppCompatActivity {
     private final List<SocialAccounts.Account> usable = new ArrayList<SocialAccounts.Account>();
     private final List<CheckBox> picks = new ArrayList<CheckBox>();
     private EditText business, offer, audience, goal, tone, link, whatsapp, days, perDay;
-    private CheckBox engage, prospect, autoPitch, whatsappShare, instagram, linkedin;
+    private CheckBox engage, prospect, autoPitch, whatsappShare, instagram, linkedin, optimize;
     private LinearLayout productsBox;
     /** The products ticked (by id): kept while the list is drawn again after a visit to Products. */
     private final java.util.Set<String> chosen = new java.util.LinkedHashSet<String>();
@@ -195,6 +195,8 @@ public final class CampaignFormActivity extends AppCompatActivity {
         prospect = check(box, "Find people who need this, and draft a reply for each", true);
         autoPitch = check(box, "Send those replies without asking (up to " + LeadSender.MOST_AUTO_PITCHES + " a day)", false);
         prospect.setOnCheckedChangeListener((b, on) -> autoPitch.setEnabled(on));
+        optimize = check(box, "Improve it while it runs: test two writing styles, then move posts to the best times and write"
+                + " the rest in the style and theme people answer most", true);
         whatsappShare = check(box, "When a post goes out, offer it to share to my WhatsApp Status or groups", false);
         drawn = true;
         products();
@@ -333,6 +335,7 @@ public final class CampaignFormActivity extends AppCompatActivity {
         c.engage = engage.isChecked();
         c.prospect = prospect.isChecked();
         c.autoPitch = prospect.isChecked() && autoPitch.isChecked();
+        c.optimize = optimize.isChecked();
         c.whatsappShare = whatsappShare.isChecked();
         if (instagram.isChecked()) {
             c.handoff.add("instagram");
