@@ -23,7 +23,7 @@ public final class CodeFit {
             + "|instagram|linkedin|telegram|tiktok|schedule");
     static final Pattern SOCIAL = p("social|post|tweet|trend\\w*|followers?|comments?|sentiment|profile|whatsapp|twitter|facebook"
             + "|instagram|linkedin|telegram|tiktok|x\\.com");
-    static final Pattern CAMPAIGN = p("campaigns?|ads?|advert\\w*|marketing|promot\\w*|posts?|brand|business|approve\\w*|pause|resume"
+    static final Pattern CAMPAIGN = p("campaigns?|ads?|advert\\w*|marketing|promot\\w*|posts?|brand|business|competitors?|rivals?|approve\\w*|pause|resume"
             + "|hold|leads?|customers?|sales?|sell\\w*|goal|plan\\w*");
     static final Pattern PICTURE = p("draw|picture|image|photo\\w*|logo|icon|illustration|artwork|paint\\w*|sketch|wallpaper|poster");
     static final Pattern FILE = p("pdf|docx?|word (document|file)|excel|spreadsheet|xlsx|csv|markdown|txt|file|download|export|save (it|this|that)");

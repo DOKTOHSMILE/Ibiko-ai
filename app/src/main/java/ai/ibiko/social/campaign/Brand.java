@@ -22,6 +22,10 @@ import ai.ibiko.brain.MiniJson;
  * businesses; each campaign belongs to one, and learns only from that business's earlier campaigns.
  */
 public final class Brand {
+    /** What the competitors were last seen posting, and how to stand apart (from a competitor check); "" when never checked. */
+    public String watch = "";
+    /** When the competitors were last checked (0: never). */
+    public long watchedAt;
     public String id = "", name = "", about = "", audience = "", voice = "", facts = "", avoid = "", competitors = "",
             colours = "", link = "", whatsapp = "";
 
@@ -35,6 +39,8 @@ public final class Brand {
         m.put("facts", facts);
         m.put("avoid", avoid);
         m.put("competitors", competitors);
+        m.put("watch", watch);
+        m.put("watchedAt", (double) watchedAt);
         m.put("colours", colours);
         m.put("link", link);
         m.put("whatsapp", whatsapp);
@@ -52,6 +58,8 @@ public final class Brand {
         b.facts = MiniJson.str(m.get("facts"), "");
         b.avoid = MiniJson.str(m.get("avoid"), "");
         b.competitors = MiniJson.str(m.get("competitors"), "");
+        b.watch = MiniJson.str(m.get("watch"), "");
+        b.watchedAt = (long) MiniJson.num(m.get("watchedAt"), 0);
         b.colours = MiniJson.str(m.get("colours"), "");
         b.link = MiniJson.str(m.get("link"), "");
         b.whatsapp = MiniJson.str(m.get("whatsapp"), "");
@@ -86,6 +94,7 @@ public final class Brand {
         b.facts = facts;
         b.avoid = avoid;
         b.competitors = competitors;
+        b.market = watch;
         b.colours = colours;
     }
 

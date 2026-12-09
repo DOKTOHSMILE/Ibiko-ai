@@ -34,6 +34,8 @@ public final class Campaign {
         public String brandId = "";
         /** From the business's profile: the facts it may state, what it never says, its competitors, its colours. */
         public String facts = "", avoid = "", competitors = "", colours = "";
+        /** What the competitors were last seen posting, and gaps to stand apart in (from the business's competitor check). */
+        public String market = "";
 
         Map<String, Object> json() {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -55,6 +57,7 @@ public final class Campaign {
             m.put("facts", facts);
             m.put("avoid", avoid);
             m.put("competitors", competitors);
+            m.put("market", market);
             m.put("colours", colours);
             return m;
         }
@@ -78,6 +81,7 @@ public final class Campaign {
             b.facts = MiniJson.str(m.get("facts"), "");
             b.avoid = MiniJson.str(m.get("avoid"), "");
             b.competitors = MiniJson.str(m.get("competitors"), "");
+            b.market = MiniJson.str(m.get("market"), "");
             b.colours = MiniJson.str(m.get("colours"), "");
             return b;
         }
@@ -96,6 +100,7 @@ public final class Campaign {
                     + " a price, discount, stock or promise)", facts);
             line(s, "Never say or claim", avoid);
             line(s, "Competitors (never name or run them down; stand apart from them)", competitors);
+            line(s, "What competitors are posting now (do differently; never copy them or name them)", market);
             line(s, "Brand colours", colours);
             if (!products.isEmpty()) {
                 s.append("Products (use these exact names and prices; never make up a price):\n");

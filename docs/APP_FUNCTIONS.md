@@ -17,7 +17,7 @@ Accepted forms on the first line: `§XX arguments`, `[[XX]] arguments`, `⟦XX�
 | `§SO` | SOCIAL | the pilot's social accounts | `SEARCH <network>: <words> \| TRENDING <network> \| CONNECT <network> \| POST <network>: <about, and any people to tag by name> \| COMMENT <network>: <post link> <what to say>` |
 | `§SI` | SOCIALINTEL | social intelligence: investigate posts, find similar posts, public sentiment, profiles | `<capability> <arguments>` |
 | `§SP` | SCHEDULEPOST | schedule a post on the pilot's own account, once or repeating; the pilot sees it and says yes first. LIST shows the scheduled posts | `<network> <yyyy-MM-dd HH:mm \| HH:mm \| in 2h> [daily\|weekly\|weekdays\|every 6h]: <text> \| LIST` |
-| `§CM` | CAMPAIGN | the pilot's marketing campaigns: start one from their words, change one (posts, times, holding, pausing, approving, replies, goal, facts), report how they are doing, plan paid ads, or save a business profile. Nothing posts until a plan is approved, and Ibiko never spends money | `<what they want, in their words>` |
+| `§CM` | CAMPAIGN | the pilot's marketing campaigns: start one from their words, change one (posts, times, holding, pausing, approving, replies, goal, facts), report how they are doing, plan paid ads, check what competitors post, or save a business profile. Nothing posts until a plan is approved, and Ibiko never spends money | `<what they want, in their words>` |
 | `§MF` | MAKEFILE | make a file of the last answer | `<pdf\|docx\|xlsx\|csv\|md\|html\|txt>` |
 | `§AC` | ACTION | share, post or copy text through the device's apps (shown first; the pilot says yes) | `<post on <network>: text \| share: text \| copy: text>` |
 | `§TM` | TIME | say the time and date | none |
