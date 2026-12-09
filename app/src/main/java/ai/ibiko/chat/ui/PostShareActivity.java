@@ -64,12 +64,13 @@ public final class PostShareActivity extends Activity {
                 }
             }
             final File picture = it == null ? null : CampaignRunner.pictureOf(app, camp, it);
+            final java.util.List<File> all = it == null ? new java.util.ArrayList<File>() : CampaignRunner.pictures(picture, it);
             final String text = it == null ? null : it.text;
             runOnUiThread(() -> {
                 if (text == null) {
                     Toast.makeText(this, "That post is no longer in the campaign.", Toast.LENGTH_SHORT).show();
                 } else {
-                    share(this, to, text, picture);
+                    share(this, to, text, picture, all);
                 }
                 finish();
             });
@@ -78,6 +79,40 @@ public final class PostShareActivity extends Activity {
 
     /** The share to the app for {@code to}; the share sheet when it isn't on the phone. */
     static void share(Activity a, String to, String text, File picture) {
+        share(a, to, text, picture, picture == null ? new java.util.ArrayList<File>() : java.util.Collections.singletonList(picture));
+    }
+
+    /** The same with every picture of the post: several go as one share (an Instagram carousel, a gallery post). */
+    static void share(Activity a, String to, String text, File picture, java.util.List<File> all) {
+        if (all.size() > 1) {
+            java.util.ArrayList<Uri> uris = new java.util.ArrayList<Uri>();
+            for (File f : all) {
+                if (f.isFile()) {
+                    toGallery(a, f);
+                    uris.add(androidx.core.content.FileProvider.getUriForFile(a, "ai.ibiko.files", f));
+                }
+            }
+            Intent many = new Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*").putExtra(Intent.EXTRA_TEXT, text)
+                    .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            ClipboardManager cm = a.getSystemService(ClipboardManager.class);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("Post", text)); // most apps drop shared words: pasted instead
+            }
+            Toast.makeText(a, uris.size() + " pictures, and the words copied to paste as the caption.", Toast.LENGTH_LONG).show();
+            String pkg = "instagram".equals(to) ? "com.instagram.android" : "linkedin".equals(to) ? "com.linkedin.android"
+                    : "facebook".equals(to) ? "com.facebook.katana" : "whatsapp".equals(to) ? "com.whatsapp" : null;
+            if (pkg != null) {
+                many.setPackage(pkg);
+                try {
+                    a.startActivity(many);
+                    return;
+                } catch (RuntimeException notInstalled) {
+                    many.setPackage(null);
+                }
+            }
+            a.startActivity(Intent.createChooser(many, "Share the post"));
+            return;
+        }
         if (picture != null && picture.isFile() && toGallery(a, picture)) {
             // in the gallery too: if the app drops the picture, it is one tap away in any app's photo picker
             Toast.makeText(a, "The picture is in your gallery (Pictures › Ibiko).", Toast.LENGTH_SHORT).show();

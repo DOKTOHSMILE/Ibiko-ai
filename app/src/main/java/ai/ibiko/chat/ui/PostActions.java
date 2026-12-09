@@ -33,6 +33,10 @@ final class PostActions {
             labels.add("Edit the words");
             labels.add("Change the date and time");
             labels.add("New picture");
+            labels.add("Add your photos" + (it.photos.isEmpty() ? "" : " (" + it.photos.size() + " added)"));
+            if (!it.photos.isEmpty()) {
+                labels.add("Remove the added photos");
+            }
         }
         if (it.state == Campaign.State.FAILED) {
             labels.add("Try posting it again");
@@ -47,6 +51,15 @@ final class PostActions {
         new androidx.appcompat.app.AlertDialog.Builder(a)
                 .setItems(labels.toArray(new String[0]), (d, which) -> {
                     String l = labels.get(which);
+                    if (l.startsWith("Add your photos")) {
+                        PostPhotosActivity.start(a, c, it); // the campaign's screen shows them when it comes back
+                        return;
+                    }
+                    if (l.equals("Remove the added photos")) {
+                        it.photos.clear();
+                        save(a, c, redraw);
+                        return;
+                    }
                     if (l.equals("See its picture")) {
                         a.startActivity(new Intent(a, HtmlViewActivity.class).putExtra(HtmlViewActivity.EXTRA_HTML,
                                 CampaignRunner.catalog(a).inline(it.imageHtml)));

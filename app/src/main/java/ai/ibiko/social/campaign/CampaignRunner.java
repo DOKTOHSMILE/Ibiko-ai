@@ -313,7 +313,7 @@ public final class CampaignRunner extends BroadcastReceiver {
                 return;
             }
             try {
-                r = SocialPoster.post(c, net, it.text, null, null, picture);
+                r = SocialPoster.post(c, net, it.text, null, null, pictures(picture, it));
                 if (r.posted) {
                     seen = PostCheck.verify(c, net, it.text); // pressing Post is not proof: it is looked for
                 }
@@ -555,6 +555,21 @@ public final class CampaignRunner extends BroadcastReceiver {
             it.imagePath = made.getPath();
         }
         return made;
+    }
+
+    /** The post's pictures in order: its own (drawn or the person's), then the ones the person added that are still there. */
+    public static java.util.List<File> pictures(File main, Campaign.Item it) {
+        java.util.List<File> out = new java.util.ArrayList<File>();
+        if (main != null) {
+            out.add(main);
+        }
+        for (String p : it.photos) {
+            File f = new File(p);
+            if (f.isFile()) {
+                out.add(f);
+            }
+        }
+        return out;
     }
 
     /** Deletes a campaign with its leads and results; posts already out stay on the networks. */

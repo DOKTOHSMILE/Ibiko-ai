@@ -128,6 +128,8 @@ public final class Campaign {
         public boolean tuned;
         /** How the optimizer wants it written again ("in style B", "for the theme …"), or "" when it doesn't. */
         public String rewrite = "";
+        /** More pictures the person added to this post (files on the phone), posted with its own picture, in order. */
+        public final List<String> photos = new ArrayList<String>();
 
         Map<String, Object> json() {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -154,6 +156,7 @@ public final class Campaign {
             m.put("style", style);
             m.put("tuned", tuned);
             m.put("rewrite", rewrite);
+            m.put("photos", new ArrayList<Object>(photos));
             return m;
         }
 
@@ -187,6 +190,7 @@ public final class Campaign {
             i.style = MiniJson.str(m.get("style"), "");
             i.tuned = Boolean.TRUE.equals(m.get("tuned"));
             i.rewrite = MiniJson.str(m.get("rewrite"), "");
+            i.photos.addAll(MiniJson.strings(m.get("photos")));
             return i;
         }
 

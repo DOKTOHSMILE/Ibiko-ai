@@ -132,9 +132,12 @@ public final class SocialPoster {
                 + "if(!inp&&net=='facebook'){var ph=byText(/^(photo|photo\\/video|photos?|add photos?(\\/videos?)?)$/i);"
                 + "if(ph&&!d.opened){d.opened=1;ph.click();return 'imgopen';}}"
                 + "if(!inp){d.it=(d.it||0)+1;return d.it>10?'noimage':'imgwait';}"
-                + "try{var bin=atob(window.__dvimg||'');if(!bin.length)return 'noimage';var arr=new Uint8Array(bin.length);"
+                // every picture of the post at once (window.__dvimgs), else the one picture: one file field takes them all
+                + "try{var L=window.__dvimgs||[{d:window.__dvimg,t:window.__dvtype,n:window.__dvname}];var dt=new DataTransfer();"
+                + "for(var j=0;j<L.length;j++){var bin=atob(L[j].d||'');if(!bin.length)return 'noimage';var arr=new Uint8Array(bin.length);"
                 + "for(var k=0;k<bin.length;k++)arr[k]=bin.charCodeAt(k);"
-                + "var f=new File([arr],window.__dvname||'post.jpg',{type:window.__dvtype||'image/jpeg'});var dt=new DataTransfer();dt.items.add(f);"
+                + "dt.items.add(new File([arr],L[j].n||('post'+j+'.jpg'),{type:L[j].t||'image/jpeg'}));}"
+                + "if(L.length>1)inp.multiple=true;"
                 + "inp.files=dt.files;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));"
                 + "d.img=1;return 'imgset';}catch(e){return 'noimage';}}"
                 + "if(document.querySelector('[data-testid=attachments] img,[data-testid=attachments] video,img[src^=\\\"blob:\\\"],video[src^=\\\"blob:\\\"],[aria-label*=emove][role=button]')){d.img=2;return 'imgready';}"
@@ -181,7 +184,7 @@ public final class SocialPoster {
      * link) it is a comment under that post instead. Call it off the main thread.
      */
     public static Result post(Context c, Platform p, String text, java.util.List<String> tags, String commentOn) {
-        return post(c, p, text, tags, commentOn, null);
+        return post(c, p, text, tags, commentOn, (java.io.File) null);
     }
 
     /** The most a picture may be to go with a post: it travels to the page as text. */
@@ -221,15 +224,46 @@ public final class SocialPoster {
      * without its picture), and the result says so.
      */
     public static Result post(Context c, Platform p, String text, java.util.List<String> tags, String commentOn, java.io.File image) {
+        return post(c, p, text, tags, commentOn, image == null ? java.util.Collections.<java.io.File>emptyList()
+                : java.util.Collections.singletonList(image));
+    }
+
+    /** The most pictures one post can carry on a network (X takes four; Facebook more, kept to ten). */
+    public static int mostPictures(Platform p) {
+        return p == Platform.X ? 4 : 10;
+    }
+
+    /**
+     * As above, with several pictures (the post's own and the ones the person added), all attached at once; a video
+     * goes alone. Pictures past the network's limit are left out.
+     */
+    public static Result post(Context c, Platform p, String text, java.util.List<String> tags, String commentOn,
+            java.util.List<java.io.File> images) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             throw new IllegalStateException("posting waits for the page: call it off the main thread");
         }
         synchronized (SocialWeb.SWITCH) { // never while a campaign has another account in use
-            return postNow(c, p, text, tags, commentOn, image);
+            return postNow(c, p, text, tags, commentOn, images);
         }
     }
 
-    private static Result postNow(Context c, Platform p, String text, java.util.List<String> tags, String commentOn, java.io.File image) {
+    private static Result postNow(Context c, Platform p, String text, java.util.List<String> tags, String commentOn,
+            java.util.List<java.io.File> images) {
+        java.util.List<java.io.File> pics = new java.util.ArrayList<java.io.File>();
+        for (java.io.File f : images) {
+            if (f != null) {
+                pics.add(f);
+            }
+        }
+        if (!pics.isEmpty() && isVideo(pics.get(0))) {
+            pics = pics.subList(0, 1); // a video is posted on its own
+        } else {
+            pics.removeIf(SocialPoster::isVideo); // pictures together; a video among them can't join
+            if (pics.size() > mostPictures(p)) {
+                pics = new java.util.ArrayList<java.io.File>(pics.subList(0, mostPictures(p)));
+            }
+        }
+        java.io.File image = pics.isEmpty() ? null : pics.get(0);
         if (text == null || text.trim().isEmpty()) {
             return new Result(false, "There was nothing to post.");
         }
@@ -261,7 +295,26 @@ public final class SocialPoster {
         }
         final boolean withImage = data != null;
         final String js = script(net, text.trim(), tags, comment, withImage);
-        final String setImage = withImage ? "window.__dvimg=" + quote(data) + ";window.__dvtype=" + quote(mime(image))
+        String extra = "";
+        if (withImage && pics.size() > 1) {
+            StringBuilder list = new StringBuilder("window.__dvimgs=[");
+            for (int i = 0; i < pics.size(); i++) {
+                java.io.File f = pics.get(i);
+                if (!f.isFile() || f.length() > MOST_IMAGE) {
+                    return new Result(false, "One of the pictures for this post isn't there or is too big.");
+                }
+                try {
+                    String d = i == 0 ? data : android.util.Base64.encodeToString(java.nio.file.Files.readAllBytes(f.toPath()),
+                            android.util.Base64.NO_WRAP);
+                    list.append(i == 0 ? "" : ",").append("{d:").append(quote(d)).append(",t:").append(quote(mime(f)))
+                            .append(",n:").append(quote("post" + i + "." + extension(f))).append("}");
+                } catch (java.io.IOException e) {
+                    return new Result(false, "One of the pictures for this post couldn't be read.");
+                }
+            }
+            extra = list.append("];").toString();
+        }
+        final String setImage = withImage ? extra + "window.__dvimg=" + quote(data) + ";window.__dvtype=" + quote(mime(image))
                 + ";window.__dvname=" + quote("post." + extension(image)) + ";true" : null;
         // flexible in how it gets there, strict in what it does: when the page never got as far as pressing Post (its
         // composer, its picture field, its words), it is tried once more from another of the network's own pages.
