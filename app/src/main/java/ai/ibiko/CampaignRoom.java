@@ -23,6 +23,16 @@ public final class CampaignRoom {
     public static final String EXTRA = "open_campaign";
     private static final String PAGE = "campaign_page_", SEEN = "campaign_seen_", PURPOSE = "chat_campaign_";
 
+    /** The extra that puts words in the chat's message box (a campaign is created by asking, not by a form). */
+    public static final String COMPOSE = "compose_prompt";
+
+    /** The chat screen with a campaign request started in the message box, for the owner to finish and send. */
+    public static android.content.Intent create(android.content.Context c) {
+        return new android.content.Intent(c, MainActivity.class)
+                .putExtra(COMPOSE, "Plan a marketing campaign for my business: ")
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
     /** An intent that opens the campaign's conversation on the chat screen. */
     public static android.content.Intent intent(android.content.Context c, String campaignId) {
         return new android.content.Intent(c, MainActivity.class).putExtra(EXTRA, campaignId)
@@ -54,6 +64,16 @@ public final class CampaignRoom {
 
     /** The chat screen was opened for a campaign ({@link #intent}): its conversation is shown. */
     void fromIntent(android.content.Intent i) {
+        String words = i == null ? null : i.getStringExtra(COMPOSE);
+        if (words != null) {
+            i.removeExtra(COMPOSE);
+            android.widget.EditText field = a.findViewById(R.id.et_message);
+            if (field != null) {
+                field.setText(words);
+                field.setSelection(words.length());
+                field.requestFocus();
+            }
+        }
         String id = i == null ? null : i.getStringExtra(EXTRA);
         if (id == null) {
             return;

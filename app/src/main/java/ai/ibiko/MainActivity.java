@@ -1924,6 +1924,35 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             + " send the same reply to many people, and never pose as an independent fan or customer.";
 
     /** In {@link SocialPosts}. */
+    /** Marketing by prompt ({@code §CM}): the campaign command runs in the background and its answer is said here. */
+    void campaignCommand(final String agent, final String question, final String arg) {
+        final String said = question == null || question.trim().isEmpty() ? arg : question;
+        final android.content.Context app = getApplicationContext();
+        chatPane.activityStep("Working on your campaigns");
+        // the pictures the owner sent in this chat, newest last: "use these for the campaign"
+        final java.util.List<String> pictures = new java.util.ArrayList<String>();
+        if (chats != null) {
+            java.util.List<ai.ibiko.chat.ChatBook.Message> ms = chats.current().messages;
+            for (int i = Math.max(0, ms.size() - 40); i < ms.size(); i++) {
+                ai.ibiko.chat.ChatBook.Message m = ms.get(i);
+                if ("user".equals(m.role) && "image".equals(m.kind) && m.body != null && new java.io.File(m.body).isFile()) {
+                    pictures.add(m.body);
+                }
+            }
+        }
+        new Thread(() -> {
+            String reply;
+            try {
+                ai.ibiko.social.campaign.CampaignPlanner.Brain brain = ai.ibiko.social.campaign.CampaignStudio.brain(app);
+                reply = ai.ibiko.social.campaign.CampaignCommand.run(app, said, brain, pictures);
+            } catch (RuntimeException e) {
+                reply = "That didn't work (" + e.getClass().getSimpleName() + "). Try again?";
+            }
+            final String out = reply;
+            runOnUiThread(() -> play(LocalTurn.speakAs(agent, out), null));
+        }, "ibiko-campaign-command").start();
+    }
+
     void schedulePost(String arg) {
         socialPosts.schedulePost(arg);
     }

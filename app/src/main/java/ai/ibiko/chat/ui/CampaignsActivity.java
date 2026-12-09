@@ -62,7 +62,7 @@ public final class CampaignsActivity extends AppCompatActivity {
         TextView title = Ui.text(this, "Campaigns", 19, Ui.TEXT, true);
         title.setGravity(Gravity.CENTER);
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        head.addView(iconButton(ai.ibiko.R.drawable.ic_plus, "New campaign", v -> newCampaign()),
+        head.addView(iconButton(ai.ibiko.R.drawable.ic_plus, "Create with AI", v -> newCampaign()),
                 new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
         root.addView(head);
         ScrollView scroll = new ScrollView(this);
@@ -161,7 +161,7 @@ public final class CampaignsActivity extends AppCompatActivity {
         body.addView(perf, Ui.wide(this, 12));
 
         LinearLayout quick = new LinearLayout(this);
-        quick.addView(chip("New campaign", true, v -> newCampaign()), new LinearLayout.LayoutParams(-2, -2));
+        quick.addView(chip("Create with AI", true, v -> newCampaign()), new LinearLayout.LayoutParams(-2, -2));
         quick.addView(chip("Calendar", false, v -> startActivity(new Intent(this, CalendarActivity.class))), marginStart(8));
         quick.addView(chip("Products", false, v -> startActivity(new Intent(this, CatalogActivity.class))), marginStart(8));
         final int leadCount = waitingLeads;
@@ -345,8 +345,9 @@ public final class CampaignsActivity extends AppCompatActivity {
         startActivity(ai.ibiko.CampaignRoom.intent(this, c.id));
     }
 
+    /** Campaigns are made by asking Ibiko: the chat opens with the request started. They are managed here. */
     private void newCampaign() {
-        startActivityForResult(new Intent(this, CampaignFormActivity.class), FORM);
+        startActivity(ai.ibiko.CampaignRoom.create(this));
     }
 
     @Override

@@ -22,6 +22,9 @@ public enum FunctionCode {
             "<capability> <arguments>"),
     SP("SCHEDULEPOST", "schedule a post on the pilot's own account, once or repeating; the pilot sees it and says yes first."
             + " LIST shows the scheduled posts", "<network> <yyyy-MM-dd HH:mm | HH:mm | in 2h> [daily|weekly|weekdays|every 6h]: <text> | LIST"),
+    CM("CAMPAIGN", "the pilot's marketing campaigns: start one from their words, change one (posts, times, holding,"
+            + " pausing, approving, replies, goal, facts), report how they are doing, plan paid ads, or save a business profile."
+            + " Nothing posts until a plan is approved, and Ibiko never spends money", "<what they want, in their words>"),
     MF("MAKEFILE", "make a file of the last answer", "<pdf|docx|xlsx|csv|md|html|txt>"),
     AC("ACTION", "share, post or copy text through the device's apps (shown first; the pilot says yes)",
             "<post on <network>: text | share: text | copy: text>"),
@@ -130,6 +133,10 @@ public enum FunctionCode {
                 return "schedule a post they confirm first. Write \u00A7SP x 9am daily: Good morning"
                         + " (time is yyyy-MM-dd HH:mm, HH:mm, 9am, or in 2h; repeat is daily, weekly, weekdays, or every 6h)."
                         + " \u00A7SP LIST shows what is scheduled.";
+            case CM:
+                return "anything about their marketing campaigns, business profile or ads. Write \u00A7CM a week of posts for"
+                        + " Ada's Bakery on Facebook and X, \u00A7CM make the cakes campaign posts shorter, \u00A7CM approve it,"
+                        + " \u00A7CM how are my campaigns doing, or \u00A7CM plan Facebook ads with 50000 naira. Ibiko does it and says what it did.";
             case MF:
                 return "a file of the last answer. Write \u00A7MF pdf (also docx, xlsx, csv, md, html, txt).";
             case AC:

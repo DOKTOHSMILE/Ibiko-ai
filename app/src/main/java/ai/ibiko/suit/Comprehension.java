@@ -237,6 +237,9 @@ public final class Comprehension {
         if (t.matches(".*\\b(pdf|docx|word document|spreadsheet|xlsx)\\b.*")) {
             return FunctionCode.MF;
         }
+        if (t.matches(".*\\b(campaigns?|ads|advert\\w*|marketing)\\b.*")) {
+            return FunctionCode.CM;
+        }
         if (t.matches(".*\\b(schedule|scheduled)\\b.*") && t.matches(".*\\bpost\\b.*")) {
             return FunctionCode.SP;
         }

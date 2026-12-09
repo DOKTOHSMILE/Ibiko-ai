@@ -266,6 +266,8 @@ public final class Campaign {
      * "simple" (greetings, prices, availability and how to order go out alone; the rest wait).
      */
     public String botMode = "simple";
+    /** The paid-ads plan made by prompt ({@link CampaignCommand}): JSON text, "" when none. Ibiko never spends. */
+    public String ads = "";
 
     /** The posts still to go out, earliest first. */
     public List<Item> planned() {
@@ -325,6 +327,7 @@ public final class Campaign {
         m.put("goalKind", goalKind);
         m.put("replyMode", replyMode);
         m.put("botMode", botMode);
+        m.put("ads", ads);
         return m;
     }
 
@@ -362,6 +365,7 @@ public final class Campaign {
         c.goalKind = MiniJson.str(m.get("goalKind"), "chats");
         c.replyMode = MiniJson.str(m.get("replyMode"), "simple");
         c.botMode = MiniJson.str(m.get("botMode"), "simple");
+        c.ads = MiniJson.str(m.get("ads"), "");
         return c;
     }
 }
