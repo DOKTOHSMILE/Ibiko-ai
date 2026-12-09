@@ -34,6 +34,11 @@ public class SettingsDataActivity extends SettingsActivity {
             data.addView(link("What Ibiko remembers", "Notes, facts you taught, how it reads your words: forget any of them",
                     MemoryActivity.class), Ui.wide(this, 10));
             data.addView(link("Usage and learning", "Context, tokens today, what was learned, export", UsageActivity.class), Ui.wide(this, 10));
+            data.addView(action("Back up everything", "Chats, campaigns, businesses, memory, settings, API keys, social sign-ins"
+                    + " and downloaded models, in one zip file sealed with a password. Keep it to restore after reinstalling.",
+                    () -> askPassword(true)), Ui.wide(this, 6));
+            data.addView(action("Restore from a backup", "Pick your Ibiko backup zip and enter its password.",
+                    () -> askPassword(false)), Ui.wide(this, 6));
             data.addView(action("Export chats", "Saves all chats to Downloads/Ibiko.", this::exportChats), Ui.wide(this, 6));
             data.addView(action("Delete all chats", "Every chat and attached image on this device.",
                     () -> confirm("Delete all chats? This can't be undone.", () -> {
@@ -45,5 +50,84 @@ public class SettingsDataActivity extends SettingsActivity {
             data.addView(Ui.text(this, "Keys, chats and what Ibiko learns stay on this device. A message goes only to the AI provider you chose.",
                     13, Ui.SUB, false), Ui.wide(this, 10));
 
+    }
+
+    private static final int BACKUP = 71, RESTORE = 72;
+    private String password = "";
+
+    /** The backup's password first (it seals the keys), then the folder. */
+    private void askPassword(final boolean backup) {
+        final android.widget.EditText box = new android.widget.EditText(this);
+        box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        box.setHint(backup ? "A password (6+ characters)" : "The backup's password");
+        int p = Ui.dp(this, 20);
+        android.widget.FrameLayout wrap = new android.widget.FrameLayout(this);
+        wrap.setPadding(p, p / 2, p, 0);
+        wrap.addView(box);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(backup ? "Back up everything" : "Restore from a backup")
+                .setMessage(backup ? "This password seals the backup (your chats and API keys are in it). You need it to restore; Ibiko can't recover it."
+                        : "Then pick the backup zip.")
+                .setView(wrap)
+                .setPositiveButton(backup ? "Save backup" : "Choose file", (d, w) -> {
+                    password = box.getText().toString();
+                    if (backup && password.length() < 6) {
+                        toast("Use at least 6 characters.");
+                        return;
+                    }
+                    if (password.isEmpty()) {
+                        toast("Enter the password.");
+                        return;
+                    }
+                    try {
+                        Intent pick = backup
+                                ? new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                                        .setType("application/zip").putExtra(Intent.EXTRA_TITLE, ai.ibiko.backup.Backup.fileName())
+                                : new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                                        .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/octet-stream"});
+                        startActivityForResult(pick, backup ? BACKUP : RESTORE);
+                    } catch (android.content.ActivityNotFoundException e) {
+                        toast("No file picker on this phone.");
+                    }
+                })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if ((request != BACKUP && request != RESTORE) || result != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        final android.net.Uri file = data.getData();
+        final boolean backup = request == BACKUP;
+        final String pw = password;
+        password = "";
+        final TextView said = Ui.text(this, backup ? "Backing up\u2026" : "Restoring\u2026", 15, Ui.TEXT, false);
+        int p = Ui.dp(this, 20);
+        said.setPadding(p, p, p, p);
+        final androidx.appcompat.app.AlertDialog working = new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setView(said).setCancelable(false).show();
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            String out;
+            try {
+                ai.ibiko.backup.Backup.Progress tell = what -> runOnUiThread(() -> said.setText(what));
+                out = backup ? ai.ibiko.backup.Backup.save(app, file, pw, tell) : ai.ibiko.backup.Backup.restore(app, file, pw, tell);
+            } catch (ai.ibiko.backup.Sealed.WrongPassword e) {
+                out = e.getMessage();
+            } catch (Exception e) {
+                out = (backup ? "The backup didn't finish: " : "The restore didn't finish: ") + e.getMessage();
+            }
+            final String msg = out;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                working.dismiss();
+                new androidx.appcompat.app.AlertDialog.Builder(this).setMessage(msg).setPositiveButton("OK", null).show();
+            });
+        }, "ibiko-backup").start();
     }
 }
