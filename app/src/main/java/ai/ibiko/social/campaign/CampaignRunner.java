@@ -369,7 +369,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
             try {
                 String words = labelled(camp, it.text);
-                r = SocialPoster.post(c, net, words, null, null, pictures(picture, it));
+                r = SocialPoster.post(c, net, words, null, null, clipped(c, camp, it, pictures(picture, it)));
                 if (r.posted) {
                     seen = PostCheck.verify(c, net, words); // pressing Post is not proof: it is looked for
                 }
@@ -761,6 +761,29 @@ public final class CampaignRunner extends BroadcastReceiver {
                     + " posts may come later than planned; pause one of them if that matters.");
         }
         return null;
+    }
+
+    /** A post's files as posted: made into one short video when the campaign asks for videos, else as they are. */
+    static java.util.List<File> clipped(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files) {
+        if (!clipWanted(camp, files)) {
+            return files;
+        }
+        File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + ".mp4");
+        File clip = out.isFile() && out.length() > 0 ? out : ClipMaker.make(files, it.headline, out);
+        return clip == null ? files : java.util.Collections.singletonList(clip); // couldn't be made: the pictures go
+    }
+
+    /** A clip is made when the campaign wants videos and the post has pictures but no video of its own. */
+    static boolean clipWanted(Campaign camp, java.util.List<File> files) {
+        if (!camp.clips || files.isEmpty()) {
+            return false;
+        }
+        for (File f : files) {
+            if (CampaignMedia.moving(f.getPath())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The line an AI-made post ends with when the campaign asks for it. */

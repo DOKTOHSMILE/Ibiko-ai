@@ -1,6 +1,7 @@
 package ai.ibiko.social.campaign;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -155,5 +156,33 @@ public class CampaignRunnerTest {
                 CampaignRunner.sharedAccounts(java.util.Arrays.asList(a, b), b));
         b.items.get(0).account = "someone-else";
         assertTrue(CampaignRunner.sharedAccounts(java.util.Arrays.asList(a, b), b).isEmpty());
+    }
+
+    @Test
+    public void videoCampaignsTurnPicturesIntoAClip() throws Exception {
+        Campaign a = campaign("v", Campaign.Status.ACTIVE, 1000);
+        java.io.File dir = java.nio.file.Files.createTempDirectory("clip").toFile();
+        java.io.File pic = new java.io.File(dir, "p.jpg"), vid = new java.io.File(dir, "v.mp4");
+        java.nio.file.Files.write(pic.toPath(), new byte[] {1});
+        java.nio.file.Files.write(vid.toPath(), new byte[] {1});
+        java.util.List<java.io.File> pics = java.util.Arrays.asList(pic);
+        assertFalse("off unless asked", CampaignRunner.clipWanted(a, pics));
+        a.clips = true;
+        assertTrue(CampaignRunner.clipWanted(a, pics));
+        assertFalse("their own video goes as it is", CampaignRunner.clipWanted(a, java.util.Arrays.asList(pic, vid)));
+        assertFalse("nothing to make it from", CampaignRunner.clipWanted(a, new java.util.ArrayList<java.io.File>()));
+        assertTrue("kept with the campaign", Campaign.of(a.json()).clips);
+        assertEquals(java.util.Arrays.asList(pic), ClipMaker.stills(java.util.Arrays.asList(pic, vid)));
+
+        // timing: 2.8 s a picture at 30 fps, fading into the next in its last half second, the last one never fading
+        assertEquals(168, ClipMaker.frames(2));
+        assertEquals(ClipMaker.frames(4), ClipMaker.frames(9));
+        float[] first = ClipMaker.at(0, 2), fading = ClipMaker.at(80, 2), last = ClipMaker.at(167, 2);
+        assertEquals(0f, first[0], 0f);
+        assertEquals(0f, first[2], 0f);
+        assertTrue(fading[2] > 0f && fading[0] == 0f);
+        assertEquals(1f, last[0], 0f);
+        assertEquals(0f, last[2], 0f);
+        assertTrue(ClipMaker.zoom(1f) > ClipMaker.zoom(0f));
     }
 }

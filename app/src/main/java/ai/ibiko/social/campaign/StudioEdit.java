@@ -24,12 +24,13 @@ public final class StudioEdit {
             + "\"line\":\"...\",\"design\":{...}}],\"remove\":[5],\"hold\":[2],\"letgo\":[4],"
             + "\"move\":[{\"n\":6,\"day\":3,\"time\":\"19:00\"}],\"pause\":false,\"resume\":false,\"approve\":false,"
             + "\"settings\":{\"replyMode\":\"simple|ask|all\",\"botMode\":\"simple|ask|off\",\"engage\":true,\"prospect\":true,"
-            + "\"autoPitch\":false,\"optimize\":true,\"whatsappShare\":false,\"aiLabel\":false,\"goalTarget\":30,\"goalKind\":\"chats|leads|customers\"},"
+            + "\"autoPitch\":false,\"optimize\":true,\"whatsappShare\":false,\"aiLabel\":false,\"clips\":false,\"goalTarget\":30,\"goalKind\":\"chats|leads|customers\"},"
             + "\"brief\":{\"tone\":\"...\",\"facts\":\"...\",\"avoid\":\"...\",\"audience\":\"...\",\"offer\":\"...\"}}."
             + " hold keeps a post off the schedule until let go; letgo puts a held one back; move gives a post a new day and"
             + " time; approve starts a campaign waiting for approval (only when the owner clearly approves); settings change"
             + " how it runs (replyMode: who answers comments, simple ones alone, ask first, or all alone; botMode: the WhatsApp"
-            + " sales assistant; autoPitch: send lead replies without asking; goalTarget and goalKind: the goal as a number);"
+            + " sales assistant; autoPitch: send lead replies without asking; goalTarget and goalKind: the goal as a number; aiLabel: end posts with a made-with-AI line; clips: post each"
+            + " post as a short video made from its pictures, for when the owner wants videos or reels);"
             + " brief changes the business facts the posts may state. " + DesignGen.HOW
             + " Leave out any part you don't use. If they only"
             + " ask a question, answer it in reply and change nothing.";
@@ -241,6 +242,10 @@ public final class StudioEdit {
         }
         if (m.get("aiLabel") instanceof Boolean && (Boolean) m.get("aiLabel") != c.aiLabel) {
             c.aiLabel = (Boolean) m.get("aiLabel");
+            n++;
+        }
+        if (m.get("clips") instanceof Boolean && (Boolean) m.get("clips") != c.clips) {
+            c.clips = (Boolean) m.get("clips");
             n++;
         }
         int target = (int) MiniJson.num(m.get("goalTarget"), -1);

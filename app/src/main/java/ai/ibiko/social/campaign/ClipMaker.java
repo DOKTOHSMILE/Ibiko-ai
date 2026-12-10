@@ -1,0 +1,265 @@
+package ai.ibiko.social.campaign;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaFormat;
+import android.media.MediaMuxer;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import android.view.Surface;
+
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Makes a short upright video (MP4, no sound) from a post's pictures: each one held for a few seconds with a slow
+ * zoom, fading into the next, with the post's headline across the bottom. Made on the phone, with nothing to pay.
+ */
+public final class ClipMaker {
+    public static final int WIDTH = 720, HEIGHT = 1280, FPS = 30;
+    /** How long each picture is shown, and how much of that is the fade into the next. */
+    static final int HOLD_MS = 2800, FADE_MS = 500;
+    /** The most pictures in one clip (about 11 seconds). */
+    static final int MOST_PICTURES = 4;
+    /** How far a picture zooms in while it is shown. */
+    static final float ZOOM = 0.08f;
+
+    private ClipMaker() {
+    }
+
+    /** The frames a clip of this many pictures has. */
+    static int frames(int pictures) {
+        int n = Math.min(Math.max(pictures, 0), MOST_PICTURES);
+        return n == 0 ? 0 : (n * HOLD_MS * FPS) / 1000;
+    }
+
+    /** Which picture frame f shows, how far into it (0..1), and how much of the next shows over it (0..1). */
+    static float[] at(int f, int pictures) {
+        int n = Math.min(Math.max(pictures, 1), MOST_PICTURES);
+        long ms = (long) f * 1000 / FPS;
+        int i = (int) Math.min(n - 1, ms / HOLD_MS);
+        long in = ms - (long) i * HOLD_MS;
+        float fade = i < n - 1 && in > HOLD_MS - FADE_MS ? (in - (HOLD_MS - FADE_MS)) / (float) FADE_MS : 0f;
+        return new float[] {i, Math.min(1f, in / (float) HOLD_MS), Math.min(1f, fade)};
+    }
+
+    /** The zoom a picture has this far into its time on screen. */
+    static float zoom(float into) {
+        return 1f + ZOOM * into;
+    }
+
+    /** The stills among these files (videos can't be made into a clip), at most {@link #MOST_PICTURES}. */
+    static List<File> stills(List<File> files) {
+        List<File> out = new ArrayList<File>();
+        for (File f : files) {
+            if (f != null && f.isFile() && !CampaignMedia.moving(f.getPath()) && out.size() < MOST_PICTURES) {
+                out.add(f);
+            }
+        }
+        return out;
+    }
+
+    /** Makes the clip at {@code out}; null when there are no stills or this phone couldn't make it. */
+    public static File make(List<File> files, String headline, File out) {
+        List<File> stills = stills(files);
+        if (stills.isEmpty()) {
+            return null;
+        }
+        List<Bitmap> pics = new ArrayList<Bitmap>();
+        for (File f : stills) {
+            Bitmap b = load(f);
+            if (b != null) {
+                pics.add(b);
+            }
+        }
+        if (pics.isEmpty()) {
+            return null;
+        }
+        File part = new File(out.getPath() + ".part");
+        out.getParentFile().mkdirs();
+        MediaCodec codec = null;
+        MediaMuxer muxer = null;
+        Surface surface = null;
+        boolean ok = false;
+        try {
+            MediaFormat fmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, WIDTH, HEIGHT);
+            fmt.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+            fmt.setInteger(MediaFormat.KEY_BIT_RATE, 3_000_000);
+            fmt.setInteger(MediaFormat.KEY_FRAME_RATE, FPS);
+            fmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+            fmt.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0);
+            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
+            codec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            surface = codec.createInputSurface();
+            codec.start();
+            muxer = new MediaMuxer(part.getPath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            Drain d = new Drain(codec, muxer);
+            int total = frames(pics.size());
+            Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+            for (int f = 0; f < total; f++) {
+                Canvas cv = surface.lockHardwareCanvas();
+                try {
+                    frame(cv, pics, f, headline, p);
+                } finally {
+                    surface.unlockCanvasAndPost(cv);
+                }
+                d.drain(false);
+            }
+            codec.signalEndOfInputStream();
+            d.drain(true);
+            ok = d.written > 0;
+        } catch (Exception | Error e) {
+            ok = false;
+        } finally {
+            try {
+                if (codec != null) {
+                    codec.stop();
+                }
+            } catch (RuntimeException ignored) {
+                // already stopped
+            }
+            if (codec != null) {
+                codec.release();
+            }
+            if (surface != null) {
+                surface.release();
+            }
+            try {
+                if (muxer != null) {
+                    muxer.stop();
+                }
+            } catch (RuntimeException e) {
+                ok = false; // nothing was written
+            }
+            if (muxer != null) {
+                muxer.release();
+            }
+            for (Bitmap b : pics) {
+                b.recycle();
+            }
+        }
+        if (ok && part.length() > 0 && (!out.exists() || out.delete()) && part.renameTo(out)) {
+            return out;
+        }
+        part.delete();
+        return null;
+    }
+
+    private static void frame(Canvas cv, List<Bitmap> pics, int f, String headline, Paint p) {
+        float[] a = at(f, pics.size());
+        int i = (int) a[0];
+        cv.drawColor(Color.BLACK);
+        p.setAlpha(255);
+        draw(cv, pics.get(i), zoom(a[1]), p);
+        if (a[2] > 0f && i + 1 < pics.size()) {
+            p.setAlpha(Math.round(255 * a[2]));
+            draw(cv, pics.get(i + 1), zoom(0f), p);
+            p.setAlpha(255);
+        }
+        if (headline != null && !headline.trim().isEmpty()) {
+            caption(cv, headline.trim());
+        }
+    }
+
+    /** The picture across the frame's width, centred, a soft copy filling the space above and below it. */
+    private static void draw(Canvas cv, Bitmap b, float zoom, Paint p) {
+        float fill = Math.max(WIDTH / (float) b.getWidth(), HEIGHT / (float) b.getHeight());
+        int alpha = p.getAlpha();
+        p.setAlpha(Math.round(alpha * 0.35f)); // the background: the same picture, filling, dimmed
+        cv.drawBitmap(b, null, centred(b, fill), p);
+        p.setAlpha(alpha);
+        float fit = Math.min(WIDTH / (float) b.getWidth(), HEIGHT / (float) b.getHeight()) * zoom;
+        cv.drawBitmap(b, null, centred(b, fit), p);
+    }
+
+    private static RectF centred(Bitmap b, float scale) {
+        float w = b.getWidth() * scale, h = b.getHeight() * scale;
+        return new RectF((WIDTH - w) / 2f, (HEIGHT - h) / 2f, (WIDTH + w) / 2f, (HEIGHT + h) / 2f);
+    }
+
+    private static void caption(Canvas cv, String text) {
+        TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        tp.setColor(Color.WHITE);
+        tp.setTextSize(54f);
+        tp.setFakeBoldText(true);
+        int width = WIDTH - 96;
+        StaticLayout l = StaticLayout.Builder.obtain(text, 0, text.length(), tp, width)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3).setEllipsize(android.text.TextUtils.TruncateAt.END).build();
+        float top = HEIGHT - 200 - l.getHeight();
+        Paint band = new Paint();
+        band.setColor(0x99000000);
+        cv.drawRoundRect(new RectF(24, top - 28, WIDTH - 24, top + l.getHeight() + 28), 28, 28, band);
+        cv.save();
+        cv.translate(48, top);
+        l.draw(cv);
+        cv.restore();
+    }
+
+    /** The picture, read no bigger than about twice the clip's size. */
+    private static Bitmap load(File f) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(f.getPath(), o);
+        if (o.outWidth <= 0 || o.outHeight <= 0) {
+            return null;
+        }
+        int sample = 1;
+        while (o.outWidth / (sample * 2) >= WIDTH && o.outHeight / (sample * 2) >= WIDTH) {
+            sample *= 2;
+        }
+        BitmapFactory.Options r = new BitmapFactory.Options();
+        r.inSampleSize = sample;
+        return BitmapFactory.decodeFile(f.getPath(), r);
+    }
+
+    /** Moves what the encoder made into the file, each frame timed by its place (the canvas can't set times). */
+    private static final class Drain {
+        final MediaCodec codec;
+        final MediaMuxer muxer;
+        final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+        int track = -1;
+        int written;
+
+        Drain(MediaCodec codec, MediaMuxer muxer) {
+            this.codec = codec;
+            this.muxer = muxer;
+        }
+
+        void drain(boolean end) {
+            long waitUntil = System.currentTimeMillis() + (end ? 10_000 : 0);
+            while (true) {
+                int ix = codec.dequeueOutputBuffer(info, end ? 10_000 : 0);
+                if (ix == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                    if (!end || System.currentTimeMillis() > waitUntil) {
+                        return;
+                    }
+                } else if (ix == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    track = muxer.addTrack(codec.getOutputFormat());
+                    muxer.start();
+                } else if (ix >= 0) {
+                    ByteBuffer buf = codec.getOutputBuffer(ix);
+                    boolean config = (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
+                    if (!config && info.size > 0 && buf != null && track >= 0) {
+                        info.presentationTimeUs = (long) written * 1_000_000L / FPS;
+                        buf.position(info.offset).limit(info.offset + info.size);
+                        muxer.writeSampleData(track, buf, info);
+                        written++;
+                    }
+                    codec.releaseOutputBuffer(ix, false);
+                    if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+}
