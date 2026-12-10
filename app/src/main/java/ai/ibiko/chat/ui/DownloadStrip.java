@@ -79,6 +79,10 @@ public final class DownloadStrip implements ai.ibiko.net.Transfers.Sink {
                 for (String[] v : transfers.values()) {
                     last = v;
                 }
+                if (last == null || last.length < 3) {
+                    box.setVisibility(View.GONE); // the transfer ended while this was waiting to draw
+                    return;
+                }
                 title = last[0];
                 detail = last[1];
                 try {

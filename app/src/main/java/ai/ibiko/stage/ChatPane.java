@@ -2014,7 +2014,11 @@ public final class ChatPane extends LinearLayout {
         }
         List<ChatBook.Section> all = book.groups();
         boolean pinned = false, recents = false;
+        android.content.SharedPreferences pr = getContext().getSharedPreferences("ibiko", android.content.Context.MODE_PRIVATE);
         for (ChatBook.Section s : all) {
+            if (pr.getString("chat_campaign_" + s.id, null) != null) {
+                continue; // a campaign's chat: it opens from the Campaigns fold or All campaigns
+            }
             if (s.pinned && !pinned) {
                 list.addView(drawerHeader("Pinned"));
                 pinned = true;
@@ -2056,7 +2060,6 @@ public final class ChatPane extends LinearLayout {
         } catch (RuntimeException ignored) {
             // no count: the row still opens the leads
         }
-        leadsRow(act, leads);
         View dot = act.findViewById(R.id.menuDot);
         if (dot != null) {
             dot.setVisibility(needs > 0 || unread > 0 || leads > 0 ? VISIBLE : GONE);
@@ -2070,52 +2073,47 @@ public final class ChatPane extends LinearLayout {
         if (fold == null || arrow == null) {
             return;
         }
-        boolean any = !ai.ibiko.social.campaign.CampaignRunner.store(act).all().isEmpty();
-        arrow.setVisibility(any ? VISIBLE : GONE);
         arrow.setRotation(campaignsOpen ? 180f : 0f);
-        arrow.setContentDescription(campaignsOpen ? "Hide campaigns" : "Show campaigns");
+        arrow.setContentDescription(campaignsOpen ? "Hide campaign menu" : "Show campaign menu");
         arrow.setOnClickListener(v -> {
             campaignsOpen = !campaignsOpen;
             drawerTop();
         });
         fold.removeAllViews();
-        if (any && campaignsOpen) {
+        if (campaignsOpen) {
             campaigns(fold);
+            leadsRow(act, fold, leads);
+            TextView more = drawerRow("All campaigns", 0, false);
+            more.setTag("drawer_all_campaigns");
+            more.setTextColor(color(R.color.icon_brand));
+            more.setOnClickListener(v -> {
+                closeDrawer();
+                act.startActivity(new android.content.Intent(act, ai.ibiko.chat.ui.CampaignsActivity.class));
+            });
+            fold.addView(more);
         }
-        fold.setVisibility(any && campaignsOpen ? VISIBLE : GONE);
+        fold.setVisibility(campaignsOpen ? VISIBLE : GONE);
     }
 
     /**
      * Leads in the menu, under Campaigns, with how many need the person (waiting for a tap or due a follow-up): the
      * people the campaigns found are a tap away, never buried in a settings screen.
      */
-    private void leadsRow(final Activity act, int need) {
-        LinearLayout fold = act.findViewById(R.id.drawerCampaignList);
-        if (fold == null || !(fold.getParent() instanceof android.view.ViewGroup)) {
-            return;
-        }
-        android.view.ViewGroup parent = (android.view.ViewGroup) fold.getParent();
-        TextView row = parent.findViewWithTag("drawer_leads");
-        if (row == null) {
-            row = drawerRow("Leads", R.drawable.ic_people, false);
-            row.setTag("drawer_leads");
-            row.setOnClickListener(v -> {
-                closeDrawer();
-                act.startActivity(ai.ibiko.chat.ui.SocialActivity.leads(act, null));
-            });
-            parent.addView(row, parent.indexOfChild(fold) + 1);
-        }
-        // today's posts across every campaign, just above the leads
-        TextView today = parent.findViewWithTag("drawer_today");
-        if (today == null) {
-            today = drawerRow("Today", R.drawable.ic_calendar, false);
-            today.setTag("drawer_today");
-            today.setOnClickListener(v -> {
-                closeDrawer();
-                act.startActivity(new android.content.Intent(act, ai.ibiko.chat.ui.TodayActivity.class));
-            });
-            parent.addView(today, parent.indexOfChild(row));
-        }
+    private void leadsRow(final Activity act, LinearLayout parent, int need) {
+        TextView today = drawerRow("Today", R.drawable.ic_calendar, false);
+        today.setTag("drawer_today");
+        today.setOnClickListener(v -> {
+            closeDrawer();
+            act.startActivity(new android.content.Intent(act, ai.ibiko.chat.ui.TodayActivity.class));
+        });
+        parent.addView(today);
+        TextView row = drawerRow("Leads", R.drawable.ic_people, false);
+        row.setTag("drawer_leads");
+        row.setOnClickListener(v -> {
+            closeDrawer();
+            act.startActivity(ai.ibiko.chat.ui.SocialActivity.leads(act, null));
+        });
+        parent.addView(row);
         try {
             ai.ibiko.social.campaign.TodayPlan plan = ai.ibiko.social.campaign.TodayPlan.of(
                     ai.ibiko.social.campaign.CampaignRunner.store(act).all(), System.currentTimeMillis(), java.util.TimeZone.getDefault());
@@ -2128,27 +2126,20 @@ public final class ChatPane extends LinearLayout {
         }
         row.setText(need > 0 ? "Leads  \u00B7  " + need + " need you" : "Leads");
         row.setContentDescription(need > 0 ? "Leads, " + need + " need you" : "Leads");
-        // the other places the business lives, one tap from the menu too: what it sells, and where it posts
-        int at = parent.indexOfChild(row) + 1;
-        if (parent.findViewWithTag("drawer_products") == null) {
-            TextView products = drawerRow("Products", R.drawable.ic_image, false);
-            products.setTag("drawer_products");
-            products.setOnClickListener(v -> {
-                closeDrawer();
-                act.startActivity(new android.content.Intent(act, ai.ibiko.chat.ui.CatalogActivity.class));
-            });
-            parent.addView(products, at);
-        }
-        TextView accounts = parent.findViewWithTag("drawer_accounts");
-        if (accounts == null) {
-            accounts = drawerRow("Social accounts", R.drawable.ic_people, false);
-            accounts.setTag("drawer_accounts");
-            accounts.setOnClickListener(v -> {
-                closeDrawer();
-                act.startActivity(new android.content.Intent(act, ai.ibiko.chat.ui.SocialActivity.class));
-            });
-            parent.addView(accounts, parent.indexOfChild(parent.findViewWithTag("drawer_products")) + 1);
-        }
+        TextView products = drawerRow("Products", R.drawable.ic_image, false);
+        products.setTag("drawer_products");
+        products.setOnClickListener(v -> {
+            closeDrawer();
+            act.startActivity(new android.content.Intent(act, ai.ibiko.chat.ui.CatalogActivity.class));
+        });
+        parent.addView(products);
+        TextView accounts = drawerRow("Social accounts", R.drawable.ic_people, false);
+        accounts.setTag("drawer_accounts");
+        accounts.setOnClickListener(v -> {
+            closeDrawer();
+            act.startActivity(new android.content.Intent(act, ai.ibiko.chat.ui.SocialActivity.class));
+        });
+        parent.addView(accounts);
         int on = 0;
         try {
             for (ai.ibiko.social.SocialAccounts.Account x : ai.ibiko.social.SocialWeb.accounts(act).all()) {
@@ -2179,11 +2170,19 @@ public final class ChatPane extends LinearLayout {
         }
         java.util.List<ai.ibiko.social.campaign.Campaign> shown = new java.util.ArrayList<ai.ibiko.social.campaign.Campaign>();
         for (ai.ibiko.social.campaign.CampaignBoard.Bucket b : ai.ibiko.social.campaign.CampaignBoard.Bucket.values()) {
+            if (b == ai.ibiko.social.campaign.CampaignBoard.Bucket.PAST) {
+                break; // the finished ones are in All campaigns
+            }
             for (ai.ibiko.social.campaign.Campaign x : ai.ibiko.social.campaign.CampaignBoard.of(all, b, planning, now)) {
                 if (shown.size() < 5) {
                     shown.add(x);
                 }
             }
+        }
+        if (!shown.isEmpty()) {
+            TextView head = drawerHeader("Active");
+            head.setTag("drawer_active");
+            list.addView(head);
         }
         for (final ai.ibiko.social.campaign.Campaign x : shown) {
             String state = ai.ibiko.social.campaign.CampaignBoard.state(x, planning.contains(x.id), now);
@@ -2202,13 +2201,6 @@ public final class ChatPane extends LinearLayout {
             }
             list.addView(row);
         }
-        TextView more = drawerRow("All campaigns", 0, false);
-        more.setTextColor(color(R.color.icon_brand));
-        more.setOnClickListener(v -> {
-            closeDrawer();
-            c.startActivity(new android.content.Intent(c, ai.ibiko.chat.ui.CampaignsActivity.class));
-        });
-        list.addView(more);
     }
 
     private TextView drawerHeader(String name) {

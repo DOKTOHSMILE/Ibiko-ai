@@ -1290,6 +1290,26 @@ public class LaunchTest {
 
     /** Each chip over the message box opens what it names, nothing else. */
     @Test
+    public void theCampaignFoldHoldsTheCampaignRowsAndTheBellIsInTheBar() {
+        org.robolectric.android.controller.ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        MainActivity a = c.get();
+        org.junit.Assert.assertNotNull(a.findViewById(ai.ibiko.R.id.btnNotices));
+        android.widget.LinearLayout fold = a.findViewById(ai.ibiko.R.id.drawerCampaignList);
+        org.junit.Assert.assertEquals(android.view.View.GONE, fold.getVisibility());
+        a.findViewById(ai.ibiko.R.id.btnCampaignsMore).performClick();
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        String[] order = { "drawer_today", "drawer_leads", "drawer_products", "drawer_accounts", "drawer_all_campaigns" };
+        int last = -1;
+        for (String tag : order) {
+            android.view.View v = fold.findViewWithTag(tag);
+            org.junit.Assert.assertNotNull(tag, v);
+            org.junit.Assert.assertTrue(tag, fold.indexOfChild(v) > last);
+            last = fold.indexOfChild(v);
+        }
+    }
+
+    @Test
     public void theQuickChipsOpenWhatTheyName() throws Exception {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
