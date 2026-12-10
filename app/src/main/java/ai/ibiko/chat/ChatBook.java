@@ -981,6 +981,16 @@ public final class ChatBook {
     }
 
     /** One row per conversation: the page with a real title, or the one that has messages. */
+    /** The conversation group of the chat page {@code id} (its own id when it has none), or null when there is no such page. */
+    public synchronized String groupOf(String id) {
+        for (Section s : sections) {
+            if (s.id.equals(id)) {
+                return s.group == null ? s.id : s.group;
+            }
+        }
+        return null;
+    }
+
     public synchronized List<Section> groups() {
         Map<String, Section> pick = new LinkedHashMap<String, Section>();
         for (Section s : pinnedFirst()) {

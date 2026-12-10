@@ -120,6 +120,12 @@ final class ChatChrome {
             if (slashMenu != null) {
                 slashMenu.dismiss();
             }
+            Object kept = field.getTag(R.id.et_message);
+            if (kept instanceof String && (typed == null || typed.length() == 0)) {
+                field.setTag(R.id.et_message, null);
+                field.setText((String) kept); // the "/" cleared: the words typed before it come back
+                field.setSelection(field.length());
+            }
             return;
         }
         if (slashMenu == null) {
@@ -183,11 +189,14 @@ final class ChatChrome {
         slashMenu.setOnItemClickListener((parent, view, i, id) -> {
             ai.ibiko.chat.SlashPrompts.Entry e = found.get(i);
             slashMenu.dismiss();
+            Object kept = field.getTag(R.id.et_message);
+            field.setTag(R.id.et_message, null);
+            String before = kept instanceof String ? (String) kept : "";
             if (e.screen != null) {
                 field.setText("");
                 openScreen(e.screen);
             } else if (e.needsMore()) {
-                field.setText(e.prompt);
+                field.setText(e.prompt + before); // the words typed before the "/" finish the prompt
                 field.setSelection(field.length()); // the pilot finishes it: what for, what of
             } else {
                 field.setText(e.prompt);

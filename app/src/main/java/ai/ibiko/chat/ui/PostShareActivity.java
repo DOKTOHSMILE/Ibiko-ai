@@ -46,6 +46,10 @@ public final class PostShareActivity extends Activity {
                 return new String[]{"com.twitter.android", "com.twitter.android.lite"};
             case "facebook":
                 return new String[]{"com.facebook.katana", "com.facebook.lite"};
+            case "tiktok":
+                return new String[]{"com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.zhiliaoapp.musically.go"};
+            case "threads":
+                return new String[]{"com.instagram.barcelona"};
             default:
                 return WhatsApp.APPS;
         }

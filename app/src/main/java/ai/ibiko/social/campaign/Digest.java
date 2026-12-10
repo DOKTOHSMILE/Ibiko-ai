@@ -40,11 +40,19 @@ public final class Digest {
         cal.set(Calendar.HOUR_OF_DAY, 23);
         cal.set(Calendar.MINUTE, 59);
         long tomorrowEnd = cal.getTimeInMillis();
+        Calendar mid = Calendar.getInstance(zone);
+        mid.setTimeInMillis(now);
+        mid.add(Calendar.DAY_OF_YEAR, 1);
+        mid.set(Calendar.HOUR_OF_DAY, 0);
+        mid.set(Calendar.MINUTE, 0);
+        mid.set(Calendar.SECOND, 0);
+        mid.set(Calendar.MILLISECOND, 0);
+        long todayEnd = mid.getTimeInMillis();
         SimpleDateFormat time = new SimpleDateFormat("EEE h:mm a", Locale.US);
         time.setTimeZone(zone);
 
         int out = 0, skipped = 0, failed = 0, views = 0, reactions = 0, talk = 0, running = 0;
-        List<String> problems = new ArrayList<String>(), coming = new ArrayList<String>();
+        List<String> problems = new ArrayList<String>(), coming = new ArrayList<String>(), later = new ArrayList<String>();
         for (Campaign c : campaigns) {
             running += c.status == Campaign.Status.ACTIVE ? 1 : 0;
             for (Campaign.Item it : c.items) {
@@ -68,7 +76,7 @@ public final class Digest {
                 }
                 if (c.status == Campaign.Status.ACTIVE && it.state == Campaign.State.PLANNED && it.at > now && it.at <= tomorrowEnd) {
                     String t = it.text.replaceAll("https?://\\S+", "").replaceAll("\\s+", " ").trim();
-                    coming.add("• " + time.format(new Date(it.at)) + " · " + CampaignRunner.shown(it.network) + " · "
+                    (it.at < todayEnd ? later : coming).add("• " + time.format(new Date(it.at)) + " · " + CampaignRunner.shown(it.network) + " · "
                             + c.name + ": " + (t.length() > 80 ? t.substring(0, 80) + "…" : t));
                 }
             }
@@ -95,6 +103,9 @@ public final class Digest {
                 .append(n[4] > 0 ? ", " + n[4] + " due a follow-up" : "").append(n[3] > 0 ? ", " + n[3] + " bought so far" : "").append('.');
         if (!problems.isEmpty()) {
             s.append("\n\nNeeds a look:\n").append(String.join("\n", problems));
+        }
+        if (!later.isEmpty()) {
+            s.append("\n\nLater today:\n").append(String.join("\n", later));
         }
         s.append("\n\n").append(coming.isEmpty() ? "Nothing goes out tomorrow." : "Going out tomorrow:\n" + String.join("\n", coming));
         return s.toString().trim();

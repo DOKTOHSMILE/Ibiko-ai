@@ -2014,10 +2014,21 @@ public final class ChatPane extends LinearLayout {
         }
         List<ChatBook.Section> all = book.groups();
         boolean pinned = false, recents = false;
+        // a campaign's chat opens from the Campaigns fold or All campaigns, not Recents. The row shown for a conversation
+        // can be another persona's page of it than the one linked, so the whole conversation (its group) is matched
         android.content.SharedPreferences pr = getContext().getSharedPreferences("ibiko", android.content.Context.MODE_PRIVATE);
+        java.util.Set<String> campaignGroups = new java.util.HashSet<String>();
+        for (java.util.Map.Entry<String, ?> e : pr.getAll().entrySet()) {
+            String linked = e.getKey().startsWith("chat_campaign_") ? e.getKey().substring("chat_campaign_".length())
+                    : e.getKey().startsWith("campaign_page_") && e.getValue() instanceof String ? (String) e.getValue() : null;
+            String g = linked == null ? null : book.groupOf(linked);
+            if (g != null) {
+                campaignGroups.add(g);
+            }
+        }
         for (ChatBook.Section s : all) {
-            if (pr.getString("chat_campaign_" + s.id, null) != null) {
-                continue; // a campaign's chat: it opens from the Campaigns fold or All campaigns
+            if (campaignGroups.contains(s.group == null ? s.id : s.group)) {
+                continue;
             }
             if (s.pinned && !pinned) {
                 list.addView(drawerHeader("Pinned"));
@@ -2190,7 +2201,9 @@ public final class ChatPane extends LinearLayout {
             row.setContentDescription("Campaign " + x.name + ", " + state);
             row.setOnClickListener(v -> {
                 closeDrawer();
-                c.startActivity(ai.ibiko.CampaignRoom.intent(c, x.id));
+                // its page: posts, results and settings (its chat is a tap away there)
+                c.startActivity(new android.content.Intent(c, ai.ibiko.chat.ui.CampaignActivity.class)
+                        .putExtra(ai.ibiko.chat.ui.CampaignActivity.EXTRA_ID, x.id));
             });
             if (c instanceof Activity) {
                 // a long press: its menu (page, pause or resume, delete)

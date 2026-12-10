@@ -121,7 +121,7 @@ public final class CampaignActivity extends AppCompatActivity {
                 fill();
             }), grow(0));
         }
-        acts.addView(action("Studio chat", false, v -> startActivity(ai.ibiko.CampaignRoom.intent(this, c.id))),
+        acts.addView(action("Chat", false, v -> startActivity(ai.ibiko.CampaignRoom.intent(this, c.id))),
                 grow(acts.getChildCount() > 0 ? 8 : 0));
         acts.addView(action("Paid ads", false, v -> AdsActivity.open(this, c)), grow(8));
         acts.addView(action("Delete", false, v -> CampaignMenu.confirmDelete(this, c, this::finish)),
@@ -140,6 +140,10 @@ public final class CampaignActivity extends AppCompatActivity {
             if (nets.size() > 1) {
                 body.addView(CampaignChart.card(this, "By network", nets, true), Ui.wide(this, 12));
             }
+        }
+        String best = ai.ibiko.social.campaign.CampaignBest.words(c, results, java.util.TimeZone.getDefault());
+        if (!best.isEmpty()) {
+            body.addView(card("What works best", best), Ui.wide(this, 12)); // its best post and best time of day
         }
         body.addView(card("How it's doing", results.summary(c, java.util.TimeZone.getDefault())), Ui.wide(this, 16));
         body.addView(funnelCard(c), Ui.wide(this, 12));

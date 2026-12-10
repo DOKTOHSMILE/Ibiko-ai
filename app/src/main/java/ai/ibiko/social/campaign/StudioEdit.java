@@ -34,7 +34,8 @@ public final class StudioEdit {
             + " presentations, each line of the post a captioned slide read aloud);"
             + " brief changes the business facts the posts may state. " + DesignGen.HOW
             + " Leave out any part you don't use. If they only"
-            + " ask a question, answer it in reply and change nothing.";
+            + " ask a question, answer it in reply and change nothing. Asked how the campaign or its posts did, answer from"
+            + " \"How it is doing\" (its views, reactions and comments); never say you can't see the results.";
 
     /** A new time for a post: on the asked day, not in the past, and inside the posting window when the owner set one. */
     private static long placed(Campaign c, int day, int minute, TimeZone zone, long soonest) {
@@ -78,6 +79,55 @@ public final class StudioEdit {
 
     /** The request: the brief, the accounts, the posts still to go out (numbered), and the instruction. */
     public static String prompt(Campaign c, List<CampaignPlanner.Seat> seats, String said, TimeZone zone) {
+        return prompt(c, seats, said, zone, null);
+    }
+
+    /**
+     * How the posts already out did: totals and the latest ones each with its views, reactions and comments, so a
+     * question like "how did it do today?" is answered from the counts kept (never "I can't see that").
+     */
+    static String howItDid(Campaign c, Results results, TimeZone zone) {
+        List<Campaign.Item> out = new java.util.ArrayList<Campaign.Item>();
+        for (Campaign.Item it : c.items) {
+            if (it.state == Campaign.State.POSTED) {
+                out.add(it);
+            }
+        }
+        out.sort((x, y) -> Long.compare(y.at, x.at));
+        java.text.SimpleDateFormat when = new java.text.SimpleDateFormat("EEE d MMM HH:mm", java.util.Locale.US);
+        when.setTimeZone(zone);
+        long views = 0, reactions = 0, talk = 0;
+        StringBuilder each = new StringBuilder();
+        for (int i = 0; i < out.size(); i++) {
+            Campaign.Item it = out.get(i);
+            Results.Count n = results == null ? null : results.of(it.id);
+            int v = n == null ? 0 : n.views, r = n == null ? 0 : n.reactions, t = n == null ? 0 : n.talk;
+            views += v;
+            reactions += r;
+            talk += t;
+            if (i < 12) {
+                each.append("- ").append(when.format(new java.util.Date(it.at))).append(" · ").append(it.network)
+                        .append(it.handoff ? " (shared by the owner)" : "").append(" · ")
+                        .append(n == null || n.viewsAt == 0 ? "views not read yet" : v + " views").append(", ").append(r)
+                        .append(" reactions, ").append(t).append(" comments or shares · ")
+                        .append(CampaignRunner.firstWords(it.text, 8)).append('\n');
+            }
+        }
+        int failed = 0;
+        for (Campaign.Item it : c.items) {
+            failed += it.state == Campaign.State.FAILED ? 1 : 0;
+        }
+        StringBuilder s = new StringBuilder("\nHow it is doing (counts Ibiko keeps: views read from each post's page,"
+                + " reactions and comments from the accounts' notifications): ").append(out.size()).append(" posted, ")
+                .append(failed).append(" didn't go out; ").append(views).append(" views, ").append(reactions).append(" reactions, ")
+                .append(talk).append(" comments or shares.\n");
+        if (each.length() > 0) {
+            s.append("Latest posts out (for reading only, not numbered: they can't be changed):\n").append(each);
+        }
+        return s.toString();
+    }
+
+    public static String prompt(Campaign c, List<CampaignPlanner.Seat> seats, String said, TimeZone zone, Results results) {
         StringBuilder s = new StringBuilder(c.brief.words()).append("\n\nCampaign: ").append(c.name).append(", ").append(c.days)
                 .append(" days from ").append(new java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.US).format(new java.util.Date(c.startAt)))
                 .append(" (day 1). Status: ").append(c.status.name().toLowerCase(java.util.Locale.US)).append(".\n");
@@ -102,6 +152,7 @@ public final class StudioEdit {
         if (open.isEmpty()) {
             s.append("(none)\n");
         }
+        s.append(howItDid(c, results, zone));
         return s.append("\nThe owner says: ").append(said == null ? "" : said.trim()).toString();
     }
 

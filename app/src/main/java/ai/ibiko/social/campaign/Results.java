@@ -66,6 +66,10 @@ public final class Results {
                 c.talk = (int) MiniJson.num(m.get("talk"), 0);
                 c.views = (int) MiniJson.num(m.get("views"), 0);
                 c.viewsAt = (long) MiniJson.num(m.get("viewsAt"), 0);
+                if (c.views >= 2024 && c.views <= 2030 && !Boolean.TRUE.equals(m.get("yearChecked"))) {
+                    c.views = 0; // misread from a post's date before the year was told apart from views: read again
+                    c.viewsAt = 0;
+                }
                 for (Map.Entry<String, Object> s : MiniJson.obj(m.get("seen")).entrySet()) {
                     c.seen.put(s.getKey(), (int) MiniJson.num(s.getValue(), 1));
                 }
@@ -171,12 +175,28 @@ public final class Results {
      * The views a post's own page shows ("1.2K Views", "350 impressions", "2,431 plays"): the first such count on the
      * page, which is the post's own (replies below it come later); -1 when the page shows none.
      */
+    /** True when the number at {@code at} closes a date ("10 Dec 2026", "Dec 10, 2026", "12/10/2026", "· 2026"). */
+    private static boolean yearBefore(String page, int at) {
+        String lead = page.substring(Math.max(0, at - 14), at).toLowerCase(Locale.ROOT);
+        return lead.matches("(?s).*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s*(\\d{1,2},?\\s*)?$")
+                || lead.matches("(?s).*\\d{1,2}[/.-]\\d{1,2}[/.-]$") || lead.matches("(?s).*\\d{1,2},\\s*$");
+    }
+
     static int viewsOn(String page) {
         if (page == null) {
             return -1;
         }
         Matcher m = VIEWS.matcher(page);
-        if (!m.find()) {
+        boolean found = false;
+        while (m.find()) {
+            // a date's year ("Dec 10, 2026 Views") is not a count: skipped, the next number is read
+            if (m.group(2) == null && m.group(1).matches("(19|20)\\d\\d") && yearBefore(page, m.start())) {
+                continue;
+            }
+            found = true;
+            break;
+        }
+        if (!found) {
             return -1;
         }
         String n = m.group(1);
@@ -242,6 +262,7 @@ public final class Results {
             m.put("talk", (double) e.getValue().talk);
             m.put("views", (double) e.getValue().views);
             m.put("viewsAt", (double) e.getValue().viewsAt);
+            m.put("yearChecked", Boolean.TRUE);
             Map<String, Object> seen = new LinkedHashMap<String, Object>();
             for (Map.Entry<String, Integer> s : e.getValue().seen.entrySet()) {
                 seen.put(s.getKey(), (double) s.getValue());

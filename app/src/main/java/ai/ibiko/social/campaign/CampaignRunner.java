@@ -415,6 +415,9 @@ public final class CampaignRunner extends BroadcastReceiver {
             it.result = "waiting: " + r.said;
             return;
         }
+        if (retryLater(it, r.said, now)) {
+            return;
+        }
         if (handOver(r.said)) {
             // the network's page didn't do its part (its composer, its picture field, its Post button): the post is
             // handed to the person, ready in the app, rather than lost
@@ -548,6 +551,24 @@ public final class CampaignRunner extends BroadcastReceiver {
         return h.toString().replaceAll("[.,!?:;]+$", "");
     }
 
+    /** A post the network's page stopped is tried once more after this long; then it is handed to the person. */
+    static final long RETRY_MS = 15 * 60_000L;
+    /** The note on a post waiting for its one more try (it starts "waiting", as any post held back for a while). */
+    static final String RETRY_NOTE = "waiting: trying once more in a quarter of an hour (";
+
+    /**
+     * The page didn't do its part (slow to load, a box redrawn): the post is tried once more {@link #RETRY_MS} later,
+     * before it is handed to the person. True when a retry was set; false the second time, or for another failure.
+     */
+    static boolean retryLater(Campaign.Item it, String said, long now) {
+        if (!handOver(said) || it.result.startsWith(RETRY_NOTE)) {
+            return false;
+        }
+        it.at = now + RETRY_MS;
+        it.result = RETRY_NOTE + said + ")";
+        return true;
+    }
+
     /** The page, not the account, stopped the post: the person can post it in the app with one tap. */
     static boolean handOver(String said) {
         return said != null && said.matches("(?s).*(composer didn't open|couldn't attach the picture|Post button wasn't on the page"
@@ -612,7 +633,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             File mine = new File(it.imagePath); // the person's own picture: posted as it is
             return mine.isFile() ? mine : null;
         }
-        if (it.imageHtml.isEmpty() || (camp.textOnly && !needsPicture(it.network))) {
+        if (it.imageHtml.isEmpty() || (Campaign.FORMAT_TEXT.equals(camp.formatOf(it)) && !needsPicture(it.network))) {
             return null;
         }
         File kept = it.imagePath.isEmpty() ? null : new File(it.imagePath);
@@ -722,6 +743,8 @@ public final class CampaignRunner extends BroadcastReceiver {
                 return "LinkedIn";
             case "whatsapp":
                 return "WhatsApp Status";
+            case "tiktok":
+                return "TikTok";
             default:
                 return n.isEmpty() ? "" : Character.toUpperCase(n.charAt(0)) + n.substring(1);
         }
@@ -992,7 +1015,7 @@ public final class CampaignRunner extends BroadcastReceiver {
     }
 
     static java.util.List<File> clipped(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files) {
-        if (!clipWanted(camp, files)) {
+        if (!clipWanted(camp, it, files)) {
             return files;
         }
         // named by its music, so a change of music makes it again
@@ -1011,7 +1034,14 @@ public final class CampaignRunner extends BroadcastReceiver {
 
     /** A clip is made when the campaign wants videos and the post has pictures but no video of its own. */
     static boolean clipWanted(Campaign camp, java.util.List<File> files) {
-        if (!camp.clips || files.isEmpty()) {
+        return clipWanted(camp, null, files);
+    }
+
+    /** As above, for one post: its own format (a video, a picture) wins over the campaign's. */
+    static boolean clipWanted(Campaign camp, Campaign.Item it, java.util.List<File> files) {
+        // TikTok takes videos: its posts go as one unless the owner chose otherwise for that post
+        boolean video = Campaign.FORMAT_VIDEO.equals(camp.formatOf(it)) || (it != null && it.format.isEmpty() && "tiktok".equals(it.network));
+        if (!video || files.isEmpty()) {
             return false;
         }
         for (File f : files) {
@@ -1086,6 +1116,10 @@ public final class CampaignRunner extends BroadcastReceiver {
 
     /** Pauses or resumes a campaign. */
     /** Networks that take no post without a picture or video. */
+    public static boolean needsPictureOn(String network) {
+        return needsPicture(network);
+    }
+
     static boolean needsPicture(String network) {
         return "instagram".equals(network) || "tiktok".equals(network);
     }

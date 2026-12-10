@@ -239,6 +239,10 @@ public final class CampaignPlanner {
                 return "2-3 short lines and the link, no hashtags";
             case "linkedin":
                 return "professional and insight-led: a lesson or result first, short paragraphs, 3-5 hashtags at the end";
+            case "tiktok":
+                return "a TikTok caption over a short video: a hook in the first line, 1-2 short lines, 3-5 hashtags";
+            case "threads":
+                return "a Threads post: conversational, 1-3 short lines, a question to start a reply, at most 1 hashtag";
             case "reddit":
                 return "helpful and plain, like a member of the community, no hashtags and no hard selling";
             default:
@@ -306,6 +310,12 @@ public final class CampaignPlanner {
     static int maxChars(String network) {
         if ("x".equalsIgnoreCase(network)) {
             return 280;
+        }
+        if ("threads".equalsIgnoreCase(network)) {
+            return 500;
+        }
+        if ("tiktok".equalsIgnoreCase(network)) {
+            return 300; // a caption read over the video
         }
         return "whatsapp".equalsIgnoreCase(network) ? 600 : "telegram".equalsIgnoreCase(network) ? 1000 : 1200;
     }

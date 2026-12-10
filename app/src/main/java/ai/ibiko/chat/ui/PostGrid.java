@@ -183,7 +183,7 @@ final class PostGrid {
             }, "ibiko-post-draw").start();
         }
         DateFormat when = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
-        TextView meta = Ui.text(a, when.format(new java.util.Date(it.at)) + " · " + CampaignRunner.shown(it.network) + " · " + state(it),
+        TextView meta = Ui.text(a, when.format(new java.util.Date(it.at)) + " · " + CampaignRunner.shown(it.network) + " · " + c.formatOf(it) + " · " + state(it),
                 13, stateColor(it), true);
         box.addView(meta, Ui.wide(a, 12));
         TextView words = Ui.text(a, it.text, 15, Ui.TEXT, false);
