@@ -2193,6 +2193,13 @@ public final class ChatPane extends LinearLayout {
                 closeDrawer();
                 c.startActivity(ai.ibiko.CampaignRoom.intent(c, x.id));
             });
+            if (c instanceof Activity) {
+                // a long press: its menu (page, pause or resume, delete)
+                row.setOnLongClickListener(v -> {
+                    ai.ibiko.chat.ui.CampaignMenu.show((Activity) c, x, this::drawerTop);
+                    return true;
+                });
+            }
             list.addView(row);
         }
         TextView more = drawerRow("All campaigns", 0, false);

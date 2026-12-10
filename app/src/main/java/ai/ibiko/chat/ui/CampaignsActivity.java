@@ -279,6 +279,14 @@ public final class CampaignsActivity extends AppCompatActivity {
         name.setMaxLines(2);
         top.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
         top.addView(stateChip(state), marginStart(8));
+        // its menu: open its page, pause or resume, delete
+        android.widget.ImageView more = Ui.icon(this, ai.ibiko.R.drawable.ic_more_vert, Ui.SUB, ai.ibiko.IconSize.STANDARD);
+        int mp = Ui.dp(this, 10);
+        more.setPadding(mp, mp, mp, mp);
+        more.setContentDescription("More for " + (c.name.isEmpty() ? "this campaign" : c.name));
+        more.setOnClickListener(v -> CampaignMenu.show(this, c, this::fill));
+        Ui.press(more);
+        top.addView(more, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
         card.addView(top);
         DateFormat day = DateFormat.getDateInstance(DateFormat.MEDIUM), time = DateFormat.getTimeInstance(DateFormat.SHORT);
         long[] span = CampaignBoard.span(c);
@@ -328,6 +336,10 @@ public final class CampaignsActivity extends AppCompatActivity {
         card.setContentDescription(c.name + ", " + state);
         Ui.press(card);
         card.setOnClickListener(v -> open(c, planning));
+        card.setOnLongClickListener(v -> {
+            CampaignMenu.show(this, c, this::fill);
+            return true;
+        });
         return card;
     }
 
