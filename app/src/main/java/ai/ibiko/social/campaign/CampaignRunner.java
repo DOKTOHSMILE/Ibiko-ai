@@ -70,6 +70,21 @@ public final class CampaignRunner extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
         final Context app = c.getApplicationContext();
+        if (intent != null && Digest.ACTION.equals(intent.getAction())) {
+            final PendingResult pending = goAsync();
+            new Thread(() -> {
+                try {
+                    Digest.send(app); // the day's summary
+                } catch (RuntimeException ignored) {
+                    // tomorrow's comes all the same
+                } finally {
+                    Digest.arm(app);
+                    pending.finish();
+                }
+            }, "ibiko-digest").start();
+            return;
+        }
+        Digest.arm(app); // after a restart too: the daily summary keeps coming
         if (!RUNNING.compareAndSet(false, true)) {
             return; // one run at a time; a second waiting on the first held the alarm open until Android said "not responding"
         }

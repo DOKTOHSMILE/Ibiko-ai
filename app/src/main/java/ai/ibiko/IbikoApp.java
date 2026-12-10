@@ -14,6 +14,11 @@ public final class IbikoApp extends Application {
         CrashLog.install(this); // first of all: nothing below can crash without leaving a report
         MainThreadWatch.start(this); // a blocked screen thread leaves a report before Android calls it "not responding"
         watchInternet(this);
+        try {
+            ai.ibiko.social.campaign.Digest.arm(this); // the daily campaign summary
+        } catch (RuntimeException ignored) {
+            // set when a campaign runs
+        }
         final android.content.Context app = this;
         ai.ibiko.ibiko1.Endpoint.slow = (t, ms) -> MainThreadWatch.reportAnswer(app, t, ms); // so does a stuck answer
         // how the app closed last time that the catcher couldn't see (a native crash, a freeze, the system ending it for

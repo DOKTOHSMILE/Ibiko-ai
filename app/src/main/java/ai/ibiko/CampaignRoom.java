@@ -75,6 +75,14 @@ public final class CampaignRoom {
                 field.requestFocus();
             }
         }
+        if (i != null && i.getBooleanExtra(ai.ibiko.social.campaign.Digest.EXTRA, false)) {
+            // the daily summary's notification, tapped: the summary in the chat
+            i.removeExtra(ai.ibiko.social.campaign.Digest.EXTRA);
+            String d = ai.ibiko.social.campaign.Digest.last(a);
+            if (!d.isEmpty()) {
+                a.play(ai.ibiko.turn.LocalTurn.speakAs(a.stage == null ? "ibiko" : a.stage.agent(), d), null);
+            }
+        }
         String id = i == null ? null : i.getStringExtra(EXTRA);
         if (id == null) {
             return;

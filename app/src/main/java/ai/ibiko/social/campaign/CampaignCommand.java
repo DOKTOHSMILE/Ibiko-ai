@@ -21,7 +21,7 @@ import ai.ibiko.social.SocialWeb;
  */
 public final class CampaignCommand {
     static final String SYSTEM = "You run the owner's social media marketing inside the Ibiko app. Read what they want and"
-            + " reply with one JSON object only: {\"reply\":\"one or two friendly sentences\",\"do\":\"new|change|list|ads|brand|rivals|none\","
+            + " reply with one JSON object only: {\"reply\":\"one or two friendly sentences\",\"do\":\"new|change|list|digest|ads|brand|rivals|none\","
             + "\"campaign\":\"<id from the list>\",\"instruction\":\"<for change: what to do to that campaign, in plain words>\","
             + "\"brief\":{\"business\":\"\",\"offer\":\"\",\"audience\":\"\",\"goal\":\"\",\"tone\":\"\",\"link\":\"\",\"whatsapp\":\"\","
             + "\"facts\":\"\",\"avoid\":\"\",\"days\":7,\"perDay\":1,\"videos\":false,\"explainer\":false,\"networks\":[\"<only the networks listed as signed in, unless the owner names others>\"],\"brand\":\"<id>\"},"
@@ -32,7 +32,8 @@ public final class CampaignCommand {
             + " new: start a new campaign (fill brief from their words and the saved business; never invent prices or facts;"
             + " leave unknown parts empty). change: anything about one existing campaign: its posts (rewrite, add, remove,"
             + " hold, let go, move), pausing, resuming, approving its plan, how it replies to comments and WhatsApp chats,"
-            + " its goal, its facts. list: how the campaigns are doing. ads: plan paid ads for a campaign (Ibiko never"
+            + " its goal, its facts. list: how the campaigns are doing. digest: the day's summary (posts out, skipped, leads,"
+            + " tomorrow's posts), or turning the daily summary on or off. ads: plan paid ads for a campaign (Ibiko never"
             + " spends; the owner pays and runs them in each network's own ads account; launched lists networks the owner"
             + " says they have paid for and started). images: use when they want the pictures they sent in this chat on"
             + " the campaign's posts (videos they sent count too), generate when they want them made. brief.videos: true when they"
@@ -152,6 +153,8 @@ public final class CampaignCommand {
                     return join(reply, join(pics, paid));
                 }
                 return join(reply, join(join(pics, paid), change(app, c, instruction.isEmpty() ? said : instruction)));
+            case "digest":
+                return join(reply, digest(app, said));
             case "list":
                 return join(reply, report(all));
             case "ads":
@@ -205,6 +208,22 @@ public final class CampaignCommand {
     /** A new campaign from the brain's brief: planned in the background, waiting for approval. */
     static String create(Context app, Map<String, Object> b, List<Brand> brands, List<String> images) {
         return create(app, b, brands, images, "");
+    }
+
+    /** The day's summary now, or the daily summary turned on or off as asked. */
+    static String digest(Context app, String said) {
+        String w = said == null ? "" : said.toLowerCase(Locale.US);
+        if (w.matches("(?s).*\\b(stop|turn off|switch off|no more|disable|don't send)\\b.*")) {
+            Digest.setOn(app, false);
+            return "The daily summary is off. Ask for it any time, or say \u201cturn on the daily summary\u201d.";
+        }
+        boolean turnOn = w.matches("(?s).*\\b(turn on|switch on|enable|start sending|send me)\\b.*(daily|every day|summary|digest).*");
+        if (turnOn) {
+            Digest.setOn(app, true);
+        }
+        String d = Digest.now(app);
+        return (turnOn ? "The daily summary is on: it comes every evening at 8.\n\n" : "")
+                + (d.isEmpty() ? "Nothing to report yet: no campaign is running and there are no leads." : d);
     }
 
     /** The networks Ibiko can't post to or hand a post to now (not signed in here, no app): skipped, and said so. */
