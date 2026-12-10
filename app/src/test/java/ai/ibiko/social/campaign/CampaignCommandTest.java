@@ -172,4 +172,47 @@ public class CampaignCommandTest {
             CampaignRunner.brands(app).remove(b.id);
         }
     }
+
+    @Test
+    public void onlySignedInNetworksAreShared() {
+        java.util.Set<ai.ibiko.social.Platform> in = new java.util.HashSet<ai.ibiko.social.Platform>(
+                Arrays.asList(ai.ibiko.social.Platform.REDDIT, ai.ibiko.social.Platform.FACEBOOK));
+        assertEquals(Arrays.asList("reddit"), CampaignCommand.shareable(in, "plan a campaign for my bakery"));
+        assertEquals("named, so asked for", Arrays.asList("reddit", "linkedin"),
+                CampaignCommand.shareable(in, "post on LinkedIn too"));
+        assertTrue(CampaignCommand.shareable(new java.util.HashSet<ai.ibiko.social.Platform>(), "a campaign").isEmpty());
+        java.util.Set<String> apps = new java.util.HashSet<String>(Arrays.asList("whatsapp", "telegram"));
+        assertEquals("the share apps on the phone count too", Arrays.asList("reddit", "telegram", "whatsapp"),
+                CampaignCommand.shareable(in, apps, "a campaign"));
+        assertEquals(Arrays.asList("whatsapp"), CampaignCommand.shareable(new java.util.HashSet<ai.ibiko.social.Platform>(),
+                new java.util.HashSet<String>(), "post it on my WhatsApp status"));
+        assertEquals("WhatsApp Status", CampaignRunner.shown("whatsapp"));
+        assertEquals(600, CampaignPlanner.maxChars("whatsapp"));
+    }
+
+    @Test
+    public void aSongSentInChatBecomesTheVideosMusic() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        Campaign c = running("song", "Cakes week");
+        CampaignRunner.store(app).put(c);
+        java.io.File f = new java.io.File(app.getCacheDir(), "jingle.mp3");
+        java.nio.file.Files.write(f.toPath(), new byte[] {1, 2, 3});
+        String said = CampaignCommand.run(app, "use my song for the videos",
+                (system, prompt, tokens) -> "{\"do\":\"change\",\"music\":\"own\"}", Arrays.asList(f.getPath()));
+        assertTrue(said, said.contains("your song"));
+        Campaign now = CampaignRunner.store(app).get("song");
+        assertEquals(ClipMusic.OWN, now.music);
+        assertTrue("kept with the campaign", new java.io.File(now.song).isFile());
+        assertTrue("videos on", now.clips);
+        assertEquals("not a picture", 0, now.media.size());
+        String calm = CampaignCommand.run(app, "make the music calm",
+                (system, prompt, tokens) -> "{\"do\":\"change\",\"music\":\"calm\"}");
+        assertTrue(calm, calm.contains("calm"));
+        assertEquals(ClipMusic.CALM, CampaignRunner.store(app).get("song").music);
+        String other = CampaignCommand.run(app, "how are they doing",
+                (system, prompt, tokens) -> "{\"do\":\"change\",\"music\":\"upbeat|calm|own|none\",\"instruction\":\"\"}");
+        assertNotNull(other);
+        assertEquals("an echoed template changes nothing", ClipMusic.CALM, CampaignRunner.store(app).get("song").music);
+        CampaignRunner.store(app).remove("song");
+    }
 }

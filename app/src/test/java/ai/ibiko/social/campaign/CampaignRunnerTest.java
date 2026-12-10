@@ -1,6 +1,7 @@
 package ai.ibiko.social.campaign;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -141,5 +142,75 @@ public class CampaignRunnerTest {
         }
         assertTrue("the run took a wake lock", w != null);
         assertTrue("and let it go when done", !w.isHeld());
+    }
+
+    @Test
+    public void theAiLineAndSharedAccounts() {
+        Campaign a = campaign("a", Campaign.Status.ACTIVE, 1000), b = campaign("b", Campaign.Status.ACTIVE, 2000);
+        assertEquals("Fresh cakes", CampaignRunner.labelled(a, "Fresh cakes"));
+        a.aiLabel = true;
+        String once = CampaignRunner.labelled(a, "Fresh cakes");
+        assertTrue(once, once.endsWith(CampaignRunner.AI_LABEL));
+        assertEquals("never twice", once, CampaignRunner.labelled(a, once));
+        assertEquals(new java.util.HashSet<String>(java.util.Arrays.asList(b.items.get(0).account)),
+                CampaignRunner.sharedAccounts(java.util.Arrays.asList(a, b), b));
+        b.items.get(0).account = "someone-else";
+        assertTrue(CampaignRunner.sharedAccounts(java.util.Arrays.asList(a, b), b).isEmpty());
+    }
+
+    @Test
+    public void videoCampaignsTurnPicturesIntoAClip() throws Exception {
+        Campaign a = campaign("v", Campaign.Status.ACTIVE, 1000);
+        java.io.File dir = java.nio.file.Files.createTempDirectory("clip").toFile();
+        java.io.File pic = new java.io.File(dir, "p.jpg"), vid = new java.io.File(dir, "v.mp4");
+        java.nio.file.Files.write(pic.toPath(), new byte[] {1});
+        java.nio.file.Files.write(vid.toPath(), new byte[] {1});
+        java.util.List<java.io.File> pics = java.util.Arrays.asList(pic);
+        assertFalse("off unless asked", CampaignRunner.clipWanted(a, pics));
+        a.clips = true;
+        assertTrue(CampaignRunner.clipWanted(a, pics));
+        assertFalse("their own video goes as it is", CampaignRunner.clipWanted(a, java.util.Arrays.asList(pic, vid)));
+        assertFalse("nothing to make it from", CampaignRunner.clipWanted(a, new java.util.ArrayList<java.io.File>()));
+        assertTrue("kept with the campaign", Campaign.of(a.json()).clips);
+        assertEquals(java.util.Arrays.asList(pic), ClipMaker.stills(java.util.Arrays.asList(pic, vid)));
+
+        // timing: 2.8 s a picture at 30 fps, fading into the next in its last half second, the last one never fading
+        assertEquals(168, ClipMaker.frames(2));
+        assertEquals(ClipMaker.frames(4), ClipMaker.frames(9));
+        float[] first = ClipMaker.at(0, 2), fading = ClipMaker.at(80, 2), last = ClipMaker.at(167, 2);
+        assertEquals(0f, first[0], 0f);
+        assertEquals(0f, first[2], 0f);
+        assertTrue(fading[2] > 0f && fading[0] == 0f);
+        assertEquals(1f, last[0], 0f);
+        assertEquals(0f, last[2], 0f);
+        assertTrue(ClipMaker.zoom(1f) > ClipMaker.zoom(0f));
+    }
+
+    @Test
+    public void musicIsComposedForTheClips() {
+        short[] a = ClipMusic.compose(ClipMusic.UPBEAT, 3, 7), b = ClipMusic.compose(ClipMusic.UPBEAT, 3, 7);
+        assertEquals("stereo, 44.1 kHz", 3 * ClipMusic.RATE * 2, a.length);
+        assertTrue("the same each time", java.util.Arrays.equals(a, b));
+        int peak = 0;
+        for (short v : a) {
+            peak = Math.max(peak, Math.abs(v));
+        }
+        assertTrue("heard, not too loud: " + peak, peak > 15000 && peak < 30000);
+        assertEquals("fades in from silence", 0, a[0]);
+        assertTrue("fades out", Math.abs(a[a.length - 1]) < 100);
+        assertFalse(java.util.Arrays.equals(a, ClipMusic.compose(ClipMusic.CALM, 3, 7)));
+        assertEquals(ClipMusic.CALM, ClipMusic.mood("something chill"));
+        assertEquals(ClipMusic.NONE, ClipMusic.mood("no music"));
+        assertEquals(ClipMusic.OWN, ClipMusic.mood("use my song"));
+        assertEquals("not their song: calm", ClipMusic.CALM, ClipMusic.mood("make my videos calm"));
+        assertEquals(ClipMusic.UPBEAT, ClipMusic.mood(""));
+        assertTrue(ClipMusic.isAudio("/x/a.MP3") && !ClipMusic.isAudio("/x/a.mp4"));
+        Campaign c = new Campaign();
+        c.music = ClipMusic.OWN;
+        c.song = "/x/song.mp3";
+        Campaign back = Campaign.of(c.json());
+        assertEquals(ClipMusic.OWN, back.music);
+        assertEquals("/x/song.mp3", back.song);
+        assertEquals("upbeat unless chosen", ClipMusic.UPBEAT, new Campaign().music);
     }
 }

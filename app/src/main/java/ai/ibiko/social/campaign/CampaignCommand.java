@@ -24,9 +24,9 @@ public final class CampaignCommand {
             + " reply with one JSON object only: {\"reply\":\"one or two friendly sentences\",\"do\":\"new|change|list|ads|brand|rivals|none\","
             + "\"campaign\":\"<id from the list>\",\"instruction\":\"<for change: what to do to that campaign, in plain words>\","
             + "\"brief\":{\"business\":\"\",\"offer\":\"\",\"audience\":\"\",\"goal\":\"\",\"tone\":\"\",\"link\":\"\",\"whatsapp\":\"\","
-            + "\"facts\":\"\",\"avoid\":\"\",\"days\":7,\"perDay\":1,\"networks\":[\"facebook\",\"x\",\"instagram\",\"linkedin\"],\"brand\":\"<id>\"},"
+            + "\"facts\":\"\",\"avoid\":\"\",\"days\":7,\"perDay\":1,\"videos\":false,\"networks\":[\"<only the networks listed as signed in, unless the owner names others>\"],\"brand\":\"<id>\"},"
             + "\"ads\":{\"budget\":50000,\"currency\":\"NGN\",\"days\":7,\"networks\":[\"META\",\"GOOGLE\",\"TIKTOK\",\"LINKEDIN\",\"X\"],"
-            + "\"launched\":[\"META\"]},\"images\":\"use|generate\","
+            + "\"launched\":[\"META\"]},\"images\":\"use|generate\",\"music\":\"upbeat|calm|own|none|<empty when not mentioned>\","
             + "\"brand\":{\"id\":\"<id, or empty for a new business>\",\"name\":\"\",\"about\":\"\",\"voice\":\"\",\"audience\":\"\","
             + "\"facts\":\"\",\"avoid\":\"\",\"competitors\":\"\"}}."
             + " new: start a new campaign (fill brief from their words and the saved business; never invent prices or facts;"
@@ -35,7 +35,9 @@ public final class CampaignCommand {
             + " its goal, its facts. list: how the campaigns are doing. ads: plan paid ads for a campaign (Ibiko never"
             + " spends; the owner pays and runs them in each network's own ads account; launched lists networks the owner"
             + " says they have paid for and started). images: use when they want the pictures they sent in this chat on"
-            + " the campaign's posts, generate when they want them made. brand: save or change a business profile. rivals: check what the competitors are posting (brand.id: the business;"
+            + " the campaign's posts (videos they sent count too), generate when they want them made. brief.videos: true when they"
+            + " want videos, reels or TikToks: each post then goes out as a short video made from its pictures. music: what plays"
+            + " under those videos (own: the song they sent in this chat); it turns the videos on. brand: save or change a business profile. rivals: check what the competitors are posting (brand.id: the business;"
             + " brand.competitors: any competitor names they give now). none: just"
             + " answer in reply. Pick the campaign they name; if they name none and one is running or waiting, that one."
             + " Leave out parts you don't use.";
@@ -67,7 +69,7 @@ public final class CampaignCommand {
         }
         s.append("Pictures the owner sent in this chat: ").append(sent).append('\n');
         s.append("Accounts Ibiko posts from: ").append(networks.isEmpty() ? "none signed in" : String.join(", ", networks))
-                .append(" (Instagram and LinkedIn are shared from their app when due)\n\nThe owner says: ").append(said == null ? "" : said.trim());
+                .append(" (plan only for these, unless the owner names another network)\n\nThe owner says: ").append(said == null ? "" : said.trim());
         return s.toString();
     }
 
@@ -91,21 +93,42 @@ public final class CampaignCommand {
         for (SocialAccounts.Account a : usable(app)) {
             nets.add(a.label + " (" + a.platform.shown + ")");
         }
-        Map<String, Object> m = CampaignPlanner.json(brain.ask(SYSTEM, prompt(all, brands, nets, said, images.size()), 1500));
+        for (String n : shareable(app, said)) {
+            nets.add(CampaignRunner.shown(n) + " (shared from its app)");
+        }
+        // a song sent in the chat is for the videos' music; the rest are pictures and videos for the posts
+        String song = "";
+        List<String> pictures = new ArrayList<String>();
+        for (String p : images) {
+            if (ClipMusic.isAudio(p)) {
+                song = p;
+            } else {
+                pictures.add(p);
+            }
+        }
+        images = pictures;
+        Map<String, Object> m = CampaignPlanner.json(brain.ask(SYSTEM, prompt(all, brands, nets, song.isEmpty() ? said : said + "\n(They also sent a song in this chat.)", images.size()), 1500));
         if (m == null) {
             return "I couldn't work out what to do with the campaigns. Say it another way?";
         }
         String reply = MiniJson.str(m.get("reply"), "").trim();
         String what = MiniJson.str(m.get("do"), "none");
         Campaign c = pick(all, MiniJson.str(m.get("campaign"), ""));
+        String music = MiniJson.str(m.get("music"), "").trim().toLowerCase(Locale.US);
+        if (!music.matches("upbeat|calm|own|none")) {
+            music = ""; // not asked about: left as it is
+        }
         boolean useImages = "use".equals(MiniJson.str(m.get("images"), "")) && !images.isEmpty();
         switch (what) {
             case "new": {
-                String made = create(app, MiniJson.obj(m.get("brief")), brands, useImages ? images : new ArrayList<String>());
+                String made = create(app, MiniJson.obj(m.get("brief")), brands, useImages ? images : new ArrayList<String>(), said);
                 Map<String, Object> ad = MiniJson.obj(m.get("ads"));
                 Campaign fresh = latest(app);
                 if (fresh != null && MiniJson.num(ad.get("budget"), 0) > 0) {
                     made = join(made, ads(app, fresh, ad, brain)); // "run it for 50,000": the paid ads planned with it
+                }
+                if (fresh != null && !music.isEmpty()) {
+                    made = join(made, music(app, fresh, music, song));
                 }
                 return join(reply, made);
             }
@@ -114,7 +137,7 @@ public final class CampaignCommand {
                     return join(reply, "Which campaign? " + names(all));
                 }
                 String instruction = MiniJson.str(m.get("instruction"), "").trim();
-                String pics = useImages ? pictures(app, c, images) : "";
+                String pics = join(useImages ? pictures(app, c, images) : "", music.isEmpty() ? "" : music(app, c, music, song));
                 Map<String, Object> launched = MiniJson.obj(m.get("ads"));
                 String paid = launched(app, c, MiniJson.strings(launched.get("launched")));
                 if (instruction.isEmpty() && (!pics.isEmpty() || !paid.isEmpty())) {
@@ -173,6 +196,53 @@ public final class CampaignCommand {
 
     /** A new campaign from the brain's brief: planned in the background, waiting for approval. */
     static String create(Context app, Map<String, Object> b, List<Brand> brands, List<String> images) {
+        return create(app, b, brands, images, "");
+    }
+
+    /** The networks the owner shares on from their own app: those signed in here, and any they name now. */
+    static List<String> shareable(Context app, String said) {
+        java.util.Set<Platform> in = new java.util.HashSet<Platform>();
+        for (SocialAccounts.Account a : SocialWeb.accounts(app).all()) {
+            if (a.signedIn) {
+                in.add(a.platform);
+            }
+        }
+        java.util.Set<String> apps = new java.util.HashSet<String>();
+        for (String n : new String[]{"telegram", "whatsapp"}) {
+            if (ai.ibiko.chat.ui.PostShareActivity.canShare(app, n)) {
+                apps.add(n);
+            }
+        }
+        return shareable(in, apps, said);
+    }
+
+    static List<String> shareable(java.util.Set<Platform> signedIn, String said) {
+        return shareable(signedIn, new java.util.HashSet<String>(), said);
+    }
+
+    /** As above, knowing the share apps on the phone ({@code apps}: "telegram", "whatsapp"). */
+    static List<String> shareable(java.util.Set<Platform> signedIn, java.util.Set<String> apps, String said) {
+        String w = said == null ? "" : said.toLowerCase(Locale.US);
+        List<String> out = new ArrayList<String>();
+        if (signedIn.contains(Platform.INSTAGRAM) || w.matches("(?s).*\\b(instagram|insta|ig)\\b.*")) {
+            out.add("instagram");
+        }
+        if (signedIn.contains(Platform.REDDIT) || w.matches("(?s).*\\breddit\\b.*")) {
+            out.add("reddit");
+        }
+        if (w.matches("(?s).*\\blinked ?in\\b.*")) {
+            out.add("linkedin"); // no LinkedIn sign-in in the app: only when the owner asks for it
+        }
+        if (signedIn.contains(Platform.TELEGRAM) || apps.contains("telegram") || w.matches("(?s).*\\btelegram\\b.*")) {
+            out.add("telegram"); // a channel, group or story: the owner picks in Telegram
+        }
+        if (apps.contains("whatsapp") || w.matches("(?s).*\\bwhats ?app\\b.*")) {
+            out.add("whatsapp"); // the owner's WhatsApp Status
+        }
+        return out;
+    }
+
+    static String create(Context app, Map<String, Object> b, List<Brand> brands, List<String> images, String said) {
         Campaign c = new Campaign();
         long now = System.currentTimeMillis();
         c.id = "c" + now;
@@ -230,6 +300,7 @@ public final class CampaignCommand {
             }
         }
         c.days = clamp((int) MiniJson.num(b.get("days"), 7), 1, CampaignPlanner.MOST_DAYS);
+        c.clips = Boolean.TRUE.equals(b.get("videos"));
         c.perDay = clamp((int) MiniJson.num(b.get("perDay"), 1), 1, CampaignPlanner.MOST_PER_DAY);
         List<String> want = new ArrayList<String>();
         for (String n : MiniJson.strings(b.get("networks"))) {
@@ -241,14 +312,14 @@ public final class CampaignCommand {
                 c.accounts.add(a.id);
             }
         }
-        for (String n : new String[]{"instagram", "linkedin"}) {
-            if (want.contains(n)) {
+        for (String n : shareable(app, said)) {
+            if (want.isEmpty() || want.contains(n) || want.contains(n.equals("linkedin") ? "linked in" : n)) {
                 c.handoff.add(n);
             }
         }
         if (c.accounts.isEmpty() && c.handoff.isEmpty()) {
-            return "There's no account to post from yet. Sign in to Facebook or X in Social accounts, or ask for Instagram"
-                    + " or LinkedIn posts you share from their app.";
+            return "There's no account to post from yet. Sign in to Facebook, X, Instagram or Reddit in Social accounts, or install"
+                    + " WhatsApp or Telegram to share posts to your Status or channel.";
         }
         if (!images.isEmpty()) {
             // the owner's own pictures: copied into the campaign, and the posts written take them first
@@ -436,6 +507,56 @@ public final class CampaignCommand {
             return "Your pictures couldn't be saved on the campaign.";
         }
         return said;
+    }
+
+    /** The videos' music for a campaign (and the videos turned on): composed, or the song sent in this chat. */
+    static String music(Context app, Campaign c, String said, String song) {
+        Campaign now = CampaignRunner.store(app).get(c.id);
+        if (now == null) {
+            return "";
+        }
+        String mood = ClipMusic.mood(said);
+        String extra = "";
+        if (ClipMusic.OWN.equals(mood) || (!song.isEmpty() && !ClipMusic.NONE.equals(mood))) {
+            java.io.File from = new java.io.File(song);
+            String ext = song.contains(".") ? song.substring(song.lastIndexOf('.')) : ".m4a";
+            java.io.File to = new java.io.File(new java.io.File(new java.io.File(app.getFilesDir(), "campaigns"),
+                    CampaignRunner.safe(now.id)), "song" + ext.toLowerCase(Locale.US));
+            if (from.isFile() && copy(from, to)) {
+                now.song = to.getPath();
+                mood = ClipMusic.OWN;
+            } else if (now.song.isEmpty() || !new java.io.File(now.song).isFile()) {
+                mood = ClipMusic.UPBEAT;
+                extra = " Send the song in this chat to use your own.";
+            }
+        }
+        now.music = mood;
+        now.clips = now.clips || !ClipMusic.NONE.equals(mood);
+        try {
+            CampaignRunner.store(app).put(now);
+        } catch (java.io.IOException e) {
+            return "The music couldn't be saved on the campaign.";
+        }
+        c.music = now.music;
+        c.song = now.song;
+        c.clips = now.clips;
+        return (ClipMusic.NONE.equals(mood) ? "Its videos will have no music."
+                : ClipMusic.OWN.equals(mood) ? "Its videos will play your song."
+                : "Its videos will have " + mood + " music made for them (free to use, no copyright claims).") + extra;
+    }
+
+    private static boolean copy(java.io.File from, java.io.File to) {
+        to.getParentFile().mkdirs();
+        try (java.io.InputStream in = new java.io.FileInputStream(from); java.io.OutputStream o = new java.io.FileOutputStream(to)) {
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                o.write(buf, 0, n);
+            }
+            return true;
+        } catch (java.io.IOException e) {
+            return false;
+        }
     }
 
     private static List<android.net.Uri> uris(List<String> paths) {

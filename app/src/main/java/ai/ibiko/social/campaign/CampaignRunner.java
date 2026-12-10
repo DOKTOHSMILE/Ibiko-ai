@@ -368,9 +368,10 @@ public final class CampaignRunner extends BroadcastReceiver {
                 return;
             }
             try {
-                r = SocialPoster.post(c, net, it.text, null, null, pictures(picture, it));
+                String words = labelled(camp, it.text);
+                r = SocialPoster.post(c, net, words, null, null, clipped(c, camp, it, pictures(picture, it)));
                 if (r.posted) {
-                    seen = PostCheck.verify(c, net, it.text); // pressing Post is not proof: it is looked for
+                    seen = PostCheck.verify(c, net, words); // pressing Post is not proof: it is looked for
                 }
             } finally {
                 if (switched && before != null) {
@@ -654,6 +655,8 @@ public final class CampaignRunner extends BroadcastReceiver {
                 return "X";
             case "linkedin":
                 return "LinkedIn";
+            case "whatsapp":
+                return "WhatsApp Status";
             default:
                 return n.isEmpty() ? "" : Character.toUpperCase(n.charAt(0)) + n.substring(1);
         }
@@ -748,7 +751,76 @@ public final class CampaignRunner extends BroadcastReceiver {
             return "The campaign couldn't be saved: " + e.getMessage();
         }
         arm(c, 0);
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        for (String id : sharedAccounts(store(c).all(), camp)) {
+            SocialAccounts.Account a = SocialWeb.accounts(c).get(id);
+            names.add(a == null ? id : a.label + " (" + a.platform.shown + ")");
+        }
+        String shared = String.join(", ", names);
+        if (!shared.isEmpty()) {
+            tell(c, ("shared-" + camp.id).hashCode(), camp.name + " shares an account",
+                    shared + " also posts for another running campaign. Each account posts one at a time with gaps, so"
+                    + " posts may come later than planned; pause one of them if that matters.");
+        }
         return null;
+    }
+
+    /** A post's files as posted: made into one short video when the campaign asks for videos, else as they are. */
+    static java.util.List<File> clipped(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files) {
+        if (!clipWanted(camp, files)) {
+            return files;
+        }
+        // named by its music, so a change of music makes it again
+        File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + "-" + safe(camp.music) + ".mp4");
+        File clip = out.isFile() && out.length() > 0 ? out : ClipMaker.make(files, it.headline, out,
+                ClipMusic.forClip(camp.music, camp.song, ClipMaker.seconds(ClipMaker.stills(files).size()), it.id.hashCode()));
+        return clip == null ? files : java.util.Collections.singletonList(clip); // couldn't be made: the pictures go
+    }
+
+    /** A clip is made when the campaign wants videos and the post has pictures but no video of its own. */
+    static boolean clipWanted(Campaign camp, java.util.List<File> files) {
+        if (!camp.clips || files.isEmpty()) {
+            return false;
+        }
+        for (File f : files) {
+            if (CampaignMedia.moving(f.getPath())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The line an AI-made post ends with when the campaign asks for it. */
+    static final String AI_LABEL = "(Made with AI)";
+
+    /** The words as posted: with the AI line at the end when the campaign asks for it. */
+    static String labelled(Campaign camp, String text) {
+        if (!camp.aiLabel || text.contains(AI_LABEL)) {
+            return text;
+        }
+        return text.trim() + "\n\n" + AI_LABEL;
+    }
+
+    /** The accounts this campaign posts from that another running campaign also posts from. */
+    static java.util.Set<String> sharedAccounts(java.util.List<Campaign> all, Campaign camp) {
+        java.util.Set<String> mine = new java.util.LinkedHashSet<String>();
+        for (Campaign.Item it : camp.planned()) {
+            if (!it.handoff) {
+                mine.add(it.account);
+            }
+        }
+        java.util.Set<String> both = new java.util.LinkedHashSet<String>();
+        for (Campaign other : all) {
+            if (other.id.equals(camp.id) || other.status != Campaign.Status.ACTIVE) {
+                continue;
+            }
+            for (Campaign.Item it : other.planned()) {
+                if (mine.contains(it.account)) {
+                    both.add(it.account);
+                }
+            }
+        }
+        return both;
     }
 
     /** Pauses or resumes a campaign. */
