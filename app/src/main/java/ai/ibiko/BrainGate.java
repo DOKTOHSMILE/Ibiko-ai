@@ -44,10 +44,56 @@ final class BrainGate {
 
     void answer(String text) {
         a.askedAt = System.currentTimeMillis(); // a reply to this may be read out (speakReply)
+        if (report(text)) {
+            return;
+        }
         if (ai.ibiko.social.SocialPage.cleared(text)) {
             ai.ibiko.social.SocialWeb.resumePaused(a); // the site's check is done: the 24-hour pause comes off
         }
         answer(text, false);
+    }
+
+    /**
+     * "/today", "/leads", "/campaigns", "/products", "/accounts": what that screen shows, answered here as a reply.
+     * No screen opens (the screens are a tap away on the campaign pages). False when it isn't one of those.
+     */
+    private boolean report(String text) {
+        final String which = ai.ibiko.social.campaign.ScreenReport.which(text);
+        if (which == null) {
+            return false;
+        }
+        a.noteUser(text);
+        final String agent = a.stage == null ? "ibiko" : a.stage.agent();
+        final android.content.Context app = a.getApplicationContext();
+        new Thread(() -> {
+            String said;
+            try {
+                long now = System.currentTimeMillis();
+                java.util.TimeZone zone = java.util.TimeZone.getDefault();
+                java.util.List<ai.ibiko.social.campaign.Campaign> all = ai.ibiko.social.campaign.CampaignRunner.store(app).all();
+                switch (which) {
+                    case ai.ibiko.social.campaign.ScreenReport.TODAY:
+                        said = ai.ibiko.social.campaign.ScreenReport.today(all, now, zone);
+                        break;
+                    case ai.ibiko.social.campaign.ScreenReport.LEADS:
+                        said = ai.ibiko.social.campaign.ScreenReport.leads(ai.ibiko.social.campaign.LeadSender.store(app).all(), all, now, zone);
+                        break;
+                    case ai.ibiko.social.campaign.ScreenReport.CAMPAIGNS:
+                        said = ai.ibiko.social.campaign.ScreenReport.campaigns(all, now, zone);
+                        break;
+                    case ai.ibiko.social.campaign.ScreenReport.PRODUCTS:
+                        said = ai.ibiko.social.campaign.ScreenReport.products(ai.ibiko.social.campaign.CampaignRunner.catalog(app).all());
+                        break;
+                    default:
+                        said = ai.ibiko.social.campaign.ScreenReport.accounts(ai.ibiko.social.SocialWeb.accounts(app).all());
+                }
+            } catch (RuntimeException e) {
+                said = "I couldn't read that just now (" + e.getClass().getSimpleName() + "). Try again?";
+            }
+            final String reply = said;
+            a.handler.post(() -> a.play(LocalTurn.speakAs(agent, reply), null));
+        }, "ibiko-screen-report").start();
+        return true;
     }
 
     void askTheBrain(String question) {

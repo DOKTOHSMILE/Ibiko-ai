@@ -175,7 +175,7 @@ final class ChatChrome {
                 name.setTextSize(15);
                 name.setTextColor(a.getColor(R.color.text_primary));
                 android.widget.TextView what = new android.widget.TextView(a);
-                what.setText(e.group + " \u00B7 " + (e.screen != null ? "opens the screen" : e.prompt.trim() + (e.needsMore() ? " \u2026" : "")));
+                what.setText(e.group + " \u00B7 " + (e.prompt.startsWith("/") ? "answers here in the chat" : e.prompt.trim() + (e.needsMore() ? " \u2026" : "")));
                 what.setTextSize(12);
                 what.setTextColor(a.getColor(R.color.text_secondary));
                 what.setSingleLine(true);
@@ -192,10 +192,7 @@ final class ChatChrome {
             Object kept = field.getTag(R.id.et_message);
             field.setTag(R.id.et_message, null);
             String before = kept instanceof String ? (String) kept : "";
-            if (e.screen != null) {
-                field.setText("");
-                openScreen(e.screen);
-            } else if (e.needsMore()) {
+            if (e.needsMore()) {
                 field.setText(e.prompt + before); // the words typed before the "/" finish the prompt
                 field.setSelection(field.length()); // the pilot finishes it: what for, what of
             } else {
@@ -221,27 +218,6 @@ final class ChatChrome {
                 }
             }
         });
-    }
-
-    private void openScreen(String screen) {
-        android.content.Intent i;
-        switch (screen) {
-            case ai.ibiko.chat.SlashPrompts.TODAY:
-                i = new android.content.Intent(a, ai.ibiko.chat.ui.TodayActivity.class);
-                break;
-            case ai.ibiko.chat.SlashPrompts.LEADS:
-                i = ai.ibiko.chat.ui.SocialActivity.leads(a, null);
-                break;
-            case ai.ibiko.chat.SlashPrompts.CAMPAIGNS:
-                i = new android.content.Intent(a, ai.ibiko.chat.ui.CampaignsActivity.class);
-                break;
-            case ai.ibiko.chat.SlashPrompts.PRODUCTS:
-                i = new android.content.Intent(a, ai.ibiko.chat.ui.CatalogActivity.class);
-                break;
-            default:
-                i = new android.content.Intent(a, ai.ibiko.chat.ui.SocialActivity.class);
-        }
-        a.startActivity(i);
     }
 
     void bindComposer() {

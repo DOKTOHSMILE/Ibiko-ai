@@ -8,7 +8,8 @@ import java.util.Locale;
 /**
  * The short prompts typing "/" in the chat box offers: things Ibiko can do, each a tap away. A prompt that ends in a
  * space still needs the pilot's words (what the campaign is for, what to draw), so it is put in the box to finish;
- * a whole one is sent at once. Some open a screen instead. Pure Java.
+ * a whole one is sent at once. None opens a screen: "/today", "/leads" and the like answer in the chat with what that
+ * screen shows (the screens themselves are a tap away on the campaign pages). Pure Java.
  */
 public final class SlashPrompts {
     private SlashPrompts() {
@@ -37,8 +38,9 @@ public final class SlashPrompts {
         return new Entry(group, name, prompt, null);
     }
 
+    /** A screen's information, answered in the chat as text ("/today"), not opened. */
     private static Entry open(String group, String name, String screen) {
-        return new Entry(group, name, "", screen);
+        return new Entry(group, name, "/" + screen, null);
     }
 
     /** Every prompt, in the order shown. */
@@ -52,11 +54,11 @@ public final class SlashPrompts {
             say("Campaigns", "Calm music for videos", "Use calm music for my campaign videos"),
             say("Campaigns", "No music for videos", "No music on my campaign videos"),
             say("Campaigns", "Which accounts can you post to?", "Which social accounts can you post to?"),
-            open("Screens", "Today", TODAY),
-            open("Screens", "Leads", LEADS),
-            open("Screens", "Campaigns", CAMPAIGNS),
-            open("Screens", "Products", PRODUCTS),
-            open("Screens", "Social accounts", ACCOUNTS),
+            open("Information", "Today\u2019s posts", TODAY),
+            open("Information", "My leads", LEADS),
+            open("Information", "My campaigns", CAMPAIGNS),
+            open("Information", "My products", PRODUCTS),
+            open("Information", "My social accounts", ACCOUNTS),
             say("Create", "Cartoon picture", "Draw a 2D cartoon of "),
             say("Create", "Cartoon video", "Make a 2D cartoon video of "),
             say("Create", "Picture", "Generate an image of "),
