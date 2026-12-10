@@ -153,6 +153,7 @@ public final class CampaignActivity extends AppCompatActivity {
             body.addView(card("What works best", best), Ui.wide(this, 12)); // its best post and best time of day
         }
         body.addView(card("How it's doing", results.summary(c, java.util.TimeZone.getDefault())), Ui.wide(this, 16));
+        body.addView(briefCard(c), Ui.wide(this, 12)); // what Ibiko knows about it, each line editable
         body.addView(funnelCard(c), Ui.wide(this, 12));
         body.addView(leadsCard(c), Ui.wide(this, 12));
         if (!c.ads.isEmpty()) {
@@ -420,6 +421,128 @@ public final class CampaignActivity extends AppCompatActivity {
         } catch (android.content.ActivityNotFoundException e) {
             android.widget.Toast.makeText(this, url, android.widget.Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** The brief's fields as the card shows and edits them: {label, key}. */
+    static final String[][] BRIEF = {{"Business", "business"}, {"What it offers", "offer"}, {"Who it's for", "audience"},
+            {"Where", "market"}, {"Goal", "goal"}, {"Tone", "tone"}, {"WhatsApp number", "whatsapp"}, {"Link", "link"},
+            {"Facts to mention", "facts"}, {"Avoid", "avoid"}};
+
+    static String briefValue(Campaign.Brief b, String key) {
+        switch (key) {
+            case "business": return b.business;
+            case "offer": return b.offer;
+            case "audience": return b.audience;
+            case "market": return b.market;
+            case "goal": return b.goal;
+            case "tone": return b.tone;
+            case "whatsapp": return b.whatsapp;
+            case "link": return b.link;
+            case "facts": return b.facts;
+            default: return b.avoid;
+        }
+    }
+
+    static void setBrief(Campaign.Brief b, String key, String v) {
+        switch (key) {
+            case "business": b.business = v; break;
+            case "offer": b.offer = v; break;
+            case "audience": b.audience = v; break;
+            case "market": b.market = v; break;
+            case "goal": b.goal = v; break;
+            case "tone": b.tone = v; break;
+            case "whatsapp": b.whatsapp = v; break;
+            case "link": b.link = v; break;
+            case "facts": b.facts = v; break;
+            default: b.avoid = v;
+        }
+    }
+
+    /**
+     * "About this campaign": everything Ibiko works from (business, audience, place, WhatsApp number, posts a day,
+     * networks), in one place; a tap on a line changes it. Posts still to be written use the new words.
+     */
+    private View briefCard(final Campaign c) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.round(this, Ui.SURFACE, 0, 18));
+        int p = Ui.dp(this, 14);
+        card.setPadding(p, p, p, p);
+        card.setTag("brief_card");
+        card.addView(Ui.text(this, "About this campaign", 13, Ui.SUB, true));
+        java.util.List<String> nets = new java.util.ArrayList<String>();
+        for (Campaign.Item it : c.items) {
+            if (!it.network.isEmpty() && !nets.contains(CampaignRunner.shown(it.network))) {
+                nets.add(CampaignRunner.shown(it.network)); // the networks its posts go to
+            }
+        }
+        for (String h : c.handoff) {
+            if (!nets.contains(CampaignRunner.shown(h))) {
+                nets.add(CampaignRunner.shown(h));
+            }
+        }
+        card.addView(Ui.text(this, c.days + (c.days == 1 ? " day, " : " days, ") + c.perDay + (c.perDay == 1 ? " post" : " posts")
+                + " a day on each account" + (nets.isEmpty() ? "" : " \u00B7 " + android.text.TextUtils.join(", ", nets)), 14, Ui.TEXT, false),
+                Ui.wide(this, 6));
+        boolean editable = c.deletedAt == 0 && c.status != Campaign.Status.DONE;
+        for (final String[] f : BRIEF) {
+            final String v = briefValue(c.brief, f[1]);
+            TextView row = Ui.text(this, f[0] + ": " + (v.isEmpty() ? "not given" : v), 14, v.isEmpty() ? Ui.SUB : Ui.TEXT, false);
+            row.setMaxLines(3);
+            row.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+            row.setMinHeight(Ui.dp(this, 40));
+            if (editable) {
+                row.setContentDescription(f[0] + ": " + (v.isEmpty() ? "not given" : v) + ". Change it");
+                row.setOnClickListener(x -> editBrief(c.id, f[0], f[1], v));
+                Ui.press(row);
+            }
+            card.addView(row);
+        }
+        return card;
+    }
+
+    private void editBrief(final String campaignId, String label, final String key, String now) {
+        final android.widget.EditText box = new android.widget.EditText(this);
+        box.setText(now);
+        box.setSelection(box.length());
+        box.setInputType("whatsapp".equals(key) ? android.text.InputType.TYPE_CLASS_PHONE
+                : android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                        | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        if ("whatsapp".equals(key)) {
+            box.setHint("+234 800 000 0000");
+        }
+        LinearLayout wrap = new LinearLayout(this);
+        int p = Ui.dp(this, 20);
+        wrap.setPadding(p, Ui.dp(this, 8), p, 0);
+        wrap.addView(box, new LinearLayout.LayoutParams(-1, -2));
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(label)
+                .setView(wrap)
+                .setPositiveButton("Save", (d, w) -> {
+                    String v = box.getText() == null ? "" : box.getText().toString().trim();
+                    if ("whatsapp".equals(key)) {
+                        v = v.replaceAll("[\\s\\-()]", "");
+                        if (!v.isEmpty() && !v.startsWith("+")) {
+                            android.widget.Toast.makeText(this, "Add the country code, starting with +", android.widget.Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                    }
+                    Campaign fresh = CampaignRunner.store(this).get(campaignId);
+                    if (fresh == null) {
+                        return;
+                    }
+                    setBrief(fresh.brief, key, v);
+                    try {
+                        CampaignRunner.store(this).put(fresh);
+                    } catch (java.io.IOException e) {
+                        android.widget.Toast.makeText(this, "It couldn't be saved. Try again.", android.widget.Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    fill();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private View card(String head, String text) {

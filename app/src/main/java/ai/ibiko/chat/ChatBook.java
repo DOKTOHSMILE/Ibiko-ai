@@ -1110,6 +1110,67 @@ public final class ChatBook {
         return true;
     }
 
+    /** When a message was written, read from its id ("m" + the time in base 36 + a count); 0 when it can't be told. */
+    static long timeOf(String id) {
+        if (id == null || id.length() < 9 || id.charAt(0) != 'm') {
+            return 0;
+        }
+        try {
+            long t = Long.parseLong(id.substring(1, 9), 36);
+            return t > 1_500_000_000_000L && t < 4_100_000_000_000L ? t : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** When the conversation {@code s} belongs to was last written in (any of its pages); 0 when it can't be told. */
+    public synchronized long lastActive(Section s) {
+        long last = 0;
+        for (Section p : sections) {
+            if (p == s || s.group != null && s.group.equals(p.group)) {
+                for (int i = p.messages.size() - 1; i >= 0 && i >= p.messages.size() - 3; i--) {
+                    last = Math.max(last, timeOf(p.messages.get(i).id));
+                }
+            }
+        }
+        return last;
+    }
+
+    /**
+     * The conversations (one row each, as {@link #groups()}) whose title or any message on any of their pages holds
+     * every word of {@code query}, newest first.
+     */
+    public synchronized List<Section> search(String query) {
+        String[] words = query == null ? new String[0] : query.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+");
+        java.util.Set<String> hit = new java.util.HashSet<String>();
+        for (Section p : sections) {
+            if (p.archived) {
+                continue;
+            }
+            StringBuilder hay = new StringBuilder(p.title == null ? "" : p.title).append('\n');
+            for (Message m : p.messages) {
+                if ("text".equals(m.kind)) {
+                    hay.append(m.body).append('\n');
+                }
+            }
+            String h = hay.toString().toLowerCase(java.util.Locale.ROOT);
+            boolean all = true;
+            for (String w : words) {
+                all &= w.isEmpty() || h.contains(w);
+            }
+            if (all) {
+                hit.add(p.group != null ? p.group : p.id);
+            }
+        }
+        List<Section> out = new ArrayList<Section>();
+        for (Section s : groups()) {
+            if (hit.contains(s.group != null ? s.group : s.id)) {
+                out.add(s);
+            }
+        }
+        return out;
+    }
+
     /** The projects, newest first. */
     public synchronized List<String> projectsNewestFirst() {
         List<String> out = new ArrayList<String>(projects);
