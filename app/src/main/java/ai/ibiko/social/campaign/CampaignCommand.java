@@ -233,7 +233,7 @@ public final class CampaignCommand {
             reach.add(a.platform == Platform.X ? "x" : "facebook");
         }
         List<String> out = new ArrayList<String>();
-        for (String n : new String[]{"facebook", "x", "instagram", "reddit", "telegram", "whatsapp", "linkedin"}) {
+        for (String n : new String[]{"facebook", "x", "instagram", "reddit", "telegram", "whatsapp", "linkedin", "tiktok", "threads"}) {
             if (!reach.contains(n)) {
                 out.add(CampaignRunner.shown(n));
             }
@@ -250,7 +250,7 @@ public final class CampaignCommand {
             }
         }
         java.util.Set<String> apps = new java.util.HashSet<String>();
-        for (String n : new String[]{"telegram", "whatsapp"}) {
+        for (String n : new String[]{"telegram", "whatsapp", "tiktok", "threads"}) {
             if (ai.ibiko.chat.ui.PostShareActivity.canShare(app, n)) {
                 apps.add(n);
             }
@@ -277,6 +277,14 @@ public final class CampaignCommand {
         }
         if (signedIn.contains(Platform.TELEGRAM) || apps.contains("telegram") || w.matches("(?s).*\\btelegram\\b.*")) {
             out.add("telegram"); // a channel, group or story: the owner picks in Telegram
+        }
+        // TikTok and Threads: handed over in their own app, ready to send, only when the owner names them (their app
+        // being on the phone alone doesn't put every campaign there)
+        if (w.matches("(?s).*\\b(tik ?tok)\\b.*")) {
+            out.add("tiktok");
+        }
+        if (w.matches("(?s).*\\bthreads\\b.*")) {
+            out.add("threads");
         }
         if (apps.contains("whatsapp") || w.matches("(?s).*\\bwhats ?app\\b.*")) {
             out.add("whatsapp"); // the owner's WhatsApp Status
@@ -356,7 +364,7 @@ public final class CampaignCommand {
             }
         }
         for (String n : shareable(app, said)) {
-            if (want.isEmpty() || want.contains(n) || want.contains(n.equals("linkedin") ? "linked in" : n)) {
+            if (want.isEmpty() || want.contains(n) || want.contains(n.equals("linkedin") ? "linked in" : n.equals("tiktok") ? "tik tok" : n)) {
                 c.handoff.add(n);
             }
         }

@@ -743,6 +743,8 @@ public final class CampaignRunner extends BroadcastReceiver {
                 return "LinkedIn";
             case "whatsapp":
                 return "WhatsApp Status";
+            case "tiktok":
+                return "TikTok";
             default:
                 return n.isEmpty() ? "" : Character.toUpperCase(n.charAt(0)) + n.substring(1);
         }
@@ -1037,7 +1039,9 @@ public final class CampaignRunner extends BroadcastReceiver {
 
     /** As above, for one post: its own format (a video, a picture) wins over the campaign's. */
     static boolean clipWanted(Campaign camp, Campaign.Item it, java.util.List<File> files) {
-        if (!Campaign.FORMAT_VIDEO.equals(camp.formatOf(it)) || files.isEmpty()) {
+        // TikTok takes videos: its posts go as one unless the owner chose otherwise for that post
+        boolean video = Campaign.FORMAT_VIDEO.equals(camp.formatOf(it)) || (it != null && it.format.isEmpty() && "tiktok".equals(it.network));
+        if (!video || files.isEmpty()) {
             return false;
         }
         for (File f : files) {
