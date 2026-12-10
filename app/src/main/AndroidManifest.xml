@@ -27,6 +27,11 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- the phone maker's power manager, opened from Settings › Keep Ibiko running -->
+        <package android:name="com.transsion.phonemaster" />
+        <package android:name="com.miui.securitycenter" />
+        <package android:name="com.samsung.android.lool" />
+        <package android:name="com.samsung.android.sm" />
         <!-- the networks a post is handed to, scheduled or now -->
         <package android:name="com.twitter.android" />
         <package android:name="com.facebook.katana" />
