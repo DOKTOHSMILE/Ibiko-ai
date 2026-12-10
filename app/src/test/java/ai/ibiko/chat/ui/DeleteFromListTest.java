@@ -33,14 +33,14 @@ public class DeleteFromListTest {
         camp.name = "Cakes week";
         camp.status = Campaign.Status.ACTIVE;
         CampaignRunner.store(c).put(camp);
-        assertEquals("Open its page, Pause, Delete", "[Open its page, Pause, Delete]", CampaignMenu.choices(camp).toString());
+        assertEquals("Open its page, Pause, Make posts as, Delete", "[Open its page, Pause, Make posts as\u2026, Delete]", CampaignMenu.choices(camp).toString());
 
         CampaignsActivity a = Robolectric.buildActivity(CampaignsActivity.class).setup().get();
         View more = byDescription(a.getWindow().getDecorView(), "More for Cakes week");
         assertNotNull("each campaign has its ⋮", more);
         more.performClick();
         androidx.appcompat.app.AlertDialog menu = (androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog();
-        menu.getListView().performItemClick(null, 2, 2); // Delete
+        menu.getListView().performItemClick(null, 3, 3); // Delete
         ShadowLooper.idleMainLooper();
         androidx.appcompat.app.AlertDialog sure = (androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog();
         assertTrue("asked first", sure != menu);
@@ -49,12 +49,12 @@ public class DeleteFromListTest {
 
         more = byDescription(a.getWindow().getDecorView(), "More for Cakes week");
         more.performClick();
-        ((androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog()).getListView().performItemClick(null, 2, 2);
+        ((androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog()).getListView().performItemClick(null, 3, 3);
         ShadowLooper.idleMainLooper();
         ((androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog()).getButton(DialogInterface.BUTTON_POSITIVE).performClick();
         ShadowLooper.idleMainLooper();
         assertNull("deleted", CampaignRunner.store(c).get("list-del"));
-        assertFalse("gone from the running list", text(a.getWindow().getDecorView()).contains("Cakes week"));
+        assertTrue("listed with the deleted ones, history kept", text(a.getWindow().getDecorView()).contains("Deleted \u00B7 history kept"));
         assertNotNull("its history is kept", CampaignRunner.archive(c).get("list-del"));
         CampaignRunner.erase(c, camp);
     }

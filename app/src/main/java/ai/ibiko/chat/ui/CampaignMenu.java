@@ -18,7 +18,7 @@ public final class CampaignMenu {
     }
 
     public static final String PAGE = "Open its page", PAUSE = "Pause", RESUME = "Resume", DELETE = "Delete",
-            ERASE = "Erase its history";
+            ERASE = "Erase its history", FORMAT = "Make posts as…";
 
     /** The choices for this campaign, in order. */
     static List<String> choices(Campaign c) {
@@ -32,6 +32,9 @@ public final class CampaignMenu {
             out.add(PAUSE);
         } else if (c.status == Campaign.Status.PAUSED) {
             out.add(RESUME);
+        }
+        if (c.status != Campaign.Status.DONE) {
+            out.add(FORMAT); // pictures, videos or text: the posts still to go are remade
         }
         out.add(DELETE);
         return out;
@@ -51,6 +54,8 @@ public final class CampaignMenu {
                         if (changed != null) {
                             changed.run();
                         }
+                    } else if (FORMAT.equals(pick)) {
+                        chooseFormat(a, c, changed);
                     } else if (ERASE.equals(pick)) {
                         confirmErase(a, c, changed);
                     } else {
@@ -79,6 +84,32 @@ public final class CampaignMenu {
                 })
                 .setNeutralButton("Erase everything", (d, w) -> confirmErase(a, c, done))
                 .setNegativeButton("Keep", null)
+                .show();
+    }
+
+    static final String[] FORMATS = { Campaign.FORMAT_PICTURE, Campaign.FORMAT_VIDEO, Campaign.FORMAT_TEXT };
+
+    /** Pictures, videos or text only for the posts still to go; the one now is ticked. */
+    public static void chooseFormat(final Activity a, final Campaign c, final Runnable done) {
+        String now = c.format();
+        int at = java.util.Arrays.asList(FORMATS).indexOf(now);
+        String[] shown = { "Pictures · a designed picture with each post", "Videos · short clips with music, for Reels,"
+                + " Shorts and TikTok", "Text only · words alone (Instagram and TikTok keep a picture)" };
+        new androidx.appcompat.app.AlertDialog.Builder(a)
+                .setTitle("Make its posts as")
+                .setSingleChoiceItems(shown, at, (d, which) -> {
+                    d.dismiss();
+                    if (which == at) {
+                        return;
+                    }
+                    boolean ok = CampaignRunner.setFormat(a, c.id, FORMATS[which]);
+                    android.widget.Toast.makeText(a, ok ? "The posts still to go are now " + FORMATS[which].toLowerCase(java.util.Locale.ROOT)
+                            + ". Posts already out stay as they are." : "This campaign can't change now.", android.widget.Toast.LENGTH_SHORT).show();
+                    if (done != null) {
+                        done.run();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
                 .show();
     }
 

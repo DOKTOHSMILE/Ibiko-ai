@@ -35,7 +35,12 @@ import ai.ibiko.social.campaign.Results;
  */
 public final class CampaignsActivity extends AppCompatActivity {
     private LinearLayout body;
-    private CampaignBoard.Bucket tab = CampaignBoard.Bucket.RUNNING;
+    /** The tab on screen; null is All, every campaign at once. */
+    private CampaignBoard.Bucket tab = null;
+    /** What the search box narrows the list to (name, business, networks), and the order it is in. */
+    private String query = "";
+    private int sort;
+    static final String[] SORTS = { "Newest", "Name", "Starts soonest", "Most posts" };
     private boolean planningNow;
     private final Runnable refresh = () -> {
         if (!isFinishing()) {
@@ -48,7 +53,9 @@ public final class CampaignsActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         Ui.init(this);
         if (savedInstanceState != null && savedInstanceState.getString("tab") != null) {
-            tab = CampaignBoard.Bucket.valueOf(savedInstanceState.getString("tab"));
+            String t = savedInstanceState.getString("tab");
+            tab = "ALL".equals(t) ? null : CampaignBoard.Bucket.valueOf(t);
+            sort = savedInstanceState.getInt("sort", 0);
         }
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -64,6 +71,35 @@ public final class CampaignsActivity extends AppCompatActivity {
         head.addView(iconButton(ai.ibiko.R.drawable.ic_plus, "Create with AI", v -> newCampaign()),
                 new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
         root.addView(head);
+        // search every campaign: kept above the list, so typing doesn't lose the box when the list redraws
+        android.widget.EditText search = new android.widget.EditText(this);
+        search.setTag("campaign_search");
+        search.setHint("Search campaigns");
+        search.setSingleLine(true);
+        search.setTextSize(15);
+        search.setTextColor(Ui.TEXT);
+        search.setHintTextColor(Ui.SUB);
+        search.setBackground(Ui.round(this, Ui.SURFACE, Ui.LINE, 22));
+        search.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence t, int a, int b, int c) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence t, int a, int b, int c) {
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable e) {
+                query = e.toString().trim();
+                fill();
+            }
+        });
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
+        sp.setMargins(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 8));
+        root.addView(search, sp);
         ScrollView scroll = new ScrollView(this);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -91,7 +127,8 @@ public final class CampaignsActivity extends AppCompatActivity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        out.putString("tab", tab.name());
+        out.putString("tab", tab == null ? "ALL" : tab.name());
+        out.putInt("sort", sort);
     }
 
     private ImageView iconButton(int icon, String what, View.OnClickListener tap) {
@@ -162,7 +199,6 @@ public final class CampaignsActivity extends AppCompatActivity {
         perf.addView(perfText, Ui.wide(this, 6));
         perf.addView(Ui.text(this, "Counted from your accounts' notifications (reactions, comments, replies, shares). The next"
                 + " plan is written with what works.", 12, Ui.SUB, false), Ui.wide(this, 8));
-        body.addView(perf, Ui.wide(this, 12));
 
         LinearLayout quick = new LinearLayout(this);
         quick.addView(chip("Create with AI", true, v -> newCampaign()), new LinearLayout.LayoutParams(-2, -2));
@@ -178,19 +214,40 @@ public final class CampaignsActivity extends AppCompatActivity {
         qs.addView(quick);
         body.addView(qs, Ui.wide(this, 14));
 
-        // Running · Coming up · Past
+        // All · Running · Coming up · Past
         LinearLayout tabs = new LinearLayout(this);
         tabs.setBackground(Ui.round(this, Ui.SURFACE, 0, 24));
         int tp = Ui.dp(this, 4);
         tabs.setPadding(tp, tp, tp, tp);
+        tabs.addView(tabButton(null, "All", all.size() + deleted.size()), new LinearLayout.LayoutParams(0, -2, 1f));
         tabs.addView(tabButton(CampaignBoard.Bucket.RUNNING, "Running", running.size()), new LinearLayout.LayoutParams(0, -2, 1f));
         tabs.addView(tabButton(CampaignBoard.Bucket.UPCOMING, "Coming up", upcoming.size()), new LinearLayout.LayoutParams(0, -2, 1f));
         tabs.addView(tabButton(CampaignBoard.Bucket.PAST, "Past", past.size() + deleted.size()), new LinearLayout.LayoutParams(0, -2, 1f));
         body.addView(tabs, Ui.wide(this, 18));
+        // the order, a tap to change
+        TextView order = chip("Sort: " + SORTS[sort], false, v -> {
+            sort = (sort + 1) % SORTS.length;
+            fill();
+        });
+        order.setTag("campaign_sort");
+        order.setMinHeight(Ui.dp(this, 34));
+        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-2, -2);
+        op.topMargin = Ui.dp(this, 10);
+        body.addView(order, op);
 
-        List<Campaign> shown = tab == CampaignBoard.Bucket.RUNNING ? running : tab == CampaignBoard.Bucket.UPCOMING ? upcoming : past;
-        if (shown.isEmpty() && !(tab == CampaignBoard.Bucket.PAST && !deleted.isEmpty())) {
-            String none = tab == CampaignBoard.Bucket.RUNNING ? "No campaign is running. Plan one, approve it, and it posts by itself."
+        List<Campaign> shown = tab == null ? new java.util.ArrayList<Campaign>(all) : tab == CampaignBoard.Bucket.RUNNING ? running
+                : tab == CampaignBoard.Bucket.UPCOMING ? upcoming : past;
+        boolean withDeleted = tab == null || tab == CampaignBoard.Bucket.PAST;
+        shown = arranged(matching(shown, query), sort);
+        deleted = arranged(matching(deleted, query), sort);
+        if (!query.isEmpty() && shown.isEmpty() && (!withDeleted || deleted.isEmpty())) {
+            TextView t = Ui.text(this, "No campaign matches \u201c" + query + "\u201d.", 14, Ui.SUB, false);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(Ui.dp(this, 12), Ui.dp(this, 28), Ui.dp(this, 12), Ui.dp(this, 12));
+            body.addView(t);
+        } else if (shown.isEmpty() && !(withDeleted && !deleted.isEmpty())) {
+            String none = tab == null ? "No campaigns yet. Ask Ibiko to plan one: it writes and designs every post."
+                    : tab == CampaignBoard.Bucket.RUNNING ? "No campaign is running. Plan one, approve it, and it posts by itself."
                     : tab == CampaignBoard.Bucket.UPCOMING ? "Nothing coming up. Campaigns being planned, waiting for your review,"
                     + " or approved to start later show here." : "No finished campaigns yet.";
             TextView t = Ui.text(this, none, 14, Ui.SUB, false);
@@ -213,7 +270,7 @@ public final class CampaignsActivity extends AppCompatActivity {
             }
             body.addView(card(c, planning.contains(c.id), results, accounts, found, now), Ui.wide(this, 12));
         }
-        if (tab == CampaignBoard.Bucket.PAST && !deleted.isEmpty()) {
+        if (withDeleted && !deleted.isEmpty()) {
             body.addView(Ui.text(this, "Deleted \u00B7 history kept", 15, Ui.TEXT, true), Ui.wide(this, 20));
             for (Campaign c : deleted) {
                 int found = 0;
@@ -223,6 +280,7 @@ public final class CampaignsActivity extends AppCompatActivity {
                 body.addView(card(c, false, results, accounts, found, now), Ui.wide(this, 12));
             }
         }
+        body.addView(perf, Ui.wide(this, 20)); // how they did, under the list: the campaigns come first
         if (planningNow) {
             body.postDelayed(refresh, 3000); // planning's progress, as it goes
         }
@@ -262,6 +320,45 @@ public final class CampaignsActivity extends AppCompatActivity {
         b.setOnClickListener(tap);
         Ui.press(b);
         return b;
+    }
+
+    /** The campaigns whose name, business, offer or networks hold {@code q} (all of them when it is empty). */
+    static List<Campaign> matching(List<Campaign> in, String q) {
+        if (q == null || q.isEmpty()) {
+            return in;
+        }
+        String want = q.toLowerCase(java.util.Locale.ROOT);
+        List<Campaign> out = new java.util.ArrayList<Campaign>();
+        for (Campaign c : in) {
+            String hay = (c.name + " " + c.brief.business + " " + c.brief.offer + " " + String.join(" ", CampaignBoard.networks(c))
+                    + " " + c.format()).toLowerCase(java.util.Locale.ROOT);
+            if (hay.contains(want)) {
+                out.add(c);
+            }
+        }
+        return out;
+    }
+
+    /** {@code in} in the chosen order (see {@link #SORTS}). */
+    static List<Campaign> arranged(List<Campaign> in, int sort) {
+        List<Campaign> out = new java.util.ArrayList<Campaign>(in);
+        java.util.Comparator<Campaign> by;
+        switch (sort) {
+            case 1:
+                by = (x, y) -> x.name.compareToIgnoreCase(y.name);
+                break;
+            case 2:
+                by = (x, y) -> Long.compare(CampaignBoard.span(x)[0] == 0 ? Long.MAX_VALUE : CampaignBoard.span(x)[0],
+                        CampaignBoard.span(y)[0] == 0 ? Long.MAX_VALUE : CampaignBoard.span(y)[0]);
+                break;
+            case 3:
+                by = (x, y) -> Integer.compare(y.items.size(), x.items.size());
+                break;
+            default:
+                by = (x, y) -> Long.compare(Math.max(y.createdAt, y.deletedAt), Math.max(x.createdAt, x.deletedAt));
+        }
+        out.sort(by);
+        return out;
     }
 
     private TextView tabButton(final CampaignBoard.Bucket which, String label, int count) {
@@ -309,6 +406,19 @@ public final class CampaignsActivity extends AppCompatActivity {
         String when = span[0] == 0 ? c.days + (c.days == 1 ? " day" : " days")
                 : day.format(new java.util.Date(span[0])) + " – " + day.format(new java.util.Date(span[1]));
         card.addView(Ui.text(this, (where.isEmpty() ? "" : where + " · ") + when, 13, Ui.SUB, false), Ui.wide(this, 4));
+        // what its posts are made as; a tap to change it while posts are still to go
+        TextView format = Ui.text(this, c.format(), 12, Ui.ACCENT, true);
+        format.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
+        format.setBackground(Ui.round(this, Ui.PILL, 0, 12));
+        format.setTag("format_" + c.id);
+        format.setContentDescription("Posts made as " + c.format() + (c.deletedAt == 0 && c.status != Campaign.Status.DONE ? ". Tap to change." : ""));
+        if (c.deletedAt == 0 && c.status != Campaign.Status.DONE) {
+            format.setOnClickListener(v -> CampaignMenu.chooseFormat(this, c, this::fill));
+            Ui.press(format);
+        }
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-2, -2);
+        fp.topMargin = Ui.dp(this, 8);
+        card.addView(format, fp);
         String planLine = CampaignDraft.planning(c.id);
         if (planning) {
             card.addView(Ui.text(this, planLine == null ? "Planning" : planLine, 14, Ui.TEXT, false), Ui.wide(this, 10));

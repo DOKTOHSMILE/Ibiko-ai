@@ -612,7 +612,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             File mine = new File(it.imagePath); // the person's own picture: posted as it is
             return mine.isFile() ? mine : null;
         }
-        if (it.imageHtml.isEmpty()) {
+        if (it.imageHtml.isEmpty() || (camp.textOnly && !needsPicture(it.network))) {
             return null;
         }
         File kept = it.imagePath.isEmpty() ? null : new File(it.imagePath);
@@ -1085,6 +1085,34 @@ public final class CampaignRunner extends BroadcastReceiver {
     }
 
     /** Pauses or resumes a campaign. */
+    /** Networks that take no post without a picture or video. */
+    static boolean needsPicture(String network) {
+        return "instagram".equals(network) || "tiktok".equals(network);
+    }
+
+    /**
+     * Remakes a campaign's posts still to go as {@link Campaign#FORMAT_PICTURE}, {@link Campaign#FORMAT_VIDEO} or
+     * {@link Campaign#FORMAT_TEXT}; posts already out stay as they went. False when it can't change (gone or done).
+     */
+    public static boolean setFormat(Context c, String id, String format) {
+        CampaignStore store = store(c);
+        Campaign camp = store.get(id);
+        if (camp == null || camp.status == Campaign.Status.DONE) {
+            return false;
+        }
+        camp.clips = Campaign.FORMAT_VIDEO.equals(format);
+        camp.textOnly = Campaign.FORMAT_TEXT.equals(format);
+        if (camp.clips && ClipMusic.NONE.equals(camp.music) && camp.song.isEmpty()) {
+            camp.music = "upbeat";
+        }
+        try {
+            store.put(camp);
+        } catch (IOException e) {
+            return false;
+        }
+        return true;
+    }
+
     public static void setRunning(Context c, String id, boolean running) {
         CampaignStore store = store(c);
         Campaign camp = store.get(id);
