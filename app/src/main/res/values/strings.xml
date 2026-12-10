@@ -3,4 +3,5 @@
     <string name="app_name">Ibiko</string>
     <!-- Empty until a private desk is configured. No token belongs in this file. -->
     <string name="api_base"></string>
+    <string name="widget_needs_description">Posts waiting for your approval and new leads, one tap away.</string>
 </resources>

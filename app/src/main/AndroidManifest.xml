@@ -296,6 +296,18 @@
             android:exported="false"
             android:stopWithTask="false"
             android:foregroundServiceType="dataSync" />
+        <!-- the home screen widget: posts waiting for approval and new leads -->
+        <receiver
+            android:name=".NeedsWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_needs_info" />
+        </receiver>
+
         <receiver
             android:name=".social.PostAlarm"
             android:exported="false">

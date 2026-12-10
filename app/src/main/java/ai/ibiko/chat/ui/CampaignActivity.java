@@ -154,6 +154,11 @@ public final class CampaignActivity extends AppCompatActivity {
         }
         body.addView(card("How it's doing", results.summary(c, java.util.TimeZone.getDefault())), Ui.wide(this, 16));
         body.addView(briefCard(c), Ui.wide(this, 12)); // what Ibiko knows about it, each line editable
+        if (!c.items.isEmpty()) {
+            TextView download = action("Download posts and pictures", false, v -> download(c));
+            download.setTag("campaign_download");
+            body.addView(download, Ui.wide(this, 8));
+        }
         body.addView(funnelCard(c), Ui.wide(this, 12));
         body.addView(leadsCard(c), Ui.wide(this, 12));
         if (!c.ads.isEmpty()) {
@@ -540,8 +545,88 @@ public final class CampaignActivity extends AppCompatActivity {
                         return;
                     }
                     fill();
+                    offerRewrite(fresh, label, v);
                 })
                 .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    /** The campaign's posts, plan and pictures in one zip, then sent wherever the person picks (Drive, WhatsApp, email). */
+    private void download(final Campaign c) {
+        android.widget.Toast.makeText(this, "Making the zip\u2026", android.widget.Toast.LENGTH_SHORT).show();
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            java.io.File out = new java.io.File(new java.io.File(app.getFilesDir(), "exports"),
+                    ai.ibiko.social.campaign.CampaignExport.fileName(c));
+            int pics = -1;
+            try {
+                pics = ai.ibiko.social.campaign.CampaignExport.write(c, out, it -> {
+                    java.io.File f = it.imagePath.isEmpty() ? null : new java.io.File(it.imagePath);
+                    if (f != null && f.isFile()) {
+                        return f;
+                    }
+                    java.io.File drawn = new java.io.File(new java.io.File(new java.io.File(app.getFilesDir(), "campaigns"),
+                            c.id.replaceAll("[^A-Za-z0-9_-]", "_")), it.id.replaceAll("[^A-Za-z0-9_-]", "_") + ".jpg");
+                    return drawn.isFile() ? drawn : null;
+                }, java.util.TimeZone.getDefault());
+            } catch (java.io.IOException e) {
+                pics = -1;
+            }
+            final int got = pics;
+            runOnUiThread(() -> {
+                if (isFinishing()) {
+                    return;
+                }
+                if (got < 0) {
+                    android.widget.Toast.makeText(this, "The zip couldn't be made. Try again?", android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(this, "ai.ibiko.files", out);
+                Intent send = new Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)
+                        .putExtra(Intent.EXTRA_SUBJECT, c.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(send, c.items.size() + " posts, " + got + (got == 1 ? " picture" : " pictures")));
+            });
+        }, "ibiko-campaign-zip").start();
+    }
+
+    /** Posts still to go out, written before the brief changed. */
+    static int toGo(Campaign c) {
+        int n = 0;
+        for (Campaign.Item it : c.items) {
+            n += it.state == Campaign.State.PLANNED && !it.text.trim().isEmpty() ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** What the studio is asked after a brief change: the posts still to go, rewritten with the new detail. */
+    static String rewriteAsk(String label, String value) {
+        return "The campaign's " + label.toLowerCase(java.util.Locale.ROOT) + " is now: "
+                + (value.isEmpty() ? "(none)" : "\u201c" + value + "\u201d") + ". Rewrite the posts that haven't gone out"
+                + " yet so they use it; leave posts already out as they are.";
+    }
+
+    /** After a brief change: the posts not out yet can be rewritten with it, in the campaign's studio. */
+    private void offerRewrite(final Campaign c, String label, String value) {
+        int n = toGo(c);
+        if (n == 0) {
+            return;
+        }
+        final String ask = rewriteAsk(label, value);
+        final android.content.Context app = getApplicationContext();
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Rewrite the " + n + (n == 1 ? " post" : " posts") + " still to go?")
+                .setMessage("They were written before this change. Ibiko can rewrite them so they use it. Posts already"
+                        + " out stay as they are; nothing goes out before you approve.")
+                .setPositiveButton("Rewrite them", (d, w) -> {
+                    ai.ibiko.social.campaign.CampaignStudio.instruct(app, c.id, ask, () -> runOnUiThread(() -> {
+                        if (!isFinishing()) {
+                            fill();
+                            android.widget.Toast.makeText(this, "Rewritten: read them in All posts.", android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                    }));
+                    android.widget.Toast.makeText(this, "Rewriting\u2026 you can leave this screen.", android.widget.Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Keep them", null)
                 .show();
     }
 
