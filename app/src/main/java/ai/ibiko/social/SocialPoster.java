@@ -117,6 +117,10 @@ public final class SocialPoster {
                 + "function norm(x){return (x||'').toLowerCase().replace(/[^a-z0-9]+/g,'');}"
                 + "var head=norm(text).substring(0,24);"
                 + "function has(b){return !head||norm(said(b)).indexOf(head)>=0;}"
+                // the words anywhere in the composer: Facebook redraws it after a picture or a link preview, and the box
+                // found then can be another (a caption field) while the words sit in the first one
+                + "function anyHas(){if(!head)return true;var a=document.querySelectorAll('[contenteditable=true],textarea');"
+                + "for(var i=0;i<a.length;i++)if(vis(a[i])&&has(a[i]))return true;return false;}"
                 // puts the words in (a tag adds to them); in an editor box tried three ways, stopping as soon as the words show:
                 // typing at the caret, a paste (Facebook's editor takes this when it ignores typing), an input event
                 + "function put(b,s,add){b.focus();if(b.tagName=='TEXTAREA'){var set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;"
@@ -124,18 +128,21 @@ public final class SocialPoster {
                 + "var sel=window.getSelection();var r=document.createRange();r.selectNodeContents(b);if(add)r.collapse(false);"
                 + "sel.removeAllRanges();sel.addRange(r);"
                 + "var want=norm(s).substring(0,24),ok=function(){return norm(said(b)).indexOf(want)>=0;};"
+                // with line breaks a paste goes first: typing drops them in Facebook's editor ("pay.I help")
+                + "var paste=function(){try{var dt=new DataTransfer();dt.setData('text/plain',s);"
+                + "b.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));}catch(e){}};"
+                + "if(s.indexOf('\\n')>=0){paste();if(ok())return;}"
                 + "try{document.execCommand('insertText',false,s);}catch(e){}if(ok())return;"
-                + "try{var dt=new DataTransfer();dt.setData('text/plain',s);"
-                + "b.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));}catch(e){}if(ok())return;"
+                + "paste();if(ok())return;"
                 + "try{b.dispatchEvent(new InputEvent('beforeinput',{inputType:'insertText',data:s,bubbles:true,cancelable:true}));}catch(e){}if(ok())return;"
                 + "if(!add&&said(b)==''){b.innerText=s;b.dispatchEvent(new InputEvent('input',{inputType:'insertText',data:s,bubbles:true}));}}"
                 + "if(/login|checkpoint/.test(location.href))return 'signedout';"
                 + "if(d.stage==0){var b=box();"
                 + "if(!b&&net=='facebook'&&!comment){var o=byText(/what.?s on your mind|write something/i);if(o){o.click();return 'opening';}}"
                 + "if(!b&&comment){var c=byText(/^(comment|write a comment.*|reply)$/i);if(c){c.click();return 'opening';}}"
-                + "if(!b)return 'waiting';if(!has(b))put(b,text,false);"
+                + "if(!b)return 'waiting';if(!anyHas())put(b,text,false);"
                 // the words not in yet (the composer still loading): typed again on the next tick, a few times
-                + "if(!has(b)&&(d.t0=(d.t0||0)+1)<4)return 'typing';d.stage=1;return 'typed';}"
+                + "if(!anyHas()&&(d.t0=(d.t0||0)+1)<4)return 'typing';d.stage=1;return 'typed';}"
                 + "if(d.stage==1){if(d.ti>=tags.length){d.stage=2;return 'tagsdone';}var b1=box();if(!b1)return 'nottyped';"
                 + "if(!d.typed){put(b1,' @'+tags[d.ti],true);d.typed=true;d.tries=0;return 'tagging';}"
                 + "var opt=q('[data-testid=typeaheadResult]')||q('[role=listbox] [role=option]')||q('li[role=option]')||q('[role=option]');"
@@ -158,7 +165,7 @@ public final class SocialPoster {
                 + "if(document.querySelector('[data-testid=attachments] img,[data-testid=attachments] video,img[src^=\\\"blob:\\\"],video[src^=\\\"blob:\\\"],[aria-label*=emove][role=button]')){d.img=2;return 'imgready';}"
                 + "d.pt=(d.pt||0)+1;return d.pt>14?'noimage':'imgload';}"
                 // the box can be redrawn empty (Facebook does, after a picture is added): the words go in again, never doubled
-                + "if(d.stage==2){var b2=box();if(b2&&!has(b2)){if((d.rt=(d.rt||0)+1)<=4){put(b2,text,false);return 'retyped';}return 'nottyped';}"
+                + "if(d.stage==2){var b2=box();if(b2&&!anyHas()){if((d.rt=(d.rt||0)+1)<=4){put(b2,text,false);return 'retyped';}return 'nottyped';}"
                 + "var btn=q('[data-testid=tweetButton]')||q('[data-testid=tweetButtonInline]')"
                 + "||byText(comment?/^(comment|post|reply|send)$/i:/^(post|share now|publish)$/i);"
                 + "if(!btn)return 'nobutton';if(btn.getAttribute('aria-disabled')=='true'||btn.disabled)return 'disabled';"
