@@ -316,7 +316,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         }
         if (it.handoff) {
             // a network Ibiko can't post on itself: the post, its picture drawn, is offered to the person to share
-            picture(c, camp, it);
+            clipped(c, camp, it, pictures(picture(c, camp, it), it)); // a video campaign's video, made before the tap
             ai.ibiko.chat.ui.PostShareActivity.offerDue(c, camp, it);
             posted(c).add(whose, it.text, it.headline, now);
             it.state = Campaign.State.POSTED;
@@ -877,14 +877,26 @@ public final class CampaignRunner extends BroadcastReceiver {
     }
 
     /** A post's files as posted: made into one short video when the campaign asks for videos, else as they are. */
+    /** {@link #clipped}, for a post the person shares from its app (WhatsApp Status, Telegram…): the video goes too. */
+    public static java.util.List<File> clippedOf(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files) {
+        return clipped(c, camp, it, files);
+    }
+
     static java.util.List<File> clipped(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files) {
         if (!clipWanted(camp, files)) {
             return files;
         }
         // named by its music, so a change of music makes it again
-        File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + "-" + safe(camp.music) + ".mp4");
-        File clip = out.isFile() && out.length() > 0 ? out : ClipMaker.make(files, it.headline, out,
-                ClipMusic.forClip(camp.music, camp.song, ClipMaker.seconds(ClipMaker.stills(files).size()), it.id.hashCode()));
+        File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + "-" + safe(camp.music)
+                + (camp.explainer ? "-explainer" : "") + ".mp4");
+        File clip = out.isFile() && out.length() > 0 ? out : null;
+        if (clip == null && camp.explainer) {
+            clip = ClipVoice.explainer(c, camp, it, files, out); // slides read aloud; the plain clip if it can't be made
+        }
+        if (clip == null) {
+            clip = ClipMaker.make(files, it.headline, out,
+                    ClipMusic.forClip(camp.music, camp.song, ClipMaker.seconds(ClipMaker.stills(files).size()), it.id.hashCode()));
+        }
         return clip == null ? files : java.util.Collections.singletonList(clip); // couldn't be made: the pictures go
     }
 

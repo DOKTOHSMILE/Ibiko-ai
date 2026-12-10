@@ -37,20 +37,43 @@ public final class ClipMaker {
     private ClipMaker() {
     }
 
+    /** Equal lengths for this many pictures (at most {@link #MOST_PICTURES}). */
+    static int[] even(int pictures) {
+        int[] ms = new int[Math.min(Math.max(pictures, 0), MOST_PICTURES)];
+        java.util.Arrays.fill(ms, HOLD_MS);
+        return ms;
+    }
+
     /** The frames a clip of this many pictures has. */
     static int frames(int pictures) {
-        int n = Math.min(Math.max(pictures, 0), MOST_PICTURES);
-        return n == 0 ? 0 : (n * HOLD_MS * FPS) / 1000;
+        return frames(even(pictures));
+    }
+
+    /** The frames a clip of slides this long (milliseconds each) has. */
+    static int frames(int[] ms) {
+        long total = 0;
+        for (int m : ms) {
+            total += m;
+        }
+        return (int) (total * FPS / 1000);
     }
 
     /** Which picture frame f shows, how far into it (0..1), and how much of the next shows over it (0..1). */
     static float[] at(int f, int pictures) {
-        int n = Math.min(Math.max(pictures, 1), MOST_PICTURES);
-        long ms = (long) f * 1000 / FPS;
-        int i = (int) Math.min(n - 1, ms / HOLD_MS);
-        long in = ms - (long) i * HOLD_MS;
-        float fade = i < n - 1 && in > HOLD_MS - FADE_MS ? (in - (HOLD_MS - FADE_MS)) / (float) FADE_MS : 0f;
-        return new float[] {i, Math.min(1f, in / (float) HOLD_MS), Math.min(1f, fade)};
+        return at(f, even(Math.max(pictures, 1)));
+    }
+
+    /** As above, for slides of these lengths. */
+    static float[] at(int f, int[] ms) {
+        long t = (long) f * 1000 / FPS, start = 0;
+        int i = 0;
+        while (i < ms.length - 1 && t >= start + ms[i]) {
+            start += ms[i];
+            i++;
+        }
+        long len = ms[i], in = t - start;
+        float fade = i < ms.length - 1 && in > len - FADE_MS ? (in - (len - FADE_MS)) / (float) FADE_MS : 0f;
+        return new float[] {i, Math.min(1f, in / (float) len), Math.min(1f, fade)};
     }
 
     /** The zoom a picture has this far into its time on screen. */
@@ -84,6 +107,26 @@ public final class ClipMaker {
      * made); null when there are no stills or this phone couldn't make it.
      */
     public static File make(List<File> files, String headline, File out, ClipMusic.Encoded music) {
+        int n = stills(files).size();
+        String[] captions = new String[n];
+        java.util.Arrays.fill(captions, headline == null ? "" : headline);
+        return render(files, captions, even(n), false, out, music);
+    }
+
+    /** The clip's length in seconds for slides this long. */
+    static double seconds(int[] ms) {
+        return frames(ms) / (double) FPS;
+    }
+
+    /**
+     * An explainer: one slide for each line, shown as long as its line is spoken ({@code ms}), the line as a large
+     * caption with the slide's place in the run, over the post's pictures in turn; {@code sound} the voice and music.
+     */
+    public static File explainer(List<File> files, List<String> lines, int[] ms, File out, ClipMusic.Encoded sound) {
+        return render(files, lines.toArray(new String[0]), ms, true, out, sound);
+    }
+
+    private static File render(List<File> files, String[] captions, int[] ms, boolean explain, File out, ClipMusic.Encoded music) {
         List<File> stills = stills(files);
         if (stills.isEmpty()) {
             return null;
@@ -117,12 +160,12 @@ public final class ClipMaker {
             codec.start();
             muxer = new MediaMuxer(part.getPath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
             Drain d = new Drain(codec, muxer, music);
-            int total = frames(pics.size());
+            int total = frames(ms);
             Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
             for (int f = 0; f < total; f++) {
                 Canvas cv = surface.lockHardwareCanvas();
                 try {
-                    frame(cv, pics, f, headline, p);
+                    frame(cv, pics, f, ms, captions, explain, p);
                 } finally {
                     surface.unlockCanvasAndPost(cv);
                 }
@@ -168,20 +211,56 @@ public final class ClipMaker {
         return null;
     }
 
-    private static void frame(Canvas cv, List<Bitmap> pics, int f, String headline, Paint p) {
-        float[] a = at(f, pics.size());
+    private static void frame(Canvas cv, List<Bitmap> pics, int f, int[] ms, String[] captions, boolean explain, Paint p) {
+        float[] a = at(f, ms);
         int i = (int) a[0];
+        Bitmap now = pics.get(i % pics.size()), next = pics.get((i + 1) % pics.size());
         cv.drawColor(Color.BLACK);
         p.setAlpha(255);
-        draw(cv, pics.get(i), zoom(a[1]), p);
-        if (a[2] > 0f && i + 1 < pics.size()) {
+        draw(cv, now, zoom(a[1]), p);
+        if (a[2] > 0f && i + 1 < ms.length && next != now) {
             p.setAlpha(Math.round(255 * a[2]));
-            draw(cv, pics.get(i + 1), zoom(0f), p);
+            draw(cv, next, zoom(0f), p);
             p.setAlpha(255);
         }
-        if (headline != null && !headline.trim().isEmpty()) {
-            caption(cv, headline.trim());
+        String text = i < captions.length && captions[i] != null ? captions[i].trim() : "";
+        if (explain) {
+            slide(cv, text, i, ms.length, a[1]);
+        } else if (!text.isEmpty()) {
+            caption(cv, text);
         }
+    }
+
+    /** An explainer slide's words: large, on a dark panel low on the frame, with dots for where it is in the run. */
+    private static void slide(Canvas cv, String text, int i, int n, float into) {
+        Paint shade = new Paint();
+        shade.setShader(new android.graphics.LinearGradient(0, HEIGHT * 0.45f, 0, HEIGHT, 0x00000000, 0xE6000000,
+                android.graphics.Shader.TileMode.CLAMP));
+        cv.drawRect(0, HEIGHT * 0.45f, WIDTH, HEIGHT, shade);
+        if (!text.isEmpty()) {
+            TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            tp.setColor(Color.WHITE);
+            tp.setTextSize(i == 0 ? 64f : 50f);
+            tp.setFakeBoldText(i == 0);
+            tp.setShadowLayer(6f, 0, 2f, 0xAA000000);
+            StaticLayout l = StaticLayout.Builder.obtain(text, 0, text.length(), tp, WIDTH - 96)
+                    .setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(6).setEllipsize(android.text.TextUtils.TruncateAt.END)
+                    .setLineSpacing(6f, 1f).build();
+            float top = HEIGHT - 190 - l.getHeight();
+            cv.save();
+            cv.translate(48, top);
+            l.draw(cv);
+            cv.restore();
+        }
+        Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+        float gap = 26, x0 = WIDTH / 2f - gap * (n - 1) / 2f;
+        for (int k = 0; k < n; k++) {
+            dot.setColor(k == i ? Color.WHITE : 0x66FFFFFF);
+            cv.drawCircle(x0 + k * gap, HEIGHT - 110, k == i ? 8 : 6, dot);
+        }
+        Paint bar = new Paint();
+        bar.setColor(0xCCFFFFFF);
+        cv.drawRect(0, HEIGHT - 8, WIDTH * ((i + into) / Math.max(1, n)), HEIGHT, bar);
     }
 
     /** The picture across the frame's width, centred, a soft copy filling the space above and below it. */

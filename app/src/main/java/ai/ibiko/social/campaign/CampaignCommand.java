@@ -24,7 +24,7 @@ public final class CampaignCommand {
             + " reply with one JSON object only: {\"reply\":\"one or two friendly sentences\",\"do\":\"new|change|list|ads|brand|rivals|none\","
             + "\"campaign\":\"<id from the list>\",\"instruction\":\"<for change: what to do to that campaign, in plain words>\","
             + "\"brief\":{\"business\":\"\",\"offer\":\"\",\"audience\":\"\",\"goal\":\"\",\"tone\":\"\",\"link\":\"\",\"whatsapp\":\"\","
-            + "\"facts\":\"\",\"avoid\":\"\",\"days\":7,\"perDay\":1,\"videos\":false,\"networks\":[\"<only the networks listed as signed in, unless the owner names others>\"],\"brand\":\"<id>\"},"
+            + "\"facts\":\"\",\"avoid\":\"\",\"days\":7,\"perDay\":1,\"videos\":false,\"explainer\":false,\"networks\":[\"<only the networks listed as signed in, unless the owner names others>\"],\"brand\":\"<id>\"},"
             + "\"ads\":{\"budget\":50000,\"currency\":\"NGN\",\"days\":7,\"networks\":[\"META\",\"GOOGLE\",\"TIKTOK\",\"LINKEDIN\",\"X\"],"
             + "\"launched\":[\"META\"]},\"images\":\"use|generate\",\"music\":\"upbeat|calm|own|none|<empty when not mentioned>\","
             + "\"brand\":{\"id\":\"<id, or empty for a new business>\",\"name\":\"\",\"about\":\"\",\"voice\":\"\",\"audience\":\"\","
@@ -37,7 +37,8 @@ public final class CampaignCommand {
             + " says they have paid for and started). images: use when they want the pictures they sent in this chat on"
             + " the campaign's posts (videos they sent count too), generate when they want them made. brief.videos: true when they"
             + " want videos, reels or TikToks: each post then goes out as a short video made from its pictures. music: what plays"
-            + " under those videos (own: the song they sent in this chat); it turns the videos on. brand: save or change a business profile. rivals: check what the competitors are posting (brand.id: the business;"
+            + " under those videos (own: the song they sent in this chat); it turns the videos on. brief.explainer: true when"
+            + " they want presentation or explainer videos: slides with captions, read aloud by a voice. brand: save or change a business profile. rivals: check what the competitors are posting (brand.id: the business;"
             + " brand.competitors: any competitor names they give now). none: just"
             + " answer in reply. Pick the campaign they name; if they name none and one is running or waiting, that one."
             + " Leave out parts you don't use.";
@@ -300,7 +301,8 @@ public final class CampaignCommand {
             }
         }
         c.days = clamp((int) MiniJson.num(b.get("days"), 7), 1, CampaignPlanner.MOST_DAYS);
-        c.clips = Boolean.TRUE.equals(b.get("videos"));
+        c.explainer = Boolean.TRUE.equals(b.get("explainer"));
+        c.clips = Boolean.TRUE.equals(b.get("videos")) || c.explainer;
         c.perDay = clamp((int) MiniJson.num(b.get("perDay"), 1), 1, CampaignPlanner.MOST_PER_DAY);
         List<String> want = new ArrayList<String>();
         for (String n : MiniJson.strings(b.get("networks"))) {
