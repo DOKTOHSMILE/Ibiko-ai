@@ -2059,6 +2059,44 @@ public final class ChatPane extends LinearLayout {
         return child.getBottom() - (scroll.getScrollY() + scroll.getHeight()) > dp(32);
     }
 
+    /** Chats a title is being made for now, so each is asked about once. */
+    private final java.util.Set<String> naming = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    /**
+     * A chat without a proper title gets one made from what it is about: the model is asked for a few words, off the
+     * main thread; without a model, its first question trimmed to its point. A name the person gave is never changed.
+     */
+    private void nameSoon(final ChatBook.Section page) {
+        if (page == null || !ai.ibiko.chat.ChatTitler.wanted(page) || !naming.add(page.id)) {
+            return;
+        }
+        final String prompt;
+        final String fallback;
+        synchronized (book) {
+            prompt = ai.ibiko.chat.ChatTitler.prompt(page);
+            fallback = ai.ibiko.chat.ChatTitler.fallback(page);
+        }
+        final android.content.Context app = getContext().getApplicationContext();
+        new Thread(() -> {
+            String t = "";
+            try {
+                ai.ibiko.social.campaign.CampaignPlanner.Brain brain = ai.ibiko.social.campaign.CampaignStudio.brain(app);
+                if (brain != null) {
+                    t = ai.ibiko.chat.ChatTitler.clean(brain.ask(ai.ibiko.chat.ChatTitler.SYSTEM, prompt, 40));
+                }
+            } catch (RuntimeException ignored) {
+                // no model now: the first question stands in
+            }
+            final String title = t.isEmpty() ? fallback : t;
+            if (!title.isEmpty() && book.retitle(page.id, title)) {
+                post(() -> {
+                    title(book.current());
+                    fillSections();
+                });
+            }
+        }, "ibiko-chat-title").start();
+    }
+
     private void fillSections() {
         View found = ((Activity) getContext()).findViewById(R.id.historyList);
         if (!(found instanceof LinearLayout)) {
@@ -2092,6 +2130,13 @@ public final class ChatPane extends LinearLayout {
         for (ChatBook.Section s : all) {
             if (campaignGroups.contains(s.group == null ? s.id : s.group)) {
                 continue;
+            }
+            if (!s.named && !s.titled && s.title != null && s.title.matches("(?i)^(chat|new chat|obi|ivie|ibiko|ibiko code)$")
+                    && ai.ibiko.chat.ChatTitler.wanted(s)) {
+                String t = ai.ibiko.chat.ChatTitler.fallback(s); // an older chat with no real title: named from its first question
+                if (!t.isEmpty()) {
+                    book.retitle(s.id, t);
+                }
             }
             if (s.pinned && !pinned) {
                 list.addView(drawerHeader("Pinned"));
@@ -2556,6 +2601,9 @@ public final class ChatPane extends LinearLayout {
         }
         boolean wrote = book.reply(persona, text, reserved);
         ai.ibiko.chat.ReplyJournal.clear(getContext().getFilesDir()); // in the chat now: the spare copy goes
+        if (wrote) {
+            nameSoon(book.pageFor(persona)); // its first answer: the chat gets a title made from what it is about
+        }
         if (wrote && reserved != null) {
             voiceStamped = true;
         }

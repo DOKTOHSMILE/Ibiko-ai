@@ -64,6 +64,8 @@ public final class ChatBook {
         public String persona;
         public boolean pinned;
         public boolean archived;
+        /** Named by the person (Rename), or given a title made from the chat: never retitled on its own. */
+        public boolean named, titled;
         /** The project this chat belongs to (its name), or null. */
         public String project;
         /** Pages for Obi, Ivie and Ibiko that belong to the same conversation share this. */
@@ -156,6 +158,8 @@ public final class ChatBook {
         String id = "c" + next++;
         Section s = new Section(id, title == null || title.isEmpty() ? "Chat" : title, personaOf(persona));
         s.group = group == null || group.isEmpty() ? "g" + id.substring(1) : group;
+        // opened with a real name (a campaign's chat, a project's): kept; "New chat" gets one made from what it's about
+        s.named = !s.title.matches("(?i)^(chat|new chat|obi|ivie|ibiko|ibiko code)$");
         sections.add(s);
         currentId = s.id;
         save();
@@ -226,7 +230,10 @@ public final class ChatBook {
         }
         String title = cur.title != null && !cur.title.matches("(?i)^(chat|new chat|obi|ivie|ibiko|ibiko code)$")
                 ? cur.title : "Chat";
-        return openIn(title, p, group);
+        Section page = openIn(title, p, group);
+        page.named = cur.named; // another page of the same conversation: named as the conversation is
+        page.titled = cur.titled;
+        return page;
     }
 
     /** The persona pages of a conversation that have messages, in page order (Obi, Ivie, Ibiko). */
@@ -778,6 +785,7 @@ public final class ChatBook {
         }
         for (Section s : sections) {
             if (s.id.equals(id)) {
+                s.named = true; // the person's own name for it: kept
                 s.title = t.length() > 48 ? t.substring(0, 48) : t;
                 for (Section other : sections) {
                     if (s.group.equals(other.group)) {
@@ -1080,6 +1088,28 @@ public final class ChatBook {
         return u.isEmpty() ? (t == null || t.trim().equals("/") ? "Chat" : t) : u;
     }
 
+    /**
+     * The chat {@code id}'s title made from what it is about, on it and on every page of its conversation; never over a
+     * name the person gave. False when nothing changed.
+     */
+    public synchronized boolean retitle(String id, String title) {
+        String t = title == null ? "" : title.trim();
+        Section page = byId(id);
+        if (t.isEmpty() || page == null || page.named) {
+            return false;
+        }
+        for (Section s : sections) {
+            if (s == page || page.group != null && page.group.equals(s.group)) {
+                if (!s.named) {
+                    s.title = t.length() > 48 ? t.substring(0, 48) : t;
+                    s.titled = true;
+                }
+            }
+        }
+        save();
+        return true;
+    }
+
     /** The projects, newest first. */
     public synchronized List<String> projectsNewestFirst() {
         List<String> out = new ArrayList<String>(projects);
@@ -1194,6 +1224,8 @@ public final class ChatBook {
                     Section s = new Section(MiniJson.str(m.get("id"), "c" + next),
                             unslashed(MiniJson.str(m.get("title"), "Chat")), personaOf(MiniJson.str(m.get("persona"), "ivie")));
                     s.pinned = Boolean.TRUE.equals(m.get("pinned"));
+                    s.named = Boolean.TRUE.equals(m.get("named"));
+                    s.titled = Boolean.TRUE.equals(m.get("titled"));
                     s.archived = Boolean.TRUE.equals(m.get("archived"));
                     String proj = MiniJson.str(m.get("project"), "");
                     s.project = proj.isEmpty() ? null : proj;
@@ -1303,6 +1335,12 @@ public final class ChatBook {
             m.put("title", s.title);
             m.put("persona", s.persona);
             m.put("pinned", Boolean.valueOf(s.pinned));
+            if (s.named) {
+                m.put("named", Boolean.TRUE);
+            }
+            if (s.titled) {
+                m.put("titled", Boolean.TRUE);
+            }
             m.put("archived", Boolean.valueOf(s.archived));
             if (s.project != null) {
                 m.put("project", s.project);
