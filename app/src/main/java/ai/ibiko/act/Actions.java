@@ -38,6 +38,11 @@ public final class Actions {
         send.putExtra(Intent.EXTRA_TEXT, a.content);
         send.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         String pkg = packageFor(a.app);
+        if ("whatsapp".equals(a.app)) {
+            java.util.List<String> was = ai.ibiko.social.campaign.WhatsApp.installed(context.getPackageManager());
+            // only WhatsApp Business: that one; both: the share sheet, so the person picks which
+            pkg = was.size() == 1 ? was.get(0) : was.isEmpty() ? pkg : null;
+        }
         if (pkg != null) {
             Intent direct = new Intent(send).setPackage(pkg);
             try {
@@ -77,6 +82,11 @@ public final class Actions {
         send.putExtra(Intent.EXTRA_TEXT, a.content);
         send.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         String pkg = packageFor(a.app);
+        if ("whatsapp".equals(a.app)) {
+            java.util.List<String> was = ai.ibiko.social.campaign.WhatsApp.installed(context.getPackageManager());
+            // only WhatsApp Business: that one; both: the share sheet, so the person picks which
+            pkg = was.size() == 1 ? was.get(0) : was.isEmpty() ? pkg : null;
+        }
         if (pkg != null) {
             Intent direct = new Intent(send).setPackage(pkg);
             if (direct.resolveActivity(context.getPackageManager()) != null) {

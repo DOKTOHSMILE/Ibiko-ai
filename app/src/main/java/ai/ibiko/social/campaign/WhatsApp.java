@@ -13,6 +13,25 @@ public final class WhatsApp {
     /** WhatsApp, then WhatsApp Business: the apps a post can be handed to. */
     public static final String[] APPS = {"com.whatsapp", "com.whatsapp.w4b"};
 
+    /** The WhatsApp apps on this phone, WhatsApp first then WhatsApp Business. */
+    public static java.util.List<String> installed(android.content.pm.PackageManager pm) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        for (String p : APPS) {
+            try {
+                pm.getPackageInfo(p, 0);
+                out.add(p);
+            } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
+                // not this one
+            }
+        }
+        return out;
+    }
+
+    /** What the app is called. */
+    public static String name(String pkg) {
+        return "com.whatsapp.w4b".equals(pkg) ? "WhatsApp Business" : "WhatsApp";
+    }
+
     private WhatsApp() {
     }
 

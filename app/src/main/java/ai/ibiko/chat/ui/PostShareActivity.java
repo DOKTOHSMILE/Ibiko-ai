@@ -81,10 +81,26 @@ public final class PostShareActivity extends Activity {
             runOnUiThread(() -> {
                 if (text == null) {
                     Toast.makeText(this, "That post is no longer in the campaign.", Toast.LENGTH_SHORT).show();
-                } else {
-                    share(this, to, text, picture, all);
+                    finish();
+                    return;
                 }
-                finish();
+                java.util.List<String> was = "whatsapp".equals(to) ? WhatsApp.installed(getPackageManager())
+                        : java.util.Collections.<String>emptyList();
+                if (was.size() < 2) {
+                    share(this, to, text, picture, all, null);
+                    finish();
+                    return;
+                }
+                // both WhatsApp and WhatsApp Business are here: the person picks which one posts it
+                final String[] names = new String[was.size()];
+                for (int i = 0; i < names.length; i++) {
+                    names[i] = WhatsApp.name(was.get(i));
+                }
+                new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setTitle("Share with")
+                        .setItems(names, (d, which) -> share(this, to, text, picture, all, was.get(which)))
+                        .setOnDismissListener(d -> finish())
+                        .show();
             });
         }, "ibiko-post-share").start();
     }
@@ -96,6 +112,11 @@ public final class PostShareActivity extends Activity {
 
     /** The same with every picture of the post: several go as one share (an Instagram carousel, a gallery post). */
     static void share(Activity a, String to, String text, File picture, java.util.List<File> all) {
+        share(a, to, text, picture, all, null);
+    }
+
+    /** The same through the app {@code chosen} (a package) when given: WhatsApp or WhatsApp Business. */
+    static void share(Activity a, String to, String text, File picture, java.util.List<File> all, String chosen) {
         if (all.size() > 1) {
             java.util.ArrayList<Uri> uris = new java.util.ArrayList<Uri>();
             for (File f : all) {
@@ -113,7 +134,10 @@ public final class PostShareActivity extends Activity {
             Toast.makeText(a, uris.size() + " pictures, and the words copied to paste as the caption.", Toast.LENGTH_LONG).show();
             String pkg = "instagram".equals(to) ? "com.instagram.android" : "linkedin".equals(to) ? "com.linkedin.android"
                     : "facebook".equals(to) ? "com.facebook.katana" : "reddit".equals(to) ? "com.reddit.frontpage"
-                    : "telegram".equals(to) ? installed(a.getPackageManager(), apps(to)) : "whatsapp".equals(to) ? "com.whatsapp" : null;
+                    : "telegram".equals(to) || "whatsapp".equals(to) ? installed(a.getPackageManager(), apps(to)) : null;
+            if (chosen != null) {
+                pkg = chosen;
+            }
             if (pkg != null) {
                 many.setPackage(pkg);
                 try {
@@ -146,7 +170,7 @@ public final class PostShareActivity extends Activity {
                 Toast.makeText(a, "The post's words are copied: paste them as the caption.", Toast.LENGTH_LONG).show();
             }
         }
-        String app = installed(a.getPackageManager(), apps(to));
+        String app = chosen != null ? chosen : installed(a.getPackageManager(), apps(to));
         try {
             if (app != null) {
                 a.startActivity(send.setPackage(app));
