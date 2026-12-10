@@ -124,6 +124,17 @@ public final class CampaignActivity extends AppCompatActivity {
 
         // how it is doing
         Results results = CampaignRunner.results(this);
+        if (!c.items.isEmpty()) {
+            // the numbers as pictures: totals, then posts and what people did, day by day and by network
+            java.util.List<CampaignChart.Row> days = CampaignChart.days(c, results, java.util.TimeZone.getDefault());
+            body.addView(tiles(days), Ui.wide(this, 16));
+            body.addView(CampaignChart.card(this, "Posts each day", days, false), Ui.wide(this, 12));
+            body.addView(CampaignChart.card(this, "What people did each day", days, true), Ui.wide(this, 12));
+            java.util.List<CampaignChart.Row> nets = CampaignChart.networks(c, results);
+            if (nets.size() > 1) {
+                body.addView(CampaignChart.card(this, "By network", nets, true), Ui.wide(this, 12));
+            }
+        }
         body.addView(card("How it's doing", results.summary(c, java.util.TimeZone.getDefault())), Ui.wide(this, 16));
         body.addView(funnelCard(c), Ui.wide(this, 12));
         if (!c.ads.isEmpty()) {
@@ -143,6 +154,32 @@ public final class CampaignActivity extends AppCompatActivity {
         java.util.List<Campaign.Item> inOrder = new java.util.ArrayList<Campaign.Item>(c.items);
         inOrder.sort((x, y) -> Long.compare(x.at, y.at));
         PostGrid.add(this, c, inOrder, results, body, this::fill);
+    }
+
+    /** The campaign's totals at a glance: posts out, views, reactions, comments and shares. */
+    private View tiles(java.util.List<CampaignChart.Row> days) {
+        int out = 0, views = 0, reactions = 0, talk = 0;
+        for (CampaignChart.Row r : days) {
+            out += r.out;
+            views += r.views;
+            reactions += r.reactions;
+            talk += r.talk;
+        }
+        LinearLayout row = new LinearLayout(this);
+        String[][] t = {{String.valueOf(out), "posts out"}, {String.valueOf(views), "views"},
+                {String.valueOf(reactions), "reactions"}, {String.valueOf(talk), "comments"}};
+        for (int i = 0; i < t.length; i++) {
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            tile.setBackground(Ui.round(this, Ui.SURFACE, 0, 14));
+            int p = Ui.dp(this, 10);
+            tile.setPadding(p, p, p, p);
+            tile.addView(Ui.text(this, t[i][0], 20, Ui.TEXT, true));
+            tile.addView(Ui.text(this, t[i][1], 12, Ui.SUB, false));
+            row.addView(tile, grow(i == 0 ? 0 : 8));
+        }
+        return row;
     }
 
     private LinearLayout.LayoutParams grow(int startDp) {

@@ -21,6 +21,28 @@ public final class CampaignDraft {
     private static final Set<String> stopped = ConcurrentHashMap.newKeySet();
     /** Each plan being made, as a worker on the Workload sheet (campaign id to its worker's code). */
     private static final Map<String, String> workers = new ConcurrentHashMap<String, String>();
+    /** Every step of a campaign's planning, in order, kept after it ends: a chat away meanwhile shows them all on return. */
+    private static final Map<String, java.util.List<String>> history = new ConcurrentHashMap<String, java.util.List<String>>();
+
+    /** The planning steps so far (all of them, also after it ended). */
+    public static java.util.List<String> steps(String id) {
+        java.util.List<String> h = history.get(id);
+        if (h == null) {
+            return new java.util.ArrayList<String>();
+        }
+        synchronized (h) {
+            return new java.util.ArrayList<String>(h);
+        }
+    }
+
+    private static void record(String id, String line) {
+        java.util.List<String> h = history.computeIfAbsent(id, k -> new java.util.ArrayList<String>());
+        synchronized (h) {
+            if (h.isEmpty() || !h.get(h.size() - 1).equals(line)) {
+                h.add(line);
+            }
+        }
+    }
     static final String CHANNEL = "campaign_planning";
 
     private CampaignDraft() {
@@ -44,10 +66,13 @@ public final class CampaignDraft {
     public static void started(String id) {
         stopped.remove(id);
         progress.put(id, "Planning the campaign");
+        history.remove(id);
+        record(id, "Planning the campaign");
     }
 
     public static void at(Context c, String id, String name, String line) {
         progress.put(id, line);
+        record(id, line);
         String w = workers.get(id);
         if (w == null) {
             w = ai.ibiko.agent.AgentBoard.start("Campaign planner", "Planning \u201c" + name + "\u201d");

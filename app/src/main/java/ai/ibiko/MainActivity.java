@@ -1997,16 +1997,32 @@ public final class MainActivity extends AppCompatActivity implements StageListen
                 }
             }
         }
+        final String origin = chats == null || chats.current() == null ? null : chats.current().id;
         new Thread(() -> {
             String reply;
+            String made = null;
             try {
                 ai.ibiko.social.campaign.CampaignPlanner.Brain brain = ai.ibiko.social.campaign.CampaignStudio.brain(app);
+                java.util.Set<String> before = new java.util.HashSet<String>();
+                for (ai.ibiko.social.campaign.Campaign c : ai.ibiko.social.campaign.CampaignRunner.store(app).all()) {
+                    before.add(c.id);
+                }
                 reply = ai.ibiko.social.campaign.CampaignCommand.run(app, said, brain, pictures);
+                for (ai.ibiko.social.campaign.Campaign c : ai.ibiko.social.campaign.CampaignRunner.store(app).all()) {
+                    if (!before.contains(c.id)) {
+                        made = c.id; // a campaign started here: it is built in this same chat
+                    }
+                }
             } catch (RuntimeException e) {
                 reply = "That didn't work (" + e.getClass().getSimpleName() + "). Try again?";
             }
-            final String out = reply;
-            runOnUiThread(() -> play(LocalTurn.speakAs(agent, out), null));
+            final String out = reply, newCampaign = made;
+            runOnUiThread(() -> {
+                play(LocalTurn.speakAs(agent, out), null);
+                if (newCampaign != null && origin != null) {
+                    campaignRoom.adopt(newCampaign, origin);
+                }
+            });
         }, "ibiko-campaign-command").start();
     }
 
@@ -3558,6 +3574,10 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         socialCampaigns.startWork(); // campaigns' comments answered and leads found, while Ibiko runs
         inFront = true;
         missedCampaignPosts();
+        handler.postDelayed(() -> {
+            campaignRoom.sync(); // a campaign chat on screen gets what happened while away, in order
+            campaignRoom.watch();
+        }, 600);
         if (chatPane != null) {
             final ai.ibiko.stage.ChatPane pane = chatPane;
             handler.post(() -> {

@@ -100,6 +100,9 @@ public class CampaignsDashboardTest {
         ShadowLooper.idleMainLooper();
         View page = d.get().getWindow().getDecorView();
         assertNotNull(byText(page, "Pause"));
+        assertNotNull("the numbers as pictures", byText(page, "Posts each day"));
+        assertNotNull(byText(page, "What people did each day"));
+        assertNotNull(byText(page, "posts out"));
         // the posts are a grid of pictures; a tap opens one full size, with its state and its link
         View tile = byDescription(page, "Posted ✓");
         assertNotNull("the posted post is in the grid", tile);
