@@ -29,8 +29,13 @@ public final class CampaignRoom {
 
     /** The chat screen with a campaign request started in the message box, for the owner to finish and send. */
     public static android.content.Intent create(android.content.Context c) {
+        return create(c, "Plan a marketing campaign for my business: ");
+    }
+
+    /** The chat screen with {@code words} in the message box (a follow-up campaign's request, say), for the owner to send. */
+    public static android.content.Intent create(android.content.Context c, String words) {
         return new android.content.Intent(c, MainActivity.class)
-                .putExtra(COMPOSE, "Plan a marketing campaign for my business: ")
+                .putExtra(COMPOSE, words)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
     }
 

@@ -206,7 +206,8 @@ public final class CampaignRunner extends BroadcastReceiver {
                 } catch (IOException e) {
                     // marked done next run
                 }
-                tell(c, camp.id.hashCode(), camp.name + ": the campaign is done", latest.progress());
+                tell(c, camp.id.hashCode(), camp.name + ": the campaign is done", latest.progress()
+                        + ". Open it to plan the next one from what worked.");
             }
         }
         arm(c, more ? now + GAP_MS : 0);

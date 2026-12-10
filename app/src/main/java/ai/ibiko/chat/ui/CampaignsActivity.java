@@ -204,6 +204,7 @@ public final class CampaignsActivity extends AppCompatActivity {
         quick.addView(chip("New campaign", true, v -> newCampaign()), new LinearLayout.LayoutParams(-2, -2));
         quick.addView(chip("Ask in chat", false, v -> startActivity(ai.ibiko.CampaignRoom.create(this))), marginStart(8));
         quick.addView(chip("Today", false, v -> startActivity(new Intent(this, TodayActivity.class))), marginStart(8));
+        quick.addView(chip("Weekly report", false, v -> weeklyReport()), marginStart(8));
         quick.addView(chip("Calendar", false, v -> startActivity(new Intent(this, CalendarActivity.class))), marginStart(8));
         quick.addView(chip("Products", false, v -> startActivity(new Intent(this, CatalogActivity.class))), marginStart(8));
         final int leadCount = waitingLeads;
@@ -486,6 +487,50 @@ public final class CampaignsActivity extends AppCompatActivity {
         t.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
         t.setBackground(Ui.round(this, Ui.PILL, 0, 12));
         return t;
+    }
+
+    /** The week in one picture (posts, views, reactions, leads, best post and time), drawn, then shown to keep or send. */
+    private void weeklyReport() {
+        android.widget.Toast.makeText(this, "Making your weekly report\u2026", android.widget.Toast.LENGTH_SHORT).show();
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            java.util.List<Campaign> all = new java.util.ArrayList<Campaign>(CampaignRunner.store(app).all());
+            all.addAll(CampaignRunner.archive(app).all());
+            ai.ibiko.social.campaign.WeeklyReport.Week w = ai.ibiko.social.campaign.WeeklyReport.of(all, LeadSender.store(app).all(),
+                    CampaignRunner.results(app), System.currentTimeMillis(), java.util.TimeZone.getDefault());
+            String business = all.isEmpty() ? "" : all.get(all.size() - 1).brief.business;
+            for (Campaign c : CampaignRunner.store(app).all()) {
+                business = c.brief.business.isEmpty() ? business : c.brief.business; // the latest campaign's business
+            }
+            java.io.File out = new java.io.File(new java.io.File(app.getFilesDir(), "reports"), "week-"
+                    + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".jpg");
+            out.getParentFile().mkdirs();
+            String b = business.length() > 40 ? business.substring(0, 40) : business;
+            final java.io.File made = ai.ibiko.social.campaign.CampaignImage.drawn(app, ai.ibiko.social.campaign.WeeklyReport.html(w, b,
+                    java.util.TimeZone.getDefault()), out, ai.ibiko.social.campaign.WeeklyReport.WIDTH, ai.ibiko.social.campaign.WeeklyReport.HEIGHT).file;
+            runOnUiThread(() -> {
+                if (isFinishing()) {
+                    return;
+                }
+                if (made == null) {
+                    android.widget.Toast.makeText(this, "The report couldn't be drawn. Try again?", android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                new androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setTitle("Your weekly report is ready")
+                        .setItems(new String[]{"See it", "Send it"}, (d, which) -> {
+                            if (which == 0) {
+                                startActivity(new Intent(this, ImageViewActivity.class).putExtra(ImageViewActivity.EXTRA_PATH, made.getPath()));
+                            } else {
+                                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(this, "ai.ibiko.files", made);
+                                Intent send = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
+                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                startActivity(Intent.createChooser(send, "Send your weekly report"));
+                            }
+                        })
+                        .show();
+            });
+        }, "ibiko-weekly-report").start();
     }
 
     /** A campaign opens to its studio conversation (planning shows there as it goes). */
