@@ -142,4 +142,18 @@ public class CampaignRunnerTest {
         assertTrue("the run took a wake lock", w != null);
         assertTrue("and let it go when done", !w.isHeld());
     }
+
+    @Test
+    public void theAiLineAndSharedAccounts() {
+        Campaign a = campaign("a", Campaign.Status.ACTIVE, 1000), b = campaign("b", Campaign.Status.ACTIVE, 2000);
+        assertEquals("Fresh cakes", CampaignRunner.labelled(a, "Fresh cakes"));
+        a.aiLabel = true;
+        String once = CampaignRunner.labelled(a, "Fresh cakes");
+        assertTrue(once, once.endsWith(CampaignRunner.AI_LABEL));
+        assertEquals("never twice", once, CampaignRunner.labelled(a, once));
+        assertEquals(new java.util.HashSet<String>(java.util.Arrays.asList(b.items.get(0).account)),
+                CampaignRunner.sharedAccounts(java.util.Arrays.asList(a, b), b));
+        b.items.get(0).account = "someone-else";
+        assertTrue(CampaignRunner.sharedAccounts(java.util.Arrays.asList(a, b), b).isEmpty());
+    }
 }

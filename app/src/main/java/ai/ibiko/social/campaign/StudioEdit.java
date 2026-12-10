@@ -24,7 +24,7 @@ public final class StudioEdit {
             + "\"line\":\"...\",\"design\":{...}}],\"remove\":[5],\"hold\":[2],\"letgo\":[4],"
             + "\"move\":[{\"n\":6,\"day\":3,\"time\":\"19:00\"}],\"pause\":false,\"resume\":false,\"approve\":false,"
             + "\"settings\":{\"replyMode\":\"simple|ask|all\",\"botMode\":\"simple|ask|off\",\"engage\":true,\"prospect\":true,"
-            + "\"autoPitch\":false,\"optimize\":true,\"whatsappShare\":false,\"goalTarget\":30,\"goalKind\":\"chats|leads|customers\"},"
+            + "\"autoPitch\":false,\"optimize\":true,\"whatsappShare\":false,\"aiLabel\":false,\"goalTarget\":30,\"goalKind\":\"chats|leads|customers\"},"
             + "\"brief\":{\"tone\":\"...\",\"facts\":\"...\",\"avoid\":\"...\",\"audience\":\"...\",\"offer\":\"...\"}}."
             + " hold keeps a post off the schedule until let go; letgo puts a held one back; move gives a post a new day and"
             + " time; approve starts a campaign waiting for approval (only when the owner clearly approves); settings change"
@@ -237,6 +237,10 @@ public final class StudioEdit {
         }
         if (m.get("whatsappShare") instanceof Boolean && (Boolean) m.get("whatsappShare") != c.whatsappShare) {
             c.whatsappShare = (Boolean) m.get("whatsappShare");
+            n++;
+        }
+        if (m.get("aiLabel") instanceof Boolean && (Boolean) m.get("aiLabel") != c.aiLabel) {
+            c.aiLabel = (Boolean) m.get("aiLabel");
             n++;
         }
         int target = (int) MiniJson.num(m.get("goalTarget"), -1);

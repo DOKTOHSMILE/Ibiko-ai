@@ -242,6 +242,8 @@ public final class Campaign {
     public boolean autoPitch = false;
     /** When each post goes out, a notification offers it to share to WhatsApp Status or a group in one tap. */
     public boolean whatsappShare = false;
+    /** Each post says it was made with AI (a short line at its end), for networks and audiences that ask for it. */
+    public boolean aiLabel = false;
     /** Networks Ibiko prepares posts for and the person shares from the app (Instagram, LinkedIn). */
     public final List<String> handoff = new ArrayList<String>();
     /** Posts the planner couldn't write in this planning (not kept: said once when the plan is ready). */
@@ -316,6 +318,7 @@ public final class Campaign {
         m.put("prospect", prospect);
         m.put("autoPitch", autoPitch);
         m.put("whatsappShare", whatsappShare);
+        m.put("aiLabel", aiLabel);
         m.put("handoff", new ArrayList<Object>(handoff));
         m.put("chat", chat);
         m.put("themes", new ArrayList<Object>(themes));
@@ -356,6 +359,7 @@ public final class Campaign {
         c.prospect = !Boolean.FALSE.equals(m.get("prospect"));
         c.autoPitch = Boolean.TRUE.equals(m.get("autoPitch"));
         c.whatsappShare = Boolean.TRUE.equals(m.get("whatsappShare"));
+        c.aiLabel = Boolean.TRUE.equals(m.get("aiLabel"));
         c.handoff.addAll(MiniJson.strings(m.get("handoff")));
         c.chat = MiniJson.str(m.get("chat"), "");
         c.themes.addAll(MiniJson.strings(m.get("themes")));

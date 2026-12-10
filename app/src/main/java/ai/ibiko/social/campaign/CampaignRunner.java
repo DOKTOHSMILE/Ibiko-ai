@@ -368,9 +368,10 @@ public final class CampaignRunner extends BroadcastReceiver {
                 return;
             }
             try {
-                r = SocialPoster.post(c, net, it.text, null, null, pictures(picture, it));
+                String words = labelled(camp, it.text);
+                r = SocialPoster.post(c, net, words, null, null, pictures(picture, it));
                 if (r.posted) {
-                    seen = PostCheck.verify(c, net, it.text); // pressing Post is not proof: it is looked for
+                    seen = PostCheck.verify(c, net, words); // pressing Post is not proof: it is looked for
                 }
             } finally {
                 if (switched && before != null) {
@@ -748,7 +749,51 @@ public final class CampaignRunner extends BroadcastReceiver {
             return "The campaign couldn't be saved: " + e.getMessage();
         }
         arm(c, 0);
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        for (String id : sharedAccounts(store(c).all(), camp)) {
+            SocialAccounts.Account a = SocialWeb.accounts(c).get(id);
+            names.add(a == null ? id : a.label + " (" + a.platform.shown + ")");
+        }
+        String shared = String.join(", ", names);
+        if (!shared.isEmpty()) {
+            tell(c, ("shared-" + camp.id).hashCode(), camp.name + " shares an account",
+                    shared + " also posts for another running campaign. Each account posts one at a time with gaps, so"
+                    + " posts may come later than planned; pause one of them if that matters.");
+        }
         return null;
+    }
+
+    /** The line an AI-made post ends with when the campaign asks for it. */
+    static final String AI_LABEL = "(Made with AI)";
+
+    /** The words as posted: with the AI line at the end when the campaign asks for it. */
+    static String labelled(Campaign camp, String text) {
+        if (!camp.aiLabel || text.contains(AI_LABEL)) {
+            return text;
+        }
+        return text.trim() + "\n\n" + AI_LABEL;
+    }
+
+    /** The accounts this campaign posts from that another running campaign also posts from. */
+    static java.util.Set<String> sharedAccounts(java.util.List<Campaign> all, Campaign camp) {
+        java.util.Set<String> mine = new java.util.LinkedHashSet<String>();
+        for (Campaign.Item it : camp.planned()) {
+            if (!it.handoff) {
+                mine.add(it.account);
+            }
+        }
+        java.util.Set<String> both = new java.util.LinkedHashSet<String>();
+        for (Campaign other : all) {
+            if (other.id.equals(camp.id) || other.status != Campaign.Status.ACTIVE) {
+                continue;
+            }
+            for (Campaign.Item it : other.planned()) {
+                if (mine.contains(it.account)) {
+                    both.add(it.account);
+                }
+            }
+        }
+        return both;
     }
 
     /** Pauses or resumes a campaign. */
