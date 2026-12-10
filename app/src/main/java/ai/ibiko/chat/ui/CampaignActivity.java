@@ -714,11 +714,11 @@ public final class CampaignActivity extends AppCompatActivity {
     private View card(String head, String text) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.round(this, Ui.SURFACE, 0, 18));
-        int p = Ui.dp(this, 14);
+        card.setBackground(Ui.round(this, Ui.SURFACE, 0, 20));
+        int p = Ui.dp(this, 16);
         card.setPadding(p, p, p, p);
-        card.addView(Ui.text(this, head, 13, Ui.SUB, true));
-        card.addView(Ui.text(this, text, 14, Ui.TEXT, false), Ui.wide(this, 6));
+        card.addView(Ui.heading(this, head));
+        card.addView(Ui.text(this, text, 14, Ui.TEXT, false), Ui.wide(this, 8));
         return card;
     }
 }

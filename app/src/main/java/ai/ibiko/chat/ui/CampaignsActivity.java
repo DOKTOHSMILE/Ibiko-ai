@@ -189,10 +189,10 @@ public final class CampaignsActivity extends AppCompatActivity {
         // every campaign's response put together, and which kinds of post do best (what the next plan learns from)
         LinearLayout perf = new LinearLayout(this);
         perf.setOrientation(LinearLayout.VERTICAL);
-        perf.setBackground(Ui.round(this, Ui.SURFACE, 0, 18));
-        int pp = Ui.dp(this, 14);
+        perf.setBackground(Ui.round(this, Ui.SURFACE, 0, 20));
+        int pp = Ui.dp(this, 16);
         perf.setPadding(pp, pp, pp, pp);
-        perf.addView(Ui.text(this, "Performance", 13, Ui.SUB, true));
+        perf.addView(Ui.heading(this, "Performance"));
         // deleted campaigns' history still counts: what worked is learned from every campaign ever run
         List<Campaign> deleted = CampaignRunner.archive(this).all();
         deleted.sort((x, y) -> Long.compare(y.deletedAt, x.deletedAt));
@@ -308,9 +308,9 @@ public final class CampaignsActivity extends AppCompatActivity {
     private View tile(String number, String label) {
         LinearLayout t = new LinearLayout(this);
         t.setOrientation(LinearLayout.VERTICAL);
-        t.setBackground(Ui.round(this, Ui.SURFACE, 0, 16));
-        t.setPadding(Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12));
-        t.addView(Ui.text(this, number, 20, Ui.TEXT, true));
+        t.setBackground(Ui.round(this, Ui.SURFACE, 0, 18));
+        t.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12));
+        t.addView(Ui.text(this, number, 22, Ui.ACCENT, true)); // the numbers in the accent: they read first
         TextView l = Ui.text(this, label, 11, Ui.SUB, false);
         l.setMaxLines(2);
         t.addView(l);
@@ -320,7 +320,7 @@ public final class CampaignsActivity extends AppCompatActivity {
 
     private TextView chip(String label, boolean primary, View.OnClickListener tap) {
         TextView b = Ui.text(this, label, 14, primary ? Ui.ON_CORAL : Ui.TEXT, primary);
-        b.setBackground(primary ? Ui.round(this, Ui.CORAL, 0, 20) : Ui.round(this, Ui.SURFACE, Ui.LINE, 20));
+        b.setBackground(primary ? Ui.glow(this, Ui.CORAL, 20) : Ui.round(this, Ui.SURFACE, Ui.LINE, 20));
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(Ui.dp(this, 40));
         b.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
