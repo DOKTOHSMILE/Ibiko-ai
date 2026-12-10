@@ -389,7 +389,17 @@ public final class ChatPane extends LinearLayout {
                         if (i == msgs.size() - 1) {
                             newestButtons = sp.buttons; // only the newest reply's choices are offered
                         }
-                        for (String para : paragraphs(sp.text)) {
+                        for (ai.ibiko.chat.ListGrid.Block blk : ai.ibiko.chat.ListGrid.blocks(sp.text)) {
+                        if (blk.grid()) {
+                            // a long list as a grid of short tiles: a tap shows the whole item, no long scroll
+                            shown = listGrid(blk.items);
+                            thread.addView(shown);
+                            turnParts.add(shown);
+                            named = true;
+                            parts++;
+                            continue;
+                        }
+                        for (String para : paragraphs(blk.text)) {
                             for (String piece : para.length() > CHUNK ? chunks(para, CHUNK) : java.util.Collections.singletonList(para)) {
                                 // the name once, over the first part of what they say
                                 shown = bubble(new ChatBook.Message(m.role, m.kind, piece, named ? "" : m.persona, m.language));
@@ -403,6 +413,7 @@ public final class ChatPane extends LinearLayout {
                                 turnBars.add(lastPartBar);
                                 parts++;
                             }
+                        }
                         }
                     } else {
                         shown = bubble(m);
@@ -2541,6 +2552,89 @@ public final class ChatPane extends LinearLayout {
             default:
                 return 0xFF7AA7FF; // Obi
         }
+    }
+
+    /** A list's items as tiles, two across: each the start of its item; a tap shows the whole of it. */
+    private View listGrid(final List<String> items) {
+        LinearLayout box = new LinearLayout(getContext());
+        box.setOrientation(VERTICAL);
+        LayoutParams blp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        blp.topMargin = dp(8);
+        box.setLayoutParams(blp);
+        TextView count = plain(items.size() + " items \u00B7 tap one to see all of it");
+        count.setTextSize(12f);
+        count.setTextColor(color(R.color.text_secondary));
+        count.setPadding(0, 0, 0, dp(4));
+        box.addView(count);
+        LinearLayout row = null;
+        for (int i = 0; i < items.size(); i++) {
+            if (i % 2 == 0) {
+                row = new LinearLayout(getContext());
+                row.setOrientation(HORIZONTAL);
+                box.addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+            }
+            final String item = items.get(i);
+            final int number = i + 1;
+            String[] t = ai.ibiko.chat.ListGrid.tile(item);
+            LinearLayout tile = new LinearLayout(getContext());
+            tile.setOrientation(VERTICAL);
+            tile.setPadding(dp(12), dp(10), dp(12), dp(10));
+            tile.setMinimumHeight(dp(84));
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setCornerRadius(dp(14));
+            bg.setColor((color(R.color.text_primary) & 0x00FFFFFF) | 0x0F000000);
+            tile.setBackground(bg);
+            if (!t[0].isEmpty()) {
+                TextView head = plain(t[0]);
+                head.setTextSize(11f);
+                head.setTextColor(color(R.color.text_secondary));
+                head.setMaxLines(2);
+                head.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                head.setPadding(0, 0, 0, 0);
+                tile.addView(head);
+            }
+            TextView body = plain(t[1]);
+            body.setTextSize(13f);
+            body.setTextColor(color(R.color.text_primary));
+            body.setMaxLines(3);
+            body.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            body.setPadding(0, dp(2), 0, 0);
+            tile.addView(body);
+            tile.setContentDescription("Item " + number + ": " + t[0] + " " + t[1] + ". Tap to see all of it.");
+            tile.setOnClickListener(v -> showItem(number, items.size(), item));
+            LayoutParams tl = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1f);
+            tl.setMargins(i % 2 == 0 ? 0 : dp(4), dp(4), i % 2 == 0 ? dp(4) : 0, dp(4));
+            row.addView(tile, tl);
+        }
+        if (items.size() % 2 == 1 && row != null) {
+            row.addView(new View(getContext()), new LayoutParams(0, 1, 1f)); // the last tile keeps its half
+        }
+        return box;
+    }
+
+    /** One list item whole, its links live, to read or copy. */
+    private void showItem(int number, int of, String item) {
+        String text = item.replaceAll("\\[([^\\]]+)]\\(([^)]*)\\)", "$1: $2").replaceAll("[*_`]", "");
+        TextView t = new TextView(getContext());
+        t.setText(text);
+        t.setTextSize(15f);
+        t.setTextColor(color(R.color.text_primary));
+        t.setTextIsSelectable(true);
+        t.setPadding(dp(20), dp(12), dp(20), dp(8));
+        android.text.util.Linkify.addLinks(t, android.text.util.Linkify.WEB_URLS);
+        android.widget.ScrollView sc = new android.widget.ScrollView(getContext());
+        sc.addView(t);
+        new android.app.AlertDialog.Builder(getContext())
+                .setTitle(number + " of " + of)
+                .setView(sc)
+                .setPositiveButton("Close", null)
+                .setNeutralButton("Copy", (d, w) -> {
+                    android.content.ClipboardManager cm = getContext().getSystemService(android.content.ClipboardManager.class);
+                    if (cm != null) {
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Item", text));
+                    }
+                })
+                .show();
     }
 
     private View bubble(ChatBook.Message m) {
