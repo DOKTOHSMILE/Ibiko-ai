@@ -15,17 +15,30 @@ public final class StayAwake {
     private StayAwake() {
     }
 
-    /** The maker's family, as Ibiko gives steps for it: "transsion" (Tecno, Infinix, itel), "xiaomi", "samsung", or "other". */
+    /** The maker's family, as Ibiko gives steps for it: "transsion" (Tecno, Infinix, itel), "xiaomi", "samsung", etc., or "other". */
     public static String family(String maker) {
         String m = maker == null ? "" : maker.toLowerCase(java.util.Locale.ROOT);
-        if (m.contains("tecno") || m.contains("infinix") || m.contains("itel") || m.contains("transsion")) {
-            return "transsion";
-        }
-        if (m.contains("xiaomi") || m.contains("redmi") || m.contains("poco")) {
-            return "xiaomi";
-        }
-        if (m.contains("samsung")) {
-            return "samsung";
+        String[][] names = {
+                {"transsion", "tecno", "infinix", "itel", "transsion"},
+                {"xiaomi", "xiaomi", "redmi", "poco"},
+                {"samsung", "samsung"},
+                {"oneplus", "oneplus"},
+                {"oppo", "oppo", "realme"},
+                {"vivo", "vivo", "iqoo"},
+                {"huawei", "huawei", "honor"},
+                {"motorola", "motorola", "lenovo"},
+                {"asus", "asus"},
+                {"sony", "sony"},
+                {"meizu", "meizu"},
+                {"rugged", "ulefone", "rugone", "blackview", "oukitel", "doogee", "unihertz", "wiko"},
+                {"nokia", "nokia", "hmd"},
+                {"pixel", "google"}};
+        for (String[] f : names) {
+            for (int i = 1; i < f.length; i++) {
+                if (m.contains(f[i])) {
+                    return f[0];
+                }
+            }
         }
         return "other";
     }
@@ -33,6 +46,27 @@ public final class StayAwake {
     /** This phone's family. */
     public static String family() {
         return family(Build.MANUFACTURER);
+    }
+
+    /** What to call the phone's family in the steps' heading. */
+    public static String label(String family) {
+        switch (family) {
+            case "transsion": return "Tecno, Infinix and itel phones";
+            case "xiaomi": return "Xiaomi, Redmi and POCO phones";
+            case "samsung": return "Samsung phones";
+            case "oneplus": return "OnePlus phones";
+            case "oppo": return "Oppo and realme phones";
+            case "vivo": return "Vivo and iQOO phones";
+            case "huawei": return "Huawei and Honor phones";
+            case "motorola": return "Motorola and Lenovo phones";
+            case "asus": return "Asus phones";
+            case "sony": return "Sony phones";
+            case "meizu": return "Meizu phones";
+            case "rugged": return "This phone";
+            case "nokia": return "Nokia phones";
+            case "pixel": return "Pixel phones";
+            default: return "This phone";
+        }
     }
 
     /** The steps for the family, one a line, in the order they matter. */
@@ -48,17 +82,72 @@ public final class StayAwake {
                         "Turn off Sleep Mode optimization if campaigns post at night: it turns on airplane mode."};
             case "xiaomi":
                 return new String[]{
-                        "Settings › Apps › Ibiko › Autostart: on.",
-                        "Settings › Apps › Ibiko › Battery saver: No restrictions.",
-                        "Recent apps: hold Ibiko's card and tap the lock."};
+                        "Settings › Apps › Manage apps › Ibiko › Autostart: on.",
+                        "Settings › Apps › Manage apps › Ibiko › Battery saver: No restrictions.",
+                        "Recent apps: hold Ibiko's card and tap the lock.",
+                        "Security app › Battery › App battery saver: Ibiko on No restrictions."};
             case "samsung":
                 return new String[]{
                         "Settings › Apps › Ibiko › Battery: Unrestricted.",
-                        "Settings › Battery › Background usage limits: take Ibiko out of Sleeping and Deep sleeping apps."};
+                        "Settings › Battery › Background usage limits: take Ibiko out of Sleeping apps and Deep sleeping apps, and add it to Never sleeping apps.",
+                        "Turn off Put unused apps to sleep there too.",
+                        "Recent apps: tap Ibiko's icon › Keep open."};
+            case "oneplus":
+                return new String[]{
+                        "Settings › Apps › Ibiko › Battery usage: Allow background activity on, or Optimize battery use off.",
+                        "Settings › Battery › Battery optimization › Ibiko: Don't optimize.",
+                        "Turn off Advanced optimization / Sleep standby optimization in Battery settings.",
+                        "Recent apps: tap Ibiko's menu › Lock."};
+            case "oppo":
+                return new String[]{
+                        "Settings › Apps › Ibiko › Battery usage: Allow background activity and Allow auto launch on.",
+                        "Settings › Battery › More settings: turn off Optimize battery use for Ibiko and Sleep standby optimization.",
+                        "Phone Manager › Privacy permissions › Startup manager: allow Ibiko.",
+                        "Recent apps: tap Ibiko's menu › Lock."};
+            case "vivo":
+                return new String[]{
+                        "Settings › Battery › Background power consumption management (or High background power consumption): allow Ibiko.",
+                        "i Manager › App manager › Autostart manager: allow Ibiko.",
+                        "Recent apps: pull Ibiko's card down to lock it."};
+            case "huawei":
+                return new String[]{
+                        "Settings › Battery › App launch › Ibiko: Manage manually, and turn on Auto-launch, Secondary launch and Run in background.",
+                        "Settings › Apps › Ibiko › Battery: turn off Power-intensive prompt; Keep running after screen off: on.",
+                        "Recent apps: pull Ibiko's card down to lock it."};
+            case "motorola":
+                return new String[]{
+                        "Settings › Apps › Ibiko › Battery: Unrestricted (or Optimize off).",
+                        "Settings › Apps › Ibiko › Mobile data: Background data on.",
+                        "Turn off Adaptive battery under Settings › Battery if posts still stop."};
+            case "asus":
+                return new String[]{
+                        "Mobile Manager › PowerMaster › Auto-start manager: allow Ibiko.",
+                        "Settings › Battery › PowerMaster: turn off Auto-deny apps from auto starting and Clean up in suspend.",
+                        "Settings › Apps › Ibiko › Battery: Unrestricted."};
+            case "sony":
+                return new String[]{
+                        "Settings › Battery › STAMINA mode: off, or add Ibiko to its exceptions.",
+                        "Settings › Apps › Ibiko › Battery: Unrestricted."};
+            case "meizu":
+                return new String[]{
+                        "Security › Permissions › Background management: Ibiko on Allow background running.",
+                        "Settings › Battery › Power saving: take Ibiko out of Sleep / App freezing."};
+            case "rugged":
+                return new String[]{
+                        "Settings › Apps › Ibiko › Battery: Unrestricted.",
+                        "System manager or Intelligent assistant › Background management or Auto-start: allow Ibiko.",
+                        "Turn off Duraspeed (if your phone has it) or add Ibiko to its list.",
+                        "Recent apps: lock Ibiko's card."};
+            case "nokia":
+            case "pixel":
+                return new String[]{
+                        "Settings › Apps › Ibiko › App battery usage: Unrestricted.",
+                        "Settings › Battery › Adaptive Battery: off, if posts still stop with the screen off."};
             default:
                 return new String[]{
                         "Settings › Apps › Ibiko › Battery: Unrestricted (or not optimized).",
-                        "If your phone has its own power saver or auto-start list, allow Ibiko there too."};
+                        "If your phone has its own power saver, auto-start or background app list, allow Ibiko there too.",
+                        "Recent apps: lock Ibiko's card if your phone offers a lock."};
         }
     }
 
@@ -82,7 +171,9 @@ public final class StayAwake {
 
     /** The packages of the maker's own power manager, tried in order. */
     static final String[] MANAGERS = {"com.transsion.phonemaster", "com.miui.securitycenter", "com.samsung.android.lool",
-            "com.samsung.android.sm"};
+            "com.samsung.android.sm", "com.coloros.safecenter", "com.oplus.safecenter", "com.iqoo.secure",
+            "com.vivo.permissionmanager", "com.huawei.systemmanager", "com.hihonor.systemmanager", "com.asus.mobilemanager",
+            "com.meizu.safe"};
 
     /** The maker's power manager app (Phone Master on Tecno), or null when the phone has none Ibiko knows. */
     public static Intent manager(Context c) {

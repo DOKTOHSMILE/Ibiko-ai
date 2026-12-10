@@ -12,7 +12,10 @@ public class StayAwakeTest {
         assertEquals("transsion", StayAwake.family("INFINIX MOBILITY LIMITED"));
         assertEquals("transsion", StayAwake.family("itel"));
         assertEquals("xiaomi", StayAwake.family("Xiaomi"));
-        assertEquals("other", StayAwake.family("Google"));
+        assertEquals("pixel", StayAwake.family("Google"));
+        assertEquals("oppo", StayAwake.family("realme"));
+        assertEquals("huawei", StayAwake.family("HONOR"));
+        assertEquals("other", StayAwake.family("Fairphone"));
         assertEquals("other", StayAwake.family(null));
     }
 
@@ -22,5 +25,14 @@ public class StayAwakeTest {
         assertTrue(all.contains("Auto-start management"));
         assertTrue(all.contains("power saving management"));
         assertTrue(all.contains("lock"));
+    }
+
+    @Test
+    public void everyFamilyHasStepsAndAName() {
+        for (String f : new String[]{"transsion", "xiaomi", "samsung", "oneplus", "oppo", "vivo", "huawei", "motorola", "asus",
+                "sony", "meizu", "rugged", "nokia", "pixel", "other"}) {
+            assertTrue(f, StayAwake.steps(f).length >= 2);
+            assertTrue(f, !StayAwake.label(f).isEmpty());
+        }
     }
 }

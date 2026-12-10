@@ -53,9 +53,8 @@ public class SettingsWorkActivity extends SettingsActivity {
         }
         g.addView(action("Ibiko's app settings", "Battery: Unrestricted; on some phones auto-start is here too",
                 () -> open(ai.ibiko.main.StayAwake.appPage(this))), Ui.wide(this, 4));
-        StringBuilder steps = new StringBuilder("transsion".equals(family)
-                ? "Tecno, Infinix and itel phones freeze apps in the background until you open them again. To stop that:\n"
-                : "On this phone:\n");
+        StringBuilder steps = new StringBuilder(ai.ibiko.main.StayAwake.label(family)
+                + " can pause apps in the background until you open them again. To stop that:\n");
         String[] list = ai.ibiko.main.StayAwake.steps(family);
         for (int i = 0; i < list.length; i++) {
             steps.append('\n').append(i + 1).append(". ").append(list[i]);
