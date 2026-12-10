@@ -161,11 +161,12 @@ public final class CampaignsActivity extends AppCompatActivity {
 
         LinearLayout quick = new LinearLayout(this);
         quick.addView(chip("Create with AI", true, v -> newCampaign()), new LinearLayout.LayoutParams(-2, -2));
+        quick.addView(chip("Today", false, v -> startActivity(new Intent(this, TodayActivity.class))), marginStart(8));
         quick.addView(chip("Calendar", false, v -> startActivity(new Intent(this, CalendarActivity.class))), marginStart(8));
         quick.addView(chip("Products", false, v -> startActivity(new Intent(this, CatalogActivity.class))), marginStart(8));
         final int leadCount = waitingLeads;
         quick.addView(chip(leadCount > 0 ? "Leads · " + leadCount : "Leads", false,
-                v -> startActivity(new Intent(this, SocialActivity.class).putExtra(SocialActivity.EXTRA_FOCUS, "leads"))), marginStart(8));
+                v -> startActivity(SocialActivity.leads(this, null))), marginStart(8));
         quick.addView(chip("Accounts", false, v -> startActivity(new Intent(this, SocialActivity.class))), marginStart(8));
         android.widget.HorizontalScrollView qs = new android.widget.HorizontalScrollView(this);
         qs.setHorizontalScrollBarEnabled(false);

@@ -112,6 +112,105 @@ final class ChatChrome {
         a.crash.bind();
         }
 
+    private android.widget.ListPopupWindow slashMenu;
+
+    /** Typing "/" in the box: the prompts Ibiko can run, narrowed by what follows the slash (SlashPrompts). */
+    private void slash(final android.widget.EditText field, CharSequence typed) {
+        final java.util.List<ai.ibiko.chat.SlashPrompts.Entry> found = ai.ibiko.chat.SlashPrompts.match(typed);
+        if (found.isEmpty()) {
+            if (slashMenu != null) {
+                slashMenu.dismiss();
+            }
+            return;
+        }
+        if (slashMenu == null) {
+            slashMenu = new android.widget.ListPopupWindow(a);
+            slashMenu.setAnchorView(field);
+            slashMenu.setModal(false); // the keyboard stays, so the pilot can keep narrowing the list
+            slashMenu.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NEEDED);
+            slashMenu.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(a.getColor(R.color.bg_surface)));
+        }
+        final float dp = a.getResources().getDisplayMetrics().density;
+        slashMenu.setAdapter(new android.widget.BaseAdapter() {
+            @Override
+            public int getCount() {
+                return found.size();
+            }
+
+            @Override
+            public Object getItem(int i) {
+                return found.get(i);
+            }
+
+            @Override
+            public long getItemId(int i) {
+                return i;
+            }
+
+            @Override
+            public android.view.View getView(int i, android.view.View old, android.view.ViewGroup parent) {
+                ai.ibiko.chat.SlashPrompts.Entry e = found.get(i);
+                android.widget.LinearLayout row = new android.widget.LinearLayout(a);
+                row.setOrientation(android.widget.LinearLayout.VERTICAL);
+                row.setPadding((int) (16 * dp), (int) (10 * dp), (int) (16 * dp), (int) (10 * dp));
+                android.widget.TextView name = new android.widget.TextView(a);
+                name.setText(e.name);
+                name.setTextSize(15);
+                name.setTextColor(a.getColor(R.color.text_primary));
+                android.widget.TextView what = new android.widget.TextView(a);
+                what.setText(e.group + " \u00B7 " + (e.screen != null ? "opens the screen" : e.prompt.trim() + (e.needsMore() ? " \u2026" : "")));
+                what.setTextSize(12);
+                what.setTextColor(a.getColor(R.color.text_secondary));
+                what.setSingleLine(true);
+                what.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                row.addView(name);
+                row.addView(what);
+                return row;
+            }
+        });
+        slashMenu.setHeight((int) (Math.min(found.size(), 6) * 58 * dp));
+        slashMenu.setOnItemClickListener((parent, view, i, id) -> {
+            ai.ibiko.chat.SlashPrompts.Entry e = found.get(i);
+            slashMenu.dismiss();
+            if (e.screen != null) {
+                field.setText("");
+                openScreen(e.screen);
+            } else if (e.needsMore()) {
+                field.setText(e.prompt);
+                field.setSelection(field.length()); // the pilot finishes it: what for, what of
+            } else {
+                field.setText(e.prompt);
+                a.sendComposer();
+            }
+        });
+        a.handler.post(() -> {
+            if (!a.isFinishing() && field.getWindowToken() != null) {
+                slashMenu.show();
+            }
+        });
+    }
+
+    private void openScreen(String screen) {
+        android.content.Intent i;
+        switch (screen) {
+            case ai.ibiko.chat.SlashPrompts.TODAY:
+                i = new android.content.Intent(a, ai.ibiko.chat.ui.TodayActivity.class);
+                break;
+            case ai.ibiko.chat.SlashPrompts.LEADS:
+                i = ai.ibiko.chat.ui.SocialActivity.leads(a, null);
+                break;
+            case ai.ibiko.chat.SlashPrompts.CAMPAIGNS:
+                i = new android.content.Intent(a, ai.ibiko.chat.ui.CampaignsActivity.class);
+                break;
+            case ai.ibiko.chat.SlashPrompts.PRODUCTS:
+                i = new android.content.Intent(a, ai.ibiko.chat.ui.CatalogActivity.class);
+                break;
+            default:
+                i = new android.content.Intent(a, ai.ibiko.chat.ui.SocialActivity.class);
+        }
+        a.startActivity(i);
+    }
+
     void bindComposer() {
 
         android.widget.EditText field = a.findViewById(R.id.et_message);
@@ -142,6 +241,7 @@ final class ChatChrome {
                         });
                     }
                     a.refreshSend();
+                    slash(field, s);
                 }
 
                 @Override

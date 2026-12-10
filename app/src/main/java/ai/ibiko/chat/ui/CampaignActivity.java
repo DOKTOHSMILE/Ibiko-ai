@@ -137,6 +137,7 @@ public final class CampaignActivity extends AppCompatActivity {
         }
         body.addView(card("How it's doing", results.summary(c, java.util.TimeZone.getDefault())), Ui.wide(this, 16));
         body.addView(funnelCard(c), Ui.wide(this, 12));
+        body.addView(leadsCard(c), Ui.wide(this, 12));
         if (!c.ads.isEmpty()) {
             body.addView(adsCard(c), Ui.wide(this, 12));
         }
@@ -154,6 +155,44 @@ public final class CampaignActivity extends AppCompatActivity {
         java.util.List<Campaign.Item> inOrder = new java.util.ArrayList<Campaign.Item>(c.items);
         inOrder.sort((x, y) -> Long.compare(x.at, y.at));
         PostGrid.add(this, c, inOrder, results, body, this::fill);
+    }
+
+    /** The people this campaign found: counts, the best few waiting, and the way to all of them. */
+    private View leadsCard(final Campaign c) {
+        java.util.List<ai.ibiko.social.campaign.Lead> mine = new java.util.ArrayList<ai.ibiko.social.campaign.Lead>();
+        for (ai.ibiko.social.campaign.Lead l : ai.ibiko.social.campaign.LeadSender.store(this).all()) {
+            if (c.id.equals(l.campaign)) {
+                mine.add(l);
+            }
+        }
+        int[] n = ai.ibiko.social.campaign.LeadSender.tally(mine, System.currentTimeMillis());
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.round(this, Ui.SURFACE, 0, 18));
+        int p = Ui.dp(this, 14);
+        card.setPadding(p, p, p, p);
+        card.addView(Ui.text(this, "Leads", 13, Ui.SUB, true));
+        card.addView(Ui.text(this, mine.isEmpty() ? "None yet. While the campaign runs, Ibiko looks for people who need the offer."
+                : n[0] + " waiting \u00B7 " + n[1] + " pitched \u00B7 " + n[2] + " talking \u00B7 " + n[3] + " bought"
+                + (n[4] > 0 ? " \u00B7 " + n[4] + " due a follow-up" : ""), 15, Ui.TEXT, true), Ui.wide(this, 6));
+        java.util.List<ai.ibiko.social.campaign.Lead> waiting = new java.util.ArrayList<ai.ibiko.social.campaign.Lead>();
+        for (ai.ibiko.social.campaign.Lead l : mine) {
+            if (l.state == ai.ibiko.social.campaign.Lead.State.NEW) {
+                waiting.add(l);
+            }
+        }
+        waiting.sort((x, y) -> Double.compare(y.fit, x.fit));
+        for (int i = 0; i < Math.min(3, waiting.size()); i++) {
+            ai.ibiko.social.campaign.Lead l = waiting.get(i);
+            String s = l.snippet.replaceAll("\\s+", " ").trim();
+            card.addView(Ui.text(this, Math.round(l.fit * 100) + "% fit \u00B7 " + CampaignRunner.shown(l.network) + ": \u201c"
+                    + (s.length() > 90 ? s.substring(0, 90) + "\u2026" : s) + "\u201d", 13, Ui.TEXT, false), Ui.wide(this, 6));
+        }
+        if (!mine.isEmpty()) {
+            TextView all = action("See all leads", n[0] + n[4] > 0, v -> startActivity(SocialActivity.leads(this, c.id)));
+            card.addView(all, Ui.wide(this, 10));
+        }
+        return card;
     }
 
     /** The campaign's totals at a glance: posts out, views, reactions, comments and shares. */

@@ -40,6 +40,11 @@ final class Layout {
             // an inline part of a piece of text (the lit word in a headline) is that piece, not one of its own
             + "t=t.filter(function(e){if(getComputedStyle(e).display.indexOf('inline')!=0)return true;var p=e.parentElement;"
             + "while(p&&p!==document.body){if(t.indexOf(p)>=0)return false;p=p.parentElement;}return true;});"
+            // words set as separate flex items lose the spaces between them and can't wrap: give them a gap and let them wrap
+            + "all.forEach(function(e){var s=getComputedStyle(e);if(s.display.indexOf('flex')<0||s.flexDirection.indexOf('column')==0)return;"
+            + "var k=[].slice.call(e.children);if(k.length<2||!k.every(function(c){return c.textContent.trim().length&&!c.querySelector('div,p,h1,h2,h3,img,ul,ol');}))return;"
+            + "e.style.flexWrap='wrap';if(!(parseFloat(s.columnGap)>0))e.style.columnGap='0.28em';});"
+            + "t.forEach(function(e){e.__f0=parseFloat(getComputedStyle(e).fontSize)||16;});"
             + "window.__ibkT=t;"
             // shapes: whatever holds no words and isn't a whole-picture backdrop goes behind the words
             // and is blurred, so it reads as background; one under the words is also faded to half, so it can't clash
@@ -54,8 +59,11 @@ final class Layout {
             + "var p=e.parentElement;while(p&&p!==document.body){var ps=getComputedStyle(p);if(ps.position!='static'&&(ps.zIndex=='auto'||parseInt(ps.zIndex)<5))p.style.zIndex='5';p=p.parentElement;}"
             + "e.style.overflowWrap='break-word';});"
             + "function out(e){var r=e.getBoundingClientRect();return r.left<-2||r.top<-2||r.right>W+2||r.bottom>H+2||e.scrollWidth>e.clientWidth+4;}"
-            + "function smaller(e){var f=parseFloat(getComputedStyle(e).fontSize)||16;e.style.fontSize=(f*0.9)+'px';}"
-            + "var off=false;t.forEach(function(e){for(var i=0;i<9&&out(e);i++)smaller(e);if(out(e))off=true;});"
+            // shrinking stops at 60% of the size the design gave: wrapping comes first, and tiny words are worse than a tight fit
+            + "function smaller(e){var f=parseFloat(getComputedStyle(e).fontSize)||16,f0=e.__f0||f,least=Math.max(f0*0.6,Math.min(f0,W*0.03));"
+            + "if(f<=least)return false;e.style.fontSize=Math.max(least,f*0.9)+'px';return true;}"
+            + "var off=false;t.forEach(function(e){if(out(e)){e.style.whiteSpace='normal';e.style.wordBreak='normal';}"
+            + "for(var i=0;i<9&&out(e);i++)if(!smaller(e))break;if(out(e))off=true;});"
             + "function hit(a,b){var r=a.getBoundingClientRect(),q=b.getBoundingClientRect();"
             + "var x=Math.max(0,Math.min(r.right,q.right)-Math.max(r.left,q.left)),y=Math.max(0,Math.min(r.bottom,q.bottom)-Math.max(r.top,q.top));"
             + "var least=Math.min(r.width*r.height,q.width*q.height);return least>0&&x*y>least*0.06;}"

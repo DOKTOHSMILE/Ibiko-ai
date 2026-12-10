@@ -57,14 +57,12 @@ public class CampaignRunnerTest {
         store.put(campaign("held", Campaign.Status.PAUSED, now - 1000));
         CampaignRunner.run(ctx, now);
         Campaign run = CampaignRunner.store(ctx).get("run");
-        // its account is gone: the campaign pauses once and the post waits, instead of every post failing in turn
-        assertEquals(Campaign.State.PLANNED, run.items.get(0).state);
+        // its account isn't on the phone: that post is skipped, said why, and the campaign goes on (it isn't paused)
+        assertEquals(Campaign.State.SKIPPED, run.items.get(0).state);
         assertTrue(run.items.get(0).result, run.items.get(0).result.contains("removed"));
         assertEquals("not due yet", Campaign.State.PLANNED, run.items.get(1).state);
-        assertEquals(Campaign.Status.PAUSED, run.status);
+        assertEquals(Campaign.Status.ACTIVE, run.status);
         assertEquals("a paused campaign posts nothing", Campaign.State.PLANNED, CampaignRunner.store(ctx).get("held").items.get(0).state);
-        CampaignRunner.run(ctx, now + 3_700_000);
-        assertEquals("paused: still waiting", Campaign.State.PLANNED, CampaignRunner.store(ctx).get("run").items.get(1).state);
     }
 
     @Test
@@ -89,6 +87,9 @@ public class CampaignRunnerTest {
         it.account = CampaignPlanner.HANDOFF + "instagram";
         it.network = "instagram";
         it.handoff = true;
+        android.content.pm.PackageInfo ig = new android.content.pm.PackageInfo();
+        ig.packageName = "com.instagram.android"; // Instagram is on the phone: its posts are handed to it
+        org.robolectric.Shadows.shadowOf(ctx.getPackageManager()).installPackage(ig);
         CampaignRunner.store(ctx).put(c);
         CampaignRunner.run(ctx, now);
         Campaign.Item after = CampaignRunner.store(ctx).get("ig").items.get(0);
@@ -294,5 +295,23 @@ public class CampaignRunnerTest {
         Campaign c = new Campaign();
         c.explainer = true;
         assertTrue(Campaign.of(c.json()).explainer);
+    }
+
+    @Test
+    public void postsForNetworksNotSignedInAreSkippedAndTheBrainIsTold() {
+        Context ctx = RuntimeEnvironment.getApplication();
+        Campaign.Item linkedin = new Campaign.Item();
+        linkedin.handoff = true;
+        linkedin.network = "linkedin";
+        String why = CampaignRunner.unreachable(ctx, linkedin);
+        assertTrue("no LinkedIn app, no sign-in: " + why, why != null && why.contains("LinkedIn"));
+        Campaign.Item gone = new Campaign.Item();
+        gone.account = "not-on-this-phone";
+        assertTrue(CampaignRunner.unreachable(ctx, gone).contains("removed"));
+        java.util.List<String> away = CampaignCommand.away(ctx, "a campaign");
+        assertTrue(away.toString(), away.contains("LinkedIn") && away.contains("Facebook"));
+        String prompt = CampaignCommand.prompt(new java.util.ArrayList<Campaign>(), new java.util.ArrayList<Brand>(),
+                new java.util.ArrayList<String>(), away, "plan it", 0);
+        assertTrue(prompt, prompt.contains("Not signed in, so their posts are skipped: ") && prompt.contains("LinkedIn"));
     }
 }

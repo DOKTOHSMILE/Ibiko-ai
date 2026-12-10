@@ -70,6 +70,21 @@ public final class CampaignRunner extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
         final Context app = c.getApplicationContext();
+        if (intent != null && Digest.ACTION.equals(intent.getAction())) {
+            final PendingResult pending = goAsync();
+            new Thread(() -> {
+                try {
+                    Digest.send(app); // the day's summary
+                } catch (RuntimeException ignored) {
+                    // tomorrow's comes all the same
+                } finally {
+                    Digest.arm(app);
+                    pending.finish();
+                }
+            }, "ibiko-digest").start();
+            return;
+        }
+        Digest.arm(app); // after a restart too: the daily summary keeps coming
         if (!RUNNING.compareAndSet(false, true)) {
             return; // one run at a time; a second waiting on the first held the alarm open until Android said "not responding"
         }
@@ -169,9 +184,15 @@ public final class CampaignRunner extends BroadcastReceiver {
                 usedThisRun.add(it.account);
                 postOne(c, camp, it, now);
                 keep(c, camp.id, it);
-                if (it.state == Campaign.State.FAILED && failingInARow(store(c).get(camp.id)) >= FAILS_TO_PAUSE) {
-                    pauseFor(c, camp, FAILS_TO_PAUSE + " posts in a row didn't go out (the last: " + it.result
-                            + "). Check the account, then resume the campaign.");
+                if (it.state == Campaign.State.FAILED) {
+                    Campaign now2 = store(c).get(camp.id);
+                    if (failingInARow(now2, it.network) >= FAILS_TO_PAUSE) {
+                        // one network broken (signed out, its page changed): only its posts wait, the rest go on
+                        holdNetwork(c, camp, it.network, it.result);
+                    } else if (failingInARow(now2) >= FAILS_TO_PAUSE) {
+                        pauseFor(c, camp, FAILS_TO_PAUSE + " posts in a row didn't go out (the last: " + it.result
+                                + "). Check the account, then resume the campaign.");
+                    }
                 }
                 if (camp.whatsappShare && it.state == Campaign.State.POSTED && !it.handoff) {
                     ai.ibiko.chat.ui.PostShareActivity.offer(c, camp, it);
@@ -314,6 +335,16 @@ public final class CampaignRunner extends BroadcastReceiver {
         if (repeat(c, camp, it, whose, now)) {
             return;
         }
+        String skip = unreachable(c, it);
+        if (skip != null) {
+            // not signed in there (and no app for it): this post is skipped, the campaign goes on everywhere else
+            it.state = Campaign.State.SKIPPED;
+            it.result = "Skipped: " + skip;
+            tell(c, (camp.id + whose).hashCode(), camp.name + ": posts for " + shown(it.network) + " are skipped",
+                    "Ibiko isn't signed in there (" + skip + "), so those posts are skipped and the rest go out. Sign in"
+                            + " under Social accounts and the next ones go out again.");
+            return;
+        }
         if (it.handoff) {
             // a network Ibiko can't post on itself: the post, its picture drawn, is offered to the person to share
             clipped(c, camp, it, pictures(picture(c, camp, it), it)); // a video campaign's video, made before the tap
@@ -325,13 +356,6 @@ public final class CampaignRunner extends BroadcastReceiver {
         }
         SocialAccounts accounts = SocialWeb.accounts(c);
         SocialAccounts.Account a = accounts.get(it.account);
-        if (a == null || !a.signedIn) {
-            // a dead sign-in fails every post after it: the campaign pauses once, the post waits, the person is told
-            String why = "the account " + (a == null ? "was removed" : a.label + " is signed out");
-            it.result = "waiting: " + why;
-            pauseFor(c, camp, why + ". Sign in again under Social accounts, then resume the campaign.");
-            return;
-        }
         Platform net = a.platform;
         if (!online(c)) {
             it.at = now + OFFLINE_WAIT_MS; // everything is ready on the phone: it goes out when the internet is back
@@ -370,7 +394,7 @@ public final class CampaignRunner extends BroadcastReceiver {
                 return;
             }
             try {
-                String words = labelled(camp, it.text);
+                String words = outgoing(camp, it);
                 r = SocialPoster.post(c, net, words, null, null, clipped(c, camp, it, pictures(picture, it)));
                 if (r.posted) {
                     seen = PostCheck.verify(c, net, words); // pressing Post is not proof: it is looked for
@@ -674,11 +698,19 @@ public final class CampaignRunner extends BroadcastReceiver {
 
     /** How many of the campaign's latest posts that went or failed, newest first, failed in a row. */
     static int failingInARow(Campaign camp) {
+        return failingInARow(camp, null);
+    }
+
+    /** The same for one network's posts only ({@code network} null: every network). */
+    static int failingInARow(Campaign camp, String network) {
         if (camp == null) {
             return 0;
         }
         java.util.List<Campaign.Item> done = new java.util.ArrayList<Campaign.Item>();
         for (Campaign.Item x : camp.items) {
+            if (network != null && !network.equals(x.network)) {
+                continue;
+            }
             if (x.state == Campaign.State.FAILED || x.state == Campaign.State.POSTED) {
                 done.add(x);
             }
@@ -692,6 +724,44 @@ public final class CampaignRunner extends BroadcastReceiver {
             n++;
         }
         return n;
+    }
+
+    /** What a post held because its network kept failing says. */
+    static final String HELD_FAILING = "Held: posts on this network kept failing.";
+
+    /**
+     * Holds the campaign's planned posts for one network after it failed {@link #FAILS_TO_PAUSE} times in a row, and
+     * says so once. They wait as held posts (Today and the calendar let them go); the other networks keep posting.
+     */
+    static void holdNetwork(Context c, Campaign camp, String network, String last) {
+        Campaign latest = store(c).get(camp.id);
+        if (latest == null) {
+            return;
+        }
+        int held = 0;
+        for (Campaign.Item x : latest.items) {
+            if (network.equals(x.network) && x.state == Campaign.State.PLANNED) {
+                x.state = Campaign.State.SKIPPED;
+                x.result = HELD_FAILING + " Last: " + last;
+                held++;
+            }
+        }
+        if (held == 0) {
+            return;
+        }
+        if (latest.planned().isEmpty()) {
+            latest.status = Campaign.Status.PAUSED; // nothing left to post elsewhere: it waits for the person
+        }
+        try {
+            store(c).put(latest);
+        } catch (IOException e) {
+            return;
+        }
+        camp.status = latest.status;
+        tell(c, ("hold-" + camp.id + network).hashCode(), camp.name + ": " + shown(network) + " posts are on hold",
+                FAILS_TO_PAUSE + " " + shown(network) + " posts in a row didn't go out (the last: " + last + "). Its "
+                        + held + " remaining post" + (held == 1 ? " is" : "s are") + " held; the other networks keep posting."
+                        + " Check you're signed in to " + shown(network) + ", then open Today and tap Let it go out.");
     }
 
     /** Pauses a running campaign and says why (once: a paused campaign isn't paused again). */
@@ -813,7 +883,7 @@ public final class CampaignRunner extends BroadcastReceiver {
     }
 
     /** How long after its time a post the person shares themselves is still offered again when it wasn't shared. */
-    static final long SHARE_GRACE_MS = 24 * 3_600_000L;
+    public static final long SHARE_GRACE_MS = 24 * 3_600_000L;
 
     /** Posts for the person to share that came due and weren't shared (they were away): [campaign, item] pairs. */
     public static java.util.List<Object[]> missedShares(java.util.List<Campaign> all, long now) {
@@ -913,10 +983,39 @@ public final class CampaignRunner extends BroadcastReceiver {
         return true;
     }
 
+    /**
+     * Why a post can't go where it is planned, or null when it can: the account it posts from is signed in; a post the
+     * person shares goes to a network they're signed in to here or whose app is on the phone.
+     */
+    static String unreachable(Context c, Campaign.Item it) {
+        if (it.handoff) {
+            Platform p = Platform.named(it.network);
+            if (p != null) {
+                for (SocialAccounts.Account a : SocialWeb.accounts(c).on(p)) {
+                    if (a.signedIn) {
+                        return null;
+                    }
+                }
+            }
+            return ai.ibiko.chat.ui.PostShareActivity.canShare(c, it.network) ? null
+                    : "not signed in to " + shown(it.network) + " and its app isn't on this phone";
+        }
+        SocialAccounts.Account a = SocialWeb.accounts(c).get(it.account);
+        if (a == null) {
+            return "the account it posts from was removed";
+        }
+        return a.signedIn ? null : a.label + " is signed out";
+    }
+
     /** The line an AI-made post ends with when the campaign asks for it. */
     static final String AI_LABEL = "(Made with AI)";
 
     /** The words as posted: with the AI line at the end when the campaign asks for it. */
+    /** The words as they go out: the owner's link tagged for their site statistics, and the AI label when set. */
+    public static String outgoing(Campaign camp, Campaign.Item it) {
+        return labelled(camp, Utm.tag(it.text, camp.brief.link, it.network, camp.name));
+    }
+
     static String labelled(Campaign camp, String text) {
         if (!camp.aiLabel || text.contains(AI_LABEL)) {
             return text;
