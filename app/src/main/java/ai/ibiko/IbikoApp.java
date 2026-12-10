@@ -13,6 +13,7 @@ public final class IbikoApp extends Application {
         super.onCreate();
         CrashLog.install(this); // first of all: nothing below can crash without leaving a report
         MainThreadWatch.start(this); // a blocked screen thread leaves a report before Android calls it "not responding"
+        watchInternet(this);
         final android.content.Context app = this;
         ai.ibiko.ibiko1.Endpoint.slow = (t, ms) -> MainThreadWatch.reportAnswer(app, t, ms); // so does a stuck answer
         // how the app closed last time that the catcher couldn't see (a native crash, a freeze, the system ending it for
@@ -188,6 +189,37 @@ public final class IbikoApp extends Application {
             hub.worker.execute(hub.model::releaseIfIdle);
         } catch (RuntimeException ignored) {
             // a trim must never take the app down
+        }
+    }
+
+    /** When the internet comes back, campaign posts that waited for it (or were missed meanwhile) go out at once. */
+    static void watchInternet(final android.content.Context app) {
+        try {
+            android.net.ConnectivityManager cm = app.getSystemService(android.net.ConnectivityManager.class);
+            if (cm == null) {
+                return;
+            }
+            cm.registerDefaultNetworkCallback(new android.net.ConnectivityManager.NetworkCallback() {
+                private long last;
+
+                @Override
+                public void onAvailable(android.net.Network network) {
+                    long now = System.currentTimeMillis();
+                    if (now - last < 60_000L) {
+                        return; // a flapping connection isn't a run each time
+                    }
+                    last = now;
+                    new Thread(() -> {
+                        try {
+                            ai.ibiko.social.campaign.CampaignRunner.catchUp(app);
+                        } catch (RuntimeException ignored) {
+                            // the alarm still comes
+                        }
+                    }, "ibiko-online").start();
+                }
+            });
+        } catch (RuntimeException ignored) {
+            // no watching: the alarm's retry covers it
         }
     }
 }

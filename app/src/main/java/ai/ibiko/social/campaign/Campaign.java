@@ -146,6 +146,8 @@ public final class Campaign {
         public String url = "";
         /** The picture is the person's own (uploaded): {@link #imagePath} is posted as it is, never drawn or redrawn. */
         public boolean own;
+        /** A post the person shares from its app: they tapped Share for it (or let it go). */
+        public boolean shared;
         /** Its writing style in the campaign's A/B test ({@link Optimizer#STYLES}): "A", "B", or "" (none). */
         public String style = "";
         /** Moved by the optimizer already (not moved twice). */
@@ -177,6 +179,7 @@ public final class Campaign {
             m.put("checked", (double) checked);
             m.put("url", url);
             m.put("own", own);
+            m.put("shared", shared);
             m.put("style", style);
             m.put("tuned", tuned);
             m.put("rewrite", rewrite);
@@ -211,6 +214,7 @@ public final class Campaign {
             i.checked = (int) MiniJson.num(m.get("checked"), 0);
             i.url = MiniJson.str(m.get("url"), "");
             i.own = Boolean.TRUE.equals(m.get("own"));
+            i.shared = Boolean.TRUE.equals(m.get("shared"));
             i.style = MiniJson.str(m.get("style"), "");
             i.tuned = Boolean.TRUE.equals(m.get("tuned"));
             i.rewrite = MiniJson.str(m.get("rewrite"), "");

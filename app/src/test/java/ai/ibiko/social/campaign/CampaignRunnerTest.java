@@ -213,4 +213,39 @@ public class CampaignRunnerTest {
         assertEquals("/x/song.mp3", back.song);
         assertEquals("upbeat unless chosen", ClipMusic.UPBEAT, new Campaign().music);
     }
+
+    @Test
+    public void missedPostsAreCaughtUpAndMissedSharesOfferedAgain() throws Exception {
+        long now = 10_000_000L;
+        Campaign c = campaign("late", Campaign.Status.ACTIVE, now - 60_000, now + 3_600_000);
+        Campaign paused = campaign("paused", Campaign.Status.PAUSED, now - 60_000);
+        assertEquals("the 9:09 post, seen at 9:10", 1, CampaignRunner.overdue(java.util.Arrays.asList(c, paused), now));
+
+        // put off for the internet: due again the moment it's back, not at its retry time
+        Campaign.Item later = c.items.get(1);
+        later.result = CampaignRunner.OFFLINE_WAITING;
+        assertEquals(1, CampaignRunner.backOnline(c, now));
+        assertEquals(now, later.at);
+        assertEquals(2, CampaignRunner.overdue(java.util.Arrays.asList(c), now));
+
+        // a post to share from its app, offered while the person was away
+        Campaign.Item share = c.items.get(0);
+        share.handoff = true;
+        share.network = "whatsapp";
+        share.state = Campaign.State.POSTED;
+        assertEquals(1, CampaignRunner.missedShares(java.util.Arrays.asList(c), now).size());
+        assertTrue("not after a day", CampaignRunner.missedShares(java.util.Arrays.asList(c), now + CampaignRunner.SHARE_GRACE_MS).isEmpty());
+        share.shared = true;
+        assertTrue("shared: not offered again", CampaignRunner.missedShares(java.util.Arrays.asList(c), now).isEmpty());
+        assertTrue("kept", Campaign.of(c.json()).items.get(0).shared);
+
+        Context ctx = RuntimeEnvironment.getApplication();
+        share.shared = false;
+        CampaignRunner.store(ctx).put(c);
+        CampaignRunner.shared(ctx, "late", share.id, true);
+        Campaign.Item back = CampaignRunner.item(CampaignRunner.store(ctx).get("late"), share.id);
+        assertTrue(back.shared);
+        assertTrue(back.result, back.result.contains("let it go"));
+        CampaignRunner.store(ctx).remove("late");
+    }
 }

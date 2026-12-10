@@ -70,6 +70,9 @@ public final class PostShareActivity extends Activity {
             final File picture = it == null ? null : CampaignRunner.pictureOf(app, camp, it);
             final java.util.List<File> all = it == null ? new java.util.ArrayList<File>() : CampaignRunner.pictures(picture, it);
             final String text = it == null ? null : it.text;
+            if (it != null && it.handoff && to.equals(it.network)) {
+                CampaignRunner.shared(app, campId, itemId, false); // tapped: not offered again as missed
+            }
             runOnUiThread(() -> {
                 if (text == null) {
                     Toast.makeText(this, "That post is no longer in the campaign.", Toast.LENGTH_SHORT).show();
