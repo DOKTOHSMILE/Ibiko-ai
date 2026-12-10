@@ -185,7 +185,8 @@ public class CampaignWizardTest {
         assertTrue(back.nameSet);
         assertEquals("December cakes", back.name);
         d.name = "";
-        Campaign unnamed = CampaignWizard.build(d, null, null, Collections.singletonList(facebook()), now);
+        Campaign unnamed = CampaignWizard.build(d, null, null,
+                Arrays.asList(facebook(), new CampaignWizard.Seat("instagram", "", false)), now);
         assertNotNull(unnamed);
         assertFalse(unnamed.nameSet);
     }
