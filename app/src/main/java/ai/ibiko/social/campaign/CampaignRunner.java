@@ -45,12 +45,18 @@ public final class CampaignRunner extends BroadcastReceiver {
     private static Funnel funnel;
 
     /** The campaigns' sales funnel: chats started from their posts, and their stages. One for the app. */
-    public static synchronized Funnel funnel(Context c) {
-        if (funnel == null) {
-            funnel = new Funnel(new File(c.getFilesDir(), "campaigns"));
+    public static Funnel funnel(Context c) {
+        // its own lock, not the class's: a run holds that one for minutes, and WhatsApp messages ask on the main thread
+        synchronized (ONES) {
+            if (funnel == null) {
+                funnel = new Funnel(new File(c.getFilesDir(), "campaigns"));
+            }
+            return funnel;
         }
-        return funnel;
     }
+
+    /** Guards the app's single Funnel and PostedLog; never held while anything slow runs. */
+    private static final Object ONES = new Object();
 
     /** The businesses Ibiko markets for, each with its profile. */
     public static Brand.Store brands(Context c) {
@@ -503,11 +509,13 @@ public final class CampaignRunner extends BroadcastReceiver {
     private static PostedLog posted;
 
     /** What every account has put out, across campaigns. */
-    static synchronized PostedLog posted(Context c) {
-        if (posted == null) {
-            posted = new PostedLog(new File(new File(c.getFilesDir(), "campaigns"), "posted.tsv"));
+    static PostedLog posted(Context c) {
+        synchronized (ONES) {
+            if (posted == null) {
+                posted = new PostedLog(new File(new File(c.getFilesDir(), "campaigns"), "posted.tsv"));
+            }
+            return posted;
         }
-        return posted;
     }
 
     /**
