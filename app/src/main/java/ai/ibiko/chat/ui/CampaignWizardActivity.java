@@ -23,6 +23,7 @@ import ai.ibiko.social.campaign.Campaign;
 import ai.ibiko.social.campaign.CampaignCommand;
 import ai.ibiko.social.campaign.CampaignRunner;
 import ai.ibiko.social.campaign.CampaignMedia;
+import ai.ibiko.social.campaign.CampaignPlanner;
 import ai.ibiko.social.campaign.CampaignWizard;
 import ai.ibiko.social.campaign.Product;
 

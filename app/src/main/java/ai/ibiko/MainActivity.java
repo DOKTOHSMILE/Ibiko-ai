@@ -1998,6 +1998,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             }
         }
         final String origin = chats == null || chats.current() == null ? null : chats.current().id;
+        final String earlier = earlierCampaignTalk(said);
         new Thread(() -> {
             String reply;
             String made = null;
@@ -2007,7 +2008,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
                 for (ai.ibiko.social.campaign.Campaign c : ai.ibiko.social.campaign.CampaignRunner.store(app).all()) {
                     before.add(c.id);
                 }
-                reply = ai.ibiko.social.campaign.CampaignCommand.run(app, said, brain, pictures);
+                reply = ai.ibiko.social.campaign.CampaignCommand.run(app, said, brain, pictures, earlier);
                 for (ai.ibiko.social.campaign.Campaign c : ai.ibiko.social.campaign.CampaignRunner.store(app).all()) {
                     if (!before.contains(c.id)) {
                         made = c.id; // a campaign started here: it is built in this same chat
@@ -2024,6 +2025,36 @@ public final class MainActivity extends AppCompatActivity implements StageListen
                 }
             });
         }, "ibiko-campaign-command").start();
+    }
+
+    /** The recent text in this chat, without the line just sent, so a campaign can be drafted across replies. */
+    private String earlierCampaignTalk(String said) {
+        if (chats == null || chats.current() == null) {
+            return "";
+        }
+        java.util.List<ai.ibiko.chat.ChatBook.Message> ms = chats.current().messages;
+        int start = Math.max(0, ms.size() - 16);
+        int end = ms.size();
+        if (end > start) {
+            ai.ibiko.chat.ChatBook.Message last = ms.get(end - 1);
+            String body = last.body == null ? "" : last.body.trim();
+            if ("user".equals(last.role) && "text".equals(last.kind) && said != null && said.trim().equals(body)) {
+                end--;
+            }
+        }
+        java.util.List<String> lines = new java.util.ArrayList<String>();
+        for (int i = start; i < end; i++) {
+            ai.ibiko.chat.ChatBook.Message m = ms.get(i);
+            if (!"text".equals(m.kind) || m.body == null || m.body.trim().isEmpty()) {
+                continue;
+            }
+            String line = m.body.trim().replaceAll("\\s+", " ");
+            if (line.length() > 180) {
+                line = line.substring(0, 180).trim() + "…";
+            }
+            lines.add(("user".equals(m.role) ? "Owner: " : "Ibiko: ") + line);
+        }
+        return ai.ibiko.social.campaign.CampaignCommand.keepLatest(lines, 1600);
     }
 
     void schedulePost(String arg) {

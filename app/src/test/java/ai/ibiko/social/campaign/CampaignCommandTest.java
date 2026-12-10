@@ -105,6 +105,59 @@ public class CampaignCommandTest {
     }
 
     @Test
+    public void aChatDraftKeepsTheNameTheHoursAndTheTags() {
+        Campaign c = new Campaign();
+        c.startAt = System.currentTimeMillis();
+        java.util.Map<String, Object> brief = new java.util.LinkedHashMap<String, Object>();
+        brief.put("name", "Ada's week");
+        brief.put("postFrom", "17:00");
+        brief.put("postTo", "21:00");
+        brief.put("hashtags", "#LagosCakes cakes");
+        CampaignCommand.fromChat(c, brief);
+        assertTrue(c.nameSet);
+        assertEquals("Ada's week", c.name);
+        assertEquals(17 * 60, c.postFrom);
+        assertEquals(21 * 60, c.postTo);
+        assertTrue(CampaignPlanner.inWindow(c.startAt, java.util.TimeZone.getDefault(), c.postFrom, c.postTo));
+        assertEquals("#LagosCakes #cakes", c.brief.hashtags);
+
+        Campaign spoken = new Campaign();
+        spoken.startAt = c.startAt;
+        CampaignCommand.fromChat(spoken, new java.util.LinkedHashMap<String, Object>(), "post between 5 and 9");
+        assertEquals(17 * 60, spoken.postFrom);
+        assertEquals(21 * 60, spoken.postTo);
+        Campaign evening = new Campaign();
+        evening.startAt = c.startAt;
+        java.util.Map<String, Object> five = new java.util.LinkedHashMap<String, Object>();
+        five.put("postFrom", "5pm");
+        five.put("postTo", "9pm");
+        CampaignCommand.fromChat(evening, five, "evenings only");
+        assertEquals(17 * 60, evening.postFrom);
+        assertEquals(21 * 60, evening.postTo);
+
+        String prompt = CampaignCommand.prompt(new java.util.ArrayList<Campaign>(), new java.util.ArrayList<Brand>(),
+                new java.util.ArrayList<String>(), new java.util.ArrayList<String>(), "plan it", 0,
+                "Owner: call it Ada's week, evenings only");
+        assertTrue(prompt, prompt.contains("call it Ada's week"));
+        assertTrue(CampaignCommand.useSent("use", "go", true));
+        assertTrue(CampaignCommand.useSent("", "put my photos on it", true));
+        assertTrue(!CampaignCommand.useSent("generate", "draw pictures of cakes", true));
+        assertTrue(!CampaignCommand.useSent("", "draw pictures of cakes", true));
+        assertTrue(CampaignCommand.useSent("", "make a campaign with my photos", true));
+        assertTrue(!CampaignCommand.useSent("", "a week of posts", true));
+        java.util.List<String> talk = java.util.Arrays.asList("Owner: " + pad('a', 900), "Ibiko: " + pad('b', 900),
+                "Owner: call it Ada's week");
+        String kept = CampaignCommand.keepLatest(talk, 1600);
+        assertTrue(kept, kept.endsWith("call it Ada's week") && !kept.contains("Owner: " + pad('a', 20)));
+    }
+
+    private static String pad(char c, int n) {
+        char[] a = new char[n];
+        java.util.Arrays.fill(a, c);
+        return new String(a);
+    }
+
+    @Test
     public void adsByPromptAreSavedWithAmountsAndPayLinksAndMarkedLive() throws Exception {
         Context app = RuntimeEnvironment.getApplication();
         Campaign c = running("ad", "Cakes week");

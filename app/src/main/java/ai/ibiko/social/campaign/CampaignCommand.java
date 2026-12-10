@@ -13,30 +13,35 @@ import ai.ibiko.social.SocialAccounts;
 import ai.ibiko.social.SocialWeb;
 
 /**
- * Marketing by prompt, from any chat ({@code §CM}): the brain reads what the owner wants and Ibiko does it, with no
- * screen to fill in. A new campaign is planned from the words ("a week of posts for my bakery on Facebook and X"); a
- * running one is changed through its studio (posts rewritten, added, held, moved; settings; approval); campaigns are
- * reported; ads are planned; a business profile is kept. Nothing is posted until a plan is approved, and Ibiko never
- * spends money: ads open in each network's own Ads Manager.
+ * Marketing by prompt, from any chat ({@code §CM}): the brain reads the recent conversation and Ibiko drafts the
+ * campaign with the owner, with no screen to fill in. A new campaign is planned from the words ("a week of posts for
+ * my bakery on Facebook and X", or a few messages that build up to that); a running one is changed through its studio
+ * (posts rewritten, added, held, moved; settings; approval); campaigns are reported; ads are planned; a business
+ * profile is kept. Nothing is posted until a plan is approved, and Ibiko never spends money: ads open in each
+ * network's own Ads Manager.
  */
 public final class CampaignCommand {
     static final String SYSTEM = "You run the owner's social media marketing inside the Ibiko app. Read what they want and"
             + " reply with one JSON object only: {\"reply\":\"one or two friendly sentences\",\"do\":\"new|change|list|digest|ads|brand|rivals|none\","
             + "\"campaign\":\"<id from the list>\",\"instruction\":\"<for change: what to do to that campaign, in plain words>\","
             + "\"brief\":{\"business\":\"\",\"offer\":\"\",\"audience\":\"\",\"goal\":\"\",\"tone\":\"\",\"link\":\"\",\"whatsapp\":\"\","
-            + "\"facts\":\"\",\"avoid\":\"\",\"days\":7,\"perDay\":1,\"videos\":false,\"explainer\":false,\"networks\":[\"<only the networks listed as signed in, unless the owner names others>\"],\"brand\":\"<id>\"},"
+            + "\"facts\":\"\",\"avoid\":\"\",\"hashtags\":\"\",\"name\":\"\",\"postFrom\":\"\",\"postTo\":\"\",\"days\":7,\"perDay\":1,\"videos\":false,\"explainer\":false,\"networks\":[\"<only the networks listed as signed in, unless the owner names others>\"],\"brand\":\"<id>\"},"
             + "\"ads\":{\"budget\":50000,\"currency\":\"NGN\",\"days\":7,\"networks\":[\"META\",\"GOOGLE\",\"TIKTOK\",\"LINKEDIN\",\"X\"],"
             + "\"launched\":[\"META\"]},\"images\":\"use|generate\",\"music\":\"upbeat|calm|own|none|<empty when not mentioned>\","
             + "\"brand\":{\"id\":\"<id, or empty for a new business>\",\"name\":\"\",\"about\":\"\",\"voice\":\"\",\"audience\":\"\","
             + "\"facts\":\"\",\"avoid\":\"\",\"competitors\":\"\"}}."
-            + " new: start a new campaign (fill brief from their words and the saved business; never invent prices or facts;"
-            + " leave unknown parts empty). change: anything about one existing campaign: its posts (rewrite, add, remove,"
+            + " new: start a new campaign once they want it planned and the business or the offer is known (fill brief from"
+            + " the recent chat and the saved business; never invent prices, facts or hashtags; leave unknown parts empty)."
+            + " While they are still drafting (help me draft, what should we post, no business and no offer yet), do is none"
+            + " and reply asks the one next thing. brief.name is the campaign name they gave, empty when they didn't name it."
+            + " brief.postFrom and brief.postTo are the local hours they want posts between, as HH:mm, both empty when they"
+            + " didn't set hours. brief.hashtags are only tags they wrote. change: anything about one existing campaign: its posts (rewrite, add, remove,"
             + " hold, let go, move), pausing, resuming, approving its plan, how it replies to comments and WhatsApp chats,"
             + " its goal, its facts. list: how the campaigns are doing. digest: the day's summary (posts out, skipped, leads,"
             + " tomorrow's posts), or turning the daily summary on or off. ads: plan paid ads for a campaign (Ibiko never"
             + " spends; the owner pays and runs them in each network's own ads account; launched lists networks the owner"
-            + " says they have paid for and started). images: use when they want the pictures they sent in this chat on"
-            + " the campaign's posts (videos they sent count too), generate when they want them made. brief.videos: true when they"
+            + " says they have paid for and started). images: use when they sent pictures in this chat and did not ask for"
+            + " new ones to be drawn (videos they sent count too), generate when they want them made. brief.videos: true when they"
             + " want videos, reels or TikToks: each post then goes out as a short video made from its pictures. music: what plays"
             + " under those videos (own: the song they sent in this chat); it turns the videos on. brief.explainer: true when"
             + " they want presentation or explainer videos: slides with captions, read aloud by a voice. brand: save or change a business profile. rivals: check what the competitors are posting (brand.id: the business;"
@@ -58,6 +63,15 @@ public final class CampaignCommand {
 
     /** As above, with the networks Ibiko can't reach ({@code away}: not signed in, no app), whose posts are skipped. */
     static String prompt(List<Campaign> campaigns, List<Brand> brands, List<String> networks, List<String> away, String said, int sent) {
+        return prompt(campaigns, brands, networks, away, said, sent, "");
+    }
+
+    /**
+     * As above, with the recent chat ({@code earlier}) so a brief built over several messages is read as one,
+     * not only the last line.
+     */
+    static String prompt(List<Campaign> campaigns, List<Brand> brands, List<String> networks, List<String> away, String said, int sent,
+            String earlier) {
         StringBuilder s = new StringBuilder("Campaigns:\n");
         for (Campaign c : campaigns) {
             s.append("- ").append(c.id).append(": ").append(c.name).append(" · ").append(c.status.name().toLowerCase(Locale.US))
@@ -77,8 +91,12 @@ public final class CampaignCommand {
         s.append("Pictures the owner sent in this chat: ").append(sent).append('\n');
         s.append("Accounts Ibiko posts from: ").append(networks.isEmpty() ? "none signed in" : String.join(", ", networks))
                 .append(" (plan only for these, unless the owner names another network)\n")
-                .append(away.isEmpty() ? "" : "Not signed in, so their posts are skipped: " + String.join(", ", away) + "\n")
-                .append("\nThe owner says: ").append(said == null ? "" : said.trim());
+                .append(away.isEmpty() ? "" : "Not signed in, so their posts are skipped: " + String.join(", ", away) + "\n");
+        if (earlier != null && !earlier.trim().isEmpty()) {
+            s.append("Recent chat (finish the brief from this; the last line is what they just said):\n")
+                    .append(earlier.trim()).append('\n');
+        }
+        s.append("\nThe owner says: ").append(said == null ? "" : said.trim());
         return s.toString();
     }
 
@@ -92,6 +110,14 @@ public final class CampaignCommand {
      * campaign's posts when they ask for them to be used.
      */
     public static String run(Context ctx, String said, CampaignPlanner.Brain brain, List<String> images) {
+        return run(ctx, said, brain, images, "");
+    }
+
+    /**
+     * As above. {@code earlier} is the recent chat before this message, so a campaign drafted over several replies
+     * is planned from the whole of it.
+     */
+    public static String run(Context ctx, String said, CampaignPlanner.Brain brain, List<String> images, String earlier) {
         Context app = ctx.getApplicationContext();
         if (brain == null) {
             return "I need a brain for that: choose an API model or download one for the phone.";
@@ -116,7 +142,8 @@ public final class CampaignCommand {
             }
         }
         images = pictures;
-        Map<String, Object> m = CampaignPlanner.json(brain.ask(SYSTEM, prompt(all, brands, nets, away(app, said), song.isEmpty() ? said : said + "\n(They also sent a song in this chat.)", images.size()), 1500));
+        Map<String, Object> m = CampaignPlanner.json(brain.ask(SYSTEM, prompt(all, brands, nets, away(app, said),
+                song.isEmpty() ? said : said + "\n(They also sent a song in this chat.)", images.size(), earlier), 1500));
         if (m == null) {
             return "I couldn't work out what to do with the campaigns. Say it another way?";
         }
@@ -127,7 +154,8 @@ public final class CampaignCommand {
         if (!music.matches("upbeat|calm|own|none")) {
             music = ""; // not asked about: left as it is
         }
-        boolean useImages = "use".equals(MiniJson.str(m.get("images"), "")) && !images.isEmpty();
+        String picturesFlag = MiniJson.str(m.get("images"), "");
+        boolean useImages = useSent(picturesFlag, said, !images.isEmpty());
         switch (what) {
             case "new": {
                 String made = create(app, MiniJson.obj(m.get("brief")), brands, useImages ? images : new ArrayList<String>(), said);
@@ -194,8 +222,8 @@ public final class CampaignCommand {
         return only;
     }
 
-    /** Signed-in accounts Ibiko posts from by itself. */
-    static List<SocialAccounts.Account> usable(Context c) {
+    /** Signed-in accounts Ibiko posts from by itself. The wizard lists these. */
+    public static List<SocialAccounts.Account> usable(Context c) {
         List<SocialAccounts.Account> out = new ArrayList<SocialAccounts.Account>();
         for (SocialAccounts.Account a : SocialWeb.accounts(c).all()) {
             if (a.signedIn && (a.platform == Platform.X || a.platform == Platform.FACEBOOK)) {
@@ -242,7 +270,7 @@ public final class CampaignCommand {
     }
 
     /** The networks the owner shares on from their own app: those signed in here, and any they name now. */
-    static List<String> shareable(Context app, String said) {
+    public static List<String> shareable(Context app, String said) {
         java.util.Set<Platform> in = new java.util.HashSet<Platform>();
         for (SocialAccounts.Account a : SocialWeb.accounts(app).all()) {
             if (a.signedIn) {
@@ -284,6 +312,184 @@ public final class CampaignCommand {
         return out;
     }
 
+    /** Pictures they already sent go on the campaign. Asking for pictures to be drawn does not attach those files. */
+    static boolean useSent(String flag, String said, boolean has) {
+        if (!has || "generate".equals(flag)) {
+            return false;
+        }
+        if ("use".equals(flag)) {
+            return true;
+        }
+        if (said == null) {
+            return false;
+        }
+        String w = said.toLowerCase(Locale.US);
+        if (w.matches("(?s).*\\b(draw|generate|design)\\b(?:\\s+\\w+){0,4}\\s+(?:new |some )?(pictures?|photos?|images?|pics)\\b.*")
+                && !w.matches("(?s).*\\b(my|these)\\s+(pictures?|photos?|images?|pics)\\b.*")) {
+            return false;
+        }
+        return w.matches("(?s).*\\b(use|put|add|attach|with)\\b(?:\\s+\\w+){0,3}\\s+(?:my |these |the )?(pictures?|photos?|images?|pics)\\b.*")
+                || w.matches("(?s).*\\b(my|these)\\s+(pictures?|photos?|images?|pics)\\b.*");
+    }
+
+    /**
+     * What the owner said about this campaign that a one-shot brief would drop: the name they gave it, the hours
+     * posts may go out, and hashtags they wrote. A blank name is still named by the plan. Hours in the brief win;
+     * otherwise they are read from {@code said} ("17:00", "5pm to 9pm", "5 to 9", "evenings").
+     */
+    static void fromChat(Campaign c, Map<String, Object> b) {
+        fromChat(c, b, "");
+    }
+
+    static void fromChat(Campaign c, Map<String, Object> b, String said) {
+        String asked = MiniJson.str(b.get("name"), "").trim().replaceAll("\\s+", " ");
+        if (!asked.isEmpty()) {
+            c.nameSet = true;
+            c.name = asked.length() > 50 ? asked.substring(0, 50).trim() + "…" : asked;
+        }
+        int from = clockMinute(b.get("postFrom"));
+        int to = clockMinute(b.get("postTo"));
+        if (!CampaignPlanner.openWindow(from, to)) {
+            int[] heard = hoursIn(said);
+            if (heard != null) {
+                from = heard[0];
+                to = heard[1];
+            }
+        }
+        if (CampaignPlanner.openWindow(from, to)) {
+            c.postFrom = from;
+            c.postTo = to;
+            java.util.TimeZone zone = java.util.TimeZone.getDefault();
+            c.startAt = CampaignPlanner.fit(c.startAt, 1, CampaignPlanner.minuteOf(c.startAt, zone), zone, from, to);
+        }
+        String tags = Hashtags.joinTags(MiniJson.str(b.get("hashtags"), ""), "");
+        if (!tags.isEmpty()) {
+            c.brief.hashtags = tags;
+        }
+    }
+
+    /** "17:00", "5pm", an hour, or minutes past midnight. -1 when it isn't a time. */
+    private static int clockMinute(Object v) {
+        if (v instanceof Number) {
+            int n = ((Number) v).intValue();
+            if (n < 0 || n > 24 * 60) {
+                return -1;
+            }
+            return n <= 24 ? (n == 24 ? 24 * 60 : n * 60) : n;
+        }
+        return spokenMinute(MiniJson.str(v, ""));
+    }
+
+    /** One clock time: "17:00", "5pm", "5:30 pm", or a bare hour. No am/pm and no colon stays that hour. */
+    static int spokenMinute(String raw) {
+        if (raw == null) {
+            return -1;
+        }
+        String s = raw.trim().toLowerCase(Locale.US).replaceAll("\\s+", "");
+        if (s.indexOf(':') >= 0 && !s.endsWith("am") && !s.endsWith("pm")) {
+            return CampaignPlanner.minute(s);
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d{1,2})(?::(\\d{2}))?(am|pm)?$").matcher(s);
+        if (!m.matches()) {
+            return CampaignPlanner.minute(s);
+        }
+        int h = Integer.parseInt(m.group(1));
+        int min = m.group(2) == null ? 0 : Integer.parseInt(m.group(2));
+        if (min >= 60 || h > 24) {
+            return -1;
+        }
+        String ap = m.group(3);
+        if ("am".equals(ap)) {
+            if (h == 12) {
+                h = 0;
+            } else if (h > 12) {
+                return -1;
+            }
+        } else if ("pm".equals(ap)) {
+            if (h == 12) {
+                h = 12;
+            } else if (h < 12) {
+                h += 12;
+            } else {
+                return -1;
+            }
+        }
+        if (h == 24 && min == 0) {
+            return 24 * 60;
+        }
+        return h < 24 ? h * 60 + min : -1;
+    }
+
+    /**
+     * Hours named in the owner's words. "5pm to 9pm" and "17:00-21:00" are read as written. "5 to 9" (both small,
+     * neither marked am) is the evening, the way the wizard's Evening chip is 17:00–21:00. "evenings", "mornings"
+     * and "afternoons" use that chip when no clock span was given.
+     */
+    static int[] hoursIn(String said) {
+        if (said == null || said.trim().isEmpty()) {
+            return null;
+        }
+        java.util.regex.Matcher span = java.util.regex.Pattern.compile(
+                "(?i)\\b(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)\\s*(?:to|until|and|-)\\s*(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)\\b")
+                .matcher(said);
+        if (span.find()) {
+            String a = span.group(1), b = span.group(2);
+            boolean aMark = a.toLowerCase(Locale.US).matches(".*[ap]m.*");
+            boolean bMark = b.toLowerCase(Locale.US).matches(".*[ap]m.*");
+            int from = spokenMinute(a);
+            int to = spokenMinute(b);
+            if (!aMark && bMark && b.toLowerCase(Locale.US).contains("pm") && from >= 0 && from <= 11 * 60) {
+                from += 12 * 60;
+            }
+            if (!bMark && aMark && a.toLowerCase(Locale.US).contains("pm") && to >= 0 && to <= 11 * 60) {
+                to += 12 * 60;
+            }
+            if (!aMark && !bMark && from >= 60 && from <= 11 * 60 && to >= 60 && to <= 11 * 60 && to > from && from >= 4 * 60) {
+                from += 12 * 60;
+                to += 12 * 60;
+            }
+            if (CampaignPlanner.openWindow(from, to)) {
+                return new int[]{from, to};
+            }
+        }
+        String w = said.toLowerCase(Locale.US);
+        if (w.matches("(?s).*\\bevenings?\\b.*")) {
+            return new int[]{17 * 60, 21 * 60};
+        }
+        if (w.matches("(?s).*\\bmornings?\\b.*")) {
+            return new int[]{8 * 60, 12 * 60};
+        }
+        if (w.matches("(?s).*\\bafternoons?\\b.*")) {
+            return new int[]{12 * 60, 17 * 60};
+        }
+        return null;
+    }
+
+    /** The newest lines that fit in {@code most} characters. A long early reply must not push out the latest brief. */
+    public static String keepLatest(List<String> lines, int most) {
+        if (lines == null || lines.isEmpty() || most <= 0) {
+            return "";
+        }
+        int start = lines.size();
+        int n = 0;
+        while (start > 0) {
+            int add = lines.get(start - 1).length() + (n == 0 ? 0 : 1);
+            if (n > 0 && n + add > most) {
+                break;
+            }
+            n += add;
+            start--;
+        }
+        StringBuilder s = new StringBuilder();
+        for (int i = start; i < lines.size(); i++) {
+            if (s.length() > 0) {
+                s.append('\n');
+            }
+            s.append(lines.get(i));
+        }
+        return s.toString();
+    }
+
     static String create(Context app, Map<String, Object> b, List<Brand> brands, List<String> images, String said) {
         Campaign c = new Campaign();
         long now = System.currentTimeMillis();
@@ -321,6 +527,7 @@ public final class CampaignCommand {
         if (!avoid.isEmpty()) {
             c.brief.avoid = avoid;
         }
+        fromChat(c, b, said);
         if (c.brief.business.isEmpty() && c.brief.offer.isEmpty()) {
             return "Tell me what the business is or what the campaign should promote, and I'll plan it.";
         }

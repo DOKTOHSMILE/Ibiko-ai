@@ -87,7 +87,7 @@ public final class CampaignPlanner {
     }
 
     /** True when the two minutes are a same-day window of at least half an hour. */
-    static boolean openWindow(int fromMin, int toMin) {
+    public static boolean openWindow(int fromMin, int toMin) {
         return fromMin >= 0 && toMin > fromMin && toMin <= 24 * 60 && toMin - fromMin >= 30;
     }
 
