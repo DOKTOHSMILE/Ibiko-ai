@@ -655,6 +655,8 @@ public final class CampaignRunner extends BroadcastReceiver {
                 return "X";
             case "linkedin":
                 return "LinkedIn";
+            case "whatsapp":
+                return "WhatsApp Status";
             default:
                 return n.isEmpty() ? "" : Character.toUpperCase(n.charAt(0)) + n.substring(1);
         }

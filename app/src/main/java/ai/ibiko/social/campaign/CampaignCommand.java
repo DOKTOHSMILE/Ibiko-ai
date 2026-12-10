@@ -207,10 +207,21 @@ public final class CampaignCommand {
                 in.add(a.platform);
             }
         }
-        return shareable(in, said);
+        java.util.Set<String> apps = new java.util.HashSet<String>();
+        for (String n : new String[]{"telegram", "whatsapp"}) {
+            if (ai.ibiko.chat.ui.PostShareActivity.canShare(app, n)) {
+                apps.add(n);
+            }
+        }
+        return shareable(in, apps, said);
     }
 
     static List<String> shareable(java.util.Set<Platform> signedIn, String said) {
+        return shareable(signedIn, new java.util.HashSet<String>(), said);
+    }
+
+    /** As above, knowing the share apps on the phone ({@code apps}: "telegram", "whatsapp"). */
+    static List<String> shareable(java.util.Set<Platform> signedIn, java.util.Set<String> apps, String said) {
         String w = said == null ? "" : said.toLowerCase(Locale.US);
         List<String> out = new ArrayList<String>();
         if (signedIn.contains(Platform.INSTAGRAM) || w.matches("(?s).*\\b(instagram|insta|ig)\\b.*")) {
@@ -221,6 +232,12 @@ public final class CampaignCommand {
         }
         if (w.matches("(?s).*\\blinked ?in\\b.*")) {
             out.add("linkedin"); // no LinkedIn sign-in in the app: only when the owner asks for it
+        }
+        if (signedIn.contains(Platform.TELEGRAM) || apps.contains("telegram") || w.matches("(?s).*\\btelegram\\b.*")) {
+            out.add("telegram"); // a channel, group or story: the owner picks in Telegram
+        }
+        if (apps.contains("whatsapp") || w.matches("(?s).*\\bwhats ?app\\b.*")) {
+            out.add("whatsapp"); // the owner's WhatsApp Status
         }
         return out;
     }
@@ -301,7 +318,8 @@ public final class CampaignCommand {
             }
         }
         if (c.accounts.isEmpty() && c.handoff.isEmpty()) {
-            return "There's no account to post from yet. Sign in to Facebook, X, Instagram or Reddit in Social accounts.";
+            return "There's no account to post from yet. Sign in to Facebook, X, Instagram or Reddit in Social accounts, or install"
+                    + " WhatsApp or Telegram to share posts to your Status or channel.";
         }
         if (!images.isEmpty()) {
             // the owner's own pictures: copied into the campaign, and the posts written take them first

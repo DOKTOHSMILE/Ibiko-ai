@@ -170,6 +170,8 @@ public final class CampaignPlanner {
                 return "one punchy tweet, the hook first, 1-2 hashtags at most";
             case "instagram":
                 return "a caption: a strong first line, short lines with breaks, the call to action, then 5-10 fitting hashtags at the end";
+            case "whatsapp":
+                return "a WhatsApp Status caption: one or two short lines and the link, no hashtags; the picture does the talking";
             case "telegram":
                 return "2-3 short lines and the link, no hashtags";
             case "linkedin":
@@ -239,7 +241,10 @@ public final class CampaignPlanner {
 
     /** The most characters a post may have on a network (X's limit; the others kept readable). */
     static int maxChars(String network) {
-        return "x".equalsIgnoreCase(network) ? 280 : 1200;
+        if ("x".equalsIgnoreCase(network)) {
+            return 280;
+        }
+        return "whatsapp".equalsIgnoreCase(network) ? 600 : "telegram".equalsIgnoreCase(network) ? 1000 : 1200;
     }
 
     /** One slot of the outline, checked. */

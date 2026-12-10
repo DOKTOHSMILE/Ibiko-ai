@@ -40,6 +40,8 @@ public final class PostShareActivity extends Activity {
                 return new String[]{"com.linkedin.android"};
             case "reddit":
                 return new String[]{"com.reddit.frontpage"};
+            case "telegram":
+                return new String[]{"org.telegram.messenger", "org.telegram.messenger.web", "org.thunderdog.challegram"};
             case "x":
                 return new String[]{"com.twitter.android", "com.twitter.android.lite"};
             case "facebook":
@@ -102,7 +104,8 @@ public final class PostShareActivity extends Activity {
             }
             Toast.makeText(a, uris.size() + " pictures, and the words copied to paste as the caption.", Toast.LENGTH_LONG).show();
             String pkg = "instagram".equals(to) ? "com.instagram.android" : "linkedin".equals(to) ? "com.linkedin.android"
-                    : "facebook".equals(to) ? "com.facebook.katana" : "reddit".equals(to) ? "com.reddit.frontpage" : "whatsapp".equals(to) ? "com.whatsapp" : null;
+                    : "facebook".equals(to) ? "com.facebook.katana" : "reddit".equals(to) ? "com.reddit.frontpage"
+                    : "telegram".equals(to) ? installed(a.getPackageManager(), apps(to)) : "whatsapp".equals(to) ? "com.whatsapp" : null;
             if (pkg != null) {
                 many.setPackage(pkg);
                 try {
@@ -199,6 +202,11 @@ public final class PostShareActivity extends Activity {
             }
             return false;
         }
+    }
+
+    /** An app to hand posts for this network to is on the phone. */
+    public static boolean canShare(android.content.Context c, String to) {
+        return installed(c.getPackageManager(), apps(to)) != null;
     }
 
     /** The first of {@code apps} that is installed, or null. */

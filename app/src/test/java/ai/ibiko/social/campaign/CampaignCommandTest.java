@@ -181,6 +181,13 @@ public class CampaignCommandTest {
         assertEquals("named, so asked for", Arrays.asList("reddit", "linkedin"),
                 CampaignCommand.shareable(in, "post on LinkedIn too"));
         assertTrue(CampaignCommand.shareable(new java.util.HashSet<ai.ibiko.social.Platform>(), "a campaign").isEmpty());
+        java.util.Set<String> apps = new java.util.HashSet<String>(Arrays.asList("whatsapp", "telegram"));
+        assertEquals("the share apps on the phone count too", Arrays.asList("reddit", "telegram", "whatsapp"),
+                CampaignCommand.shareable(in, apps, "a campaign"));
+        assertEquals(Arrays.asList("whatsapp"), CampaignCommand.shareable(new java.util.HashSet<ai.ibiko.social.Platform>(),
+                new java.util.HashSet<String>(), "post it on my WhatsApp status"));
+        assertEquals("WhatsApp Status", CampaignRunner.shown("whatsapp"));
+        assertEquals(600, CampaignPlanner.maxChars("whatsapp"));
     }
 
     @Test
