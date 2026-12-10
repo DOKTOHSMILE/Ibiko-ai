@@ -314,6 +314,16 @@ public final class CampaignRunner extends BroadcastReceiver {
         if (repeat(c, camp, it, whose, now)) {
             return;
         }
+        String skip = unreachable(c, it);
+        if (skip != null) {
+            // not signed in there (and no app for it): this post is skipped, the campaign goes on everywhere else
+            it.state = Campaign.State.SKIPPED;
+            it.result = "Skipped: " + skip;
+            tell(c, (camp.id + whose).hashCode(), camp.name + ": posts for " + shown(it.network) + " are skipped",
+                    "Ibiko isn't signed in there (" + skip + "), so those posts are skipped and the rest go out. Sign in"
+                            + " under Social accounts and the next ones go out again.");
+            return;
+        }
         if (it.handoff) {
             // a network Ibiko can't post on itself: the post, its picture drawn, is offered to the person to share
             clipped(c, camp, it, pictures(picture(c, camp, it), it)); // a video campaign's video, made before the tap
@@ -325,13 +335,6 @@ public final class CampaignRunner extends BroadcastReceiver {
         }
         SocialAccounts accounts = SocialWeb.accounts(c);
         SocialAccounts.Account a = accounts.get(it.account);
-        if (a == null || !a.signedIn) {
-            // a dead sign-in fails every post after it: the campaign pauses once, the post waits, the person is told
-            String why = "the account " + (a == null ? "was removed" : a.label + " is signed out");
-            it.result = "waiting: " + why;
-            pauseFor(c, camp, why + ". Sign in again under Social accounts, then resume the campaign.");
-            return;
-        }
         Platform net = a.platform;
         if (!online(c)) {
             it.at = now + OFFLINE_WAIT_MS; // everything is ready on the phone: it goes out when the internet is back
@@ -911,6 +914,30 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
         }
         return true;
+    }
+
+    /**
+     * Why a post can't go where it is planned, or null when it can: the account it posts from is signed in; a post the
+     * person shares goes to a network they're signed in to here or whose app is on the phone.
+     */
+    static String unreachable(Context c, Campaign.Item it) {
+        if (it.handoff) {
+            Platform p = Platform.named(it.network);
+            if (p != null) {
+                for (SocialAccounts.Account a : SocialWeb.accounts(c).on(p)) {
+                    if (a.signedIn) {
+                        return null;
+                    }
+                }
+            }
+            return ai.ibiko.chat.ui.PostShareActivity.canShare(c, it.network) ? null
+                    : "not signed in to " + shown(it.network) + " and its app isn't on this phone";
+        }
+        SocialAccounts.Account a = SocialWeb.accounts(c).get(it.account);
+        if (a == null) {
+            return "the account it posts from was removed";
+        }
+        return a.signedIn ? null : a.label + " is signed out";
     }
 
     /** The line an AI-made post ends with when the campaign asks for it. */

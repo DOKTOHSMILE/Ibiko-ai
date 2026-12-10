@@ -2107,6 +2107,36 @@ public final class ChatPane extends LinearLayout {
         }
         row.setText(need > 0 ? "Leads  \u00B7  " + need + " need you" : "Leads");
         row.setContentDescription(need > 0 ? "Leads, " + need + " need you" : "Leads");
+        // the other places the business lives, one tap from the menu too: what it sells, and where it posts
+        int at = parent.indexOfChild(row) + 1;
+        if (parent.findViewWithTag("drawer_products") == null) {
+            TextView products = drawerRow("Products", R.drawable.ic_image, false);
+            products.setTag("drawer_products");
+            products.setOnClickListener(v -> {
+                closeDrawer();
+                act.startActivity(new android.content.Intent(act, ai.ibiko.chat.ui.CatalogActivity.class));
+            });
+            parent.addView(products, at);
+        }
+        TextView accounts = parent.findViewWithTag("drawer_accounts");
+        if (accounts == null) {
+            accounts = drawerRow("Social accounts", R.drawable.ic_people, false);
+            accounts.setTag("drawer_accounts");
+            accounts.setOnClickListener(v -> {
+                closeDrawer();
+                act.startActivity(new android.content.Intent(act, ai.ibiko.chat.ui.SocialActivity.class));
+            });
+            parent.addView(accounts, parent.indexOfChild(parent.findViewWithTag("drawer_products")) + 1);
+        }
+        int on = 0;
+        try {
+            for (ai.ibiko.social.SocialAccounts.Account x : ai.ibiko.social.SocialWeb.accounts(act).all()) {
+                on += x.signedIn ? 1 : 0;
+            }
+        } catch (RuntimeException ignored) {
+            // no count
+        }
+        accounts.setText(on > 0 ? "Social accounts  \u00B7  " + on + " signed in" : "Social accounts  \u00B7  sign in to post");
     }
 
     /**

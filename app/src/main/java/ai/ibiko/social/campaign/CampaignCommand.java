@@ -52,6 +52,11 @@ public final class CampaignCommand {
     }
 
     static String prompt(List<Campaign> campaigns, List<Brand> brands, List<String> networks, String said, int sent) {
+        return prompt(campaigns, brands, networks, new ArrayList<String>(), said, sent);
+    }
+
+    /** As above, with the networks Ibiko can't reach ({@code away}: not signed in, no app), whose posts are skipped. */
+    static String prompt(List<Campaign> campaigns, List<Brand> brands, List<String> networks, List<String> away, String said, int sent) {
         StringBuilder s = new StringBuilder("Campaigns:\n");
         for (Campaign c : campaigns) {
             s.append("- ").append(c.id).append(": ").append(c.name).append(" · ").append(c.status.name().toLowerCase(Locale.US))
@@ -70,7 +75,9 @@ public final class CampaignCommand {
         }
         s.append("Pictures the owner sent in this chat: ").append(sent).append('\n');
         s.append("Accounts Ibiko posts from: ").append(networks.isEmpty() ? "none signed in" : String.join(", ", networks))
-                .append(" (plan only for these, unless the owner names another network)\n\nThe owner says: ").append(said == null ? "" : said.trim());
+                .append(" (plan only for these, unless the owner names another network)\n")
+                .append(away.isEmpty() ? "" : "Not signed in, so their posts are skipped: " + String.join(", ", away) + "\n")
+                .append("\nThe owner says: ").append(said == null ? "" : said.trim());
         return s.toString();
     }
 
@@ -108,7 +115,7 @@ public final class CampaignCommand {
             }
         }
         images = pictures;
-        Map<String, Object> m = CampaignPlanner.json(brain.ask(SYSTEM, prompt(all, brands, nets, song.isEmpty() ? said : said + "\n(They also sent a song in this chat.)", images.size()), 1500));
+        Map<String, Object> m = CampaignPlanner.json(brain.ask(SYSTEM, prompt(all, brands, nets, away(app, said), song.isEmpty() ? said : said + "\n(They also sent a song in this chat.)", images.size()), 1500));
         if (m == null) {
             return "I couldn't work out what to do with the campaigns. Say it another way?";
         }
@@ -198,6 +205,21 @@ public final class CampaignCommand {
     /** A new campaign from the brain's brief: planned in the background, waiting for approval. */
     static String create(Context app, Map<String, Object> b, List<Brand> brands, List<String> images) {
         return create(app, b, brands, images, "");
+    }
+
+    /** The networks Ibiko can't post to or hand a post to now (not signed in here, no app): skipped, and said so. */
+    static List<String> away(Context app, String said) {
+        java.util.Set<String> reach = new java.util.HashSet<String>(shareable(app, said));
+        for (SocialAccounts.Account a : usable(app)) {
+            reach.add(a.platform == Platform.X ? "x" : "facebook");
+        }
+        List<String> out = new ArrayList<String>();
+        for (String n : new String[]{"facebook", "x", "instagram", "reddit", "telegram", "whatsapp", "linkedin"}) {
+            if (!reach.contains(n)) {
+                out.add(CampaignRunner.shown(n));
+            }
+        }
+        return out;
     }
 
     /** The networks the owner shares on from their own app: those signed in here, and any they name now. */
