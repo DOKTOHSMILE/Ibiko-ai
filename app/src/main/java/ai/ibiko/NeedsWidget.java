@@ -23,6 +23,14 @@ public class NeedsWidget extends AppWidgetProvider {
         return n <= 0 ? "No new leads" : n + (n == 1 ? " new lead" : " new leads");
     }
 
+    /** The widget's today line: late posts first ("2 late · tap to post"), else the next post and what is out. */
+    static String today(ai.ibiko.social.campaign.TodaySummary t, java.text.DateFormat time) {
+        if (t.late > 0) {
+            return t.late + (t.late == 1 ? " post late" : " posts late") + " \u00b7 tap to post now";
+        }
+        return t.headline(time) + (t.posted > 0 ? " \u00b7 " + t.posted + " out today" : "");
+    }
+
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         draw(context, manager, ids);
@@ -44,6 +52,15 @@ public class NeedsWidget extends AppWidgetProvider {
 
     private static void draw(Context c, AppWidgetManager manager, int[] ids) {
         int posts = 0, leads = 0;
+        String today = "Today: nothing planned";
+        try {
+            ai.ibiko.social.campaign.TodaySummary t = ai.ibiko.social.campaign.TodaySummary.of(
+                    ai.ibiko.social.campaign.CampaignRunner.store(c).all(), System.currentTimeMillis(),
+                    java.util.TimeZone.getDefault());
+            today = today(t, android.text.format.DateFormat.getTimeFormat(c));
+        } catch (RuntimeException ignored) {
+            // shown as nothing planned
+        }
         try {
             posts = ai.ibiko.social.campaign.CampaignRunner.needsYou(c);
             leads = ai.ibiko.social.campaign.LeadSender.needYou(c);
@@ -57,8 +74,13 @@ public class NeedsWidget extends AppWidgetProvider {
                 ai.ibiko.chat.ui.SocialActivity.leads(c, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags);
         PendingIntent openApp = PendingIntent.getActivity(c, 7103,
                 new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags);
+        // tapping today's line opens Ibiko and posts what is due (it also wakes Ibiko if the phone paused it)
+        PendingIntent runNow = PendingIntent.getActivity(c, 7104,
+                new Intent(c, ai.ibiko.chat.ui.RunNowActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags);
         for (int id : ids) {
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_needs);
+            v.setTextViewText(R.id.widget_next, today);
+            v.setOnClickPendingIntent(R.id.widget_next, runNow);
             v.setTextViewText(R.id.widget_posts, posts(posts));
             v.setTextViewText(R.id.widget_leads, leads(leads));
             v.setOnClickPendingIntent(R.id.widget_posts, openPosts);

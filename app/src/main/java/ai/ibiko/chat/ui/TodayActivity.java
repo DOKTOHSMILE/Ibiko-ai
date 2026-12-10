@@ -178,6 +178,9 @@ public final class TodayActivity extends AppCompatActivity {
             })), weight(false));
         } else if (kind == ContentCalendar.Kind.FAILED) {
             buttons.addView(small("Try again", v -> withItem(camp, item, (c, it) -> PostActions.again(this, c, it, this::draw))), weight(false));
+            // the network's own app with the words and picture ready: the person posts it, Ibiko marks it shared
+            buttons.addView(small("Post it myself", v -> startActivity(PostShareActivity.intent(this, camp.id, item.id,
+                    item.network))), weight(true));
         } else if (kind == ContentCalendar.Kind.DRAFT) {
             buttons.addView(small("Review plan", v -> openCampaign(camp)), weight(false));
         } else if (kind == ContentCalendar.Kind.POSTED && item.handoff && !item.shared) {

@@ -194,6 +194,11 @@ public final class StayAwake {
     static final java.util.Set<String> STRICT = new java.util.HashSet<String>(java.util.Arrays.asList("transsion", "xiaomi",
             "samsung", "oneplus", "oppo", "vivo", "huawei", "asus", "meizu", "rugged"));
 
+    /** Whether the maker pauses apps beyond Android's battery optimization. */
+    public static boolean strict(String family) {
+        return STRICT.contains(family);
+    }
+
     /**
      * Whether to ask when a campaign starts: Android still holds Ibiko back, or the maker has its own saver and Ibiko
      * hasn't asked yet, or posts came late since it last asked.

@@ -152,6 +152,11 @@ public final class CampaignActivity extends AppCompatActivity {
         if (!best.isEmpty()) {
             body.addView(card("What works best", best), Ui.wide(this, 12)); // its best post and best time of day
         }
+        if (c.status == Campaign.Status.ACTIVE) {
+            // what would stop a post (signed-out account, picture not drawn, the phone's settings), each with its fix
+            body.addView(HealthCard.of(this, c, ai.ibiko.social.campaign.CampaignHealth.check(this, c), this::fill),
+                    Ui.wide(this, 12));
+        }
         body.addView(card("How it's doing", results.summary(c, java.util.TimeZone.getDefault())), Ui.wide(this, 16));
         body.addView(briefCard(c), Ui.wide(this, 12)); // what Ibiko knows about it, each line editable
         if (!c.items.isEmpty()) {
@@ -578,6 +583,19 @@ public final class CampaignActivity extends AppCompatActivity {
                 .setNeutralButton("Take out", (d, w) -> putInCalendar(c.id, false))
                 .setNegativeButton("Cancel", null)
                 .show();
+    }
+
+    /** A fix from the health card that belongs on this page: the calendar, or the posts list. */
+    void fixFromHealth(ai.ibiko.social.campaign.CampaignHealth.Fix f) {
+        Campaign c = id == null ? null : CampaignRunner.store(this).get(id);
+        if (c == null) {
+            return;
+        }
+        if (f == ai.ibiko.social.campaign.CampaignHealth.Fix.CALENDAR) {
+            calendar(c);
+        } else {
+            startActivity(new Intent(this, TodayActivity.class)); // late posts: move them or let them go, there
+        }
     }
 
     private static final int CALENDAR_ASK = 7302;

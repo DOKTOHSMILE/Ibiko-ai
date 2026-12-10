@@ -226,6 +226,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
         }
         LatePosts.tell(c, late, now);
+        ai.ibiko.NeedsWidget.refresh(c); // the home screen's today line follows what went out
         for (String id : changed) {
             Campaign after = store(c).get(id);
             if (after != null && after.calendar) {
