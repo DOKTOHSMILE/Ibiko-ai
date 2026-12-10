@@ -19,6 +19,8 @@ public final class CampaignDraft {
     private static Campaign waiting;
     private static final Map<String, String> progress = new ConcurrentHashMap<String, String>();
     private static final Set<String> stopped = ConcurrentHashMap.newKeySet();
+    /** Each plan being made, as a worker on the Workload sheet (campaign id to its worker's code). */
+    private static final Map<String, String> workers = new ConcurrentHashMap<String, String>();
     static final String CHANNEL = "campaign_planning";
 
     private CampaignDraft() {
@@ -46,10 +48,21 @@ public final class CampaignDraft {
 
     public static void at(Context c, String id, String name, String line) {
         progress.put(id, line);
+        String w = workers.get(id);
+        if (w == null) {
+            w = ai.ibiko.agent.AgentBoard.start("Campaign planner", "Planning \u201c" + name + "\u201d");
+            workers.put(id, w);
+        }
+        ai.ibiko.agent.AgentBoard.step(w, line);
         show(c, id, "Planning “" + name + "”", line, true);
     }
 
     public static void finished(Context c, String id) {
+        String w = workers.remove(id);
+        if (w != null) {
+            ai.ibiko.agent.AgentBoard.end(w, stopped.contains(id) ? ai.ibiko.agent.AgentBoard.Outcome.STOPPED
+                    : ai.ibiko.agent.AgentBoard.Outcome.DONE);
+        }
         progress.remove(id);
         stopped.remove(id);
     }

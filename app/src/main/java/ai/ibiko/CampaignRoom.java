@@ -126,6 +126,10 @@ public final class CampaignRoom {
      * What the studio said that this page doesn't show yet (planning in the background, a plan that's ready), and the
      * planning under way as working steps.
      */
+    private static final java.util.regex.Pattern PICTURES = java.util.regex.Pattern.compile("^(Designing|Drawing) pictures (\\d+) of \\d+");
+    /** The last picture a step pointed at, so the next one opens only the pictures made since. */
+    private int picturesShown;
+
     void sync() {
         String id = onScreen();
         if (id == null) {
@@ -138,10 +142,20 @@ public final class CampaignRoom {
         String planning = CampaignDraft.planning(id);
         if (working == null && a.chatPane != null) {
             if (planning != null && !planning.equals(planningShown)) {
-                a.chatPane.activityStep(planning); // the plan being made, step by step, as any work shows
+                // the plan being made, step by step, as any work shows; a pictures step opens the pictures made since the last
+                java.util.regex.Matcher pm = PICTURES.matcher(planning);
+                String step = planning;
+                if (pm.find()) {
+                    int to = Integer.parseInt(pm.group(2));
+                    int from = picturesShown > 0 && picturesShown < to ? picturesShown + 1 : Math.max(1, to - 5);
+                    step = planning + ai.ibiko.agent.StepDetail.pictures(id, from, to);
+                    picturesShown = to;
+                }
+                a.chatPane.activityStep(step);
                 planningShown = planning;
             } else if (planning == null && planningShown != null) {
                 planningShown = null;
+                picturesShown = 0;
                 a.chatPane.activityEnd();
             }
         }

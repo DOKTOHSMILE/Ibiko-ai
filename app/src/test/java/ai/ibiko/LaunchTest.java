@@ -145,7 +145,7 @@ public class LaunchTest {
     }
 
     @Test
-    public void theStepsOpenInABottomSheetAndTheChatKeepsOneTypedLine() throws Exception {
+    public void theStepsOpenInABottomSheetAndTheChatShowsTheLatestFew() throws Exception {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         java.lang.reflect.Field pf = MainActivity.class.getDeclaredField("chatPane");
@@ -164,10 +164,9 @@ public class LaunchTest {
         java.util.ArrayList<android.view.View> found = new java.util.ArrayList<android.view.View>();
         root.findViewsWithText(found, "Thinking", android.view.View.FIND_VIEWS_WITH_TEXT);
         org.junit.Assert.assertFalse(found.isEmpty()); // the chat shows one word, "Thinking", as other assistants do
+        // under Thinking, the latest steps (four at most, see LiveFeedTest); every step is in the sheet
         root.findViewsWithText(found = new java.util.ArrayList<android.view.View>(), "Read app/Main.java", android.view.View.FIND_VIEWS_WITH_TEXT);
-        org.junit.Assert.assertTrue(found.isEmpty()); // no step in the chat: every one is inside Thinking (the sheet)
-        root.findViewsWithText(found = new java.util.ArrayList<android.view.View>(), "Cloned me/app", android.view.View.FIND_VIEWS_WITH_TEXT);
-        org.junit.Assert.assertTrue(found.isEmpty());
+        org.junit.Assert.assertEquals(1, found.size());
         live.performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         android.app.Dialog sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog();
