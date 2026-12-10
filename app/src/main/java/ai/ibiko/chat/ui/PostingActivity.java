@@ -23,6 +23,7 @@ public final class PostingActivity extends Activity {
 
     private FrameLayout frame;
     private TextView status, shareInstead;
+    private final TextView[] steps = new TextView[PostWindow.STEPS.length];
     private volatile boolean running;
 
     public static Intent intent(Context c, String campaignId, String itemId) {
@@ -44,6 +45,18 @@ public final class PostingActivity extends Activity {
         status = Ui.text(this, "Opening the page…", 14, Ui.SUB, false);
         status.setPadding(pad, 0, pad, Ui.dp(this, 10));
         root.addView(status);
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(pad, 0, pad, Ui.dp(this, 10));
+        for (int i = 0; i < steps.length; i++) {
+            steps[i] = Ui.text(this, "", 12, Ui.SUB, true);
+            steps[i].setGravity(android.view.Gravity.CENTER);
+            steps[i].setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            p.setMargins(i == 0 ? 0 : Ui.dp(this, 4), 0, 0, 0);
+            row.addView(steps[i], p);
+        }
+        root.addView(row);
+        showSteps(0);
         frame = new FrameLayout(this);
         root.addView(frame, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         shareInstead = Ui.button(this, "Share it myself instead", true);
@@ -66,6 +79,7 @@ public final class PostingActivity extends Activity {
     protected void onResume() {
         super.onResume();
         PostWindow.attach(frame);
+        PostWindow.watch(st -> showSteps(PostWindow.done(st)));
         if (running) {
             return;
         }
@@ -77,6 +91,7 @@ public final class PostingActivity extends Activity {
             runOnUiThread(() -> {
                 status.setText(done.said);
                 if (done.posted) {
+                    showSteps(PostWindow.STEPS.length);
                     frame.postDelayed(this::finish, 2500); // seen it go out: back to where the person was
                 } else if (done.network != null) {
                     shareInstead.setVisibility(android.view.View.VISIBLE);
@@ -93,5 +108,16 @@ public final class PostingActivity extends Activity {
     protected void onPause() {
         super.onPause();
         PostWindow.detach(frame); // a post still running finishes in a hidden page
+        PostWindow.watch(null);
+    }
+
+    /** The steps: done ones green with a tick, the one under way amber, the rest dim. */
+    private void showSteps(int done) {
+        for (int i = 0; i < steps.length; i++) {
+            boolean ok = i < done, now = i == done;
+            steps[i].setText((ok ? "✓ " : now ? "• " : "") + PostWindow.STEPS[i]);
+            steps[i].setTextColor(ok ? Ui.GREEN : now ? Ui.AMBER : Ui.SUB);
+            steps[i].setBackground(Ui.round(this, ok ? 0x225FB37F : now ? 0x22E8B04A : Ui.SURFACE, now ? Ui.AMBER : 0, 12));
+        }
     }
 }
