@@ -1717,6 +1717,30 @@ public final class ChatPane extends LinearLayout {
     private static final java.util.regex.Pattern TRAILING_CODE =
             java.util.regex.Pattern.compile("(?s)(^|\\n)[*_`>\\s]*[\u00A7\u27E6][^\\n]*$");
 
+    /**
+     * A reply kept on disk from a run the phone ended before it was saved (minimised, memory short), put back in its chat:
+     * only the part not saved yet, with a line saying it was cut short. True when something was brought back.
+     */
+    public boolean recoverReply() {
+        java.io.File dir = getContext().getFilesDir();
+        ai.ibiko.chat.ReplyJournal.Entry e = ai.ibiko.chat.ReplyJournal.pending(dir, System.currentTimeMillis());
+        if (e == null || book == null) {
+            return false;
+        }
+        String persona = e.persona.isEmpty() ? book.current().persona : e.persona;
+        String last = book.lastAnswerOf(e.page.isEmpty() ? null : e.page);
+        String rest = ai.ibiko.chat.ReplyJournal.missing(e.text, last);
+        ai.ibiko.chat.ReplyJournal.clear(dir);
+        if (rest.isEmpty()) {
+            return false;
+        }
+        boolean wrote = book.replyOn(e.page, persona, rest + "\n\n" + ai.ibiko.chat.ReplyJournal.CUT);
+        if (wrote) {
+            show();
+        }
+        return wrote;
+    }
+
     public void setLive(String text) {
         // a command code is for Ibiko, not the conversation: never typed out, not even while the reply streams; nor is
         // the buttons line, which becomes buttons when the reply is done
@@ -1730,6 +1754,16 @@ public final class ChatPane extends LinearLayout {
             }
         }
         replyStreaming = t != null; // the face smiles while the reply's words come in
+        if (clean != null && !clean.trim().isEmpty() && book != null) {
+            // a spare copy on disk as it comes in: brought back if the phone stops Ibiko before the reply is saved
+            try {
+                String who = writer();
+                ai.ibiko.chat.ReplyJournal.note(getContext().getFilesDir(), book.pageFor(who).id, who, clean.trim(),
+                        System.currentTimeMillis(), false);
+            } catch (RuntimeException ignored) {
+                // no spare copy this time
+            }
+        }
         if (liveFace != null) {
             liveFace.setMood(moodNow());
         }
@@ -2492,6 +2526,7 @@ public final class ChatPane extends LinearLayout {
             }
         }
         boolean wrote = book.reply(persona, text, reserved);
+        ai.ibiko.chat.ReplyJournal.clear(getContext().getFilesDir()); // in the chat now: the spare copy goes
         if (wrote && reserved != null) {
             voiceStamped = true;
         }

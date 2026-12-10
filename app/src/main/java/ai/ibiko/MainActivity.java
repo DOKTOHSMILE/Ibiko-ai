@@ -3613,6 +3613,9 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             final ai.ibiko.stage.ChatPane pane = chatPane;
             handler.post(() -> {
                 try {
+                    if (!workInHand()) {
+                        pane.recoverReply(); // a reply cut off when the phone stopped Ibiko is brought back, not lost
+                    }
                     pane.drawerTop(); // the menu's dot and the Campaigns count: what needs the person since they looked
                 } catch (RuntimeException e) {
                     // a count that can't be read never keeps the app from opening
