@@ -116,6 +116,20 @@ public class CampaignRunnerTest {
         assertEquals("the edit is kept", "Edited meanwhile", back.items.get(1).text);
     }
 
+    /** A page that didn't do its part gets one more try a quarter of an hour later; the second miss is handed over. */
+    @org.junit.Test
+    public void aPageFailureIsTriedOnceMoreFirst() {
+        Campaign.Item it = new Campaign.Item();
+        String said = "I couldn't post on Facebook myself: the words didn't go into its composer.";
+        assertTrue(CampaignRunner.retryLater(it, said, 1000));
+        assertEquals(1000 + CampaignRunner.RETRY_MS, it.at);
+        assertEquals(Campaign.State.PLANNED, it.state);
+        assertTrue(it.result.startsWith("waiting"));
+        org.junit.Assert.assertFalse("only once", CampaignRunner.retryLater(it, said, 2000));
+        org.junit.Assert.assertFalse("an account problem is not retried", CampaignRunner.retryLater(new Campaign.Item(),
+                "Your Facebook account is signed out here. Sign in again under Social accounts.", 0));
+    }
+
     /** A post the network's page wouldn't take is handed to the person, ready in the app; an account problem isn't. */
     @org.junit.Test
     public void aPageFailureIsHandedOverNotLost() {
@@ -172,6 +186,9 @@ public class CampaignRunnerTest {
         assertTrue(CampaignRunner.clipWanted(a, pics));
         assertFalse("their own video goes as it is", CampaignRunner.clipWanted(a, java.util.Arrays.asList(pic, vid)));
         assertFalse("nothing to make it from", CampaignRunner.clipWanted(a, new java.util.ArrayList<java.io.File>()));
+        Campaign.Item still = new Campaign.Item();
+        still.format = Campaign.FORMAT_PICTURE;
+        assertFalse("one post kept a picture in a video campaign", CampaignRunner.clipWanted(a, still, pics));
         assertTrue("kept with the campaign", Campaign.of(a.json()).clips);
         assertEquals(java.util.Arrays.asList(pic), ClipMaker.stills(java.util.Arrays.asList(pic, vid)));
 

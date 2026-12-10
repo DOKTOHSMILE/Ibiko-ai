@@ -156,6 +156,8 @@ public final class Campaign {
         public String rewrite = "";
         /** More pictures the person added to this post (files on the phone), posted with its own picture, in order. */
         public final List<String> photos = new ArrayList<String>();
+        /** This post's own format ({@link Campaign#FORMAT_PICTURE}, VIDEO or TEXT), or "" to follow the campaign's. */
+        public String format = "";
 
         Map<String, Object> json() {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -183,6 +185,7 @@ public final class Campaign {
             m.put("style", style);
             m.put("tuned", tuned);
             m.put("rewrite", rewrite);
+            m.put("format", format);
             m.put("photos", new ArrayList<Object>(photos));
             return m;
         }
@@ -218,6 +221,7 @@ public final class Campaign {
             i.style = MiniJson.str(m.get("style"), "");
             i.tuned = Boolean.TRUE.equals(m.get("tuned"));
             i.rewrite = MiniJson.str(m.get("rewrite"), "");
+            i.format = MiniJson.str(m.get("format"), "");
             i.photos.addAll(MiniJson.strings(m.get("photos")));
             return i;
         }
@@ -252,6 +256,11 @@ public final class Campaign {
     public boolean clips = false;
     /** Posts go out as words only, no picture (Instagram and TikTok posts keep theirs: they need one). */
     public boolean textOnly = false;
+
+    /** What this post is made as: its own format when it has one, else the campaign's. */
+    public String formatOf(Item it) {
+        return it == null || it.format.isEmpty() ? format() : it.format;
+    }
 
     /** What its posts are made as: "Videos", "Text only" or "Pictures". */
     public String format() {

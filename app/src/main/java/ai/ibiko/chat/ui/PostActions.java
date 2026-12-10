@@ -23,6 +23,32 @@ final class PostActions {
     private PostActions() {
     }
 
+    static final String MAKE_AS = "Make this post as\u2026 (now ";
+
+    /** Picture, video or text for this one post; "Like the campaign" goes back to the campaign's own. */
+    static void chooseFormat(final Activity a, final Campaign c, final Campaign.Item it, final Runnable redraw) {
+        final String[] values = { Campaign.FORMAT_PICTURE, Campaign.FORMAT_VIDEO, Campaign.FORMAT_TEXT, "" };
+        String[] shown = { "A picture", "A short video", "Text only" + (CampaignRunner.needsPictureOn(it.network) ? " (" 
+                + CampaignRunner.shown(it.network) + " keeps a picture)" : ""), "Like the campaign (" + c.format().toLowerCase(java.util.Locale.ROOT) + ")" };
+        int at = java.util.Arrays.asList(values).indexOf(it.format);
+        new androidx.appcompat.app.AlertDialog.Builder(a)
+                .setTitle("Make this post as")
+                .setSingleChoiceItems(shown, at, (d, which) -> {
+                    d.dismiss();
+                    it.format = values[which];
+                    if (Campaign.FORMAT_VIDEO.equals(it.format) && musicOff(c)) {
+                        c.music = "upbeat";
+                    }
+                    save(a, c, redraw);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private static boolean musicOff(Campaign c) {
+        return "none".equals(c.music) && c.song.isEmpty();
+    }
+
     static void menu(final Activity a, final Campaign c, final Campaign.Item it, final Runnable redraw) {
         final List<String> labels = new ArrayList<String>();
         boolean planned = it.state == Campaign.State.PLANNED || it.state == Campaign.State.FAILED;
@@ -33,6 +59,7 @@ final class PostActions {
             labels.add("Edit the words");
             labels.add("Change the date and time");
             labels.add("New picture");
+            labels.add(MAKE_AS + c.formatOf(it).toLowerCase(java.util.Locale.ROOT) + ")");
             labels.add("Add your photos" + (it.photos.isEmpty() ? "" : " (" + it.photos.size() + " added)"));
             if (!it.photos.isEmpty()) {
                 labels.add("Remove the added photos");
@@ -53,6 +80,10 @@ final class PostActions {
                     String l = labels.get(which);
                     if (l.startsWith("Add your photos")) {
                         PostPhotosActivity.start(a, c, it); // the campaign's screen shows them when it comes back
+                        return;
+                    }
+                    if (l.startsWith(MAKE_AS)) {
+                        chooseFormat(a, c, it, redraw);
                         return;
                     }
                     if (l.equals("Remove the added photos")) {

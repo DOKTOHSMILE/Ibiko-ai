@@ -92,6 +92,24 @@ public class CampaignListFlexTest {
         assertEquals(Campaign.FORMAT_PICTURE, CampaignRunner.store(c).get("f3").format());
     }
 
+    @Test
+    public void onePostCanBeMadeItsOwnWay() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        Campaign x = camp("f4", "Shop", Campaign.Status.ACTIVE, 4);
+        x.textOnly = true;
+        Campaign.Item one = new Campaign.Item();
+        one.id = "q1";
+        one.network = "facebook";
+        one.imageHtml = "<div>Hi</div>";
+        x.items.add(one);
+        assertEquals("follows the campaign", Campaign.FORMAT_TEXT, x.formatOf(one));
+        one.format = Campaign.FORMAT_VIDEO;
+        CampaignRunner.store(c).put(x);
+        Campaign back = CampaignRunner.store(c).get("f4");
+        assertEquals("kept", Campaign.FORMAT_VIDEO, back.formatOf(back.items.get(0)));
+        assertEquals("the others still follow the campaign", Campaign.FORMAT_TEXT, back.formatOf(new Campaign.Item()));
+    }
+
     private static String text(View v) {
         StringBuilder s = new StringBuilder();
         if (v instanceof android.widget.TextView) {
