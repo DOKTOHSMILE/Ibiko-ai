@@ -29,8 +29,13 @@ public final class CampaignRoom {
 
     /** The chat screen with a campaign request started in the message box, for the owner to finish and send. */
     public static android.content.Intent create(android.content.Context c) {
+        return create(c, "Plan a marketing campaign for my business: ");
+    }
+
+    /** The chat screen with {@code words} in the message box (a follow-up campaign's request, say), for the owner to send. */
+    public static android.content.Intent create(android.content.Context c, String words) {
         return new android.content.Intent(c, MainActivity.class)
-                .putExtra(COMPOSE, "Plan a marketing campaign for my business: ")
+                .putExtra(COMPOSE, words)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
     }
 
@@ -74,12 +79,7 @@ public final class CampaignRoom {
         String words = i == null ? null : i.getStringExtra(COMPOSE);
         if (words != null) {
             i.removeExtra(COMPOSE);
-            android.widget.EditText field = a.findViewById(R.id.et_message);
-            if (field != null) {
-                field.setText(words);
-                field.setSelection(words.length());
-                field.requestFocus();
-            }
+            compose(words);
         }
         if (i != null && i.getBooleanExtra(ai.ibiko.social.campaign.Digest.EXTRA, false)) {
             // the daily summary's notification, tapped: the summary in the chat
@@ -95,6 +95,18 @@ public final class CampaignRoom {
         }
         i.removeExtra(EXTRA);
         open(id);
+        if (words != null) {
+            compose(words); // after the campaign's chat is on screen, so switching chats doesn't clear it
+        }
+    }
+
+    private void compose(String words) {
+        android.widget.EditText field = a.findViewById(R.id.et_message);
+        if (field != null) {
+            field.setText(words);
+            field.setSelection(words.length());
+            field.requestFocus();
+        }
     }
 
     /** Opens a campaign's conversation as the chat on screen, made the first time from the studio's record. */

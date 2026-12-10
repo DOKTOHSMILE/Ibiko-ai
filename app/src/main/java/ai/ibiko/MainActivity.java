@@ -1542,6 +1542,14 @@ public final class MainActivity extends AppCompatActivity implements StageListen
 
     /** In {@link BrainGate}. */
     void answer(String text) {
+        try {
+            if (chats != null) {
+                ai.ibiko.chat.ChatBook.Section here = chats.current();
+                ai.ibiko.chat.ReplyJournal.started(getFilesDir(), here.id, here.persona, System.currentTimeMillis());
+            }
+        } catch (RuntimeException ignored) {
+            // no spare copy this time
+        }
         gates.answer(text);
     }
 
@@ -1814,6 +1822,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
 
     /** In {@link Generation}. */
     void stopGeneration() {
+        ai.ibiko.chat.ReplyJournal.clear(getFilesDir()); // stopped on purpose: nothing to bring back
         generationTurns.stopGeneration();
     }
 
@@ -3613,6 +3622,9 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             final ai.ibiko.stage.ChatPane pane = chatPane;
             handler.post(() -> {
                 try {
+                    if (!workInHand()) {
+                        pane.recoverReply(); // a reply cut off when the phone stopped Ibiko is brought back, not lost
+                    }
                     pane.drawerTop(); // the menu's dot and the Campaigns count: what needs the person since they looked
                 } catch (RuntimeException e) {
                     // a count that can't be read never keeps the app from opening

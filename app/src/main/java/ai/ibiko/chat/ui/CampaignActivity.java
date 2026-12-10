@@ -141,6 +141,13 @@ public final class CampaignActivity extends AppCompatActivity {
                 body.addView(CampaignChart.card(this, "By network", nets, true), Ui.wide(this, 12));
             }
         }
+        if (c.status == Campaign.Status.DONE || c.deletedAt > 0) {
+            // finished: the next one, planned from what worked here (the request goes in the chat's box to change and send)
+            TextView next = action("Plan the next one from what worked", true, v -> startActivity(ai.ibiko.CampaignRoom.create(this,
+                    ai.ibiko.social.campaign.CampaignBest.followUp(c, CampaignRunner.results(this), java.util.TimeZone.getDefault()))));
+            next.setTag("follow_up");
+            body.addView(next, Ui.wide(this, 12));
+        }
         String best = ai.ibiko.social.campaign.CampaignBest.words(c, results, java.util.TimeZone.getDefault());
         if (!best.isEmpty()) {
             body.addView(card("What works best", best), Ui.wide(this, 12)); // its best post and best time of day

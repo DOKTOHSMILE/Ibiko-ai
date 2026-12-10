@@ -18,7 +18,8 @@ public final class CampaignMenu {
     }
 
     public static final String PAGE = "Open its page", PAUSE = "Pause", RESUME = "Resume", DELETE = "Delete",
-            ERASE = "Erase its history", FORMAT = "Make posts as…";
+            ERASE = "Erase its history", FORMAT = "Make posts as…",
+            REPLIES = "Comment replies…";
 
     /** The choices for this campaign, in order. */
     static List<String> choices(Campaign c) {
@@ -35,6 +36,7 @@ public final class CampaignMenu {
         }
         if (c.status != Campaign.Status.DONE) {
             out.add(FORMAT); // pictures, videos or text: the posts still to go are remade
+            out.add(REPLIES); // off, ask first, simple ones alone, or all alone
         }
         out.add(DELETE);
         return out;
@@ -56,6 +58,8 @@ public final class CampaignMenu {
                         }
                     } else if (FORMAT.equals(pick)) {
                         chooseFormat(a, c, changed);
+                    } else if (REPLIES.equals(pick)) {
+                        chooseReplies(a, c, changed);
                     } else if (ERASE.equals(pick)) {
                         confirmErase(a, c, changed);
                     } else {
@@ -105,6 +109,37 @@ public final class CampaignMenu {
                     boolean ok = CampaignRunner.setFormat(a, c.id, FORMATS[which]);
                     android.widget.Toast.makeText(a, ok ? "The posts still to go are now " + FORMATS[which].toLowerCase(java.util.Locale.ROOT)
                             + ". Posts already out stay as they are." : "This campaign can't change now.", android.widget.Toast.LENGTH_SHORT).show();
+                    if (done != null) {
+                        done.run();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    static final String[] REPLY_MODES = { "off", "ask", "simple", "all" };
+
+    /** The mode now: "off" when it doesn't answer comments. */
+    static String replyMode(Campaign c) {
+        return !c.engage ? "off" : java.util.Arrays.asList(REPLY_MODES).contains(c.replyMode) ? c.replyMode : "simple";
+    }
+
+    /** How comments on its posts are answered; the one now is ticked. Drafts always wait under Leads to approve. */
+    public static void chooseReplies(final Activity a, final Campaign c, final Runnable done) {
+        final int at = java.util.Arrays.asList(REPLY_MODES).indexOf(replyMode(c));
+        String[] shown = { "Off · don't answer comments", "Ask me first · every reply waits under Leads for you",
+                "Simple ones alone · thanks, price and how to order go out; the rest wait",
+                "All alone · every reply goes out" };
+        new androidx.appcompat.app.AlertDialog.Builder(a)
+                .setTitle("Answering comments")
+                .setSingleChoiceItems(shown, at, (d, which) -> {
+                    d.dismiss();
+                    if (which == at) {
+                        return;
+                    }
+                    boolean ok = CampaignRunner.setReplies(a, c.id, REPLY_MODES[which]);
+                    android.widget.Toast.makeText(a, ok ? "Comment replies: " + shown[which].split(" · ")[0].toLowerCase(java.util.Locale.ROOT)
+                            + "." : "This campaign can't change now.", android.widget.Toast.LENGTH_SHORT).show();
                     if (done != null) {
                         done.run();
                     }

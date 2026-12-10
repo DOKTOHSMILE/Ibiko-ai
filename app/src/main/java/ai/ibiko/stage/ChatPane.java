@@ -1717,6 +1717,30 @@ public final class ChatPane extends LinearLayout {
     private static final java.util.regex.Pattern TRAILING_CODE =
             java.util.regex.Pattern.compile("(?s)(^|\\n)[*_`>\\s]*[\u00A7\u27E6][^\\n]*$");
 
+    /**
+     * A reply kept on disk from a run the phone ended before it was saved (minimised, memory short), put back in its chat:
+     * only the part not saved yet, with a line saying it was cut short. True when something was brought back.
+     */
+    public boolean recoverReply() {
+        java.io.File dir = getContext().getFilesDir();
+        ai.ibiko.chat.ReplyJournal.Entry e = ai.ibiko.chat.ReplyJournal.pending(dir, System.currentTimeMillis());
+        if (e == null || book == null || e.at >= ai.ibiko.chat.ReplyJournal.BOOT) {
+            return false; // nothing kept, or kept by this run (its work is still going, or was stopped on purpose)
+        }
+        String persona = e.persona.isEmpty() ? book.current().persona : e.persona;
+        String last = book.lastAnswerOf(e.page.isEmpty() ? null : e.page);
+        String rest = ai.ibiko.chat.ReplyJournal.missing(e.text, last);
+        ai.ibiko.chat.ReplyJournal.clear(dir);
+        if (rest.isEmpty() && (!e.text.trim().isEmpty() || last != null)) {
+            return false; // all of it reached the chat
+        }
+        boolean wrote = book.replyOn(e.page, persona, ai.ibiko.chat.ReplyJournal.restored(rest));
+        if (wrote) {
+            show();
+        }
+        return wrote;
+    }
+
     public void setLive(String text) {
         // a command code is for Ibiko, not the conversation: never typed out, not even while the reply streams; nor is
         // the buttons line, which becomes buttons when the reply is done
@@ -1730,6 +1754,18 @@ public final class ChatPane extends LinearLayout {
             }
         }
         replyStreaming = t != null; // the face smiles while the reply's words come in
+        if (clean != null && !clean.trim().isEmpty() && book != null) {
+            // a spare copy on disk as it comes in, buttons line and all (a decision question keeps its choices):
+            // brought back if the phone stops Ibiko before the reply is saved
+            try {
+                String who = writer();
+                String kept = ai.ibiko.suit.FunctionCode.hidden(text).trim();
+                ai.ibiko.chat.ReplyJournal.note(getContext().getFilesDir(), book.pageFor(who).id, who, kept,
+                        System.currentTimeMillis(), !ai.ibiko.chat.ReplyButtons.split(kept).buttons.isEmpty());
+            } catch (RuntimeException ignored) {
+                // no spare copy this time
+            }
+        }
         if (liveFace != null) {
             liveFace.setMood(moodNow());
         }
@@ -2492,6 +2528,7 @@ public final class ChatPane extends LinearLayout {
             }
         }
         boolean wrote = book.reply(persona, text, reserved);
+        ai.ibiko.chat.ReplyJournal.clear(getContext().getFilesDir()); // in the chat now: the spare copy goes
         if (wrote && reserved != null) {
             voiceStamped = true;
         }
@@ -3307,11 +3344,46 @@ public final class ChatPane extends LinearLayout {
             // every turn folds: answered, still working, or stopped (a stopped turn's steps used to hang as a stack of
             // "Thinking ›", "Checking the blueprint ›" far apart at the bottom)
             if (first >= 0 && plain) {
-                out[first] = last;
+                boolean liveTurn = working && e == n - 1;
+                if (liveTurn) {
+                    out[first] = last; // still going: one working row, the live words under it
+                } else {
+                    // a finished turn: the steps and the progress notes between them fold, but a note that asks
+                    // something, and the turn's last words (its answer), always show in the chat. A campaign's work
+                    // logged steps after its answers and questions, and folded them all out of sight.
+                    int lastWords = -1;
+                    for (int k = s; k <= e; k++) {
+                        lastWords = "text".equals(all.get(k).kind) ? k : lastWords;
+                    }
+                    int k = first;
+                    while (k <= last) {
+                        if (stands(all.get(k), k == lastWords)) {
+                            k++;
+                            continue;
+                        }
+                        int start = k, end = k, lastStep = "activity".equals(all.get(k).kind) ? k : -1;
+                        while (end + 1 <= last && !stands(all.get(end + 1), end + 1 == lastWords)) {
+                            end++;
+                            lastStep = "activity".equals(all.get(end).kind) ? end : lastStep;
+                        }
+                        while (start < lastStep && !"activity".equals(all.get(start).kind)) {
+                            start++; // a row starts and ends on a step; a note outside them stays out
+                        }
+                        if (lastStep >= 0) {
+                            out[start] = lastStep;
+                        }
+                        k = end + 1;
+                    }
+                }
             }
             s = e + 1;
         }
         return out;
+    }
+
+    /** Words between a finished turn's steps that stay in view: a question asked, or the turn's answer. */
+    private static boolean stands(ChatBook.Message m, boolean answer) {
+        return "text".equals(m.kind) && (answer || (m.body != null && m.body.contains("?")));
     }
 
     private View processRow(List<ChatBook.Message> all, int from, int to) {

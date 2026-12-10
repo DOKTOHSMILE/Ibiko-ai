@@ -204,6 +204,8 @@ public final class CampaignsActivity extends AppCompatActivity {
         quick.addView(chip("New campaign", true, v -> newCampaign()), new LinearLayout.LayoutParams(-2, -2));
         quick.addView(chip("Ask in chat", false, v -> startActivity(ai.ibiko.CampaignRoom.create(this))), marginStart(8));
         quick.addView(chip("Today", false, v -> startActivity(new Intent(this, TodayActivity.class))), marginStart(8));
+        quick.addView(chip("Weekly report", false, v -> weeklyReport()), marginStart(8));
+        quick.addView(chip("Best posts", false, v -> bestPosts()), marginStart(8));
         quick.addView(chip("Calendar", false, v -> startActivity(new Intent(this, CalendarActivity.class))), marginStart(8));
         quick.addView(chip("Products", false, v -> startActivity(new Intent(this, CatalogActivity.class))), marginStart(8));
         final int leadCount = waitingLeads;
@@ -486,6 +488,106 @@ public final class CampaignsActivity extends AppCompatActivity {
         t.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
         t.setBackground(Ui.round(this, Ui.PILL, 0, 12));
         return t;
+    }
+
+    /** The week in one picture (posts, views, reactions, leads, best post and time), drawn, then shown to keep or send. */
+    private void weeklyReport() {
+        android.widget.Toast.makeText(this, "Making your weekly report\u2026", android.widget.Toast.LENGTH_SHORT).show();
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            java.util.List<Campaign> all = new java.util.ArrayList<Campaign>(CampaignRunner.store(app).all());
+            all.addAll(CampaignRunner.archive(app).all());
+            ai.ibiko.social.campaign.WeeklyReport.Week w = ai.ibiko.social.campaign.WeeklyReport.of(all, LeadSender.store(app).all(),
+                    CampaignRunner.results(app), System.currentTimeMillis(), java.util.TimeZone.getDefault());
+            String business = all.isEmpty() ? "" : all.get(all.size() - 1).brief.business;
+            for (Campaign c : CampaignRunner.store(app).all()) {
+                business = c.brief.business.isEmpty() ? business : c.brief.business; // the latest campaign's business
+            }
+            java.io.File out = new java.io.File(new java.io.File(app.getFilesDir(), "reports"), "week-"
+                    + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".jpg");
+            out.getParentFile().mkdirs();
+            String b = business.length() > 40 ? business.substring(0, 40) : business;
+            final java.io.File made = ai.ibiko.social.campaign.CampaignImage.drawn(app, ai.ibiko.social.campaign.WeeklyReport.html(w, b,
+                    java.util.TimeZone.getDefault()), out, ai.ibiko.social.campaign.WeeklyReport.WIDTH, ai.ibiko.social.campaign.WeeklyReport.HEIGHT).file;
+            runOnUiThread(() -> {
+                if (isFinishing()) {
+                    return;
+                }
+                if (made == null) {
+                    android.widget.Toast.makeText(this, "The report couldn't be drawn. Try again?", android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                new androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setTitle("Your weekly report is ready")
+                        .setItems(new String[]{"See it", "Send it"}, (d, which) -> {
+                            if (which == 0) {
+                                startActivity(new Intent(this, ImageViewActivity.class).putExtra(ImageViewActivity.EXTRA_PATH, made.getPath()));
+                            } else {
+                                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(this, "ai.ibiko.files", made);
+                                Intent send = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
+                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                startActivity(Intent.createChooser(send, "Send your weekly report"));
+                            }
+                        })
+                        .show();
+            });
+        }, "ibiko-weekly-report").start();
+    }
+
+    /** The posts that did best across every campaign, each to post again or to remake in its campaign's chat. */
+    private void bestPosts() {
+        final List<ai.ibiko.social.campaign.BestPosts.Pick> top = ai.ibiko.social.campaign.BestPosts.top(
+                CampaignRunner.store(this).all(), CampaignRunner.results(this), 10);
+        if (top.isEmpty()) {
+            new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Best posts")
+                    .setMessage("No results yet. Once posts are out and people react, the best ones show here to use again.")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        String[] rows = new String[top.size()];
+        for (int i = 0; i < rows.length; i++) {
+            ai.ibiko.social.campaign.BestPosts.Pick p = top.get(i);
+            rows[i] = "\u201c" + CampaignRunner.firstWords(p.item.text, 10) + "\u2026\u201d\n" + CampaignRunner.shown(p.item.network)
+                    + " \u00B7 " + p.shown() + " \u00B7 " + (p.campaign.name.isEmpty() ? "Campaign" : p.campaign.name);
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Best posts")
+                .setItems(rows, (d, which) -> useAgain(top.get(which)))
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void useAgain(final ai.ibiko.social.campaign.BestPosts.Pick p) {
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Use this post again")
+                .setMessage(CampaignRunner.firstWords(p.item.text, 40))
+                .setPositiveButton("Post it again", (d, w) -> {
+                    Campaign c = CampaignRunner.store(this).get(p.campaign.id);
+                    Campaign.Item src = null;
+                    for (Campaign.Item it : c == null ? java.util.Collections.<Campaign.Item>emptyList() : c.items) {
+                        src = it.id.equals(p.item.id) ? it : src;
+                    }
+                    if (c == null || src == null) {
+                        android.widget.Toast.makeText(this, "That campaign is gone.", android.widget.Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    Campaign.Item n = ai.ibiko.social.campaign.BestPosts.postAgain(c, src, System.currentTimeMillis(),
+                            java.util.TimeZone.getDefault());
+                    try {
+                        CampaignRunner.store(this).put(c);
+                    } catch (java.io.IOException e) {
+                        android.widget.Toast.makeText(this, "It couldn't be saved. Try again.", android.widget.Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    CampaignRunner.arm(this, 0);
+                    android.widget.Toast.makeText(this, "It goes out again " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM,
+                            DateFormat.SHORT).format(new java.util.Date(n.at)) + ".", android.widget.Toast.LENGTH_LONG).show();
+                    fill();
+                })
+                .setNeutralButton("Make a new version", (d, w) -> startActivity(ai.ibiko.CampaignRoom.intent(this, p.campaign.id)
+                        .putExtra(ai.ibiko.CampaignRoom.COMPOSE, ai.ibiko.social.campaign.BestPosts.newVersion(p))))
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     /** A campaign opens to its studio conversation (planning shows there as it goes). */

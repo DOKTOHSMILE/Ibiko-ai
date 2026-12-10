@@ -68,6 +68,38 @@ public final class CampaignBest {
         return f;
     }
 
+    /**
+     * The request for the next campaign, built on this one: same business and offer, what did best (its best post, its
+     * best time, its networks) kept, the lessons carried. Goes in the chat's box for the owner to change and send.
+     */
+    public static String followUp(Campaign c, Results r, TimeZone zone) {
+        Found f = of(c, r, zone);
+        java.util.LinkedHashSet<String> nets = new java.util.LinkedHashSet<String>();
+        for (Campaign.Item it : c.items) {
+            if (!it.network.isEmpty()) {
+                nets.add(CampaignRunner.shown(it.network));
+            }
+        }
+        StringBuilder s = new StringBuilder("Plan a marketing campaign for my business: ");
+        s.append(c.brief.business.isEmpty() ? (c.name.isEmpty() ? "the same business" : c.name) : c.brief.business);
+        if (!c.brief.offer.isEmpty()) {
+            s.append(". Offer: ").append(c.brief.offer);
+        }
+        s.append(". A follow-up to \u201c").append(c.name.isEmpty() ? "my last campaign" : c.name).append("\u201d, ").append(c.days)
+                .append(" days, on ").append(String.join(", ", nets.isEmpty() ? java.util.Collections.singleton("the same networks") : nets));
+        if (f.post != null) {
+            s.append(". Its best post was \u201c").append(CampaignRunner.firstWords(f.post.text, 12))
+                    .append("\u2026\u201d: write more in that style");
+        }
+        if (f.hour >= 0) {
+            s.append(". Post mostly in the ").append(f.part).append(", around ").append(String.format(Locale.US, "%02d:00", f.hour));
+        }
+        if (c.clips) {
+            s.append(". Make the posts short videos");
+        }
+        return s.append(".").toString();
+    }
+
     /** In words, for the campaign's page; "" when there's nothing to say yet. */
     public static String words(Campaign c, Results r, TimeZone zone) {
         Found f = of(c, r, zone);

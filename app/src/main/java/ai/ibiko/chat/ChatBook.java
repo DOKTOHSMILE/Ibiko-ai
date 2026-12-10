@@ -292,6 +292,33 @@ public final class ChatBook {
         workPage.put(personaOf(persona), cur.id);
     }
 
+    private Section byId(String id) {
+        if (id != null) {
+            for (Section s : sections) {
+                if (s.id.equals(id) && !s.archived) {
+                    return s;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The last answer on page {@code pageId} (or the page on screen) since its latest question, or null. */
+    public synchronized String lastAnswerOf(String pageId) {
+        Section s = byId(pageId);
+        return lastAnswer(s != null ? s : current());
+    }
+
+    /** A reply brought back after Ibiko was stopped, kept on page {@code pageId}, else on {@code persona}'s page. */
+    public synchronized boolean replyOn(String pageId, String persona, String text) {
+        Section s = byId(pageId);
+        boolean wrote = addReply(s != null ? s : pageFor(persona), persona, text, null);
+        if (wrote) {
+            save();
+        }
+        return wrote;
+    }
+
     /** The page {@code persona}'s work writes to: the page it was asked on, else the one on screen. */
     public synchronized Section pageFor(String persona) {
         String id = workPage.get(personaOf(persona));

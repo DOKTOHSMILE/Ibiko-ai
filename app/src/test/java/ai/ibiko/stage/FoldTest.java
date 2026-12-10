@@ -37,4 +37,17 @@ public class FoldTest {
                 m("assistant", "activity"), m("assistant", "text"));
         assertArrayEquals("a picture in between is never hidden", new int[] { -1, -1, -1, -1, -1 }, ChatPane.folds(picture, 0, false));
     }
+
+    @Test
+    public void anAnswerWithAStepAfterItIsNeverFoldedAway() {
+        // the pilot's screenshot: "Thought for 5m 10s" and no answer; a step logged after the answer folded it inside
+        List<ChatBook.Message> chat = Arrays.asList(m("user", "text"), m("assistant", "activity"), m("assistant", "activity"),
+                m("assistant", "text"), m("assistant", "activity"), m("user", "text"));
+        assertArrayEquals(new int[] { -1, 2, -1, -1, 4, -1 }, ChatPane.folds(chat, 0, false));
+        List<ChatBook.Message> notes = Arrays.asList(m("user", "text"), m("assistant", "activity"),
+                new ChatBook.Message("assistant", "text", "Shall I plan one for you?", "ibiko"), m("assistant", "activity"),
+                m("assistant", "text"), m("assistant", "activity"), m("assistant", "text"), m("assistant", "activity"));
+        assertArrayEquals("a question shows; a progress note folds with the steps; the last words show",
+                new int[] { -1, 1, -1, 5, -1, -1, -1, 7 }, ChatPane.folds(notes, 0, false));
+    }
 }
