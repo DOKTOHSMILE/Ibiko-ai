@@ -86,53 +86,38 @@ final class ComposerRow {
     }
 
     void bindQuickRow() {
-        android.view.View tools = a.findViewById(R.id.chip_tools), code = a.findViewById(R.id.chip_code),
-                media = a.findViewById(R.id.chip_media), explore = a.findViewById(R.id.chip_explore), more = a.findViewById(R.id.chip_more);
+        android.view.View tools = a.findViewById(R.id.chip_tools), shell = a.findViewById(R.id.chip_code),
+                media = a.findViewById(R.id.chip_media), slash = a.findViewById(R.id.chip_slash);
+        if (slash != null) {
+            // a "/" in the box: the list of prompts Ibiko can run opens (ChatChrome), narrowed as more is typed
+            slash.setOnClickListener(v -> {
+                android.widget.EditText field = a.findViewById(R.id.et_message);
+                if (field == null) {
+                    return;
+                }
+                CharSequence now = field.getText();
+                if (now == null || now.length() == 0) {
+                    field.setText("/");
+                } else if (now.charAt(0) != '/') {
+                    field.getText().insert(0, "/");
+                }
+                field.requestFocus();
+                field.setSelection(field.length());
+                android.view.inputmethod.InputMethodManager im = a.getSystemService(android.view.inputmethod.InputMethodManager.class);
+                if (im != null) {
+                    im.showSoftInput(field, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                }
+            });
+        }
         if (tools != null) {
             tools.setOnClickListener(v -> a.toolsMenu.showToolsSheet());
         }
         if (media != null) {
             media.setOnClickListener(a::showAttachMenu);
         }
-        if (code != null) {
-            code.setOnClickListener(v -> ai.ibiko.chat.ui.BottomSheet.show(a, "Code", new ai.ibiko.chat.ui.BottomSheet.Item[] {
-                    new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_folder, "Workspace files", "This chat's repositories, memories and pictures"),
-                    new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_terminal, "Shell", "The Linux built into Ibiko"),
-                    new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_project, "Projects", "Chats kept together") }, which -> {
-                        if (which == 0) {
-                            a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.WorkspaceActivity.class));
-                        } else if (which == 1) {
-                            a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.TerminalActivity.class));
-                        } else if (a.chatPane != null) {
-                            a.chatPane.openProjects();
-                        }
-                    }));
-        }
-        if (explore != null) {
-            explore.setOnClickListener(v -> ai.ibiko.chat.ui.BottomSheet.show(a, "Explore", new ai.ibiko.chat.ui.BottomSheet.Item[] {
-                    new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_people, "Social accounts", "Sign in, post, comment, trending"),
-                    new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_send, "Scheduled posts", "See or cancel what is planned"),
-                    new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_plug, "Connectors", "GitHub, Gmail, calendar, Notion and others") }, which -> {
-                        if (which == 0) {
-                            a.startActivityForResult(new android.content.Intent(a, ai.ibiko.chat.ui.SocialActivity.class), a.SOCIAL);
-                        } else if (which == 1) {
-                            a.showScheduledPosts();
-                        } else {
-                            a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.ConnectorsActivity.class));
-                        }
-                    }));
-        }
-        if (more != null) {
-            // only what isn't on the screen already: chats are the ☰ button, the workload is the ring in the header
-            more.setOnClickListener(v -> ai.ibiko.chat.ui.BottomSheet.show(a, "More", new ai.ibiko.chat.ui.BottomSheet.Item[] {
-                    new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_settings, "Settings", "Voice, chat, models, learning"),
-                    new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_deep, "What Ibiko remembers", "See or forget what was learned") }, which -> {
-                        if (which == 0) {
-                            a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.SettingsActivity.class));
-                        } else {
-                            a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.MemoryActivity.class));
-                        }
-                    }));
+        if (shell != null) {
+            // workspace, projects, social accounts, connectors and settings are in the ☰ menu: only the shell is here
+            shell.setOnClickListener(v -> a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.TerminalActivity.class)));
         }
     }
 }
