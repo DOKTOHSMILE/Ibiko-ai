@@ -158,6 +158,12 @@ public final class CampaignActivity extends AppCompatActivity {
             TextView download = action("Download posts and pictures", false, v -> download(c));
             download.setTag("campaign_download");
             body.addView(download, Ui.wide(this, 8));
+            if (c.status == Campaign.Status.ACTIVE) {
+                TextView cal = action(c.calendar ? "In your calendar \u2713 \u00b7 update or take out" : "Add its posts to my calendar",
+                        false, v -> calendar(c));
+                cal.setTag("campaign_calendar");
+                body.addView(cal, Ui.wide(this, 8));
+            }
         }
         body.addView(funnelCard(c), Ui.wide(this, 12));
         body.addView(leadsCard(c), Ui.wide(this, 12));
@@ -552,6 +558,63 @@ public final class CampaignActivity extends AppCompatActivity {
     }
 
     /** The campaign's posts, plan and pictures in one zip, then sent wherever the person picks (Drive, WhatsApp, email). */
+    /** Puts the posts still to go in the phone's calendar (asking for the calendar first), updates them, or takes them out. */
+    private void calendar(final Campaign c) {
+        if (!ai.ibiko.social.campaign.CampaignCalendar.allowed(this)) {
+            calendarAsked = c.id;
+            requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR,
+                    android.Manifest.permission.WRITE_CALENDAR}, CALENDAR_ASK);
+            return;
+        }
+        if (!c.calendar) {
+            putInCalendar(c.id, true);
+            return;
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Posts in your calendar")
+                .setMessage("Each post still to go is an event with a reminder at its time. Tap its link to open Ibiko"
+                        + " if a post hasn't gone out.")
+                .setPositiveButton("Update", (d, w) -> putInCalendar(c.id, true))
+                .setNeutralButton("Take out", (d, w) -> putInCalendar(c.id, false))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private static final int CALENDAR_ASK = 7302;
+    private String calendarAsked;
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code == CALENDAR_ASK && calendarAsked != null) {
+            if (ai.ibiko.social.campaign.CampaignCalendar.allowed(this)) {
+                putInCalendar(calendarAsked, true);
+            } else {
+                android.widget.Toast.makeText(this, "Ibiko needs the calendar to put posts in it.",
+                        android.widget.Toast.LENGTH_LONG).show();
+            }
+            calendarAsked = null;
+        }
+    }
+
+    private void putInCalendar(final String campaignId, final boolean on) {
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            int n = ai.ibiko.social.campaign.CampaignRunner.setCalendar(app, campaignId, on);
+            runOnUiThread(() -> {
+                String said = !on ? "Its posts are out of your calendar."
+                        : n == ai.ibiko.social.campaign.CampaignCalendar.NO_CALENDAR
+                        ? "No calendar on this phone takes new events. Add a Google account's calendar, then try again."
+                        : n == ai.ibiko.social.campaign.CampaignCalendar.NO_PERMISSION ? "Ibiko needs the calendar."
+                        : n + (n == 1 ? " post is" : " posts are") + " in your calendar, each with a reminder at its time.";
+                android.widget.Toast.makeText(this, said, android.widget.Toast.LENGTH_LONG).show();
+                if (!isFinishing()) {
+                    fill();
+                }
+            });
+        }, "ibiko-calendar").start();
+    }
+
     private void download(final Campaign c) {
         android.widget.Toast.makeText(this, "Making the zip\u2026", android.widget.Toast.LENGTH_SHORT).show();
         final android.content.Context app = getApplicationContext();

@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- the Phone calendar connector, asked for only when the user switches it on -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- a campaign's posts put in the calendar, each with a reminder, when the person turns it on -->
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- "Open Ibiko when a post is due" (off unless the person allows it): opening from the background needs it -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- the language model download: a background service with a progress notification, kept awake while it runs -->
@@ -238,6 +242,20 @@
             android:name=".chat.ui.MyVoiceActivity"
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
+        <!-- ibiko://run: the calendar events' link (and a due post, when allowed) opens Ibiko and posts what is due -->
+        <activity
+            android:name=".chat.ui.RunNowActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ibiko" android:host="run" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".chat.ui.CampaignActivity"
             android:exported="false"

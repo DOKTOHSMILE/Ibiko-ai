@@ -51,6 +51,14 @@ public class SettingsWorkActivity extends SettingsActivity {
             g.addView(action("Open " + ("transsion".equals(family) ? "Phone Master" : "the phone's power manager"),
                     "Allow Ibiko in auto-start and take it out of power saving there", () -> open(manager)), Ui.wide(this, 4));
         }
+        g.addView(toggle("Open Ibiko when a post is due", "Ibiko comes on screen by itself for a moment as posts go"
+                + " out, so the phone can't pause it. Needs \u201cDisplay over other apps\u201d.",
+                ai.ibiko.social.campaign.CampaignRunner.OPEN_TO_POST, false, on -> {
+                    if (on && !android.provider.Settings.canDrawOverlays(this)) {
+                        open(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                android.net.Uri.parse("package:" + getPackageName())));
+                    }
+                }), Ui.wide(this, 4));
         g.addView(action("Ibiko's app settings", "Battery: Unrestricted; on some phones auto-start is here too",
                 () -> open(ai.ibiko.main.StayAwake.appPage(this))), Ui.wide(this, 4));
         StringBuilder steps = new StringBuilder(ai.ibiko.main.StayAwake.label(family)
