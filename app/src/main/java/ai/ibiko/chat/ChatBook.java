@@ -389,7 +389,7 @@ public final class ChatBook {
         if ("user".equals(role) && (s.title == null || s.title.equals("Chat") || s.title.equals("New chat")
                 || s.title.equals("Obi") || s.title.equals("Ivie") || s.title.equals("Ibiko code") || s.title.equals("Chat"))
                 && s.messages.isEmpty()) {
-            String t = body.trim().replace('\n', ' ');
+            String t = unslashed(body.trim().replace('\n', ' '));
             s.title = t.length() > 48 ? t.substring(0, 48) : t;
             for (Section other : sections) {
                 if (s.group.equals(other.group)) {
@@ -1033,6 +1033,53 @@ public final class ChatBook {
         return out;
     }
 
+    /**
+     * The chats once each, as the drawer lists them: a chat that repeats another one above it (the same title, the
+     * same first message and the same last one, say the same request sent twice) is left out, and so is a second empty
+     * chat. {@code keep} (the chat on screen) is always listed, in place of a copy of it.
+     */
+    public static List<Section> distinct(List<Section> chats, String keep) {
+        Map<String, Section> first = new LinkedHashMap<String, Section>();
+        for (Section s : chats) {
+            String k = sameKey(s);
+            Section had = first.get(k);
+            if (had == null || (keep != null && (keep.equals(s.id) || keep.equals(s.group)))) {
+                first.put(k, s);
+            }
+        }
+        List<Section> out = new ArrayList<Section>();
+        for (Section s : chats) {
+            if (first.get(sameKey(s)) == s) {
+                out.add(s);
+            }
+        }
+        return out;
+    }
+
+    private static String sameKey(Section s) {
+        if (s.messages.isEmpty()) {
+            return "\u0000empty";
+        }
+        String firstAsk = "", last = s.messages.get(s.messages.size() - 1).body;
+        for (Message m : s.messages) {
+            if ("user".equals(m.role)) {
+                firstAsk = m.body == null ? "" : m.body;
+                break;
+            }
+        }
+        return norm(s.title) + "\u0001" + norm(firstAsk) + "\u0001" + norm(last);
+    }
+
+    private static String norm(String t) {
+        return t == null ? "" : t.trim().replaceFirst("^/+", "").replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** A title without a slash in front ("/Plan a campaign" from the prompt list is "Plan a campaign"). */
+    static String unslashed(String t) {
+        String u = t == null ? "" : t.replaceFirst("^\\s*/+\\s*", "");
+        return u.isEmpty() ? (t == null || t.trim().equals("/") ? "Chat" : t) : u;
+    }
+
     /** The projects, newest first. */
     public synchronized List<String> projectsNewestFirst() {
         List<String> out = new ArrayList<String>(projects);
@@ -1145,7 +1192,7 @@ public final class ChatBook {
                     }
                     Map<?, ?> m = (Map<?, ?>) item;
                     Section s = new Section(MiniJson.str(m.get("id"), "c" + next),
-                            MiniJson.str(m.get("title"), "Chat"), personaOf(MiniJson.str(m.get("persona"), "ivie")));
+                            unslashed(MiniJson.str(m.get("title"), "Chat")), personaOf(MiniJson.str(m.get("persona"), "ivie")));
                     s.pinned = Boolean.TRUE.equals(m.get("pinned"));
                     s.archived = Boolean.TRUE.equals(m.get("archived"));
                     String proj = MiniJson.str(m.get("project"), "");

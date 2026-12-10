@@ -47,7 +47,7 @@ public final class CampaignPlanner {
     /** How long one call for a batch of posts may take before its posts are counted as not written. */
     static final long POST_WAIT_MINUTES = 8;
 
-    public static final int MOST_POSTS = 120, MOST_DAYS = 90, MOST_PER_DAY = 6;
+    public static final int MOST_POSTS = 120, MOST_DAYS = 90, MOST_PER_DAY = 10;
     /** A picture's HTML larger than this is dropped (the post goes out with words only). */
     static final int MOST_HTML = 48_000;
 

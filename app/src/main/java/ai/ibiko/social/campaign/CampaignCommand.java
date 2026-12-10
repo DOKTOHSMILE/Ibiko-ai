@@ -158,7 +158,7 @@ public final class CampaignCommand {
         boolean useImages = useSent(picturesFlag, said, !images.isEmpty());
         switch (what) {
             case "new": {
-                String made = create(app, MiniJson.obj(m.get("brief")), brands, useImages ? images : new ArrayList<String>(), said);
+                String made = create(app, MiniJson.obj(m.get("brief")), brands, useImages ? images : new ArrayList<String>(), said, earlier);
                 Map<String, Object> ad = MiniJson.obj(m.get("ads"));
                 Campaign fresh = latest(app);
                 if (fresh != null && MiniJson.num(ad.get("budget"), 0) > 0) {
@@ -499,6 +499,15 @@ public final class CampaignCommand {
     }
 
     static String create(Context app, Map<String, Object> b, List<Brand> brands, List<String> images, String said) {
+        return create(app, b, brands, images, said, null);
+    }
+
+    /**
+     * As above. {@code earlier} is what the owner said before in this chat: the number of posts a day and the WhatsApp
+     * number given there (before the campaign existed) are kept even when the brief left them out.
+     */
+    static String create(Context app, Map<String, Object> b, List<Brand> brands, List<String> images, String said, String earlier) {
+        String everything = (earlier == null ? "" : earlier + "\n") + (said == null ? "" : said);
         Campaign c = new Campaign();
         long now = System.currentTimeMillis();
         c.id = "c" + now + "-" + Integer.toHexString(java.util.concurrent.ThreadLocalRandom.current().nextInt() & 0xffff);
@@ -518,6 +527,9 @@ public final class CampaignCommand {
         c.brief.tone = MiniJson.str(b.get("tone"), "").trim();
         c.brief.link = MiniJson.str(b.get("link"), "").trim();
         c.brief.whatsapp = MiniJson.str(b.get("whatsapp"), "").trim();
+        if (c.brief.whatsapp.isEmpty()) {
+            c.brief.whatsapp = whatsappIn(everything); // given earlier in the chat, before there was a campaign to add it to
+        }
         if (!c.brief.whatsapp.isEmpty() && WhatsApp.link(c.brief.whatsapp, null) == null) {
             c.brief.whatsapp = ""; // a number without its country code can't make a chat link
         }
@@ -559,7 +571,10 @@ public final class CampaignCommand {
         c.days = clamp((int) MiniJson.num(b.get("days"), 7), 1, CampaignPlanner.MOST_DAYS);
         c.explainer = Boolean.TRUE.equals(b.get("explainer"));
         c.clips = Boolean.TRUE.equals(b.get("videos")) || c.explainer;
-        c.perDay = clamp((int) MiniJson.num(b.get("perDay"), 1), 1, CampaignPlanner.MOST_PER_DAY);
+        // the number the owner said ("10 posts a day") wins over the model's reading of it, which sometimes dropped it
+        int asked = askedPerDay(said);
+        asked = asked > 0 ? asked : askedPerDay(everything);
+        c.perDay = clamp(asked > 0 ? asked : (int) MiniJson.num(b.get("perDay"), 1), 1, CampaignPlanner.MOST_PER_DAY);
         List<String> want = new ArrayList<String>();
         for (String n : MiniJson.strings(b.get("networks"))) {
             want.add(n.trim().toLowerCase(Locale.US));
@@ -589,9 +604,42 @@ public final class CampaignCommand {
             return "That campaign couldn't be started. Try again?";
         }
         Campaign made = CampaignRunner.store(app).get(id);
-        return "Planning \u201c" + (made == null ? c.name : made.name) + "\u201d now (" + c.days + (c.days == 1 ? " day" : " days")
+        int seats = Math.max(1, c.accounts.size() + c.handoff.size());
+        long total = (long) c.days * c.perDay * seats;
+        String fewer = asked > CampaignPlanner.MOST_PER_DAY
+                ? " You asked for " + asked + " a day; " + CampaignPlanner.MOST_PER_DAY + " a day on each account is the most I plan,"
+                        + " so networks don't treat the account as spam."
+                : total > CampaignPlanner.MOST_POSTS ? " That's " + total + " posts; one plan writes the first "
+                        + CampaignPlanner.MOST_POSTS + "; ask for more once those are out." : "";
+        return "Planning \u201c" + (made == null ? c.name : made.name) + "\u201d now (" + c.days + (c.days == 1 ? " day, " : " days, ")
+                + c.perDay + (c.perDay == 1 ? " post" : " posts") + " a day on each account"
                 + (c.media.isEmpty() ? "" : ", with your " + c.media.size() + (c.media.size() == 1 ? " picture" : " pictures"))
-                + "). I'll notify you when the plan is ready to read. Nothing is posted until you approve it: say \u201capprove it\u201d.";
+                + ")." + fewer + " I'll notify you when the plan is ready to read. Nothing is posted until you approve it: say \u201capprove it\u201d.";
+    }
+
+    private static final java.util.regex.Pattern PER_DAY = java.util.regex.Pattern.compile(
+            "(?i)\\b(\\d{1,3})\\s*(?:social\\s+)?(?:posts?|post\\s+contents?|contents?|updates?)\\s*(?:(?:a|per|each|every)\\s+day|daily|/\\s*day)");
+
+    private static final java.util.regex.Pattern PHONE = java.util.regex.Pattern.compile("\\+\\d[\\d \\-]{7,16}\\d");
+
+    /** The WhatsApp number in what the owner said (one with its country code, next to the word WhatsApp), or "". */
+    static String whatsappIn(String said) {
+        String t = said == null ? "" : said;
+        if (!t.toLowerCase(Locale.US).matches("(?s).*\\bwhats ?app\\b.*")) {
+            return "";
+        }
+        java.util.regex.Matcher m = PHONE.matcher(t);
+        String last = "";
+        while (m.find()) {
+            last = m.group().replaceAll("[ \\-]", ""); // the latest number given
+        }
+        return last;
+    }
+
+    /** "10 post contents a day", "3 posts daily": the number of posts a day the owner asked for, or 0. */
+    static int askedPerDay(String said) {
+        java.util.regex.Matcher m = PER_DAY.matcher(said == null ? "" : said);
+        return m.find() ? Integer.parseInt(m.group(1)) : 0;
     }
 
     /** One change to one campaign, made by its studio as if said in its own conversation; its answer comes back. */

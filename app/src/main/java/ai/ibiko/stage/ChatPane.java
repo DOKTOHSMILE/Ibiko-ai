@@ -2048,7 +2048,9 @@ public final class ChatPane extends LinearLayout {
         } catch (RuntimeException e) {
             // the campaigns' count can't be read now: the chats still show
         }
-        List<ChatBook.Section> all = book.groups();
+        ChatBook.Section here = book.current();
+        // a chat that repeats one already listed (the same request sent twice, a second empty chat) is listed once
+        List<ChatBook.Section> all = ChatBook.distinct(book.groups(), here.group != null ? here.group : here.id);
         boolean pinned = false, recents = false;
         // a campaign's chat opens from the Campaigns fold or All campaigns, not Recents. The row shown for a conversation
         // can be another persona's page of it than the one linked, so the whole conversation (its group) is matched
