@@ -129,12 +129,16 @@ final class WritingTurns {
         final java.util.List<String> tags = ai.ibiko.social.PostDrafts.tags(words);
         final String about = ai.ibiko.social.PostDrafts.withoutTags(words);
         a.armThink("Writing " + ai.ibiko.social.PostDrafts.VERSIONS + " versions for " + platform.shown, "Writing");
+        final int id = a.nextAsk(); // Stop ends this turn: then nothing is shown or posted
         new Thread(() -> {
             String answer = a.model == null ? null : a.model.task("You write social media posts for the user, in their own voice.",
                     ai.ibiko.social.PostDrafts.prompt(platform.shown, about), Math.max(1200, ai.ibiko.chat.Tuning.CHAT_TOKENS.get(a.prefs) * 3),
                     piece -> true, ai.ibiko.llm.TaskSize.Tier.STRONG);
             final java.util.List<String> versions = ai.ibiko.social.PostDrafts.parse(answer);
             a.handler.post(() -> {
+                if (!a.alive(id)) {
+                    return; // stopped: not shown, and never posted
+                }
                 a.endThink();
                 if (versions.isEmpty()) {
                     String why = a.model == null ? null : a.model.problem();

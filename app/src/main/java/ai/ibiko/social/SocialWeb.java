@@ -202,9 +202,14 @@ public final class SocialWeb {
             keep(c, now);
         }
         boolean back = restore(c, to);
+        if (!back) {
+            // not restored: it is not the one in use, or a later switch would think it already is and post as the other
+            all.signedIn(id, false);
+            return false;
+        }
         all.use(id);
-        all.signedIn(id, back && signedInNow(to.platform));
-        return back;
+        all.signedIn(id, signedInNow(to.platform));
+        return true;
     }
 
     /** Forgets an account: its kept sign-in, its counts, and (when it is in use) the sign-in on the phone. */

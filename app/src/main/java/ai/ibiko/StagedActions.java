@@ -56,6 +56,7 @@ final class StagedActions {
             return true;
         }
         if (r == ai.ibiko.brain.ActionPlanner.Reply.CANCELLED) {
+            a.takeStaged(); // the saved copy too, or the next start would arm it again
             closeStaged();
             a.play(LocalTurn.speakAs(a.stage.agent(), "Cancelled. Nothing was sent."), null);
             return true;

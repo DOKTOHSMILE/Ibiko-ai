@@ -160,8 +160,12 @@ public final class Funnel {
                     chats.add(Chat.of(o));
                 }
             }
-        } catch (IOException | RuntimeException ignored) {
-            // starts empty
+        } catch (IOException | RuntimeException unreadable) {
+            // starts empty, and the file is kept aside: the next save must not write [] over the sales chats
+            chats.clear();
+            File aside = new File(dir, "funnel.json.unreadable");
+            aside.delete();
+            file.renameTo(aside);
         }
     }
 

@@ -1227,6 +1227,20 @@ public final class ChatBook {
         return true;
     }
 
+    /**
+     * Deletes every chat, in this book and on disk: nothing waiting is written back. The shared notes (memory) stay.
+     */
+    public synchronized void wipe() {
+        writeWaiting = false;
+        sections.clear();
+        currentId = null;
+        next = 1;
+        if (file != null) {
+            file.delete();
+        }
+        open("Chat", "ivie");
+    }
+
     public synchronized void reload() {
         if (writeWaiting) {
             writeWaiting = false;

@@ -42,7 +42,8 @@ public class SettingsDataActivity extends SettingsActivity {
             data.addView(action("Export chats", "Saves all chats to Downloads/Ibiko.", this::exportChats), Ui.wide(this, 6));
             data.addView(action("Delete all chats", "Every chat and attached image on this device.",
                     () -> confirm("Delete all chats? This can't be undone.", () -> {
-                        new java.io.File(getFilesDir(), "chats.json").delete();
+                        // the live book too: deleting only the file would let its next save put every chat back
+                        ai.ibiko.chat.ChatBook.open(new java.io.File(getFilesDir(), "chats.json")).wipe();
                         delete(new java.io.File(getFilesDir(), "attachments"));
                         prefs.edit().putBoolean("chats_reset", true).apply();
                         toast("All chats deleted.");

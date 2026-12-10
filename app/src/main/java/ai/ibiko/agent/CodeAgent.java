@@ -2266,6 +2266,11 @@ public final class CodeAgent {
                     // a folder git itself cloned (a private repository, with its own .git) has no Ibiko record
                     String why = e.getMessage() == null ? "" : e.getMessage();
                     if (why.contains("isn't a cloned repository") && new File(dir, ".git").isDirectory()) {
+                        // a folder Ibiko didn't clone: its remote is whatever it says, so the user agrees first
+                        if (!host.allowRun("git pull in " + folderOf(c))) {
+                            host.step("Not pulled");
+                            return "The user didn't allow the pull.";
+                        }
                         String out = host.run("git pull", dir);
                         return out == null || out.trim().isEmpty() ? "git pull gave nothing back." : out;
                     }

@@ -25,6 +25,8 @@ public final class PostingActivity extends Activity {
     private TextView status, shareInstead;
     private final TextView[] steps = new TextView[PostWindow.STEPS.length];
     private volatile boolean running;
+    /** Posts going out now, by item: a recreated screen (a turn of the phone) must not start the same post again. */
+    static final java.util.Set<String> GOING = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
 
     public static Intent intent(Context c, String campaignId, String itemId) {
         return new Intent(c, PostingActivity.class).putExtra(CAMPAIGN, campaignId).putExtra(ITEM, itemId);
@@ -85,9 +87,18 @@ public final class PostingActivity extends Activity {
         }
         running = true;
         final String camp = getIntent().getStringExtra(CAMPAIGN), item = getIntent().getStringExtra(ITEM);
+        if (!GOING.add(camp + "/" + item)) {
+            status.setText("This post is already going out. It finishes on its own; you can close this.");
+            return;
+        }
         final Context app = getApplicationContext();
         new Thread(() -> {
-            final CampaignRunner.OnScreen done = CampaignRunner.postOnScreen(app, camp, item, line -> runOnUiThread(() -> status.setText(line)));
+            final CampaignRunner.OnScreen done;
+            try {
+                done = CampaignRunner.postOnScreen(app, camp, item, line -> runOnUiThread(() -> status.setText(line)));
+            } finally {
+                GOING.remove(camp + "/" + item);
+            }
             runOnUiThread(() -> {
                 status.setText(done.said);
                 if (done.posted) {
