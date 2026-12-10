@@ -16,8 +16,8 @@ public class FoldTest {
     public void aFinishedTurnsProcessIsOneRowAboveItsAnswer() {
         List<ChatBook.Message> chat = Arrays.asList(m("user", "text"), m("assistant", "activity"), m("assistant", "text"),
                 m("assistant", "activity"), m("assistant", "text"), m("user", "text"), m("assistant", "text"));
-        // steps, a note, more steps fold (1 to 3); the answer (4) and a plain reply (6) show
-        assertArrayEquals(new int[] { -1, 3, -1, -1, -1, -1, -1 }, ChatPane.folds(chat, 0, false));
+        // a finished turn: each run of steps folds; the note (2), the answer (4) and a plain reply (6) show
+        assertArrayEquals(new int[] { -1, 1, -1, 3, -1, -1, -1 }, ChatPane.folds(chat, 0, false));
     }
 
     @Test
@@ -36,5 +36,17 @@ public class FoldTest {
         List<ChatBook.Message> picture = Arrays.asList(m("user", "text"), m("assistant", "activity"), m("assistant", "image"),
                 m("assistant", "activity"), m("assistant", "text"));
         assertArrayEquals("a picture in between is never hidden", new int[] { -1, -1, -1, -1, -1 }, ChatPane.folds(picture, 0, false));
+    }
+
+    @Test
+    public void anAnswerWithAStepAfterItIsNeverFoldedAway() {
+        // the pilot's screenshot: "Thought for 5m 10s" and no answer; a step logged after the answer folded it inside
+        List<ChatBook.Message> chat = Arrays.asList(m("user", "text"), m("assistant", "activity"), m("assistant", "activity"),
+                m("assistant", "text"), m("assistant", "activity"), m("user", "text"));
+        assertArrayEquals(new int[] { -1, 2, -1, -1, 4, -1 }, ChatPane.folds(chat, 0, false));
+        List<ChatBook.Message> notes = Arrays.asList(m("user", "text"), m("assistant", "activity"), m("assistant", "text"),
+                m("assistant", "activity"), m("assistant", "text"), m("assistant", "activity"));
+        assertArrayEquals("every question and note shows; the steps around them fold",
+                new int[] { -1, 1, -1, 3, -1, 5 }, ChatPane.folds(notes, 0, false));
     }
 }

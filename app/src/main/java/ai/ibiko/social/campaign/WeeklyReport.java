@@ -29,9 +29,33 @@ public final class WeeklyReport {
         public int bestScore;
         public int bestHour = -1;
         public final List<String[]> campaigns = new ArrayList<String[]>(); // {name, posts out, response}
+        /** The week before, for the change on each number; null on that week itself. */
+        public Week before;
     }
 
+    /** This week's numbers, with last week's beside them. */
     public static Week of(List<Campaign> all, List<Lead> leads, Results r, long now, TimeZone zone) {
+        Week w = span(all, leads, r, now, zone);
+        w.before = span(all, leads, r, now - WEEK_MS, zone);
+        return w;
+    }
+
+    /**
+     * The change from last week, as shown beside a number: "▲ 25%", "▼ 10%", "new" when last week had none, "" when
+     * neither week had any or it held steady.
+     */
+    public static String change(int now, int before) {
+        if (now == before) {
+            return "";
+        }
+        if (before <= 0) {
+            return "new";
+        }
+        long pct = Math.round((now - before) * 100.0 / before);
+        return pct == 0 ? "" : (pct > 0 ? "\u25B2 " : "\u25BC ") + Math.abs(pct) + "%";
+    }
+
+    private static Week span(List<Campaign> all, List<Lead> leads, Results r, long now, TimeZone zone) {
         Week w = new Week();
         w.to = now;
         w.from = now - WEEK_MS;
@@ -101,14 +125,25 @@ public final class WeeklyReport {
                 .append(".h{font-size:26px;color:#8f7cff;font-weight:700;margin-bottom:12px}.b{font-size:30px;line-height:1.3}")
                 .append(".row{display:flex;justify-content:space-between;font-size:28px;padding:8px 0;border-bottom:1px solid #2f2b48;gap:20px}.row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row span:last-child{white-space:nowrap}")
                 .append("</style></head><body><div><h1>").append(esc(business.isEmpty() ? "Your week in marketing" : business + " · your week"))
-                .append("</h1><div class='sub'>").append(esc(d.format(new Date(w.from)) + " – " + d.format(new Date(w.to))))
+                .append("</h1><div class='sub'>").append(esc(d.format(new Date(w.from)) + " – " + d.format(new Date(w.to))
+                        + (w.before != null && w.before.posts > 0 ? " · arrows compare with the week before" : "")))
                 .append("</div></div><div class='tiles'>");
-        String[][] tiles = {{String.valueOf(w.posts), "posts out"}, {String.format(Locale.US, "%,d", w.views), "views"},
-                {String.valueOf(w.reactions), "reactions"}, {String.valueOf(w.talk), "comments & shares"},
-                {String.valueOf(w.leads), "new leads"}, {String.valueOf(w.failed), "didn't go out"}};
+        Week b = w.before;
+        String[][] tiles = {{String.valueOf(w.posts), "posts out", b == null ? "" : change(w.posts, b.posts)},
+                {String.format(Locale.US, "%,d", w.views), "views", b == null ? "" : change(w.views, b.views)},
+                {String.valueOf(w.reactions), "reactions", b == null ? "" : change(w.reactions, b.reactions)},
+                {String.valueOf(w.talk), "comments & shares", b == null ? "" : change(w.talk, b.talk)},
+                {String.valueOf(w.leads), "new leads", b == null ? "" : change(w.leads, b.leads)},
+                {String.valueOf(w.failed), "didn't go out", ""}};
         for (String[] t : tiles) {
-            s.append("<div class='t'><div class='n'>").append(esc(t[0])).append("</div><div class='l'>").append(esc(t[1])).append("</div></div>");
+            String color = t[2].startsWith("\u25BC") ? "#ff8a8a" : "#7ee0a5";
+            s.append("<div class='t'><div class='n'>").append(esc(t[0]));
+            if (!t[2].isEmpty()) {
+                s.append(" <span style='font-size:26px;font-weight:600;color:").append(color).append("'>").append(esc(t[2])).append("</span>");
+            }
+            s.append("</div><div class='l'>").append(esc(t[1])).append("</div></div>");
         }
+
         s.append("</div>");
         if (w.best != null) {
             s.append("<div class='card'><div class='h'>Best post</div><div class='b'>“")

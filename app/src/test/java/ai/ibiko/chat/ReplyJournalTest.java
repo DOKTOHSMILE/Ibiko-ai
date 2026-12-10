@@ -47,4 +47,16 @@ public class ReplyJournalTest {
         assertEquals(java.util.Arrays.asList("Tonight", "Tomorrow"), ReplyButtons.split(back).buttons);
         assertTrue(back, !back.contains("stopped"));
     }
+
+    @Test
+    public void workStoppedBeforeAnyWordComesBackWithContinue() throws Exception {
+        File dir = java.nio.file.Files.createTempDirectory("journal").toFile();
+        ReplyJournal.started(dir, "p", "ibiko", 1000L);
+        ReplyJournal.Entry e = ReplyJournal.pending(dir, 2000L);
+        assertNotNull(e);
+        assertTrue(e.at < ReplyJournal.BOOT); // from a run before this one
+        String back = ReplyJournal.restored(ReplyJournal.missing(e.text, null));
+        assertTrue(back, back.contains("before it could answer"));
+        assertEquals(java.util.Collections.singletonList("Continue"), ReplyButtons.split(back).buttons);
+    }
 }

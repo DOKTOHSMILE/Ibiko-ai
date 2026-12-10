@@ -39,6 +39,16 @@ public class WeeklyReportTest {
         assertEquals(1, w.leads);
         String html = WeeklyReport.html(w, "Ada's Shoes", TimeZone.getTimeZone("UTC"));
         assertTrue(html.contains("Ada's Shoes") && html.contains("450") && html.contains("Shoe &lt;sale&gt;"));
+        assertEquals("the old post was the week before", 1, w.before.posts);
+        assertTrue(html, html.contains("compare with the week before"));
+    }
+
+    @Test
+    public void theChangeFromLastWeek() {
+        assertEquals("\u25B2 50%", WeeklyReport.change(3, 2));
+        assertEquals("\u25BC 25%", WeeklyReport.change(3, 4));
+        assertEquals("new", WeeklyReport.change(5, 0));
+        assertEquals("", WeeklyReport.change(4, 4));
     }
 
     @Test

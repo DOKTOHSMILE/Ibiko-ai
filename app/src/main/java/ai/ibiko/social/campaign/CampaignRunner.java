@@ -543,7 +543,7 @@ public final class CampaignRunner extends BroadcastReceiver {
     }
 
     /** The first few words of a post, without links or hashtags, for a headline. */
-    static String firstWords(String text, int most) {
+    public static String firstWords(String text, int most) {
         String[] w = (text == null ? "" : text).replaceAll("(?i)https?://\\S+|#\\w+", " ").trim().split("\\s+");
         StringBuilder h = new StringBuilder();
         for (int i = 0; i < w.length && i < most; i++) {
@@ -1139,6 +1139,25 @@ public final class CampaignRunner extends BroadcastReceiver {
         camp.textOnly = Campaign.FORMAT_TEXT.equals(format);
         if (camp.clips && ClipMusic.NONE.equals(camp.music) && camp.song.isEmpty()) {
             camp.music = "upbeat";
+        }
+        try {
+            store.put(camp);
+        } catch (IOException e) {
+            return false;
+        }
+        return true;
+    }
+
+    /** How the campaign answers comments: "off", or a reply mode ("ask", "simple", "all"). */
+    public static boolean setReplies(Context c, String id, String mode) {
+        CampaignStore store = store(c);
+        Campaign camp = store.get(id);
+        if (camp == null || camp.status == Campaign.Status.DONE) {
+            return false;
+        }
+        camp.engage = !"off".equals(mode);
+        if (camp.engage) {
+            camp.replyMode = mode;
         }
         try {
             store.put(camp);

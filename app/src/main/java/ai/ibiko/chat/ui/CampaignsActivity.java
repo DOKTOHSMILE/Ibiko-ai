@@ -205,6 +205,7 @@ public final class CampaignsActivity extends AppCompatActivity {
         quick.addView(chip("Ask in chat", false, v -> startActivity(ai.ibiko.CampaignRoom.create(this))), marginStart(8));
         quick.addView(chip("Today", false, v -> startActivity(new Intent(this, TodayActivity.class))), marginStart(8));
         quick.addView(chip("Weekly report", false, v -> weeklyReport()), marginStart(8));
+        quick.addView(chip("Best posts", false, v -> bestPosts()), marginStart(8));
         quick.addView(chip("Calendar", false, v -> startActivity(new Intent(this, CalendarActivity.class))), marginStart(8));
         quick.addView(chip("Products", false, v -> startActivity(new Intent(this, CatalogActivity.class))), marginStart(8));
         final int leadCount = waitingLeads;
@@ -531,6 +532,62 @@ public final class CampaignsActivity extends AppCompatActivity {
                         .show();
             });
         }, "ibiko-weekly-report").start();
+    }
+
+    /** The posts that did best across every campaign, each to post again or to remake in its campaign's chat. */
+    private void bestPosts() {
+        final List<ai.ibiko.social.campaign.BestPosts.Pick> top = ai.ibiko.social.campaign.BestPosts.top(
+                CampaignRunner.store(this).all(), CampaignRunner.results(this), 10);
+        if (top.isEmpty()) {
+            new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Best posts")
+                    .setMessage("No results yet. Once posts are out and people react, the best ones show here to use again.")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        String[] rows = new String[top.size()];
+        for (int i = 0; i < rows.length; i++) {
+            ai.ibiko.social.campaign.BestPosts.Pick p = top.get(i);
+            rows[i] = "\u201c" + CampaignRunner.firstWords(p.item.text, 10) + "\u2026\u201d\n" + CampaignRunner.shown(p.item.network)
+                    + " \u00B7 " + p.shown() + " \u00B7 " + (p.campaign.name.isEmpty() ? "Campaign" : p.campaign.name);
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Best posts")
+                .setItems(rows, (d, which) -> useAgain(top.get(which)))
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void useAgain(final ai.ibiko.social.campaign.BestPosts.Pick p) {
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Use this post again")
+                .setMessage(CampaignRunner.firstWords(p.item.text, 40))
+                .setPositiveButton("Post it again", (d, w) -> {
+                    Campaign c = CampaignRunner.store(this).get(p.campaign.id);
+                    Campaign.Item src = null;
+                    for (Campaign.Item it : c == null ? java.util.Collections.<Campaign.Item>emptyList() : c.items) {
+                        src = it.id.equals(p.item.id) ? it : src;
+                    }
+                    if (c == null || src == null) {
+                        android.widget.Toast.makeText(this, "That campaign is gone.", android.widget.Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    Campaign.Item n = ai.ibiko.social.campaign.BestPosts.postAgain(c, src, System.currentTimeMillis(),
+                            java.util.TimeZone.getDefault());
+                    try {
+                        CampaignRunner.store(this).put(c);
+                    } catch (java.io.IOException e) {
+                        android.widget.Toast.makeText(this, "It couldn't be saved. Try again.", android.widget.Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    CampaignRunner.arm(this, 0);
+                    android.widget.Toast.makeText(this, "It goes out again " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM,
+                            DateFormat.SHORT).format(new java.util.Date(n.at)) + ".", android.widget.Toast.LENGTH_LONG).show();
+                    fill();
+                })
+                .setNeutralButton("Make a new version", (d, w) -> startActivity(ai.ibiko.CampaignRoom.intent(this, p.campaign.id)
+                        .putExtra(ai.ibiko.CampaignRoom.COMPOSE, ai.ibiko.social.campaign.BestPosts.newVersion(p))))
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     /** A campaign opens to its studio conversation (planning shows there as it goes). */

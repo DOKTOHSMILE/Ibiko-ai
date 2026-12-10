@@ -20,6 +20,8 @@ public final class ReplyJournal {
     static final long KEEP_MS = 24 * 3_600_000L;
     /** Said under a reply brought back unfinished. */
     public static final String CUT = "(Ibiko was stopped before it finished this reply.)";
+    /** Said when the phone stopped Ibiko while it worked, before the first word of its answer. */
+    public static final String STOPPED_EARLY = "(Ibiko was stopped while it worked on this, before it could answer.)";
     /** The choice under a reply brought back unfinished: a tap carries on where it stopped. */
     public static final String GO_ON = "Continue";
 
@@ -40,6 +42,23 @@ public final class ReplyJournal {
         if (!force && now - lastWrite < EVERY_MS) {
             return;
         }
+        write(dir, page, persona, text, now);
+    }
+
+    /** When this run of the app began: a kept reply written before it is from a run the phone stopped. */
+    public static final long BOOT = System.currentTimeMillis();
+
+    /**
+     * A message was sent and the work on it begins: kept at once with no words yet, so work the phone stops before
+     * the first word comes in is still brought back (as stopped, with Continue).
+     */
+    public static synchronized void started(File dir, String page, String persona, long now) {
+        if (dir != null) {
+            write(dir, page, persona, "", now);
+        }
+    }
+
+    private static void write(File dir, String page, String persona, String text, long now) {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("page", page == null ? "" : page);
         m.put("persona", persona == null ? "" : persona);
@@ -81,7 +100,7 @@ public final class ReplyJournal {
             e.persona = ai.ibiko.brain.MiniJson.str(m.get("persona"), "");
             e.text = ai.ibiko.brain.MiniJson.str(m.get("text"), "");
             e.at = (long) ai.ibiko.brain.MiniJson.num(m.get("at"), 0);
-            if (e.text.trim().isEmpty() || now - e.at > KEEP_MS) {
+            if (now - e.at > KEEP_MS) {
                 f.delete();
                 return null;
             }
@@ -117,6 +136,9 @@ public final class ReplyJournal {
      */
     public static String restored(String rest) {
         String r = rest == null ? "" : rest.trim();
+        if (r.isEmpty()) {
+            return STOPPED_EARLY + "\n[buttons: " + GO_ON + "]";
+        }
         if (!ReplyButtons.split(r).buttons.isEmpty()) {
             return r;
         }

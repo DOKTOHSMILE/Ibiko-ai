@@ -1724,15 +1724,15 @@ public final class ChatPane extends LinearLayout {
     public boolean recoverReply() {
         java.io.File dir = getContext().getFilesDir();
         ai.ibiko.chat.ReplyJournal.Entry e = ai.ibiko.chat.ReplyJournal.pending(dir, System.currentTimeMillis());
-        if (e == null || book == null) {
-            return false;
+        if (e == null || book == null || e.at >= ai.ibiko.chat.ReplyJournal.BOOT) {
+            return false; // nothing kept, or kept by this run (its work is still going, or was stopped on purpose)
         }
         String persona = e.persona.isEmpty() ? book.current().persona : e.persona;
         String last = book.lastAnswerOf(e.page.isEmpty() ? null : e.page);
         String rest = ai.ibiko.chat.ReplyJournal.missing(e.text, last);
         ai.ibiko.chat.ReplyJournal.clear(dir);
-        if (rest.isEmpty()) {
-            return false;
+        if (rest.isEmpty() && (!e.text.trim().isEmpty() || last != null)) {
+            return false; // all of it reached the chat
         }
         boolean wrote = book.replyOn(e.page, persona, ai.ibiko.chat.ReplyJournal.restored(rest));
         if (wrote) {
@@ -3344,7 +3344,24 @@ public final class ChatPane extends LinearLayout {
             // every turn folds: answered, still working, or stopped (a stopped turn's steps used to hang as a stack of
             // "Thinking ›", "Checking the blueprint ›" far apart at the bottom)
             if (first >= 0 && plain) {
-                out[first] = last;
+                boolean liveTurn = working && e == n - 1;
+                if (liveTurn) {
+                    out[first] = last; // still going: one working row, the live words under it
+                } else {
+                    // a finished turn: only the steps fold. Every answer, question and note between them shows in the
+                    // chat (a campaign's work logged steps after its answers, and folded them all out of sight)
+                    for (int k = first; k <= last; k++) {
+                        if (!"activity".equals(all.get(k).kind)) {
+                            continue;
+                        }
+                        int end = k;
+                        while (end + 1 <= last && "activity".equals(all.get(end + 1).kind)) {
+                            end++;
+                        }
+                        out[k] = end;
+                        k = end;
+                    }
+                }
             }
             s = e + 1;
         }

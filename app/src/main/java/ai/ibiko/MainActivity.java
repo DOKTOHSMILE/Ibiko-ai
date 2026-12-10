@@ -1542,6 +1542,14 @@ public final class MainActivity extends AppCompatActivity implements StageListen
 
     /** In {@link BrainGate}. */
     void answer(String text) {
+        try {
+            if (chats != null) {
+                ai.ibiko.chat.ChatBook.Section here = chats.current();
+                ai.ibiko.chat.ReplyJournal.started(getFilesDir(), here.id, here.persona, System.currentTimeMillis());
+            }
+        } catch (RuntimeException ignored) {
+            // no spare copy this time
+        }
         gates.answer(text);
     }
 
@@ -1814,6 +1822,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
 
     /** In {@link Generation}. */
     void stopGeneration() {
+        ai.ibiko.chat.ReplyJournal.clear(getFilesDir()); // stopped on purpose: nothing to bring back
         generationTurns.stopGeneration();
     }
 
