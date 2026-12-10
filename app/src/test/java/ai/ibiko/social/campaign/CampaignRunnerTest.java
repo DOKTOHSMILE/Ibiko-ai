@@ -185,4 +185,32 @@ public class CampaignRunnerTest {
         assertEquals(0f, last[2], 0f);
         assertTrue(ClipMaker.zoom(1f) > ClipMaker.zoom(0f));
     }
+
+    @Test
+    public void musicIsComposedForTheClips() {
+        short[] a = ClipMusic.compose(ClipMusic.UPBEAT, 3, 7), b = ClipMusic.compose(ClipMusic.UPBEAT, 3, 7);
+        assertEquals("stereo, 44.1 kHz", 3 * ClipMusic.RATE * 2, a.length);
+        assertTrue("the same each time", java.util.Arrays.equals(a, b));
+        int peak = 0;
+        for (short v : a) {
+            peak = Math.max(peak, Math.abs(v));
+        }
+        assertTrue("heard, not too loud: " + peak, peak > 15000 && peak < 30000);
+        assertEquals("fades in from silence", 0, a[0]);
+        assertTrue("fades out", Math.abs(a[a.length - 1]) < 100);
+        assertFalse(java.util.Arrays.equals(a, ClipMusic.compose(ClipMusic.CALM, 3, 7)));
+        assertEquals(ClipMusic.CALM, ClipMusic.mood("something chill"));
+        assertEquals(ClipMusic.NONE, ClipMusic.mood("no music"));
+        assertEquals(ClipMusic.OWN, ClipMusic.mood("use my song"));
+        assertEquals("not their song: calm", ClipMusic.CALM, ClipMusic.mood("make my videos calm"));
+        assertEquals(ClipMusic.UPBEAT, ClipMusic.mood(""));
+        assertTrue(ClipMusic.isAudio("/x/a.MP3") && !ClipMusic.isAudio("/x/a.mp4"));
+        Campaign c = new Campaign();
+        c.music = ClipMusic.OWN;
+        c.song = "/x/song.mp3";
+        Campaign back = Campaign.of(c.json());
+        assertEquals(ClipMusic.OWN, back.music);
+        assertEquals("/x/song.mp3", back.song);
+        assertEquals("upbeat unless chosen", ClipMusic.UPBEAT, new Campaign().music);
+    }
 }

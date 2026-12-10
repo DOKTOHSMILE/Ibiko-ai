@@ -768,8 +768,10 @@ public final class CampaignRunner extends BroadcastReceiver {
         if (!clipWanted(camp, files)) {
             return files;
         }
-        File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + ".mp4");
-        File clip = out.isFile() && out.length() > 0 ? out : ClipMaker.make(files, it.headline, out);
+        // named by its music, so a change of music makes it again
+        File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + "-" + safe(camp.music) + ".mp4");
+        File clip = out.isFile() && out.length() > 0 ? out : ClipMaker.make(files, it.headline, out,
+                ClipMusic.forClip(camp.music, camp.song, ClipMaker.seconds(ClipMaker.stills(files).size()), it.id.hashCode()));
         return clip == null ? files : java.util.Collections.singletonList(clip); // couldn't be made: the pictures go
     }
 

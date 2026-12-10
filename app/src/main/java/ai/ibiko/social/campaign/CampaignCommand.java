@@ -26,7 +26,7 @@ public final class CampaignCommand {
             + "\"brief\":{\"business\":\"\",\"offer\":\"\",\"audience\":\"\",\"goal\":\"\",\"tone\":\"\",\"link\":\"\",\"whatsapp\":\"\","
             + "\"facts\":\"\",\"avoid\":\"\",\"days\":7,\"perDay\":1,\"videos\":false,\"networks\":[\"<only the networks listed as signed in, unless the owner names others>\"],\"brand\":\"<id>\"},"
             + "\"ads\":{\"budget\":50000,\"currency\":\"NGN\",\"days\":7,\"networks\":[\"META\",\"GOOGLE\",\"TIKTOK\",\"LINKEDIN\",\"X\"],"
-            + "\"launched\":[\"META\"]},\"images\":\"use|generate\","
+            + "\"launched\":[\"META\"]},\"images\":\"use|generate\",\"music\":\"upbeat|calm|own|none|<empty when not mentioned>\","
             + "\"brand\":{\"id\":\"<id, or empty for a new business>\",\"name\":\"\",\"about\":\"\",\"voice\":\"\",\"audience\":\"\","
             + "\"facts\":\"\",\"avoid\":\"\",\"competitors\":\"\"}}."
             + " new: start a new campaign (fill brief from their words and the saved business; never invent prices or facts;"
@@ -36,7 +36,8 @@ public final class CampaignCommand {
             + " spends; the owner pays and runs them in each network's own ads account; launched lists networks the owner"
             + " says they have paid for and started). images: use when they want the pictures they sent in this chat on"
             + " the campaign's posts (videos they sent count too), generate when they want them made. brief.videos: true when they"
-            + " want videos, reels or TikToks: each post then goes out as a short video made from its pictures. brand: save or change a business profile. rivals: check what the competitors are posting (brand.id: the business;"
+            + " want videos, reels or TikToks: each post then goes out as a short video made from its pictures. music: what plays"
+            + " under those videos (own: the song they sent in this chat); it turns the videos on. brand: save or change a business profile. rivals: check what the competitors are posting (brand.id: the business;"
             + " brand.competitors: any competitor names they give now). none: just"
             + " answer in reply. Pick the campaign they name; if they name none and one is running or waiting, that one."
             + " Leave out parts you don't use.";
@@ -95,13 +96,28 @@ public final class CampaignCommand {
         for (String n : shareable(app, said)) {
             nets.add(CampaignRunner.shown(n) + " (shared from its app)");
         }
-        Map<String, Object> m = CampaignPlanner.json(brain.ask(SYSTEM, prompt(all, brands, nets, said, images.size()), 1500));
+        // a song sent in the chat is for the videos' music; the rest are pictures and videos for the posts
+        String song = "";
+        List<String> pictures = new ArrayList<String>();
+        for (String p : images) {
+            if (ClipMusic.isAudio(p)) {
+                song = p;
+            } else {
+                pictures.add(p);
+            }
+        }
+        images = pictures;
+        Map<String, Object> m = CampaignPlanner.json(brain.ask(SYSTEM, prompt(all, brands, nets, song.isEmpty() ? said : said + "\n(They also sent a song in this chat.)", images.size()), 1500));
         if (m == null) {
             return "I couldn't work out what to do with the campaigns. Say it another way?";
         }
         String reply = MiniJson.str(m.get("reply"), "").trim();
         String what = MiniJson.str(m.get("do"), "none");
         Campaign c = pick(all, MiniJson.str(m.get("campaign"), ""));
+        String music = MiniJson.str(m.get("music"), "").trim().toLowerCase(Locale.US);
+        if (!music.matches("upbeat|calm|own|none")) {
+            music = ""; // not asked about: left as it is
+        }
         boolean useImages = "use".equals(MiniJson.str(m.get("images"), "")) && !images.isEmpty();
         switch (what) {
             case "new": {
@@ -111,6 +127,9 @@ public final class CampaignCommand {
                 if (fresh != null && MiniJson.num(ad.get("budget"), 0) > 0) {
                     made = join(made, ads(app, fresh, ad, brain)); // "run it for 50,000": the paid ads planned with it
                 }
+                if (fresh != null && !music.isEmpty()) {
+                    made = join(made, music(app, fresh, music, song));
+                }
                 return join(reply, made);
             }
             case "change":
@@ -118,7 +137,7 @@ public final class CampaignCommand {
                     return join(reply, "Which campaign? " + names(all));
                 }
                 String instruction = MiniJson.str(m.get("instruction"), "").trim();
-                String pics = useImages ? pictures(app, c, images) : "";
+                String pics = join(useImages ? pictures(app, c, images) : "", music.isEmpty() ? "" : music(app, c, music, song));
                 Map<String, Object> launched = MiniJson.obj(m.get("ads"));
                 String paid = launched(app, c, MiniJson.strings(launched.get("launched")));
                 if (instruction.isEmpty() && (!pics.isEmpty() || !paid.isEmpty())) {
@@ -470,6 +489,56 @@ public final class CampaignCommand {
             return "Your pictures couldn't be saved on the campaign.";
         }
         return said;
+    }
+
+    /** The videos' music for a campaign (and the videos turned on): composed, or the song sent in this chat. */
+    static String music(Context app, Campaign c, String said, String song) {
+        Campaign now = CampaignRunner.store(app).get(c.id);
+        if (now == null) {
+            return "";
+        }
+        String mood = ClipMusic.mood(said);
+        String extra = "";
+        if (ClipMusic.OWN.equals(mood) || (!song.isEmpty() && !ClipMusic.NONE.equals(mood))) {
+            java.io.File from = new java.io.File(song);
+            String ext = song.contains(".") ? song.substring(song.lastIndexOf('.')) : ".m4a";
+            java.io.File to = new java.io.File(new java.io.File(new java.io.File(app.getFilesDir(), "campaigns"),
+                    CampaignRunner.safe(now.id)), "song" + ext.toLowerCase(Locale.US));
+            if (from.isFile() && copy(from, to)) {
+                now.song = to.getPath();
+                mood = ClipMusic.OWN;
+            } else if (now.song.isEmpty() || !new java.io.File(now.song).isFile()) {
+                mood = ClipMusic.UPBEAT;
+                extra = " Send the song in this chat to use your own.";
+            }
+        }
+        now.music = mood;
+        now.clips = now.clips || !ClipMusic.NONE.equals(mood);
+        try {
+            CampaignRunner.store(app).put(now);
+        } catch (java.io.IOException e) {
+            return "The music couldn't be saved on the campaign.";
+        }
+        c.music = now.music;
+        c.song = now.song;
+        c.clips = now.clips;
+        return (ClipMusic.NONE.equals(mood) ? "Its videos will have no music."
+                : ClipMusic.OWN.equals(mood) ? "Its videos will play your song."
+                : "Its videos will have " + mood + " music made for them (free to use, no copyright claims).") + extra;
+    }
+
+    private static boolean copy(java.io.File from, java.io.File to) {
+        to.getParentFile().mkdirs();
+        try (java.io.InputStream in = new java.io.FileInputStream(from); java.io.OutputStream o = new java.io.FileOutputStream(to)) {
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                o.write(buf, 0, n);
+            }
+            return true;
+        } catch (java.io.IOException e) {
+            return false;
+        }
     }
 
     private static List<android.net.Uri> uris(List<String> paths) {

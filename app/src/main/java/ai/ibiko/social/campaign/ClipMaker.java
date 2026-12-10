@@ -22,7 +22,8 @@ import java.util.List;
 
 /**
  * Makes a short upright video (MP4, no sound) from a post's pictures: each one held for a few seconds with a slow
- * zoom, fading into the next, with the post's headline across the bottom. Made on the phone, with nothing to pay.
+ * zoom, fading into the next, with the post's headline across the bottom and music under it ({@link ClipMusic}).
+ * Made on the phone, with nothing to pay.
  */
 public final class ClipMaker {
     public static final int WIDTH = 720, HEIGHT = 1280, FPS = 30;
@@ -68,8 +69,21 @@ public final class ClipMaker {
         return out;
     }
 
-    /** Makes the clip at {@code out}; null when there are no stills or this phone couldn't make it. */
+    /** As below, with no music. */
     public static File make(List<File> files, String headline, File out) {
+        return make(files, headline, out, null);
+    }
+
+    /** The clip's length in seconds for this many pictures. */
+    static double seconds(int pictures) {
+        return frames(pictures) / (double) FPS;
+    }
+
+    /**
+     * Makes the clip at {@code out}, with {@code music} under it when given (it is left silent when the music can't be
+     * made); null when there are no stills or this phone couldn't make it.
+     */
+    public static File make(List<File> files, String headline, File out, ClipMusic.Encoded music) {
         List<File> stills = stills(files);
         if (stills.isEmpty()) {
             return null;
@@ -102,7 +116,7 @@ public final class ClipMaker {
             surface = codec.createInputSurface();
             codec.start();
             muxer = new MediaMuxer(part.getPath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-            Drain d = new Drain(codec, muxer);
+            Drain d = new Drain(codec, muxer, music);
             int total = frames(pics.size());
             Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
             for (int f = 0; f < total; f++) {
@@ -226,12 +240,36 @@ public final class ClipMaker {
         final MediaCodec codec;
         final MediaMuxer muxer;
         final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+        final ClipMusic.Encoded music;
         int track = -1;
         int written;
 
-        Drain(MediaCodec codec, MediaMuxer muxer) {
+        Drain(MediaCodec codec, MediaMuxer muxer, ClipMusic.Encoded music) {
             this.codec = codec;
             this.muxer = muxer;
+            this.music = music;
+        }
+
+        /** Both tracks are added before the file starts; the music, all made already, goes in first. */
+        private void start() {
+            track = muxer.addTrack(codec.getOutputFormat());
+            int sound = -1;
+            if (music != null && music.format != null) {
+                try {
+                    sound = muxer.addTrack(music.format);
+                } catch (RuntimeException e) {
+                    sound = -1; // the clip goes without it
+                }
+            }
+            muxer.start();
+            if (sound >= 0) {
+                MediaCodec.BufferInfo bi = new MediaCodec.BufferInfo();
+                for (int i = 0; i < music.data.size(); i++) {
+                    byte[] d = music.data.get(i);
+                    bi.set(0, d.length, music.times.get(i), music.flags.get(i));
+                    muxer.writeSampleData(sound, ByteBuffer.wrap(d), bi);
+                }
+            }
         }
 
         void drain(boolean end) {
@@ -243,8 +281,7 @@ public final class ClipMaker {
                         return;
                     }
                 } else if (ix == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    track = muxer.addTrack(codec.getOutputFormat());
-                    muxer.start();
+                    start();
                 } else if (ix >= 0) {
                     ByteBuffer buf = codec.getOutputBuffer(ix);
                     boolean config = (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
