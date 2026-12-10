@@ -127,9 +127,21 @@ final class ChatChrome {
             slashMenu.setAnchorView(field);
             slashMenu.setModal(false); // the keyboard stays, so the pilot can keep narrowing the list
             slashMenu.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NEEDED);
-            slashMenu.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(a.getColor(R.color.bg_surface)));
+            // a rounded card, as the app's dialogs: 20dp corners, a fine outline, a shadow, a little in from the edges
+            float d = a.getResources().getDisplayMetrics().density;
+            android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable();
+            card.setColor(a.getColor(R.color.bg_surface));
+            card.setCornerRadius(20 * d);
+            card.setStroke((int) Math.max(1, d), a.getColor(R.color.line));
+            slashMenu.setBackgroundDrawable(card);
+            slashMenu.setHorizontalOffset((int) (12 * d));
+            slashMenu.setVerticalOffset((int) (-8 * d));
         }
         final float dp = a.getResources().getDisplayMetrics().density;
+        android.view.View anchor = slashMenu.getAnchorView();
+        if (anchor != null && anchor.getWidth() > 0) {
+            slashMenu.setWidth(anchor.getWidth() - (int) (24 * dp));
+        }
         slashMenu.setAdapter(new android.widget.BaseAdapter() {
             @Override
             public int getCount() {
@@ -185,6 +197,19 @@ final class ChatChrome {
         a.handler.post(() -> {
             if (!a.isFinishing() && field.getWindowToken() != null) {
                 slashMenu.show();
+                android.widget.ListView rows = slashMenu.getListView();
+                if (rows != null) {
+                    // the rows' press highlight keeps inside the rounded corners
+                    rows.setClipToOutline(true);
+                    rows.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                        @Override
+                        public void getOutline(android.view.View v, android.graphics.Outline o) {
+                            o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), 20 * dp);
+                        }
+                    });
+                    rows.setDivider(null);
+                    rows.setVerticalScrollBarEnabled(false);
+                }
             }
         });
     }
