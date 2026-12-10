@@ -2105,6 +2105,27 @@ public final class ChatPane extends LinearLayout {
             });
             parent.addView(row, parent.indexOfChild(fold) + 1);
         }
+        // today's posts across every campaign, just above the leads
+        TextView today = parent.findViewWithTag("drawer_today");
+        if (today == null) {
+            today = drawerRow("Today", R.drawable.ic_calendar, false);
+            today.setTag("drawer_today");
+            today.setOnClickListener(v -> {
+                closeDrawer();
+                act.startActivity(new android.content.Intent(act, ai.ibiko.chat.ui.TodayActivity.class));
+            });
+            parent.addView(today, parent.indexOfChild(row));
+        }
+        try {
+            ai.ibiko.social.campaign.TodayPlan plan = ai.ibiko.social.campaign.TodayPlan.of(
+                    ai.ibiko.social.campaign.CampaignRunner.store(act).all(), System.currentTimeMillis(), java.util.TimeZone.getDefault());
+            String said = plan.needs.isEmpty() ? (plan.toCome > 0 ? plan.toCome + " to come" : "")
+                    : plan.needs.size() + " need" + (plan.needs.size() == 1 ? "s" : "") + " you";
+            today.setText(said.isEmpty() ? "Today" : "Today  \u00B7  " + said);
+            today.setContentDescription(said.isEmpty() ? "Today" : "Today, " + said);
+        } catch (RuntimeException e) {
+            today.setText("Today");
+        }
         row.setText(need > 0 ? "Leads  \u00B7  " + need + " need you" : "Leads");
         row.setContentDescription(need > 0 ? "Leads, " + need + " need you" : "Leads");
         // the other places the business lives, one tap from the menu too: what it sells, and where it posts

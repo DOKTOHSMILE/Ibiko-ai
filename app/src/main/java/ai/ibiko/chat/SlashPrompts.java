@@ -31,7 +31,7 @@ public final class SlashPrompts {
         }
     }
 
-    public static final String LEADS = "leads", CAMPAIGNS = "campaigns", PRODUCTS = "products", ACCOUNTS = "accounts";
+    public static final String TODAY = "today", LEADS = "leads", CAMPAIGNS = "campaigns", PRODUCTS = "products", ACCOUNTS = "accounts";
 
     private static Entry say(String group, String name, String prompt) {
         return new Entry(group, name, prompt, null);
@@ -52,6 +52,7 @@ public final class SlashPrompts {
             say("Campaigns", "Calm music for videos", "Use calm music for my campaign videos"),
             say("Campaigns", "No music for videos", "No music on my campaign videos"),
             say("Campaigns", "Which accounts can you post to?", "Which social accounts can you post to?"),
+            open("Screens", "Today", TODAY),
             open("Screens", "Leads", LEADS),
             open("Screens", "Campaigns", CAMPAIGNS),
             open("Screens", "Products", PRODUCTS),

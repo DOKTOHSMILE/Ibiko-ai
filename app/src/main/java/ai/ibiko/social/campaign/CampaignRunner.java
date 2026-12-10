@@ -831,7 +831,7 @@ public final class CampaignRunner extends BroadcastReceiver {
     }
 
     /** How long after its time a post the person shares themselves is still offered again when it wasn't shared. */
-    static final long SHARE_GRACE_MS = 24 * 3_600_000L;
+    public static final long SHARE_GRACE_MS = 24 * 3_600_000L;
 
     /** Posts for the person to share that came due and weren't shared (they were away): [campaign, item] pairs. */
     public static java.util.List<Object[]> missedShares(java.util.List<Campaign> all, long now) {

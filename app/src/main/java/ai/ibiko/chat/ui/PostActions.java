@@ -82,24 +82,7 @@ final class PostActions {
                             });
                         }, "ibiko-new-picture").start();
                     } else if (l.equals("Try posting it again")) {
-                        Runnable again = () -> {
-                            it.state = Campaign.State.PLANNED; // it goes out at the next run
-                            it.result = "";
-                            it.checked = 0;
-                            it.at = Math.max(it.at, System.currentTimeMillis());
-                            save(a, c, redraw);
-                            CampaignRunner.arm(a, 0);
-                        };
-                        if (it.checked == -1) {
-                            new androidx.appcompat.app.AlertDialog.Builder(a)
-                                    .setMessage("Ibiko pressed Post on this one before but couldn't find it on your profile."
-                                            + " If it did go out, posting again doubles it. Look on your profile first.")
-                                    .setPositiveButton("Post it again", (d2, w2) -> again.run())
-                                    .setNegativeButton("Keep it", null)
-                                    .show();
-                        } else {
-                            again.run();
-                        }
+                        again(a, c, it, redraw);
                     } else if (l.startsWith("Share to WhatsApp")) {
                         a.startActivity(PostShareActivity.intent(a, c.id, it.id, "whatsapp"));
                     } else if (l.startsWith("Share to ")) {
@@ -110,6 +93,28 @@ final class PostActions {
                     }
                 })
                 .show();
+    }
+
+    /** Puts a failed post back to go out at the next run; asks first when it may have gone out after all. */
+    static void again(final Activity a, final Campaign c, final Campaign.Item it, final Runnable redraw) {
+        Runnable again = () -> {
+            it.state = Campaign.State.PLANNED; // it goes out at the next run
+            it.result = "";
+            it.checked = 0;
+            it.at = Math.max(it.at, System.currentTimeMillis());
+            save(a, c, redraw);
+            CampaignRunner.arm(a, 0);
+        };
+        if (it.checked == -1) {
+            new androidx.appcompat.app.AlertDialog.Builder(a)
+                    .setMessage("Ibiko pressed Post on this one before but couldn't find it on your profile."
+                            + " If it did go out, posting again doubles it. Look on your profile first.")
+                    .setPositiveButton("Post it again", (d2, w2) -> again.run())
+                    .setNegativeButton("Keep it", null)
+                    .show();
+        } else {
+            again.run();
+        }
     }
 
     /** A new date, then a new time, for a post still to go out; never in the past. */

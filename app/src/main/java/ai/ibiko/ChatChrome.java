@@ -193,6 +193,9 @@ final class ChatChrome {
     private void openScreen(String screen) {
         android.content.Intent i;
         switch (screen) {
+            case ai.ibiko.chat.SlashPrompts.TODAY:
+                i = new android.content.Intent(a, ai.ibiko.chat.ui.TodayActivity.class);
+                break;
             case ai.ibiko.chat.SlashPrompts.LEADS:
                 i = ai.ibiko.chat.ui.SocialActivity.leads(a, null);
                 break;
