@@ -232,10 +232,17 @@ public final class Campaign {
     }
 
     public String id = "", name = "";
+    /** True when the owner typed the name. The planner keeps it; a blank name is still named by the plan. */
+    public boolean nameSet;
     public Brief brief = new Brief();
     /** The accounts this campaign posts from (their ids in {@code SocialAccounts}). */
     public final List<String> accounts = new ArrayList<String>();
     public long createdAt, startAt;
+    /**
+     * Posts only between these minutes past midnight (local), inclusive. Both -1: no window, so each network uses
+     * the times its audience is usually on.
+     */
+    public int postFrom = -1, postTo = -1;
     public int days = 7, perDay = 1;
     public Status status = Status.DRAFT;
     /** Reply to comments on the campaign's own posts. */
@@ -330,10 +337,13 @@ public final class Campaign {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("id", id);
         m.put("name", name);
+        m.put("nameSet", nameSet);
         m.put("brief", brief.json());
         m.put("accounts", new ArrayList<Object>(accounts));
         m.put("createdAt", (double) createdAt);
         m.put("startAt", (double) startAt);
+        m.put("postFrom", (double) postFrom);
+        m.put("postTo", (double) postTo);
         m.put("days", (double) days);
         m.put("perDay", (double) perDay);
         m.put("status", status.name());
@@ -373,10 +383,13 @@ public final class Campaign {
         Campaign c = new Campaign();
         c.id = MiniJson.str(m.get("id"), "");
         c.name = MiniJson.str(m.get("name"), "");
+        c.nameSet = Boolean.TRUE.equals(m.get("nameSet"));
         c.brief = Brief.of(m.get("brief"));
         c.accounts.addAll(MiniJson.strings(m.get("accounts")));
         c.createdAt = (long) MiniJson.num(m.get("createdAt"), 0);
         c.startAt = (long) MiniJson.num(m.get("startAt"), 0);
+        c.postFrom = (int) MiniJson.num(m.get("postFrom"), -1);
+        c.postTo = (int) MiniJson.num(m.get("postTo"), -1);
         c.days = (int) MiniJson.num(m.get("days"), 7);
         c.perDay = (int) MiniJson.num(m.get("perDay"), 1);
         try {

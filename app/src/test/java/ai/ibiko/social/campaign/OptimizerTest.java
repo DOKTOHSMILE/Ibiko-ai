@@ -73,6 +73,27 @@ public class OptimizerTest {
     }
 
     @Test
+    public void aPostingWindowIsNotBrokenWhenEveningsDidBetter() throws Exception {
+        Campaign c = new Campaign();
+        c.status = Campaign.Status.ACTIVE;
+        c.postFrom = 8 * 60;
+        c.postTo = 12 * 60;
+        Results r = new Results(java.nio.file.Files.createTempDirectory("res").toFile());
+        score(r, item(c, "p1", at(1, 9), "A", "discounts", Campaign.State.POSTED).id, 1, 0);
+        score(r, item(c, "p2", at(1, 19), "B", "baking stories", Campaign.State.POSTED).id, 6, 2);
+        score(r, item(c, "p3", at(2, 9), "A", "discounts", Campaign.State.POSTED).id, 0, 0);
+        score(r, item(c, "p4", at(2, 19), "B", "baking stories", Campaign.State.POSTED).id, 5, 3);
+        Campaign.Item n1 = item(c, "n1", at(5, 9), "A", "discounts", Campaign.State.PLANNED);
+        long now = at(3, 8);
+        Optimizer.Change ch = Optimizer.tune(c, r, ZONE, now);
+        assertEquals(9, hour(n1.at));
+        assertTrue(CampaignPlanner.inWindow(n1.at, ZONE, c.postFrom, c.postTo));
+        assertEquals("B", n1.style);
+        assertTrue(ch.any());
+        assertTrue(ch.notes.stream().noneMatch(s -> s.startsWith("Moved ")));
+    }
+
+    @Test
     public void tooLittleEvidenceChangesNothing() throws Exception {
         Campaign c = new Campaign();
         c.status = Campaign.Status.ACTIVE;

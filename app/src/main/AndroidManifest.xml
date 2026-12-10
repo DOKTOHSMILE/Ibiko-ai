@@ -213,6 +213,11 @@
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
         <activity
+            android:name=".chat.ui.CampaignWizardActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Ibiko"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".chat.ui.LearnedActivity"
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />

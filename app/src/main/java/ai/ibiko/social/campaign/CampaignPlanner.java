@@ -60,6 +60,11 @@ public final class CampaignPlanner {
 
     /** The request for the outline. */
     static String outlinePrompt(Campaign.Brief brief, List<Seat> seats, int days, int perDay) {
+        return outlinePrompt(brief, seats, days, perDay, -1, -1);
+    }
+
+    /** As above, and when {@code fromMin} and {@code toMin} are a real window, every post must fall inside it. */
+    static String outlinePrompt(Campaign.Brief brief, List<Seat> seats, int days, int perDay, int fromMin, int toMin) {
         java.util.Set<String> nets = new java.util.LinkedHashSet<String>();
         for (Seat seat : seats) {
             nets.add(seat.network);
@@ -74,7 +79,22 @@ public final class CampaignPlanner {
                 .append("3 to 6 themes mixing value, proof and offer, each with ").append(Math.max(3, Math.min(8, days * perDay * seats.size() / 4 + 1)))
                 .append(" different angles; for each network the 2 to 4 times of day its audience is most active. Short lines only.")
                 .append(brief.lessons.isEmpty() ? "" : " Lean on what worked in earlier campaigns.");
+        if (openWindow(fromMin, toMin)) {
+            s.append(" Every post must fall between ").append(clock(fromMin)).append(" and ").append(clock(toMin))
+                    .append(" local time. Do not suggest a time outside that window.");
+        }
         return s.toString();
+    }
+
+    /** True when the two minutes are a same-day window of at least half an hour. */
+    static boolean openWindow(int fromMin, int toMin) {
+        return fromMin >= 0 && toMin > fromMin && toMin <= 24 * 60 && toMin - fromMin >= 30;
+    }
+
+    private static String clock(int minute) {
+        int h = Math.floorMod(minute, 24 * 60) / 60;
+        int m = Math.floorMod(minute, 60);
+        return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
     }
 
     /** When a network's audience is usually about, if the brain gave no times for it. */
@@ -106,24 +126,45 @@ public final class CampaignPlanner {
      * spread across about two posts in three.
      */
     static void schedule(Outline o, List<Seat> seats, int days, int perDay, int products) {
+        schedule(o, seats, days, perDay, products, -1, -1);
+    }
+
+    /**
+     * As above. When {@code fromMin} and {@code toMin} are a window, every slot is placed inside it: the network's
+     * active times that fall in the window are used, and when there aren't enough the posts are spread across the window.
+     */
+    static void schedule(Outline o, List<Seat> seats, int days, int perDay, int products, int fromMin, int toMin) {
         if (o.themes.isEmpty()) {
             return;
         }
+        boolean window = openWindow(fromMin, toMin);
+        int pd = Math.max(1, perDay);
         int n = 0;
         java.util.Map<String, Integer> angleAt = new java.util.HashMap<String, Integer>();
         for (int day = 1; day <= days; day++) {
             for (int si = 0; si < seats.size(); si++) {
                 Seat seat = seats.get(si);
-                List<Integer> times = o.times.containsKey(seat.network) ? o.times.get(seat.network) : usualTimes(seat.network);
+                List<Integer> times = o.times.containsKey(seat.network) ? new ArrayList<Integer>(o.times.get(seat.network))
+                        : usualTimes(seat.network);
+                if (window) {
+                    times = within(times, fromMin, toMin, pd);
+                }
                 for (int k = 0; k < perDay; k++) {
                     if (o.slots.size() >= MOST_POSTS) {
                         return;
                     }
                     Slot slot = new Slot();
                     slot.day = day;
-                    int base = perDay <= times.size() ? times.get((k * times.size() / perDay + day + si) % times.size())
-                            : 8 * 60 + k * (14 * 60 / perDay); // more posts than active times: spread 08:00 to 22:00
-                    slot.minute = Math.max(0, Math.min(23 * 60 + 50, base + ((day * 7 + si * 11) % 21) - 10));
+                    int base = pd <= times.size() ? times.get((k * times.size() / pd + day + si) % times.size())
+                            : window ? fromMin + k * (toMin - fromMin) / pd
+                            : 8 * 60 + k * (14 * 60 / pd); // more posts than active times: spread 08:00 to 22:00
+                    int minute = base + ((day * 7 + si * 11) % 21) - 10;
+                    // a window the owner set is a hard bound: jitter that would leave it is dropped, not piled on the edge
+                    if (window && (minute < fromMin || minute > toMin)) {
+                        minute = base;
+                    }
+                    slot.minute = window ? Math.max(fromMin, Math.min(toMin, minute))
+                            : Math.max(0, Math.min(23 * 60 + 50, minute));
                     slot.account = seat.id;
                     String theme = o.themes.get((n + si) % o.themes.size());
                     slot.theme = theme;
@@ -139,6 +180,28 @@ public final class CampaignPlanner {
             }
         }
         o.slots.sort((x, y) -> x.day != y.day ? Integer.compare(x.day, y.day) : Integer.compare(x.minute, y.minute));
+    }
+
+    /** Times inside the window, or a spread across it when the network's usual times don't cover the posts asked for. */
+    private static List<Integer> within(List<Integer> times, int from, int to, int perDay) {
+        List<Integer> inside = new ArrayList<Integer>();
+        if (times != null) {
+            for (int t : times) {
+                if (t >= from && t <= to && !inside.contains(t)) {
+                    inside.add(t);
+                }
+            }
+        }
+        if (inside.size() >= Math.max(1, perDay)) {
+            return inside;
+        }
+        List<Integer> spread = new ArrayList<Integer>();
+        int span = to - from;
+        int n = Math.max(1, perDay);
+        for (int k = 0; k < n; k++) {
+            spread.add(from + (n <= 1 ? span / 2 : k * span / n));
+        }
+        return spread;
     }
 
     /** Posts written in one call: fewer calls, each still short enough to come back whole. */
@@ -291,6 +354,11 @@ public final class CampaignPlanner {
 
     /** As above, for a brief with {@code products} products (a slot may name one, P1 to Pn). */
     static Outline outline(String reply, List<Seat> seats, int days, int perDay, int products) {
+        return outline(reply, seats, days, perDay, products, -1, -1);
+    }
+
+    /** As above, folding every slot into {@code fromMin}–{@code toMin} when that is a real posting window. */
+    static Outline outline(String reply, List<Seat> seats, int days, int perDay, int products, int fromMin, int toMin) {
         Map<String, Object> m = json(reply);
         if (m == null) {
             return null;
@@ -353,6 +421,9 @@ public final class CampaignPlanner {
             if (slot.day < 1 || slot.day > days || slot.minute < 0 || !ids.contains(slot.account) || slot.angle.isEmpty()) {
                 continue; // a day past the end, a time that doesn't exist, an account not chosen
             }
+            if (openWindow(fromMin, toMin)) {
+                slot.minute = Math.max(fromMin, Math.min(toMin, slot.minute));
+            }
             String key = slot.account + "@" + slot.day;
             int n = perAccountDay.getOrDefault(key, 0);
             if (n >= perDay) {
@@ -365,7 +436,7 @@ public final class CampaignPlanner {
             }
         }
         if (o.slots.isEmpty() && !m.containsKey("slots")) {
-            schedule(o, seats, days, perDay, products); // the strategy only: the calendar is made here, not written out
+            schedule(o, seats, days, perDay, products, fromMin, toMin); // the strategy only: the calendar is made here, not written out
         }
         return o.slots.isEmpty() ? null : o;
     }
@@ -670,17 +741,19 @@ public final class CampaignPlanner {
         // call, and no call spent on it
         String reply;
         try {
-            reply = brain.ask(OUTLINE_SYSTEM, outlinePrompt(c.brief, seats, c.days, c.perDay), 1500);
+            reply = brain.ask(OUTLINE_SYSTEM, outlinePrompt(c.brief, seats, c.days, c.perDay, c.postFrom, c.postTo), 1500);
         } catch (RuntimeException e) {
             pool.shutdownNow();
             throw e;
         }
-        Outline o = outline(reply, seats, c.days, c.perDay, c.brief.products.size());
+        Outline o = outline(reply, seats, c.days, c.perDay, c.brief.products.size(), c.postFrom, c.postTo);
         if (o == null) {
             pool.shutdownNow();
             return reply == null ? "The brain didn't answer." : "The brain's plan couldn't be read. Try again.";
         }
-        c.name = o.name.isEmpty() ? clip(c.brief.offer.isEmpty() ? c.brief.business : c.brief.offer, 40) : o.name;
+        if (!c.nameSet || c.name == null || c.name.trim().isEmpty()) {
+            c.name = o.name.isEmpty() ? clip(c.brief.offer.isEmpty() ? c.brief.business : c.brief.offer, 40) : o.name;
+        }
         c.themes.clear();
         c.themes.addAll(o.themes);
         c.searches.clear();
@@ -785,7 +858,7 @@ public final class CampaignPlanner {
                     it.seed = DesignGen.freshSeed(it.id);
                     it.imageHtml = picture(it, shown == null || shown.photo.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(shown.id));
                     CampaignMedia.fromPool(c, it); // a picture the person uploaded, waiting for a post: this one takes it
-                    it.at = at(c.startAt, slot.day, slot.minute, zone);
+                    it.at = fit(c.startAt, slot.day, slot.minute, zone, c.postFrom, c.postTo);
                     c.items.add(it);
                 }
                 if (!missing.isEmpty()) {
@@ -875,6 +948,77 @@ public final class CampaignPlanner {
         cal.add(Calendar.MINUTE, minute);
         long t = cal.getTimeInMillis();
         return t < start ? start + 15 * 60_000L : t; // a slot already past on day 1 goes out soon instead (the runner spaces them)
+    }
+
+    /** Minutes past midnight of {@code at} in {@code zone}. */
+    static int minuteOf(long at, TimeZone zone) {
+        Calendar cal = Calendar.getInstance(zone == null ? TimeZone.getDefault() : zone);
+        cal.setTimeInMillis(at);
+        return cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
+    }
+
+    /** True when {@code at} falls inside the window, or when there is no window. */
+    static boolean inWindow(long at, TimeZone zone, int fromMin, int toMin) {
+        if (!openWindow(fromMin, toMin)) {
+            return true;
+        }
+        int m = minuteOf(at, zone);
+        return m >= fromMin && m <= toMin;
+    }
+
+    /** The next {@code fromMin} on the clock at or after {@code from}. */
+    static long nextOpen(long from, TimeZone zone, int fromMin) {
+        TimeZone z = zone == null ? TimeZone.getDefault() : zone;
+        Calendar cal = Calendar.getInstance(z);
+        cal.setTimeInMillis(from);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        int bounded = Math.max(0, Math.min(24 * 60 - 1, fromMin));
+        cal.set(Calendar.HOUR_OF_DAY, bounded / 60);
+        cal.set(Calendar.MINUTE, bounded % 60);
+        if (cal.getTimeInMillis() < from) {
+            cal.add(Calendar.DAY_OF_MONTH, 1);
+        }
+        return cal.getTimeInMillis();
+    }
+
+    /**
+     * Day {@code day} at {@code minute}, never before {@code start}. With no window this is {@link #at}. With a window
+     * the time is inside it: a slot already past, or one outside the hours, moves to the next open minute of that window
+     * rather than fifteen minutes after the start (which can fall in the middle of the night).
+     */
+    static long fit(long start, int day, int minute, TimeZone zone, int fromMin, int toMin) {
+        if (!openWindow(fromMin, toMin)) {
+            return at(start, day, minute, zone);
+        }
+        TimeZone z = zone == null ? TimeZone.getDefault() : zone;
+        int use = Math.max(fromMin, Math.min(toMin, minute));
+        Calendar cal = Calendar.getInstance(z);
+        cal.setTimeInMillis(start);
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        cal.add(Calendar.DAY_OF_MONTH, Math.max(0, day - 1));
+        cal.set(Calendar.HOUR_OF_DAY, use / 60);
+        cal.set(Calendar.MINUTE, use % 60);
+        long desired = cal.getTimeInMillis();
+        if (desired >= start && inWindow(desired, z, fromMin, toMin)) {
+            return desired;
+        }
+        long cursor = Math.max(desired, start);
+        if (inWindow(cursor, z, fromMin, toMin)) {
+            return cursor;
+        }
+        return nextOpen(cursor, z, fromMin);
+    }
+
+    /** {@code at} when it is inside the window; otherwise the next time that window opens. */
+    static long respect(long at, TimeZone zone, int fromMin, int toMin) {
+        if (!openWindow(fromMin, toMin) || inWindow(at, zone, fromMin, toMin)) {
+            return at;
+        }
+        return nextOpen(at, zone, fromMin);
     }
 
     private static void say(Progress p, String what) {

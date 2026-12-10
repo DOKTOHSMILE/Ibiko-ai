@@ -36,6 +36,19 @@ public final class StudioEdit {
             + " Leave out any part you don't use. If they only"
             + " ask a question, answer it in reply and change nothing.";
 
+    /** A new time for a post: on the asked day, not in the past, and inside the posting window when the owner set one. */
+    private static long placed(Campaign c, int day, int minute, TimeZone zone, long soonest) {
+        long at = Math.max(CampaignPlanner.fit(c.startAt, day, minute, zone, c.postFrom, c.postTo),
+                System.currentTimeMillis() + soonest);
+        return CampaignPlanner.respect(at, zone, c.postFrom, c.postTo);
+    }
+
+    private static String hhmm(int minute) {
+        int h = Math.floorMod(minute, 24 * 60) / 60;
+        int m = Math.floorMod(minute, 60);
+        return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+    }
+
     /** What an instruction did. */
     public static final class Done {
         public String reply = "";
@@ -67,7 +80,12 @@ public final class StudioEdit {
     public static String prompt(Campaign c, List<CampaignPlanner.Seat> seats, String said, TimeZone zone) {
         StringBuilder s = new StringBuilder(c.brief.words()).append("\n\nCampaign: ").append(c.name).append(", ").append(c.days)
                 .append(" days from ").append(new java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.US).format(new java.util.Date(c.startAt)))
-                .append(" (day 1). Status: ").append(c.status.name().toLowerCase(java.util.Locale.US)).append(".\nAccounts:\n");
+                .append(" (day 1). Status: ").append(c.status.name().toLowerCase(java.util.Locale.US)).append(".\n");
+        if (CampaignPlanner.openWindow(c.postFrom, c.postTo)) {
+            s.append("Posts may only be placed between ").append(hhmm(c.postFrom)).append(" and ").append(hhmm(c.postTo))
+                    .append(" local time. A time outside that window is moved into it.\n");
+        }
+        s.append("Accounts:\n");
         for (CampaignPlanner.Seat seat : seats) {
             s.append("- ").append(seat.id).append(": ").append(seat.network).append(" (").append(seat.label).append(")\n");
         }
@@ -137,7 +155,7 @@ public final class StudioEdit {
                 continue;
             }
             Campaign.Item it = open.get(n - 1);
-            it.at = Math.max(CampaignPlanner.at(c.startAt, day, minute, zone), System.currentTimeMillis() + 5 * 60_000L);
+            it.at = placed(c, day, minute, zone, 5 * 60_000L);
             if (it.state == Campaign.State.FAILED) {
                 it.state = Campaign.State.PLANNED; // a new time is a new try
                 it.result = "";
@@ -189,7 +207,7 @@ public final class StudioEdit {
             it.design = DesignGen.Spec.of(a.get("design")).json();
             it.seed = DesignGen.freshSeed(it.id);
             it.imageHtml = CampaignPlanner.picture(it, "");
-            it.at = Math.max(CampaignPlanner.at(c.startAt, day, minute, zone), System.currentTimeMillis() + 10 * 60_000L);
+            it.at = placed(c, day, minute, zone, 10 * 60_000L);
             c.items.add(it);
             d.newItems.add(it);
             d.added++;

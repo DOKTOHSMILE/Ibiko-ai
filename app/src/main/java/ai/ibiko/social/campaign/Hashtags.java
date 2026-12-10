@@ -68,18 +68,66 @@ public final class Hashtags {
         return s.toString();
     }
 
-    /** The niche's hashtags as one line for the brief ("#LagosCakes #CakesInLagos …"), or "" when none were found. */
+    /**
+     * The niche's hashtags as one line for the brief ("#LagosCakes #CakesInLagos …"). Tags the owner already wrote on
+     * the brief come first and are kept even when the search finds nothing; tags the search finds are added after,
+     * with no duplicates, at most {@link #MOST}.
+     */
     public static String find(Campaign.Brief b, Search search) {
-        String q = query(b);
-        if (q.isEmpty() || search == null) {
-            return "";
+        String owned = b == null ? "" : b.hashtags;
+        String discovered = "";
+        String q = b == null ? "" : query(b);
+        if (!q.isEmpty() && search != null) {
+            try {
+                discovered = String.join(" ", counted(search.search(q)));
+            } catch (RuntimeException e) {
+                discovered = "";
+            }
         }
-        String page;
-        try {
-            page = search.search(q);
-        } catch (RuntimeException e) {
-            return "";
+        return joinTags(owned, discovered);
+    }
+
+    /** Owner tags first, then discovered ones. A tag is kept once, noise tags are dropped, and the line stops at {@link #MOST}. */
+    static String joinTags(String first, String second) {
+        java.util.LinkedHashMap<String, String> out = new java.util.LinkedHashMap<String, String>();
+        collect(out, first);
+        collect(out, second);
+        StringBuilder s = new StringBuilder();
+        int n = 0;
+        for (String shown : out.values()) {
+            if (n >= MOST) {
+                break;
+            }
+            if (s.length() > 0) {
+                s.append(' ');
+            }
+            s.append(shown);
+            n++;
         }
-        return String.join(" ", counted(page));
+        return s.toString();
+    }
+
+    private static void collect(java.util.Map<String, String> out, String line) {
+        if (line == null || line.isEmpty()) {
+            return;
+        }
+        Matcher tagged = TAG.matcher(line);
+        while (tagged.find()) {
+            keep(out, tagged.group(1));
+        }
+        String bare = TAG.matcher(line).replaceAll(" ");
+        for (String w : bare.split("[,;\\s]+")) {
+            String t = w.replaceAll("^#+", "").trim();
+            if (t.matches("[\\p{L}][\\p{L}\\p{N}_]{2,40}")) {
+                keep(out, t);
+            }
+        }
+    }
+
+    private static void keep(java.util.Map<String, String> out, String raw) {
+        String k = raw.toLowerCase(Locale.ROOT);
+        if (!NOISE.contains(k)) {
+            out.putIfAbsent(k, "#" + raw);
+        }
     }
 }

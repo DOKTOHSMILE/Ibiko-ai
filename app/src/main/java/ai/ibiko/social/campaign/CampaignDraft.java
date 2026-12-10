@@ -16,7 +16,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * chat, so it never clashes with work going on there; a notification shows how far it is.
  */
 public final class CampaignDraft {
-    private static Campaign waiting;
+    /** Briefs waiting for {@link CampaignStudio#startWaiting}, in the order they were offered. */
+    private static final java.util.Queue<Campaign> queue = new java.util.concurrent.ConcurrentLinkedQueue<Campaign>();
     private static final Map<String, String> progress = new ConcurrentHashMap<String, String>();
     private static final Set<String> stopped = ConcurrentHashMap.newKeySet();
     /** Each plan being made, as a worker on the Workload sheet (campaign id to its worker's code). */
@@ -48,14 +49,15 @@ public final class CampaignDraft {
     private CampaignDraft() {
     }
 
-    public static synchronized void offer(Campaign c) {
-        waiting = c;
+    /** Keeps a brief until {@link CampaignStudio#startWaiting} takes it. More than one can wait; none is dropped. */
+    public static void offer(Campaign c) {
+        if (c != null) {
+            queue.add(c);
+        }
     }
 
-    public static synchronized Campaign take() {
-        Campaign c = waiting;
-        waiting = null;
-        return c;
+    public static Campaign take() {
+        return queue.poll();
     }
 
     /** What a campaign being planned is doing now ("Writing posts 9–16 of 70"), or null when it isn't being planned. */

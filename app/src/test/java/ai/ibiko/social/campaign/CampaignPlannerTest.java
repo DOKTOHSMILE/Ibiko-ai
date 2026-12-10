@@ -92,6 +92,12 @@ public class CampaignPlannerTest {
         long start = 1_765_000_000_000L - 1_765_000_000_000L % 86_400_000L + 10 * 3_600_000L; // day 1, 10:00 UTC
         assertEquals(start + 86_400_000L + 2 * 3_600_000L, CampaignPlanner.at(start, 2, 12 * 60, utc));
         assertEquals("a day-1 time already past goes soon", start + 15 * 60_000L, CampaignPlanner.at(start, 1, 9 * 60, utc));
+        // a posting window must not turn that "soon" into a time outside the window
+        long evening = CampaignPlanner.fit(start, 1, 9 * 60, utc, 17 * 60, 21 * 60);
+        assertEquals(CampaignPlanner.nextOpen(start, utc, 17 * 60), evening);
+        assertTrue(CampaignPlanner.inWindow(evening, utc, 17 * 60, 21 * 60));
+        assertEquals(CampaignPlanner.at(start, 1, 18 * 60, utc), CampaignPlanner.fit(start, 1, 18 * 60, utc, 17 * 60, 21 * 60));
+        assertEquals(CampaignPlanner.at(start, 1, 9 * 60, utc), CampaignPlanner.fit(start, 1, 9 * 60, utc, -1, -1));
     }
 
     @Test

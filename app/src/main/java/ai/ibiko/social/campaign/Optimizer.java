@@ -160,6 +160,12 @@ public final class Optimizer {
         }
         java.util.Calendar m = java.util.Calendar.getInstance(zone);
         m.setTimeInMillis(model.at);
+        if (CampaignPlanner.openWindow(c.postFrom, c.postTo)) {
+            int modelMin = m.get(java.util.Calendar.HOUR_OF_DAY) * 60 + m.get(java.util.Calendar.MINUTE);
+            if (modelMin < c.postFrom || modelMin > c.postTo) {
+                return; // people answered outside the hours the owner allowed; those hours stay
+            }
+        }
         int moved = 0;
         for (Campaign.Item it : c.planned()) {
             if (it.tuned || it.handoff || it.at - now < SOON_MS || Results.partOfDay(it.at, zone).equals(w[0])) {
@@ -171,9 +177,18 @@ public final class Optimizer {
             t.set(java.util.Calendar.MINUTE, m.get(java.util.Calendar.MINUTE));
             long to = t.getTimeInMillis();
             for (int step = 0; step < 6 && clash(c, it, to); step++) {
-                to += 30 * 60_000L; // kept apart from that account's other posts
+                long next = to + 30 * 60_000L; // kept apart from that account's other posts
+                if (CampaignPlanner.openWindow(c.postFrom, c.postTo)
+                        && !CampaignPlanner.inWindow(next, zone, c.postFrom, c.postTo)) {
+                    break;
+                }
+                to = next;
             }
             if (to - now < SOON_MS || clash(c, it, to) || !Results.partOfDay(to, zone).equals(w[0])) {
+                continue;
+            }
+            if (CampaignPlanner.openWindow(c.postFrom, c.postTo)
+                    && !CampaignPlanner.inWindow(to, zone, c.postFrom, c.postTo)) {
                 continue;
             }
             it.at = to;

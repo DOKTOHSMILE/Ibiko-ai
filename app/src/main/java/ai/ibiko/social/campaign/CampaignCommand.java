@@ -287,9 +287,9 @@ public final class CampaignCommand {
     static String create(Context app, Map<String, Object> b, List<Brand> brands, List<String> images, String said) {
         Campaign c = new Campaign();
         long now = System.currentTimeMillis();
-        c.id = "c" + now;
+        c.id = "c" + now + "-" + Integer.toHexString(java.util.concurrent.ThreadLocalRandom.current().nextInt() & 0xffff);
         c.createdAt = now;
-        c.startAt = now + 3_600_000L - now % 3_600_000L; // the next hour
+        c.startAt = CampaignWizard.nextHour(now); // the next hour on the phone's clock, not the next UTC hour
         Brand saved = null;
         String brandId = MiniJson.str(b.get("brand"), "");
         for (Brand x : brands) {

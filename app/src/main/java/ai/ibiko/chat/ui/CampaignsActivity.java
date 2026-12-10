@@ -68,7 +68,7 @@ public final class CampaignsActivity extends AppCompatActivity {
         TextView title = Ui.text(this, "Campaigns", 19, Ui.TEXT, true);
         title.setGravity(Gravity.CENTER);
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        head.addView(iconButton(ai.ibiko.R.drawable.ic_plus, "Create with AI", v -> newCampaign()),
+        head.addView(iconButton(ai.ibiko.R.drawable.ic_plus, "New campaign", v -> newCampaign()),
                 new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
         root.addView(head);
         // search every campaign: kept above the list, so typing doesn't lose the box when the list redraws
@@ -201,7 +201,8 @@ public final class CampaignsActivity extends AppCompatActivity {
                 + " plan is written with what works.", 12, Ui.SUB, false), Ui.wide(this, 8));
 
         LinearLayout quick = new LinearLayout(this);
-        quick.addView(chip("Create with AI", true, v -> newCampaign()), new LinearLayout.LayoutParams(-2, -2));
+        quick.addView(chip("New campaign", true, v -> newCampaign()), new LinearLayout.LayoutParams(-2, -2));
+        quick.addView(chip("Ask in chat", false, v -> startActivity(ai.ibiko.CampaignRoom.create(this))), marginStart(8));
         quick.addView(chip("Today", false, v -> startActivity(new Intent(this, TodayActivity.class))), marginStart(8));
         quick.addView(chip("Calendar", false, v -> startActivity(new Intent(this, CalendarActivity.class))), marginStart(8));
         quick.addView(chip("Products", false, v -> startActivity(new Intent(this, CatalogActivity.class))), marginStart(8));
@@ -246,7 +247,7 @@ public final class CampaignsActivity extends AppCompatActivity {
             t.setPadding(Ui.dp(this, 12), Ui.dp(this, 28), Ui.dp(this, 12), Ui.dp(this, 12));
             body.addView(t);
         } else if (shown.isEmpty() && !(withDeleted && !deleted.isEmpty())) {
-            String none = tab == null ? "No campaigns yet. Ask Ibiko to plan one: it writes and designs every post."
+            String none = tab == null ? "No campaigns yet. Plan one in the wizard, or ask Ibiko in the chat."
                     : tab == CampaignBoard.Bucket.RUNNING ? "No campaign is running. Plan one, approve it, and it posts by itself."
                     : tab == CampaignBoard.Bucket.UPCOMING ? "Nothing coming up. Campaigns being planned, waiting for your review,"
                     + " or approved to start later show here." : "No finished campaigns yet.";
@@ -488,8 +489,8 @@ public final class CampaignsActivity extends AppCompatActivity {
         startActivity(ai.ibiko.CampaignRoom.intent(this, c.id));
     }
 
-    /** Campaigns are made by asking Ibiko: the chat opens with the request started. They are managed here. */
+    /** The wizard collects the brief. Asking in the chat is still there, beside it. */
     private void newCampaign() {
-        startActivity(ai.ibiko.CampaignRoom.create(this));
+        startActivity(new Intent(this, CampaignWizardActivity.class));
     }
 }

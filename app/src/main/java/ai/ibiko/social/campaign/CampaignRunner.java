@@ -165,37 +165,37 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
             for (Campaign.Item it : camp.planned()) {
                 if (it.at > now) {
-                    break; // the rest are later
+                    break; // the rest of this snapshot are later; a post moved earlier is caught on the next run
                 }
-                if (usedThisRun.contains(it.account)) {
-                    more = true; // this account posted this run: its next one waits for the next run
-                    continue;
-                }
-                // the person may have edited, let through or taken out this post since the run began: as it is now
+                // the person may have edited this post since the snapshot: post that copy, not the stale one
                 Campaign latest = store(c).get(camp.id);
                 Campaign.Item fresh = latest == null ? null : item(latest, it.id);
                 if (latest == null || latest.status != Campaign.Status.ACTIVE) {
                     break; // deleted or paused meanwhile
                 }
-                if (fresh == null || fresh.state != Campaign.State.PLANNED) {
+                if (fresh == null || fresh.state != Campaign.State.PLANNED || fresh.at > now) {
                     continue;
                 }
-                it.text = fresh.text;
-                usedThisRun.add(it.account);
-                postOne(c, camp, it, now);
-                keep(c, camp.id, it);
-                if (it.state == Campaign.State.FAILED) {
+                String account = fresh.account == null ? "" : fresh.account;
+                if (usedThisRun.contains(account)) {
+                    more = true; // this account posted this run: its next one waits for the next run
+                    continue;
+                }
+                usedThisRun.add(account);
+                postOne(c, latest, fresh, now);
+                keep(c, camp.id, fresh);
+                if (fresh.state == Campaign.State.FAILED) {
                     Campaign now2 = store(c).get(camp.id);
-                    if (failingInARow(now2, it.network) >= FAILS_TO_PAUSE) {
+                    if (failingInARow(now2, fresh.network) >= FAILS_TO_PAUSE) {
                         // one network broken (signed out, its page changed): only its posts wait, the rest go on
-                        holdNetwork(c, camp, it.network, it.result);
+                        holdNetwork(c, latest, fresh.network, fresh.result);
                     } else if (failingInARow(now2) >= FAILS_TO_PAUSE) {
-                        pauseFor(c, camp, FAILS_TO_PAUSE + " posts in a row didn't go out (the last: " + it.result
+                        pauseFor(c, latest, FAILS_TO_PAUSE + " posts in a row didn't go out (the last: " + fresh.result
                                 + "). Check the account, then resume the campaign.");
                     }
                 }
-                if (camp.whatsappShare && it.state == Campaign.State.POSTED && !it.handoff) {
-                    ai.ibiko.chat.ui.PostShareActivity.offer(c, camp, it);
+                if (latest.whatsappShare && fresh.state == Campaign.State.POSTED && !fresh.handoff) {
+                    ai.ibiko.chat.ui.PostShareActivity.offer(c, latest, fresh);
                 }
             }
             Campaign latest = store(c).get(camp.id);

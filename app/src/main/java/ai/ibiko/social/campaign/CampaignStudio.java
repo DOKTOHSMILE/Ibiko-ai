@@ -198,22 +198,38 @@ public final class CampaignStudio {
     }
 
     /**
-     * The brief waiting from the form ({@link CampaignDraft#offer}): kept as a draft, its conversation started with the
-     * brief, and planned in the background. Returns its id, or null when there was none.
+     * The brief waiting from the form or the chat ({@link CampaignDraft#offer}): kept as a draft, its conversation
+     * started with the brief, and planned in the background. Returns its id, or null when there was none.
      */
     public static String startWaiting(Context ctx) {
-        final Campaign c = CampaignDraft.take();
+        return begin(ctx, CampaignDraft.take());
+    }
+
+    /**
+     * Keeps {@code c} as a draft, starts its conversation with the brief, and plans it in the background.
+     * Returns its id, or null when there was nothing to plan.
+     */
+    public static String begin(Context ctx, Campaign c) {
         if (c == null) {
             return null;
         }
         final Context app = ctx.getApplicationContext();
-        String title = c.brief.offer.isEmpty() ? c.brief.business : c.brief.offer;
-        title = title.replaceAll("\\s+", " ").trim();
-        c.name = title.length() > 50 ? title.substring(0, 50).trim() + "…" : title;
+        if (c.name == null || c.name.trim().isEmpty()) {
+            String title = c.brief.offer.isEmpty() ? c.brief.business : c.brief.offer;
+            title = title.replaceAll("\\s+", " ").trim();
+            c.name = title.length() > 50 ? title.substring(0, 50).trim() + "…" : title;
+        }
         try {
             CampaignRunner.store(app).put(c);
-        } catch (java.io.IOException ignored) {
-            // planned all the same; kept when it is done
+        } catch (java.io.IOException first) {
+            try {
+                CampaignRunner.store(app).put(c);
+            } catch (java.io.IOException again) {
+                return null; // planning a campaign the phone didn't keep would open an empty room
+            }
+        }
+        if (CampaignRunner.store(app).get(c.id) == null) {
+            return null;
         }
         CampaignChat chat = chat(app, c.id);
         chat.add(CampaignChat.YOU, "brief", CampaignBoard.brief(c, SocialWeb.accounts(app)), System.currentTimeMillis());
