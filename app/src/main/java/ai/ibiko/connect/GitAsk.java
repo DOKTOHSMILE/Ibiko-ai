@@ -54,7 +54,9 @@ public final class GitAsk {
                 + "*[Uu]sername*) printf '%s\\n' 'x-access-token' ;;\n"
                 // the token only for a GitHub prompt: git falls back to ask-pass for a host the credential helper
                 // doesn't answer, so a clone or a submodule on another server was handed the GitHub token
-                + "*github.com*) cat " + TOKEN_FILE + " ;;\n"
+                // git's prompt names only the host ("Password for 'https://x-access-token@github.com': "): github.com
+                // itself must end the host, so a lookalike such as github.com.example.net gets nothing
+                + "*[/@]github.com\\'*) cat " + TOKEN_FILE + " ;;\n"
                 + "*) exit 1 ;;\n"
                 + "esac\n";
     }

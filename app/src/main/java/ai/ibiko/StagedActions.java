@@ -56,6 +56,7 @@ final class StagedActions {
             return true;
         }
         if (r == ai.ibiko.brain.ActionPlanner.Reply.CANCELLED) {
+            a.takeStaged(); // the saved copy too, or the next start would arm it again
             closeStaged();
             a.play(LocalTurn.speakAs(a.stage.agent(), "Cancelled. Nothing was sent."), null);
             return true;
@@ -78,7 +79,10 @@ final class StagedActions {
             return;
         }
         showStaged(p);
-        a.play(LocalTurn.speakAs(a.stage.agent(), ai.ibiko.brain.ActionPlanner.question(p)), null);
+        boolean direct = p.kind != PendingAction.Kind.COPY
+                && ai.ibiko.social.SocialPoster.ready(a, ai.ibiko.social.SocialPoster.direct(p.app));
+        // said as the card says it: Ibiko presses Post when the account is signed in, the pilot does otherwise
+        a.play(LocalTurn.speakAs(a.stage.agent(), ai.ibiko.brain.ActionPlanner.question(p, direct)), null);
     }
 
     void showStaged(final PendingAction p) {
@@ -126,33 +130,50 @@ final class StagedActions {
             final String agent = a.stage.agent();
             a.note("Posting on " + net.shown + "\u2026");
             new Thread(() -> {
-                ai.ibiko.social.SocialPoster.Result r = ai.ibiko.social.SocialPoster.post(a, net, p.content, p.tags, null);
-                String checked = null;
-                if (r.posted) {
-                    a.ibiko1().readReply(p.content); // Ibiko v1 learns the language of what the pilot approved
-                    a.handler.post(() -> a.note("Checking that it's on your " + net.shown + " profile\u2026"));
-                    ai.ibiko.social.campaign.PostCheck.Seen seen = ai.ibiko.social.campaign.PostCheck.verify(a, net, p.content);
-                    checked = seen.yes() ? "Posted on " + net.shown + " and checked: it's on your profile."
-                            + (seen.url == null ? "" : "\n" + seen.url)
-                            : seen.no() ? "I pressed Post on " + net.shown + ", but the post isn't on your profile."
-                                    + " Check it there; I won't post it again, so nothing is doubled."
-                            : r.said + " I couldn't check your profile to confirm it.";
-                }
-                final String said = checked;
-                a.handler.post(() -> {
-                    if (r.posted) {
-                        a.play(LocalTurn.speakAs(agent, said), null);
-                        return;
-                    }
-                    boolean handed = ai.ibiko.act.Actions.share(a, p); // couldn't do it here: the app, for the pilot to press Post
+                try {
+                    postNow(p, net, agent, auto);
+                } catch (RuntimeException e) {
+                    // Post may have been pressed before this: never handed off or retried, so it can't go twice
                     ai.ibiko.act.ActionLog.add(a.getFilesDir(), "share", p.appName(), auto ? "auto-approved" : "approved",
-                            handed ? "handed off" : "failed", p.content);
-                    a.play(LocalTurn.speakAs(agent, r.said + (handed ? " I've opened " + p.appName() + " with it ready; press Post there."
-                            : " Nothing was sent.")), null);
-                });
+                            "unknown (" + e.getClass().getSimpleName() + ")", p.content);
+                    a.handler.post(() -> a.play(LocalTurn.speakAs(agent, "Something went wrong while posting on " + net.shown
+                            + ". Check your profile before trying again; I won't post it again, so nothing is doubled."), null));
+                }
             }, "ibiko-post").start();
             return;
         }
+        shareOrCopy(p, auto);
+    }
+
+    /** Posts it from the signed-in account, checks the profile and says what happened. Off the main thread. */
+    private void postNow(final PendingAction p, final ai.ibiko.social.Platform net, final String agent, final boolean auto) {
+        ai.ibiko.social.SocialPoster.Result r = ai.ibiko.social.SocialPoster.post(a, net, p.content, p.tags, null);
+        String checked = null;
+        if (r.posted) {
+            a.ibiko1().readReply(p.content); // Ibiko v1 learns the language of what the pilot approved
+            a.handler.post(() -> a.note("Checking that it's on your " + net.shown + " profile\u2026"));
+            ai.ibiko.social.campaign.PostCheck.Seen seen = ai.ibiko.social.campaign.PostCheck.verify(a, net, p.content);
+            checked = seen.yes() ? "Posted on " + net.shown + " and checked: it's on your profile."
+                    + (seen.url == null ? "" : "\n" + seen.url)
+                    : seen.no() ? "I pressed Post on " + net.shown + ", but the post isn't on your profile."
+                            + " Check it there; I won't post it again, so nothing is doubled."
+                    : r.said + " I couldn't check your profile to confirm it.";
+        }
+        final String said = checked;
+        a.handler.post(() -> {
+            if (r.posted) {
+                a.play(LocalTurn.speakAs(agent, said), null);
+                return;
+            }
+            boolean handed = ai.ibiko.act.Actions.share(a, p); // couldn't do it here: the app, for the pilot to press Post
+            ai.ibiko.act.ActionLog.add(a.getFilesDir(), "share", p.appName(), auto ? "auto-approved" : "approved",
+                    handed ? "handed off" : "failed", p.content);
+            a.play(LocalTurn.speakAs(agent, r.said + (handed ? " I've opened " + p.appName() + " with it ready; press Post there."
+                    : " Nothing was sent.")), null);
+        });
+    }
+
+    private void shareOrCopy(PendingAction p, boolean auto) {
         boolean ok = p.kind == PendingAction.Kind.COPY ? ai.ibiko.act.Actions.copy(a, p.content) : ai.ibiko.act.Actions.share(a, p);
         ai.ibiko.act.ActionLog.add(a.getFilesDir(), p.kind.name().toLowerCase(java.util.Locale.US), p.appName(), auto ? "auto-approved" : "approved",
                 ok ? (p.kind == PendingAction.Kind.COPY ? "done" : "handed off") : "failed", p.content);

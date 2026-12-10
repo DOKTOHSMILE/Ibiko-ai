@@ -97,9 +97,55 @@ public final class CampaignStore {
     }
 
     /** Keeps a campaign (a new one, or a changed one replacing its old copy) and saves. */
-    public synchronized void put(Campaign c) throws IOException {
+    public void put(Campaign c) throws IOException {
+        // one writer at a time across every store object: each reads the file again first, so a write made through
+        // another object (the runner, the studio, the optimizer) is kept, not overwritten by an old copy
+        synchronized (WRITE) {
+            synchronized (this) {
+                fresh();
+                putNow(c);
+            }
+        }
+    }
+
+    /** Every write in the process goes one at a time. */
+    private static final Object WRITE = new Object();
+
+    /** The file as it is now: what another store object wrote since this one loaded. */
+    private void fresh() {
+        all.clear();
+        load();
+        if (!archive) {
+            File dir = file.getParentFile();
+            all.removeIf(o -> deleted(dir, o.id));
+        }
+    }
+
+    /** A post already out stays out: a copy made before it went can't put it back in line (unless the owner asked). */
+    static void keepPosted(Campaign onDisk, Campaign c) {
+        for (Campaign.Item it : c.items) {
+            if (it.state == Campaign.State.POSTED || it.repost) {
+                it.repost = false;
+                continue;
+            }
+            for (Campaign.Item was : onDisk.items) {
+                if (was.id.equals(it.id) && was.state == Campaign.State.POSTED) {
+                    it.state = was.state;
+                    it.result = was.result;
+                    it.url = was.url;
+                    it.checked = was.checked;
+                }
+            }
+        }
+    }
+
+    private void putNow(Campaign c) throws IOException {
         if (!archive && deleted(file.getParentFile(), c.id)) {
             return; // deleted: a planner or a posting run still holding it never writes it back
+        }
+        Campaign onDisk = get(c.id);
+        if (onDisk != null && onDisk != c) {
+            keepPosted(onDisk, c);
         }
         all.removeIf(o -> o.id.equals(c.id));
         all.add(c);
@@ -118,7 +164,16 @@ public final class CampaignStore {
         save();
     }
 
-    public synchronized void remove(String id) throws IOException {
+    public void remove(String id) throws IOException {
+        synchronized (WRITE) {
+            synchronized (this) {
+                fresh();
+                removeNow(id);
+            }
+        }
+    }
+
+    private void removeNow(String id) throws IOException {
         File dir = file.getParentFile();
         if (!archive && dir != null && !deleted(dir, id)) {
             dir.mkdirs();

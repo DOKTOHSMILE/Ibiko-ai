@@ -774,7 +774,7 @@ public class SettingsActivity extends AppCompatActivity {
     protected LinearLayout card() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(Ui.round(this, Ui.SURFACE, 0, 20));
+        c.setBackground(Ui.round(this, Ui.SURFACE, 0, 22));
         int p = Ui.dp(this, 18);
         c.setPadding(p, Ui.dp(this, 6), p, Ui.dp(this, 6));
         // a thin line between one setting and the next, so each reads on its own

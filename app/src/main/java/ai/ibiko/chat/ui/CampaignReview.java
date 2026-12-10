@@ -85,7 +85,25 @@ public final class CampaignReview {
                         + " planning is done.", android.widget.Toast.LENGTH_LONG).show();
                 return;
             }
-            begin(a, c, sheet[0], done);
+            java.util.List<ai.ibiko.social.campaign.CampaignHealth.Issue> issues =
+                    ai.ibiko.social.campaign.CampaignHealth.check(a, c);
+            if (ai.ibiko.social.campaign.CampaignHealth.problems(issues) == 0) {
+                begin(a, c, sheet[0], done);
+                return;
+            }
+            // something would stop its posts: shown with each fix before it starts
+            android.widget.ScrollView sv = new android.widget.ScrollView(a);
+            LinearLayout box = new LinearLayout(a);
+            box.setOrientation(LinearLayout.VERTICAL);
+            int bp = Ui.dp(a, 16);
+            box.setPadding(bp, bp, bp, 0);
+            box.addView(HealthCard.of(a, c, issues, null));
+            sv.addView(box);
+            new androidx.appcompat.app.AlertDialog.Builder(a)
+                    .setView(sv)
+                    .setPositiveButton("Start anyway", (d, w) -> begin(a, c, sheet[0], done))
+                    .setNegativeButton("Fix first", null)
+                    .show();
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = Ui.dp(a, 12);
@@ -128,6 +146,9 @@ public final class CampaignReview {
             a.runOnUiThread(() -> {
                 android.widget.Toast.makeText(a, why == null ? "“" + c.name + "” is running: " + c.progress() : why,
                         android.widget.Toast.LENGTH_LONG).show();
+                if (why == null && !a.isFinishing()) {
+                    ai.ibiko.main.StayAwake.askOnStart(a); // before its first post is due, not after one is missed
+                }
                 if (done != null) {
                     done.run();
                 }

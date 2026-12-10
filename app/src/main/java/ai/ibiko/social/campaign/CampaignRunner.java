@@ -45,12 +45,18 @@ public final class CampaignRunner extends BroadcastReceiver {
     private static Funnel funnel;
 
     /** The campaigns' sales funnel: chats started from their posts, and their stages. One for the app. */
-    public static synchronized Funnel funnel(Context c) {
-        if (funnel == null) {
-            funnel = new Funnel(new File(c.getFilesDir(), "campaigns"));
+    public static Funnel funnel(Context c) {
+        // its own lock, not the class's: a run holds that one for minutes, and WhatsApp messages ask on the main thread
+        synchronized (ONES) {
+            if (funnel == null) {
+                funnel = new Funnel(new File(c.getFilesDir(), "campaigns"));
+            }
+            return funnel;
         }
-        return funnel;
     }
+
+    /** Guards the app's single Funnel and PostedLog; never held while anything slow runs. */
+    private static final Object ONES = new Object();
 
     /** The businesses Ibiko markets for, each with its profile. */
     public static Brand.Store brands(Context c) {
@@ -91,6 +97,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         // posting waits for pages and for each post to show (minutes): it runs on its own thread, and the alarm's
         // broadcast is let go at once rather than held open for all of it (which froze the app on a long run)
         safety(app, System.currentTimeMillis() + SAFETY_MS);
+        openToPost(app);
         new Thread(() -> {
             // kept alive for the run: the phone stays awake, and Ibiko's one running notification (where Android
             // allows it from here) keeps the app from being closed mid-post
@@ -159,6 +166,8 @@ public final class CampaignRunner extends BroadcastReceiver {
         CampaignStore store = store(c);
         Set<String> usedThisRun = new HashSet<String>();
         boolean more = false;
+        LatePosts.Found late = new LatePosts.Found();
+        Set<String> changed = new HashSet<String>(); // campaigns whose calendar events need taking off or moving
         for (Campaign camp : store.all()) {
             if (camp.status != Campaign.Status.ACTIVE) {
                 continue;
@@ -176,12 +185,18 @@ public final class CampaignRunner extends BroadcastReceiver {
                 if (fresh == null || fresh.state != Campaign.State.PLANNED || fresh.at > now) {
                     continue;
                 }
+                if (!LatePosts.go(fresh, LatePosts.mode(latest), now, late)) {
+                    keep(c, camp.id, fresh); // skipped, or moved to the next day: the phone had paused Ibiko
+                    changed.add(camp.id);
+                    continue;
+                }
                 String account = fresh.account == null ? "" : fresh.account;
                 if (usedThisRun.contains(account)) {
                     more = true; // this account posted this run: its next one waits for the next run
                     continue;
                 }
                 usedThisRun.add(account);
+                changed.add(camp.id);
                 postOne(c, latest, fresh, now);
                 keep(c, camp.id, fresh);
                 if (fresh.state == Campaign.State.FAILED) {
@@ -210,7 +225,73 @@ public final class CampaignRunner extends BroadcastReceiver {
                         + ". Open it to plan the next one from what worked.");
             }
         }
+        LatePosts.tell(c, late, now);
+        ai.ibiko.NeedsWidget.refresh(c); // the home screen's today line follows what went out
+        for (String id : changed) {
+            Campaign after = store(c).get(id);
+            if (after != null && after.calendar) {
+                CampaignCalendar.sync(c, after); // posts out or moved: the calendar shows what is still to go
+            }
+        }
         arm(c, more ? now + GAP_MS : 0);
+    }
+
+    /** The setting: a due post brings Ibiko on screen by itself (needs "Display over other apps"). */
+    public static final String OPEN_TO_POST = "open_to_post";
+
+    /**
+     * When the person turned it on and allowed it: Ibiko comes on screen as posts fall due, so the phone can't pause it
+     * mid-post. Only when a post is actually due.
+     */
+    static void openToPost(Context app) {
+        try {
+            if (!app.getSharedPreferences("ibiko", Context.MODE_PRIVATE).getBoolean(OPEN_TO_POST, false)
+                    || !android.provider.Settings.canDrawOverlays(app)
+                    || overdue(store(app).all(), System.currentTimeMillis()) == 0) {
+                return;
+            }
+            app.startActivity(new Intent(app, ai.ibiko.chat.ui.RunNowActivity.class)
+                    .putExtra(ai.ibiko.chat.ui.RunNowActivity.FROM_ALARM, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException ignored) {
+            // not allowed after all: the run goes on in the background
+        }
+    }
+
+    /** Runs now: the due posts go (as when their alarm comes). */
+    public static void kick(Context c) {
+        c.sendBroadcast(new Intent(c, CampaignRunner.class).setAction(DUE));
+    }
+
+    /** Turns the campaign's calendar events on or off, and syncs them; the count, or a CampaignCalendar code. */
+    public static int setCalendar(Context c, String id, boolean on) {
+        CampaignStore store = store(c);
+        Campaign camp = store.get(id);
+        if (camp == null) {
+            return CampaignCalendar.NO_CALENDAR;
+        }
+        camp.calendar = on;
+        try {
+            store.put(camp);
+        } catch (IOException e) {
+            return CampaignCalendar.NO_CALENDAR;
+        }
+        return CampaignCalendar.sync(c, camp);
+    }
+
+    /** Sets what a late post of the campaign does (LatePosts.POST, SKIP or TOMORROW). */
+    public static boolean setLatePosts(Context c, String id, String mode) {
+        CampaignStore store = store(c);
+        Campaign camp = store.get(id);
+        if (camp == null || camp.status == Campaign.Status.DONE || !java.util.Arrays.asList(LatePosts.MODES).contains(mode)) {
+            return false;
+        }
+        camp.latePosts = mode;
+        try {
+            store.put(camp);
+        } catch (IOException e) {
+            return false;
+        }
+        return true;
     }
 
     static final String OFFLINE_WAITING = "waiting: no internet on the phone";
@@ -503,11 +584,13 @@ public final class CampaignRunner extends BroadcastReceiver {
     private static PostedLog posted;
 
     /** What every account has put out, across campaigns. */
-    static synchronized PostedLog posted(Context c) {
-        if (posted == null) {
-            posted = new PostedLog(new File(new File(c.getFilesDir(), "campaigns"), "posted.tsv"));
+    static PostedLog posted(Context c) {
+        synchronized (ONES) {
+            if (posted == null) {
+                posted = new PostedLog(new File(new File(c.getFilesDir(), "campaigns"), "posted.tsv"));
+            }
+            return posted;
         }
-        return posted;
     }
 
     /**
@@ -690,6 +773,9 @@ public final class CampaignRunner extends BroadcastReceiver {
      * record (posts, their results), its leads, sales funnel and studio chat stay, under Past, to read or erase later.
      */
     public static void delete(Context c, Campaign camp) {
+        final Context app = c.getApplicationContext();
+        final String gone = camp.id;
+        new Thread(() -> CampaignCalendar.remove(app, gone), "ibiko-calendar").start();
         CampaignDraft.stop(camp.id);
         CampaignDraft.cancel(c, camp.id);
         Campaign latest = store(c).get(camp.id);
@@ -1180,6 +1266,12 @@ public final class CampaignRunner extends BroadcastReceiver {
             // the screen shows what was kept
         }
         arm(c, 0);
+        if (camp.calendar) {
+            final Context app = c.getApplicationContext();
+            final Campaign now = camp;
+            // paused: its events leave the calendar; resumed: they come back (off the main thread: many to write)
+            new Thread(() -> CampaignCalendar.sync(app, now), "ibiko-calendar").start();
+        }
     }
 
     private static void tell(Context c, int id, String title, String text) {

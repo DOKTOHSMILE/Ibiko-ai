@@ -175,6 +175,10 @@ public final class CampaignsActivity extends AppCompatActivity {
                 }
             }
         }
+        if (!running.isEmpty()) {
+            body.addView(todayCard(ai.ibiko.social.campaign.TodaySummary.of(all, now, java.util.TimeZone.getDefault())),
+                    Ui.wide(this, 4));
+        }
         LinearLayout tiles = new LinearLayout(this);
         tiles.addView(tile(String.valueOf(running.size()), "Running"), weighted(0));
         tiles.addView(tile(String.valueOf(upcoming.size()), "Coming up"), weighted(8));
@@ -185,10 +189,10 @@ public final class CampaignsActivity extends AppCompatActivity {
         // every campaign's response put together, and which kinds of post do best (what the next plan learns from)
         LinearLayout perf = new LinearLayout(this);
         perf.setOrientation(LinearLayout.VERTICAL);
-        perf.setBackground(Ui.round(this, Ui.SURFACE, 0, 18));
-        int pp = Ui.dp(this, 14);
+        perf.setBackground(Ui.round(this, Ui.SURFACE, 0, 20));
+        int pp = Ui.dp(this, 16);
         perf.setPadding(pp, pp, pp, pp);
-        perf.addView(Ui.text(this, "Performance", 13, Ui.SUB, true));
+        perf.addView(Ui.heading(this, "Performance"));
         // deleted campaigns' history still counts: what worked is learned from every campaign ever run
         List<Campaign> deleted = CampaignRunner.archive(this).all();
         deleted.sort((x, y) -> Long.compare(y.deletedAt, x.deletedAt));
@@ -304,9 +308,9 @@ public final class CampaignsActivity extends AppCompatActivity {
     private View tile(String number, String label) {
         LinearLayout t = new LinearLayout(this);
         t.setOrientation(LinearLayout.VERTICAL);
-        t.setBackground(Ui.round(this, Ui.SURFACE, 0, 16));
-        t.setPadding(Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12));
-        t.addView(Ui.text(this, number, 20, Ui.TEXT, true));
+        t.setBackground(Ui.round(this, Ui.SURFACE, 0, 18));
+        t.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12));
+        t.addView(Ui.text(this, number, 22, Ui.ACCENT, true)); // the numbers in the accent: they read first
         TextView l = Ui.text(this, label, 11, Ui.SUB, false);
         l.setMaxLines(2);
         t.addView(l);
@@ -316,7 +320,7 @@ public final class CampaignsActivity extends AppCompatActivity {
 
     private TextView chip(String label, boolean primary, View.OnClickListener tap) {
         TextView b = Ui.text(this, label, 14, primary ? Ui.ON_CORAL : Ui.TEXT, primary);
-        b.setBackground(primary ? Ui.round(this, Ui.CORAL, 0, 20) : Ui.round(this, Ui.SURFACE, Ui.LINE, 20));
+        b.setBackground(primary ? Ui.glow(this, Ui.CORAL, 20) : Ui.round(this, Ui.SURFACE, Ui.LINE, 20));
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(Ui.dp(this, 40));
         b.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
@@ -362,6 +366,55 @@ public final class CampaignsActivity extends AppCompatActivity {
         }
         out.sort(by);
         return out;
+    }
+
+    /**
+     * Today at a glance, on top: a coloured card with the next post's time (or how many are late), what went out and
+     * what failed, and two buttons: Post now (what is due goes at once) and Today (every post of the day).
+     */
+    private View todayCard(ai.ibiko.social.campaign.TodaySummary t) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setTag("campaigns_today");
+        int top = t.late > 0 ? 0xFFD9822B : Ui.CORAL;
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{top, darker(top)});
+        bg.setCornerRadius(Ui.dp(this, 22));
+        card.setBackground(bg);
+        int p = Ui.dp(this, 18);
+        card.setPadding(p, p, p, p);
+        card.addView(Ui.text(this, "TODAY", 11, 0xCCFFFFFF, true));
+        card.addView(Ui.text(this, t.headline(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)), 20,
+                0xFFFFFFFF, true), Ui.wide(this, 4));
+        card.addView(Ui.text(this, t.line(), 14, 0xE6FFFFFF, false), Ui.wide(this, 2));
+        LinearLayout row = new LinearLayout(this);
+        TextView now = Ui.text(this, "Post now", 14, top, true);
+        now.setGravity(android.view.Gravity.CENTER);
+        now.setBackground(Ui.round(this, 0xFFFFFFFF, 0, 18));
+        now.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+        now.setOnClickListener(v -> {
+            CampaignRunner.kick(this);
+            android.widget.Toast.makeText(this, "Posting what is due\u2026", android.widget.Toast.LENGTH_SHORT).show();
+        });
+        Ui.press(now);
+        TextView day = Ui.text(this, "Today\u2019s posts  \u203A", 14, 0xFFFFFFFF, true);
+        day.setGravity(android.view.Gravity.CENTER);
+        day.setBackground(Ui.round(this, 0x33FFFFFF, 0, 18));
+        day.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+        day.setOnClickListener(v -> startActivity(new Intent(this, TodayActivity.class)));
+        Ui.press(day);
+        row.addView(now, new LinearLayout.LayoutParams(-2, -2));
+        row.addView(day, marginStart(8));
+        card.addView(row, Ui.wide(this, 14));
+        return card;
+    }
+
+    private static int darker(int c) {
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(c, hsv);
+        hsv[2] *= 0.72f;
+        return android.graphics.Color.HSVToColor(0xFF, hsv);
     }
 
     private TextView tabButton(final CampaignBoard.Bucket which, String label, int count) {

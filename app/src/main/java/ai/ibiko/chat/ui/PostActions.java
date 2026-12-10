@@ -129,6 +129,7 @@ final class PostActions {
     /** Puts a failed post back to go out at the next run; asks first when it may have gone out after all. */
     static void again(final Activity a, final Campaign c, final Campaign.Item it, final Runnable redraw) {
         Runnable again = () -> {
+            it.repost = it.state == Campaign.State.POSTED; // the owner's own choice: the store lets it go again
             it.state = Campaign.State.PLANNED; // it goes out at the next run
             it.result = "";
             it.checked = 0;

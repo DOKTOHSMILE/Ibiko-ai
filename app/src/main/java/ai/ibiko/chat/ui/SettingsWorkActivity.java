@@ -34,6 +34,54 @@ public class SettingsWorkActivity extends SettingsActivity {
                     + " for your yes.", "actions_auto", false, null), Ui.wide(this, 10));
             work.addView(link("What Ibiko remembers", "Answers you marked correct, what it knows about you, actions done", MemoryActivity.class),
                     Ui.wide(this, 10));
+            keepRunning();
+    }
 
+    /** Settings › Keep Ibiko running: the phone's own power saving, which can freeze posts and replies with the screen off. */
+    private void keepRunning() {
+        final String family = ai.ibiko.main.StayAwake.family();
+        LinearLayout g = group("Keep Ibiko running", "So posts go out and WhatsApp gets answered with the screen off");
+        boolean exempt = ai.ibiko.main.StayAwake.exempt(this);
+        g.addView(action(exempt ? "Battery saving: Ibiko is left out \u2713" : "Leave Ibiko out of battery saving",
+                exempt ? "Android won't hold Ibiko back. Your phone's own saver may still: see the steps below."
+                        : "Android asks once; say Allow.", () -> open(exempt
+                        ? ai.ibiko.main.StayAwake.appPage(this) : ai.ibiko.main.StayAwake.askExempt(this))));
+        final Intent manager = ai.ibiko.main.StayAwake.manager(this);
+        if (manager != null) {
+            g.addView(action("Open " + ("transsion".equals(family) ? "Phone Master" : "the phone's power manager"),
+                    "Allow Ibiko in auto-start and take it out of power saving there", () -> open(manager)), Ui.wide(this, 4));
+        }
+        g.addView(toggle("Open Ibiko when a post is due", "Ibiko comes on screen by itself for a moment as posts go"
+                + " out, so the phone can't pause it. Needs \u201cDisplay over other apps\u201d.",
+                ai.ibiko.social.campaign.CampaignRunner.OPEN_TO_POST, false, on -> {
+                    if (on && !android.provider.Settings.canDrawOverlays(this)) {
+                        open(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                android.net.Uri.parse("package:" + getPackageName())));
+                    }
+                }), Ui.wide(this, 4));
+        g.addView(action("Ibiko's app settings", "Battery: Unrestricted; on some phones auto-start is here too",
+                () -> open(ai.ibiko.main.StayAwake.appPage(this))), Ui.wide(this, 4));
+        StringBuilder steps = new StringBuilder(ai.ibiko.main.StayAwake.label(family)
+                + " can pause apps in the background until you open them again. To stop that:\n");
+        String[] list = ai.ibiko.main.StayAwake.steps(family);
+        for (int i = 0; i < list.length; i++) {
+            steps.append('\n').append(i + 1).append(". ").append(list[i]);
+        }
+        TextView t = Ui.text(this, steps.toString(), 13, Ui.SUB, false);
+        t.setTag("stay_awake_steps");
+        t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 12));
+        g.addView(t);
+    }
+
+    private void open(Intent i) {
+        try {
+            startActivity(i);
+        } catch (RuntimeException e) {
+            try {
+                startActivity(ai.ibiko.main.StayAwake.appPage(this));
+            } catch (RuntimeException ignored) {
+                toast("That screen isn't on this phone.");
+            }
+        }
     }
 }

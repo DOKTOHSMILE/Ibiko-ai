@@ -65,6 +65,10 @@ final class Generation {
     void stopGeneration() {
         a.readToken++;
         a.stopVisibleJob();
+        if (a.ibiko1 != null) {
+            a.ibiko1.stop(); // Ibiko v1's answer is let go too
+        }
+        a.campaignRoom.stop(); // and a campaign edit under way changes nothing
         // Stop is now: the steps of the stopped work are not kept in the chat (they hung at the bottom), and the
         // button is Send again at once, not when the job next looks up (a call can take minutes to give up)
         String page = a.stage == null ? null : a.stage.agent();

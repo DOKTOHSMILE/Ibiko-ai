@@ -2239,6 +2239,7 @@ public final class ChatPane extends LinearLayout {
         } catch (RuntimeException ignored) {
             // no count: the row still opens the leads
         }
+        ai.ibiko.NeedsWidget.refresh(act); // the home screen widget shows the same counts
         View dot = act.findViewById(R.id.menuDot);
         if (dot != null) {
             dot.setVisibility(needs > 0 || unread > 0 || leads > 0 ? VISIBLE : GONE);

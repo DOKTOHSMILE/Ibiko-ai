@@ -152,8 +152,24 @@ public final class CampaignActivity extends AppCompatActivity {
         if (!best.isEmpty()) {
             body.addView(card("What works best", best), Ui.wide(this, 12)); // its best post and best time of day
         }
+        if (c.status == Campaign.Status.ACTIVE) {
+            // what would stop a post (signed-out account, picture not drawn, the phone's settings), each with its fix
+            body.addView(HealthCard.of(this, c, ai.ibiko.social.campaign.CampaignHealth.check(this, c), this::fill),
+                    Ui.wide(this, 12));
+        }
         body.addView(card("How it's doing", results.summary(c, java.util.TimeZone.getDefault())), Ui.wide(this, 16));
         body.addView(briefCard(c), Ui.wide(this, 12)); // what Ibiko knows about it, each line editable
+        if (!c.items.isEmpty()) {
+            TextView download = action("Download posts and pictures", false, v -> download(c));
+            download.setTag("campaign_download");
+            body.addView(download, Ui.wide(this, 8));
+            if (c.status == Campaign.Status.ACTIVE) {
+                TextView cal = action(c.calendar ? "In your calendar \u2713 \u00b7 update or take out" : "Add its posts to my calendar",
+                        false, v -> calendar(c));
+                cal.setTag("campaign_calendar");
+                body.addView(cal, Ui.wide(this, 8));
+            }
+        }
         body.addView(funnelCard(c), Ui.wide(this, 12));
         body.addView(leadsCard(c), Ui.wide(this, 12));
         if (!c.ads.isEmpty()) {
@@ -540,19 +556,169 @@ public final class CampaignActivity extends AppCompatActivity {
                         return;
                     }
                     fill();
+                    offerRewrite(fresh, label, v);
                 })
                 .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    /** The campaign's posts, plan and pictures in one zip, then sent wherever the person picks (Drive, WhatsApp, email). */
+    /** Puts the posts still to go in the phone's calendar (asking for the calendar first), updates them, or takes them out. */
+    private void calendar(final Campaign c) {
+        if (!ai.ibiko.social.campaign.CampaignCalendar.allowed(this)) {
+            calendarAsked = c.id;
+            requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR,
+                    android.Manifest.permission.WRITE_CALENDAR}, CALENDAR_ASK);
+            return;
+        }
+        if (!c.calendar) {
+            putInCalendar(c.id, true);
+            return;
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Posts in your calendar")
+                .setMessage("Each post still to go is an event with a reminder at its time. Tap its link to open Ibiko"
+                        + " if a post hasn't gone out.")
+                .setPositiveButton("Update", (d, w) -> putInCalendar(c.id, true))
+                .setNeutralButton("Take out", (d, w) -> putInCalendar(c.id, false))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    /** A fix from the health card that belongs on this page: the calendar, or the posts list. */
+    void fixFromHealth(ai.ibiko.social.campaign.CampaignHealth.Fix f) {
+        Campaign c = id == null ? null : CampaignRunner.store(this).get(id);
+        if (c == null) {
+            return;
+        }
+        if (f == ai.ibiko.social.campaign.CampaignHealth.Fix.CALENDAR) {
+            calendar(c);
+        } else {
+            startActivity(new Intent(this, TodayActivity.class)); // late posts: move them or let them go, there
+        }
+    }
+
+    private static final int CALENDAR_ASK = 7302;
+    private String calendarAsked;
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code == CALENDAR_ASK && calendarAsked != null) {
+            if (ai.ibiko.social.campaign.CampaignCalendar.allowed(this)) {
+                putInCalendar(calendarAsked, true);
+            } else {
+                android.widget.Toast.makeText(this, "Ibiko needs the calendar to put posts in it.",
+                        android.widget.Toast.LENGTH_LONG).show();
+            }
+            calendarAsked = null;
+        }
+    }
+
+    private void putInCalendar(final String campaignId, final boolean on) {
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            int n = ai.ibiko.social.campaign.CampaignRunner.setCalendar(app, campaignId, on);
+            runOnUiThread(() -> {
+                String said = !on ? "Its posts are out of your calendar."
+                        : n == ai.ibiko.social.campaign.CampaignCalendar.NO_CALENDAR
+                        ? "No calendar on this phone takes new events. Add a Google account's calendar, then try again."
+                        : n == ai.ibiko.social.campaign.CampaignCalendar.NO_PERMISSION ? "Ibiko needs the calendar."
+                        : n + (n == 1 ? " post is" : " posts are") + " in your calendar, each with a reminder at its time.";
+                android.widget.Toast.makeText(this, said, android.widget.Toast.LENGTH_LONG).show();
+                if (!isFinishing()) {
+                    fill();
+                }
+            });
+        }, "ibiko-calendar").start();
+    }
+
+    private void download(final Campaign c) {
+        android.widget.Toast.makeText(this, "Making the zip\u2026", android.widget.Toast.LENGTH_SHORT).show();
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            java.io.File out = new java.io.File(new java.io.File(app.getFilesDir(), "exports"),
+                    ai.ibiko.social.campaign.CampaignExport.fileName(c));
+            int pics = -1;
+            try {
+                pics = ai.ibiko.social.campaign.CampaignExport.write(c, out, it -> {
+                    java.io.File f = it.imagePath.isEmpty() ? null : new java.io.File(it.imagePath);
+                    if (f != null && f.isFile()) {
+                        return f;
+                    }
+                    java.io.File drawn = new java.io.File(new java.io.File(new java.io.File(app.getFilesDir(), "campaigns"),
+                            c.id.replaceAll("[^A-Za-z0-9_-]", "_")), it.id.replaceAll("[^A-Za-z0-9_-]", "_") + ".jpg");
+                    return drawn.isFile() ? drawn : null;
+                }, java.util.TimeZone.getDefault());
+            } catch (java.io.IOException e) {
+                pics = -1;
+            }
+            final int got = pics;
+            runOnUiThread(() -> {
+                if (isFinishing()) {
+                    return;
+                }
+                if (got < 0) {
+                    android.widget.Toast.makeText(this, "The zip couldn't be made. Try again?", android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(this, "ai.ibiko.files", out);
+                Intent send = new Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)
+                        .putExtra(Intent.EXTRA_SUBJECT, c.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(send, c.items.size() + " posts, " + got + (got == 1 ? " picture" : " pictures")));
+            });
+        }, "ibiko-campaign-zip").start();
+    }
+
+    /** Posts still to go out, written before the brief changed. */
+    static int toGo(Campaign c) {
+        int n = 0;
+        for (Campaign.Item it : c.items) {
+            n += it.state == Campaign.State.PLANNED && !it.text.trim().isEmpty() ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** What the studio is asked after a brief change: the posts still to go, rewritten with the new detail. */
+    static String rewriteAsk(String label, String value) {
+        return "The campaign's " + label.toLowerCase(java.util.Locale.ROOT) + " is now: "
+                + (value.isEmpty() ? "(none)" : "\u201c" + value + "\u201d") + ". Rewrite the posts that haven't gone out"
+                + " yet so they use it; leave posts already out as they are.";
+    }
+
+    /** After a brief change: the posts not out yet can be rewritten with it, in the campaign's studio. */
+    private void offerRewrite(final Campaign c, String label, String value) {
+        int n = toGo(c);
+        if (n == 0) {
+            return;
+        }
+        final String ask = rewriteAsk(label, value);
+        final android.content.Context app = getApplicationContext();
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Rewrite the " + n + (n == 1 ? " post" : " posts") + " still to go?")
+                .setMessage("They were written before this change. Ibiko can rewrite them so they use it. Posts already"
+                        + " out stay as they are; nothing goes out before you approve.")
+                .setPositiveButton("Rewrite them", (d, w) -> {
+                    ai.ibiko.social.campaign.CampaignStudio.instruct(app, c.id, ask, () -> runOnUiThread(() -> {
+                        if (!isFinishing()) {
+                            fill();
+                            android.widget.Toast.makeText(this, "Rewritten: read them in All posts.", android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                    }));
+                    android.widget.Toast.makeText(this, "Rewriting\u2026 you can leave this screen.", android.widget.Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Keep them", null)
                 .show();
     }
 
     private View card(String head, String text) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.round(this, Ui.SURFACE, 0, 18));
-        int p = Ui.dp(this, 14);
+        card.setBackground(Ui.round(this, Ui.SURFACE, 0, 20));
+        int p = Ui.dp(this, 16);
         card.setPadding(p, p, p, p);
-        card.addView(Ui.text(this, head, 13, Ui.SUB, true));
-        card.addView(Ui.text(this, text, 14, Ui.TEXT, false), Ui.wide(this, 6));
+        card.addView(Ui.heading(this, head));
+        card.addView(Ui.text(this, text, 14, Ui.TEXT, false), Ui.wide(this, 8));
         return card;
     }
 }

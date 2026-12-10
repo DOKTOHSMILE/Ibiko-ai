@@ -46,7 +46,7 @@ public class CartoonTest {
     public void slashShowsThePromptsAndNarrowsThem() {
         assertEquals(SlashPrompts.ALL.size(), SlashPrompts.match("/").size());
         assertTrue(SlashPrompts.match("hello /").isEmpty());
-        assertTrue(SlashPrompts.match("/leads").stream().anyMatch(e -> SlashPrompts.LEADS.equals(e.screen)));
+        assertTrue(SlashPrompts.match("/leads").stream().anyMatch(e -> "/leads".equals(e.prompt) && e.screen == null && !e.needsMore()));
         assertTrue(SlashPrompts.match("/cartoon video").stream().allMatch(e -> e.name.toLowerCase().contains("cartoon")));
         assertFalse(SlashPrompts.match("/cartoon video").isEmpty());
         assertTrue(SlashPrompts.match("/zzzz").isEmpty());

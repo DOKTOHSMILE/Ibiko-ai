@@ -332,6 +332,19 @@ public final class CampaignRoom {
         return true;
     }
 
+    /** Stop: the instruction under way changes nothing, and the steps end now. */
+    void stop() {
+        String id = working;
+        if (id == null) {
+            return;
+        }
+        CampaignStudio.stop(id);
+        working = null;
+        if (a.chatPane != null) {
+            a.chatPane.activityEnd();
+        }
+    }
+
     /** The studio's record up to now counts as shown (the owner's message is on the page already). */
     private void seenUpTo(String id) {
         a.prefs.edit().putInt(SEEN + id, CampaignStudio.chat(a, id).all().size() + 1).apply();

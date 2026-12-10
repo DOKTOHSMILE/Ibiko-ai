@@ -85,6 +85,13 @@ public final class NeuralVoice {
         return shared;
     }
 
+    /** Lets the app's voice model go if it is idle (see {@link #sleepIfIdle}); nothing when there is none. */
+    public static synchronized void sleepShared() {
+        if (shared != null && !shared.closed) {
+            shared.sleepIfIdle();
+        }
+    }
+
     /** Loads the chosen voice as soon as Ibiko starts (off the main thread), before anything is said. */
     public static void preload(File filesDir, String key) {
         VoicePacks.Pack p = VoicePacks.byKey(key == null ? "" : key);
@@ -122,9 +129,28 @@ public final class NeuralVoice {
 
     private volatile boolean loading;
 
-    /** Ready to speak: a pack is loaded. */
+    /** Ready to speak: a pack is loaded (or set aside to save memory, and loaded again by the first sentence). */
     public boolean ready() {
-        return ready && !closed;
+        return (ready || asleep) && !closed;
+    }
+
+    /** The model was let go to save memory; the pack is still the chosen one and loads again when next needed. */
+    private volatile boolean asleep;
+
+    /**
+     * Frees the voice model's memory (a few hundred MB) when nothing is being said or made: Ibiko is in the background
+     * or the phone is short of memory. The first sentence after loads it again.
+     */
+    public void sleepIfIdle() {
+        if (closed || !ready || sounding || !queue.isEmpty() || !ready2play.isEmpty()) {
+            return;
+        }
+        queue.offer(new Item(null, null, null, 0, 0, 0, SLEEP));
+    }
+
+    /** True while the model is set aside to save memory. */
+    public boolean asleep() {
+        return asleep;
     }
 
     public VoicePacks.Pack pack() {
@@ -158,6 +184,8 @@ public final class NeuralVoice {
     static final int AHEAD = -2;
     /** A mark in the queue: its runnable runs once all the sound queued before it is made (or couldn't be). */
     static final int MARK = -3;
+    /** An order to free the model's memory if nothing is being said or made by the time it is reached. */
+    static final int SLEEP = -4;
 
     /** Runs {@code then} (on the voice's thread) once all the sentences prepared before this call are made. */
     public void afterMade(Runnable then) {
@@ -352,6 +380,17 @@ public final class NeuralVoice {
         try {
             while (!closed) {
                 Item it = next();
+                if (it.epoch == SLEEP) {
+                    if (ready && !sounding && queue.isEmpty() && ready2play.isEmpty()) {
+                        release();
+                        asleep = true;
+                    }
+                    continue;
+                }
+                if (asleep && (it.epoch == AHEAD || it.epoch >= 0)) {
+                    asleep = false;
+                    load(wanted); // set aside to save memory: loaded again for this sentence
+                }
                 if (it.epoch == MARK) {
                     if (!waitingAhead.isEmpty() && !ready) {
                         if (loading) {
@@ -481,6 +520,7 @@ public final class NeuralVoice {
     }
 
     private void load(String key) {
+        asleep = false;
         release();
         ready = false;
         VoicePacks.Pack p = key == null ? null : VoicePacks.byKey(key);

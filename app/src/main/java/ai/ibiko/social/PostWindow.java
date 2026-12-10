@@ -35,4 +35,39 @@ public final class PostWindow {
     public static boolean open() {
         return frame != null;
     }
+
+    private static volatile java.util.function.Consumer<String> watcher;
+
+    /** The posting screen follows each stage of the page (main thread); null to stop. */
+    public static void watch(java.util.function.Consumer<String> w) {
+        watcher = w;
+    }
+
+    /** A stage of the page, for the posting screen's steps. Main thread. */
+    static void report(String stage) {
+        java.util.function.Consumer<String> w = watcher;
+        if (w != null) {
+            w.accept(stage);
+        }
+    }
+
+    /** The steps shown while posting. */
+    public static final String[] STEPS = {"Opening", "Words in", "Picture", "Posted"};
+
+    /** How many of {@link #STEPS} are done at a stage of the page. */
+    public static int done(String stage) {
+        String s = stage == null ? "" : stage;
+        switch (s) {
+            case "done":
+                return 4;
+            case "imgready": case "clicked": case "checking": case "disabled": case "nobutton":
+                return 3;
+            case "typing":
+                return 1;
+            case "": case "waiting": case "opening": case "offline": case "signedout": case "nowebview":
+                return 0;
+            default:
+                return 2; // the words are in; the picture (or the tags) next
+        }
+    }
 }

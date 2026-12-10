@@ -190,9 +190,27 @@ final class Ui {
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(c, 48));
         b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
-        b.setBackground(primary ? round(c, CORAL, 0, 14) : round(c, SURFACE, LINE, 14));
-        b.setClickable(true);
+        b.setBackground(primary ? glow(c, CORAL, 16) : round(c, SURFACE, LINE, 16));
+        press(b); // the same ripple on every button
         return b;
+    }
+
+    /** The main action's fill: the accent with a soft diagonal shade, so it reads as a raised button. */
+    static GradientDrawable glow(Context c, int color, float radius) {
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(color, hsv);
+        hsv[2] = Math.max(0f, hsv[2] * 0.82f);
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{color, android.graphics.Color.HSVToColor(0xFF, hsv)});
+        d.setCornerRadius(dp(c, radius));
+        return d;
+    }
+
+    /** A card's small heading: capitals, spaced out, in the quiet colour. */
+    static TextView heading(Context c, String s) {
+        TextView t = text(c, s.toUpperCase(java.util.Locale.getDefault()), 11, SUB, true);
+        t.setLetterSpacing(0.08f);
+        return t;
     }
 
     static View gap(Context c, float h) {

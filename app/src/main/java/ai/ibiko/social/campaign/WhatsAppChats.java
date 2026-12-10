@@ -35,13 +35,15 @@ public final class WhatsAppChats extends android.service.notification.Notificati
             return; // a summary, not a message
         }
         final android.content.Context app = getApplicationContext();
-        final Funnel f = CampaignRunner.funnel(app);
-        boolean campaigns = Funnel.refIn(message) != null || f.open(who, at) != null;
-        if (!campaigns) {
-            return; // not a campaign's chat: not read any further, not kept
-        }
         final android.app.Notification.Action reply = replyAction(n);
-        new Thread(() -> handle(app, f, who, message, at, reply), "ibiko-whatsapp-chat").start();
+        // off the main thread: the funnel reads files, and a stall here freezes the whole app
+        new Thread(() -> {
+            Funnel f = CampaignRunner.funnel(app);
+            if (Funnel.refIn(message) == null && f.open(who, at) == null) {
+                return; // not a campaign's chat: not read any further, not kept
+            }
+            handle(app, f, who, message, at, reply);
+        }, "ibiko-whatsapp-chat").start();
     }
 
     /** The notification's Reply (the action that takes typed words), or null. */

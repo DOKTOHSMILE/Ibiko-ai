@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- the Phone calendar connector, asked for only when the user switches it on -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- a campaign's posts put in the calendar, each with a reminder, when the person turns it on -->
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- "Open Ibiko when a post is due" (off unless the person allows it): opening from the background needs it -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- the language model download: a background service with a progress notification, kept awake while it runs -->
@@ -27,6 +31,19 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- the phone maker's power manager, opened from Settings › Keep Ibiko running -->
+        <package android:name="com.transsion.phonemaster" />
+        <package android:name="com.miui.securitycenter" />
+        <package android:name="com.samsung.android.lool" />
+        <package android:name="com.samsung.android.sm" />
+        <package android:name="com.coloros.safecenter" />
+        <package android:name="com.oplus.safecenter" />
+        <package android:name="com.iqoo.secure" />
+        <package android:name="com.vivo.permissionmanager" />
+        <package android:name="com.huawei.systemmanager" />
+        <package android:name="com.hihonor.systemmanager" />
+        <package android:name="com.asus.mobilemanager" />
+        <package android:name="com.meizu.safe" />
         <!-- the networks a post is handed to, scheduled or now -->
         <package android:name="com.twitter.android" />
         <package android:name="com.facebook.katana" />
@@ -225,6 +242,20 @@
             android:name=".chat.ui.MyVoiceActivity"
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
+        <!-- ibiko://run: the calendar events' link (and a due post, when allowed) opens Ibiko and posts what is due -->
+        <activity
+            android:name=".chat.ui.RunNowActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ibiko" android:host="run" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".chat.ui.CampaignActivity"
             android:exported="false"
@@ -296,6 +327,18 @@
             android:exported="false"
             android:stopWithTask="false"
             android:foregroundServiceType="dataSync" />
+        <!-- the home screen widget: posts waiting for approval and new leads -->
+        <receiver
+            android:name=".NeedsWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_needs_info" />
+        </receiver>
+
         <receiver
             android:name=".social.PostAlarm"
             android:exported="false">

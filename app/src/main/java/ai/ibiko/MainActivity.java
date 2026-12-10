@@ -1658,6 +1658,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
                 .putLong("staged_at", p.createdAt)
                 .putString("staged_target", p.target == null ? "" : p.target)
                 .putString("staged_body", p.content == null ? "" : p.content)
+                .putString("staged_tags", p.tags == null ? "" : String.join("\n", p.tags)) // the approved tags come back too
                 .apply();
     }
 
@@ -1665,7 +1666,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     ai.ibiko.brain.PendingAction takeStaged() {
         if (prefs != null) {
             prefs.edit().remove("staged_kind").remove("staged_app").remove("staged_at")
-                    .remove("staged_target").remove("staged_body").apply();
+                    .remove("staged_target").remove("staged_body").remove("staged_tags").apply();
         }
         return stager.take();
     }
@@ -1687,9 +1688,11 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         String app = prefs.getString("staged_app", "");
         String target = prefs.getString("staged_target", "");
         String body = prefs.getString("staged_body", "");
+        String tagLines = prefs.getString("staged_tags", "");
+        java.util.List<String> tags = tagLines.isEmpty() ? null : java.util.Arrays.asList(tagLines.split("\n"));
         try {
             stager.offer(new ai.ibiko.brain.PendingAction(ai.ibiko.brain.PendingAction.Kind.valueOf(kind),
-                    body, app.isEmpty() ? null : app, System.currentTimeMillis(), null,
+                    body, app.isEmpty() ? null : app, System.currentTimeMillis(), tags,
                     target.isEmpty() ? null : target));
         } catch (IllegalArgumentException bad) {
             takeStaged();

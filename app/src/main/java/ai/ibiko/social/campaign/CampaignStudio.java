@@ -410,8 +410,19 @@ public final class CampaignStudio {
      * "Plan it" on a campaign with no plan plans it again. {@code done} runs (on the calling thread's choosing: the
      * caller posts it) when the answer is in.
      */
+    /** Instructions the owner stopped: their answer is let go and nothing is changed. */
+    private static final java.util.Set<String> STOPPED = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    /** Stop: the instruction under way for this campaign changes nothing when its answer comes in. */
+    public static void stop(String campaignId) {
+        if (campaignId != null && thinking.contains(campaignId)) {
+            STOPPED.add(campaignId);
+        }
+    }
+
     public static void instruct(final Context ctx, final String campaignId, final String said, final Runnable done) {
         final Context app = ctx.getApplicationContext();
+        STOPPED.remove(campaignId);
         final CampaignChat chat = chat(app, campaignId);
         chat.add(CampaignChat.YOU, "text", said, System.currentTimeMillis());
         final Campaign first = CampaignRunner.store(app).get(campaignId);
@@ -447,6 +458,10 @@ public final class CampaignStudio {
                 String prompt = (before.isEmpty() ? "" : "Earlier in this conversation:\n" + before + "\n\n")
                         + StudioEdit.prompt(c, seats, said, zone, CampaignRunner.results(app));
                 String reply = brain.ask(StudioEdit.SYSTEM, prompt, 3500);
+                if (STOPPED.remove(campaignId)) {
+                    chat.add(CampaignChat.STUDIO, "text", "Stopped. Nothing was changed.", System.currentTimeMillis());
+                    return;
+                }
                 // made on the campaign as it is now (a post may have gone out while the brain thought)
                 Campaign now = CampaignRunner.store(app).get(campaignId);
                 if (now == null) {

@@ -117,6 +117,10 @@ public final class SocialPoster {
                 + "function norm(x){return (x||'').toLowerCase().replace(/[^a-z0-9]+/g,'');}"
                 + "var head=norm(text).substring(0,24);"
                 + "function has(b){return !head||norm(said(b)).indexOf(head)>=0;}"
+                // the words anywhere in the composer: Facebook redraws it after a picture or a link preview, and the box
+                // found then can be another (a caption field) while the words sit in the first one
+                + "function anyHas(){if(!head)return true;var a=document.querySelectorAll('[contenteditable=true],textarea');"
+                + "for(var i=0;i<a.length;i++)if(vis(a[i])&&has(a[i]))return true;return false;}"
                 // puts the words in (a tag adds to them); in an editor box tried three ways, stopping as soon as the words show:
                 // typing at the caret, a paste (Facebook's editor takes this when it ignores typing), an input event
                 + "function put(b,s,add){b.focus();if(b.tagName=='TEXTAREA'){var set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;"
@@ -124,18 +128,23 @@ public final class SocialPoster {
                 + "var sel=window.getSelection();var r=document.createRange();r.selectNodeContents(b);if(add)r.collapse(false);"
                 + "sel.removeAllRanges();sel.addRange(r);"
                 + "var want=norm(s).substring(0,24),ok=function(){return norm(said(b)).indexOf(want)>=0;};"
+                // with line breaks a paste goes first: typing drops them in Facebook's editor ("pay.I help")
+                + "var paste=function(){try{var dt=new DataTransfer();dt.setData('text/plain',s);"
+                + "b.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));}catch(e){}};"
+                + "if(s.indexOf('\\n')>=0){paste();if(ok())return;}"
                 + "try{document.execCommand('insertText',false,s);}catch(e){}if(ok())return;"
-                + "try{var dt=new DataTransfer();dt.setData('text/plain',s);"
-                + "b.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));}catch(e){}if(ok())return;"
+                + "paste();if(ok())return;"
                 + "try{b.dispatchEvent(new InputEvent('beforeinput',{inputType:'insertText',data:s,bubbles:true,cancelable:true}));}catch(e){}if(ok())return;"
                 + "if(!add&&said(b)==''){b.innerText=s;b.dispatchEvent(new InputEvent('input',{inputType:'insertText',data:s,bubbles:true}));}}"
                 + "if(/login|checkpoint/.test(location.href))return 'signedout';"
+                // the picture's preview in the composer (a blob or a data image, or its Remove button)
+                + "function pic(){return !!document.querySelector('[data-testid=attachments] img,[data-testid=attachments] video,img[src^=\\\"blob:\\\"],video[src^=\\\"blob:\\\"],[aria-label*=emove][role=button],img[src^=\\\"data:image/jpeg\\\"]');}"
                 + "if(d.stage==0){var b=box();"
                 + "if(!b&&net=='facebook'&&!comment){var o=byText(/what.?s on your mind|write something/i);if(o){o.click();return 'opening';}}"
                 + "if(!b&&comment){var c=byText(/^(comment|write a comment.*|reply)$/i);if(c){c.click();return 'opening';}}"
-                + "if(!b)return 'waiting';if(!has(b))put(b,text,false);"
+                + "if(!b)return 'waiting';if(!anyHas())put(b,text,false);"
                 // the words not in yet (the composer still loading): typed again on the next tick, a few times
-                + "if(!has(b)&&(d.t0=(d.t0||0)+1)<4)return 'typing';d.stage=1;return 'typed';}"
+                + "if(!anyHas()&&(d.t0=(d.t0||0)+1)<4)return 'typing';d.stage=1;return 'typed';}"
                 + "if(d.stage==1){if(d.ti>=tags.length){d.stage=2;return 'tagsdone';}var b1=box();if(!b1)return 'nottyped';"
                 + "if(!d.typed){put(b1,' @'+tags[d.ti],true);d.typed=true;d.tries=0;return 'tagging';}"
                 + "var opt=q('[data-testid=typeaheadResult]')||q('[role=listbox] [role=option]')||q('li[role=option]')||q('[role=option]');"
@@ -155,12 +164,14 @@ public final class SocialPoster {
                 + "if(L.length>1)inp.multiple=true;"
                 + "inp.files=dt.files;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));"
                 + "d.img=1;return 'imgset';}catch(e){return 'noimage';}}"
-                + "if(document.querySelector('[data-testid=attachments] img,[data-testid=attachments] video,img[src^=\\\"blob:\\\"],video[src^=\\\"blob:\\\"],[aria-label*=emove][role=button]')){d.img=2;return 'imgready';}"
+                + "if(pic()){d.img=2;return 'imgready';}"
                 + "d.pt=(d.pt||0)+1;return d.pt>14?'noimage':'imgload';}"
                 // the box can be redrawn empty (Facebook does, after a picture is added): the words go in again, never doubled
-                + "if(d.stage==2){var b2=box();if(b2&&!has(b2)){if((d.rt=(d.rt||0)+1)<=4){put(b2,text,false);return 'retyped';}return 'nottyped';}"
+                + "if(d.stage==2){var b2=box();if(b2&&!anyHas()){if((d.rt=(d.rt||0)+1)<=4){put(b2,text,false);return 'retyped';}return 'nottyped';}"
                 + "var btn=q('[data-testid=tweetButton]')||q('[data-testid=tweetButtonInline]')"
                 + "||byText(comment?/^(comment|post|reply|send)$/i:/^(post|share now|publish)$/i);"
+                // the picture must still be there when Post is pressed (a redraw can drop it): a few looks, then another way in
+                + "if(image&&!pic()){d.gone=(d.gone||0)+1;return d.gone>6?'noimage':'imgcheck';}"
                 + "if(!btn)return 'nobutton';if(btn.getAttribute('aria-disabled')=='true'||btn.disabled)return 'disabled';"
                 + "btn.click();d.stage=3;return 'clicked';}"
                 + "if(d.stage==3){var b3=box();var body=document.body?document.body.innerText:'';"
@@ -202,6 +213,9 @@ public final class SocialPoster {
     public static Result post(Context c, Platform p, String text, java.util.List<String> tags, String commentOn) {
         return post(c, p, text, tags, commentOn, (java.io.File) null);
     }
+
+    /** How long to wait for a dropped connection before trying the page again. */
+    static final long OFFLINE_WAIT_MS = 15_000;
 
     /** The most a picture may be to go with a post: it travels to the page as text. */
     static final long MOST_IMAGE = 8L * 1024 * 1024;
@@ -337,8 +351,22 @@ public final class SocialPoster {
         // Once Post has been pressed it is never pressed again, so nothing is doubled.
         String[] pages = comment ? new String[]{commentOn} : entryPages(p, text.trim());
         String st = "waiting";
+        boolean waited = false;
+        lastSeen = "";
         for (int i = 0; i < pages.length; i++) {
             st = attempt(c, p, pages[i], js, setImage);
+            if ("offline".equals(st) && !waited) {
+                // the connection dropped before Post: wait for it to come back and try the same page once more
+                waited = true;
+                try {
+                    Thread.sleep(OFFLINE_WAIT_MS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+                i--;
+                continue;
+            }
             if (!retryable(st)) {
                 break;
             }
@@ -358,6 +386,14 @@ public final class SocialPoster {
         if ("signedout".equals(st)) {
             all.signedIn(a.id, false);
             return new Result(false, "Your " + p.shown + " account is signed out here. Sign in again under Social accounts.");
+        }
+        if (!lastSeen.isEmpty()) {
+            ai.ibiko.act.ActionLog.add(c.getFilesDir(), "post", p.shown + " · " + a.label, "approved", "not posted (" + st + ")",
+                    lastSeen);
+        }
+        if ("offline".equals(st)) {
+            return new Result(false, "I couldn't post on " + p.shown + ": the connection dropped, twice. Check your data or"
+                    + " Wi-Fi; nothing was posted.");
         }
         if ("noimage".equals(st)) {
             return new Result(false, "I couldn't attach the picture on " + p.shown + ", so I didn't post it.");
@@ -379,8 +415,16 @@ public final class SocialPoster {
     public static boolean retryable(String stage) {
         return stage == null || stage.isEmpty() || "waiting".equals(stage) || "nottyped".equals(stage) || "nobutton".equals(stage)
                 || "noimage".equals(stage) || "opening".equals(stage) || "typed".equals(stage) || "disabled".equals(stage)
-                || "imgopen".equals(stage) || "imgready".equals(stage) || "imgset".equals(stage);
+                || "imgopen".equals(stage) || "imgready".equals(stage) || "imgset".equals(stage) || "imgcheck".equals(stage) || "offline".equals(stage);
     }
+
+    /** What the page showed when a post last didn't go out: its address (no query) and its buttons. Kept on the phone. */
+    static volatile String lastSeen = "";
+
+    static final String SNAPSHOT = "(function(){var b=[],n=document.querySelectorAll('[role=button],button');"
+            + "for(var i=0;i<n.length&&b.length<15;i++){var t=(n[i].getAttribute('aria-label')||n[i].innerText||'').trim();"
+            + "if(t&&t.length<40&&b.indexOf(t)<0)b.push(t);}"
+            + "return location.host+location.pathname+' | '+(document.title||'').slice(0,60)+' | buttons: '+b.join(', ');})()";
 
     /** One go at the page from {@code url}: the steps run until done, signed out, no picture or the time is up. */
     private static String attempt(Context c, Platform p, String url, String js, String setImage) {
@@ -390,6 +434,7 @@ public final class SocialPoster {
         final CountDownLatch done = new CountDownLatch(1);
         final String[] stage = {"waiting"};
         final WebView[] holder = new WebView[1];
+        final boolean[] dropped = {false};
         main.post(() -> {
             try {
                 android.view.ViewGroup onScreen = PostWindow.frame();
@@ -417,6 +462,13 @@ public final class SocialPoster {
                     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                         return !p.owns(request.getUrl().toString()); // the network's own pages only
                     }
+
+                    @Override
+                    public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
+                        if (request.isForMainFrame()) {
+                            dropped[0] = true; // "Webpage not available": the connection went, not the page
+                        }
+                    }
                 });
                 final long until = System.currentTimeMillis() + POST_MS;
                 Runnable tick = new Runnable() {
@@ -436,10 +488,24 @@ public final class SocialPoster {
                         w.evaluateJavascript(js, value -> {
                             String st = value == null ? "" : value.replace("\"", "");
                             stage[0] = st;
-                            if ("done".equals(st) || "signedout".equals(st) || "noimage".equals(st) || System.currentTimeMillis() > until) {
+                            PostWindow.report(st);
+                            boolean before = !"clicked".equals(st) && !"checking".equals(st) && !"done".equals(st);
+                            if (dropped[0] && before) {
+                                stage[0] = "offline";
+                            }
+                            if ("done".equals(st) || "signedout".equals(st) || "noimage".equals(st) || "offline".equals(stage[0])
+                                    || System.currentTimeMillis() > until) {
                                 w.evaluateJavascript("(window.__dv&&window.__dv.missed||[]).join(', ')", m -> {
                                     missed[0] = m == null ? "" : m.replace("\"", "");
-                                    done.countDown();
+                                    if ("done".equals(stage[0])) {
+                                        done.countDown();
+                                        return;
+                                    }
+                                    // where the page was and what it offered, for the log when it didn't go out
+                                    w.evaluateJavascript(SNAPSHOT, v -> {
+                                        lastSeen = v == null ? "" : v.replace("\\\"", "'").replace("\"", "");
+                                        done.countDown();
+                                    });
                                 });
                             } else {
                                 main.postDelayed(this, TICK_MS);

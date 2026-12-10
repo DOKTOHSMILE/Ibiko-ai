@@ -158,6 +158,8 @@ public final class Campaign {
         public final List<String> photos = new ArrayList<String>();
         /** This post's own format ({@link Campaign#FORMAT_PICTURE}, VIDEO or TEXT), or "" to follow the campaign's. */
         public String format = "";
+        /** The owner chose to post this one again (not saved): a store write may turn POSTED back into PLANNED. */
+        public transient boolean repost;
 
         Map<String, Object> json() {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -312,6 +314,10 @@ public final class Campaign {
      * "simple" (greetings, prices, availability and how to order go out alone; the rest wait).
      */
     public String botMode = "simple";
+    /** A post that comes due long after its time (the phone paused Ibiko): "post" now, "skip" it, or "tomorrow". */
+    public String latePosts = "post";
+    /** Its posts still to go are kept in the phone's calendar, each with a reminder ({@link CampaignCalendar}). */
+    public boolean calendar;
     /** The paid-ads plan made by prompt ({@link CampaignCommand}): JSON text, "" when none. Ibiko never spends. */
     public String ads = "";
 
@@ -383,6 +389,8 @@ public final class Campaign {
         m.put("goalKind", goalKind);
         m.put("replyMode", replyMode);
         m.put("botMode", botMode);
+        m.put("latePosts", latePosts);
+        m.put("calendar", calendar);
         m.put("ads", ads);
         return m;
     }
@@ -431,6 +439,8 @@ public final class Campaign {
         c.goalKind = MiniJson.str(m.get("goalKind"), "chats");
         c.replyMode = MiniJson.str(m.get("replyMode"), "simple");
         c.botMode = MiniJson.str(m.get("botMode"), "simple");
+        c.latePosts = MiniJson.str(m.get("latePosts"), "post");
+        c.calendar = Boolean.TRUE.equals(m.get("calendar"));
         c.ads = MiniJson.str(m.get("ads"), "");
         return c;
     }

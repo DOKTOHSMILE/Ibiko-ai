@@ -90,9 +90,18 @@ public final class ActionPlanner {
     }
 
     public static String question(PendingAction a) {
+        return question(a, false);
+    }
+
+    /** As above; {@code direct}: Ibiko presses Post itself from the signed-in account, so that is what is said. */
+    public static String question(PendingAction a, boolean direct) {
         String preview = a.content.length() > 120 ? a.content.substring(0, 117) + "..." : a.content;
         if (a.kind == PendingAction.Kind.COPY) {
             return "Shall I copy this to your clipboard: \"" + preview + "\"? Say yes or no.";
+        }
+        if (direct) {
+            return "Shall I post this on " + a.appName() + " from your signed-in account: \"" + preview
+                    + "\"? I'll press Post. Say yes or no.";
         }
         return "Shall I open " + a.appName() + " with this post: \"" + preview
                 + "\"? You'll press send yourself. Say yes or no.";
