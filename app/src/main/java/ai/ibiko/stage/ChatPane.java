@@ -639,6 +639,7 @@ public final class ChatPane extends LinearLayout {
         steps.add(l);
         stepAt.add(System.currentTimeMillis());
         refreshActivity();
+        showFeed();
         sheetSoon();
     }
 
@@ -759,11 +760,23 @@ public final class ChatPane extends LinearLayout {
             liveBlock.setOnClickListener(v -> openSteps("Thinking", timedSteps(System.currentTimeMillis()), true));
             liveBlock.setContentDescription("What is happening now; tap for every step");
         }
-        if (liveBlock.getParent() instanceof android.view.ViewGroup) {
-            ((android.view.ViewGroup) liveBlock.getParent()).removeView(liveBlock);
+        if (liveWrap == null) {
+            liveWrap = new LinearLayout(getContext());
+            liveWrap.setOrientation(VERTICAL);
+            liveFeed = new LinearLayout(getContext());
+            liveFeed.setOrientation(VERTICAL);
+            liveFeed.setPadding(dp(30), 0, 0, dp(6));
+            liveFeed.setClipChildren(true);
+            liveFeed.setOnClickListener(v -> openSteps("Thinking", timedSteps(System.currentTimeMillis()), true));
+            liveWrap.addView(liveBlock);
+            liveWrap.addView(liveFeed);
+        }
+        if (liveWrap.getParent() instanceof android.view.ViewGroup) {
+            ((android.view.ViewGroup) liveWrap.getParent()).removeView(liveWrap);
         }
         showLive();
-        return liveBlock;
+        showFeed();
+        return liveWrap;
     }
 
     /** Council at work: the live line says Brainstorming and pulses in its own colour until the round ends. */
@@ -824,7 +837,51 @@ public final class ChatPane extends LinearLayout {
         liveMeta.setText((secs > 0 ? duration(secs) : "") + "  \u203A");
     }
 
-    private LinearLayout liveBlock;
+    private LinearLayout liveBlock, liveWrap, liveFeed;
+    /** Steps the feed shows now (it is redrawn only when a step comes). */
+    private int feedShown = -1;
+    /** Rows in the live feed: the newest steps, the oldest sliding up and out. */
+    static final int FEED_ROWS = 4;
+
+    /**
+     * The last four steps under the live line, newest at the bottom; a new step slides the rows up. When the turn
+     * ends the whole block goes, and the chat keeps one folded "Worked for …" line.
+     */
+    private void showFeed() {
+        if (liveFeed == null) {
+            return;
+        }
+        List<String> shown = new ArrayList<String>();
+        for (String st : steps) {
+            if (!providerLine(st)) {
+                shown.add(ai.ibiko.agent.StepDetail.words(st));
+            }
+        }
+        if (shown.size() == feedShown) {
+            return;
+        }
+        boolean grew = feedShown >= 0 && shown.size() > feedShown;
+        feedShown = shown.size();
+        liveFeed.removeAllViews();
+        int from = Math.max(0, shown.size() - FEED_ROWS);
+        for (int i = from; i < shown.size(); i++) {
+            boolean last = i == shown.size() - 1;
+            TextView t = plain(shown.get(i));
+            t.setTextSize(13f);
+            t.setTextColor(color(last ? R.color.text_primary : R.color.text_secondary));
+            t.setSingleLine(true);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            t.setPadding(0, dp(2), 0, dp(2));
+            t.setAlpha(last ? 1f : 0.55f + 0.15f * (i - from));
+            liveFeed.addView(t);
+        }
+        liveFeed.setVisibility(shown.isEmpty() ? GONE : VISIBLE);
+        if (grew && liveFeed.getChildCount() > 0) {
+            float h = dp(22);
+            liveFeed.setTranslationY(h);
+            liveFeed.animate().translationY(0).setDuration(220).start();
+        }
+    }
     private TextView liveNow, liveMeta;
     /** The words on the live line now. */
     private String typing = "";
@@ -866,6 +923,7 @@ public final class ChatPane extends LinearLayout {
         stepsList.setOrientation(VERTICAL);
         stepsList.setPadding(dp(20), 0, dp(20), dp(8));
         stepOpen.clear();
+        picsOpen.clear();
         badgeMore = 0;
         fillSteps(list, !live);
         stepsSheet = ai.ibiko.chat.ui.BottomSheet.showView((Activity) getContext(), title, stepsList);
@@ -1035,7 +1093,24 @@ public final class ChatPane extends LinearLayout {
             if (group.kind == ai.ibiko.agent.StepGroups.Kind.OTHER) {
                 ai.ibiko.agent.StepGroups.Item it = group.items.get(0);
                 String raw = list.get(it.index).split("\t")[0];
-                stepsList.addView(timedRow(stepLine(raw, !running, running), it.secs, running));
+                TextView line = stepLine(raw, !running, running);
+                final String[] pics = ai.ibiko.agent.StepDetail.pictures(raw);
+                final String pkey = pics == null ? null : pics[0] + ":" + pics[1] + ":" + pics[2];
+                if (pics != null) {
+                    // a pictures step opens the pictures it made, small, under it
+                    line.setText(line.getText() + "  \u203A");
+                    line.setContentDescription(line.getText() + ", show the pictures");
+                    line.setOnClickListener(v -> {
+                        if (!picsOpen.remove(pkey)) {
+                            picsOpen.add(pkey);
+                        }
+                        fillSteps(all, allDone);
+                    });
+                }
+                stepsList.addView(timedRow(line, it.secs, running));
+                if (pics != null && picsOpen.contains(pkey)) {
+                    stepsList.addView(pictureStrip(pics));
+                }
                 if (running) {
                     runningBefore = 0;
                 }
@@ -1094,6 +1169,99 @@ public final class ChatPane extends LinearLayout {
                 }
             }
         }
+    }
+
+    /** The pictures steps opened in the sheet (campaign:from:to). */
+    private final java.util.Set<String> picsOpen = new java.util.HashSet<String>();
+    /** Small pictures already drawn, by file: the sheet is redrawn often. */
+    private final android.util.LruCache<String, android.graphics.Bitmap> thumbs = new android.util.LruCache<String, android.graphics.Bitmap>(48);
+
+    /** A row of 80dp pictures for a pictures step; a tap opens one full size. Drawn off the main thread. */
+    private View pictureStrip(String[] pics) {
+        android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(getContext());
+        scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(HORIZONTAL);
+        row.setPadding(dp(30), dp(4), 0, dp(10));
+        scroll.addView(row);
+        final String campaign = pics[0];
+        int from, to;
+        try {
+            from = Integer.parseInt(pics[1]);
+            to = Integer.parseInt(pics[2]);
+        } catch (NumberFormatException e) {
+            return scroll;
+        }
+        from = Math.max(from, to - 7); // at most eight at a time
+        final android.content.Context app = getContext().getApplicationContext();
+        for (int n = from; n <= to; n++) {
+            final int index = n - 1;
+            final android.widget.ImageView pic = new android.widget.ImageView(getContext());
+            pic.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor(color(R.color.surface_high));
+            bg.setCornerRadius(dp(10));
+            pic.setBackground(bg);
+            pic.setClipToOutline(true);
+            pic.setContentDescription("Picture " + n);
+            LayoutParams lp = new LayoutParams(dp(80), dp(80));
+            lp.setMarginEnd(dp(8));
+            row.addView(pic, lp);
+            new Thread(() -> {
+                java.io.File f = pictureFile(app, campaign, index);
+                final android.graphics.Bitmap b = f == null ? null : small(f);
+                post(() -> {
+                    if (b == null) {
+                        pic.setContentDescription("Picture " + (index + 1) + " not drawn yet");
+                        return;
+                    }
+                    pic.setImageBitmap(b);
+                    pic.setOnClickListener(v -> getContext().startActivity(new android.content.Intent(getContext(),
+                            ai.ibiko.chat.ui.ImageViewActivity.class).putExtra(ai.ibiko.chat.ui.ImageViewActivity.EXTRA_PATH, f.getPath())));
+                });
+            }, "ibiko-step-picture").start();
+        }
+        return scroll;
+    }
+
+    /** A campaign post's picture as a file: drawn now (and kept for the post) when it isn't yet. */
+    private static java.io.File pictureFile(android.content.Context app, String campaign, int index) {
+        try {
+            ai.ibiko.social.campaign.Campaign c = ai.ibiko.social.campaign.CampaignRunner.store(app).get(campaign);
+            if (c == null || index < 0 || index >= c.items.size()) {
+                return null;
+            }
+            ai.ibiko.social.campaign.Campaign.Item it = c.items.get(index);
+            if (!it.imagePath.isEmpty() && new java.io.File(it.imagePath).isFile()) {
+                return new java.io.File(it.imagePath);
+            }
+            return ai.ibiko.social.campaign.CampaignRunner.pictureOf(app, c, it);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** A picture cut down to about 160 pixels for an 80dp square. */
+    private android.graphics.Bitmap small(java.io.File f) {
+        String key = f.getPath() + ":" + f.lastModified();
+        android.graphics.Bitmap b = thumbs.get(key);
+        if (b != null) {
+            return b;
+        }
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeFile(f.getPath(), o);
+        int sample = 1;
+        while (Math.min(o.outWidth, o.outHeight) / (sample * 2) >= dp(80)) {
+            sample *= 2;
+        }
+        android.graphics.BitmapFactory.Options load = new android.graphics.BitmapFactory.Options();
+        load.inSampleSize = sample;
+        b = android.graphics.BitmapFactory.decodeFile(f.getPath(), load);
+        if (b != null) {
+            thumbs.put(key, b);
+        }
+        return b;
     }
 
     /** "Ran 2 commands  ›" with its icon and time; a tap opens or closes it. */

@@ -56,13 +56,27 @@ public class CampaignRunnerTest {
         store.put(campaign("held", Campaign.Status.PAUSED, now - 1000));
         CampaignRunner.run(ctx, now);
         Campaign run = CampaignRunner.store(ctx).get("run");
-        assertEquals(Campaign.State.FAILED, run.items.get(0).state);
+        // its account is gone: the campaign pauses once and the post waits, instead of every post failing in turn
+        assertEquals(Campaign.State.PLANNED, run.items.get(0).state);
         assertTrue(run.items.get(0).result, run.items.get(0).result.contains("removed"));
         assertEquals("not due yet", Campaign.State.PLANNED, run.items.get(1).state);
-        assertEquals(Campaign.Status.ACTIVE, run.status);
+        assertEquals(Campaign.Status.PAUSED, run.status);
         assertEquals("a paused campaign posts nothing", Campaign.State.PLANNED, CampaignRunner.store(ctx).get("held").items.get(0).state);
         CampaignRunner.run(ctx, now + 3_700_000);
-        assertEquals("nothing left to post", Campaign.Status.DONE, CampaignRunner.store(ctx).get("run").status);
+        assertEquals("paused: still waiting", Campaign.State.PLANNED, CampaignRunner.store(ctx).get("run").items.get(1).state);
+    }
+
+    @Test
+    public void postsFailingInARowAreCounted() {
+        Campaign c = campaign("row", Campaign.Status.ACTIVE, 1000, 2000, 3000, 4000);
+        c.items.get(0).state = Campaign.State.POSTED;
+        for (int i = 1; i < 4; i++) {
+            c.items.get(i).state = Campaign.State.FAILED;
+        }
+        assertEquals(3, CampaignRunner.failingInARow(c));
+        c.items.get(3).state = Campaign.State.POSTED;
+        assertEquals(0, CampaignRunner.failingInARow(c));
+        assertEquals(0, CampaignRunner.failingInARow(null));
     }
 
     @Test

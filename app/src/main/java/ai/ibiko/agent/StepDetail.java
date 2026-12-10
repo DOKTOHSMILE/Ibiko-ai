@@ -47,7 +47,20 @@ public final class StepDetail {
 
     /** The step's words without the mark. */
     public static String words(String line) {
-        return line == null ? "" : MARK.matcher(line).replaceAll("");
+        return line == null ? "" : PICS.matcher(MARK.matcher(line).replaceAll("")).replaceAll("");
+    }
+
+    private static final Pattern PICS = Pattern.compile("\\s*\u27E6pics:([A-Za-z0-9_-]+):(\\d+):(\\d+)\u27E7");
+
+    /** Marks a step as having pictures to show: posts {@code from} to {@code to} (1-based) of a campaign. */
+    public static String pictures(String campaign, int from, int to) {
+        return " \u27E6pics:" + campaign + ":" + from + ":" + to + "\u27E7";
+    }
+
+    /** The pictures a step shows: {campaign id, from, to}, or null when it has none. */
+    public static String[] pictures(String line) {
+        Matcher m = PICS.matcher(line == null ? "" : line);
+        return m.find() ? new String[]{m.group(1), m.group(2), m.group(3)} : null;
     }
 
     /** The detail's name in a step line, or null when it has none. */

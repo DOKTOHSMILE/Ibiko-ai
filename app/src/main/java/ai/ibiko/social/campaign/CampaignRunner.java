@@ -169,6 +169,10 @@ public final class CampaignRunner extends BroadcastReceiver {
                 usedThisRun.add(it.account);
                 postOne(c, camp, it, now);
                 keep(c, camp.id, it);
+                if (it.state == Campaign.State.FAILED && failingInARow(store(c).get(camp.id)) >= FAILS_TO_PAUSE) {
+                    pauseFor(c, camp, FAILS_TO_PAUSE + " posts in a row didn't go out (the last: " + it.result
+                            + "). Check the account, then resume the campaign.");
+                }
                 if (camp.whatsappShare && it.state == Campaign.State.POSTED && !it.handoff) {
                     ai.ibiko.chat.ui.PostShareActivity.offer(c, camp, it);
                 }
@@ -320,7 +324,10 @@ public final class CampaignRunner extends BroadcastReceiver {
         SocialAccounts accounts = SocialWeb.accounts(c);
         SocialAccounts.Account a = accounts.get(it.account);
         if (a == null || !a.signedIn) {
-            fail(c, camp, it, "the account " + (a == null ? "was removed" : a.label + " is signed out") + " (Social accounts)");
+            // a dead sign-in fails every post after it: the campaign pauses once, the post waits, the person is told
+            String why = "the account " + (a == null ? "was removed" : a.label + " is signed out");
+            it.result = "waiting: " + why;
+            pauseFor(c, camp, why + ". Sign in again under Social accounts, then resume the campaign.");
             return;
         }
         Platform net = a.platform;
@@ -339,6 +346,13 @@ public final class CampaignRunner extends BroadcastReceiver {
         if (it.own && picture == null) {
             fail(c, camp, it, "your picture for it isn't on the phone any more");
             return;
+        }
+        if (!it.imageHtml.isEmpty() && picture == null && !it.headline.isEmpty()) {
+            // the design couldn't be drawn: the formula's picture, whose layout always draws, takes its place
+            it.designed = false;
+            it.imageHtml = CampaignPlanner.picture(it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
+            it.imagePath = "";
+            picture = picture(c, camp, it);
         }
         if (!it.imageHtml.isEmpty() && picture == null) {
             fail(c, camp, it, "its picture couldn't be drawn on this phone");
@@ -648,6 +662,47 @@ public final class CampaignRunner extends BroadcastReceiver {
     static String safe(String s) {
         String t = s == null ? "" : s.replaceAll("[^A-Za-z0-9_-]", "_");
         return t.isEmpty() ? "_" : t;
+    }
+
+    /** Posts failing one after another that pause the campaign: something is wrong that more tries won't fix. */
+    static final int FAILS_TO_PAUSE = 3;
+
+    /** How many of the campaign's latest posts that went or failed, newest first, failed in a row. */
+    static int failingInARow(Campaign camp) {
+        if (camp == null) {
+            return 0;
+        }
+        java.util.List<Campaign.Item> done = new java.util.ArrayList<Campaign.Item>();
+        for (Campaign.Item x : camp.items) {
+            if (x.state == Campaign.State.FAILED || x.state == Campaign.State.POSTED) {
+                done.add(x);
+            }
+        }
+        done.sort((p, q) -> Long.compare(q.at, p.at));
+        int n = 0;
+        for (Campaign.Item x : done) {
+            if (x.state != Campaign.State.FAILED) {
+                break;
+            }
+            n++;
+        }
+        return n;
+    }
+
+    /** Pauses a running campaign and says why (once: a paused campaign isn't paused again). */
+    static void pauseFor(Context c, Campaign camp, String why) {
+        Campaign latest = store(c).get(camp.id);
+        if (latest == null || latest.status != Campaign.Status.ACTIVE) {
+            return;
+        }
+        latest.status = Campaign.Status.PAUSED;
+        camp.status = Campaign.Status.PAUSED;
+        try {
+            store(c).put(latest);
+        } catch (IOException e) {
+            return;
+        }
+        tell(c, ("pause-" + camp.id).hashCode(), camp.name + " is paused", why);
     }
 
     private static void fail(Context c, Campaign camp, Campaign.Item it, String why) {
