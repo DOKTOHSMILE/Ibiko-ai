@@ -222,20 +222,39 @@ public final class CampaignActivity extends AppCompatActivity {
             talk += r.talk;
         }
         LinearLayout row = new LinearLayout(this);
-        String[][] t = {{String.valueOf(out), "posts out"}, {String.valueOf(views), "views"},
-                {String.valueOf(reactions), "reactions"}, {String.valueOf(talk), "comments"}};
+        String[][] t = {{compact(out), "posts out"}, {compact(views), "views"},
+                {compact(reactions), "reactions"}, {compact(talk), "comments"}};
         for (int i = 0; i < t.length; i++) {
             LinearLayout tile = new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER);
             tile.setBackground(Ui.round(this, Ui.SURFACE, 0, 14));
-            int p = Ui.dp(this, 10);
-            tile.setPadding(p, p, p, p);
-            tile.addView(Ui.text(this, t[i][0], 20, Ui.TEXT, true));
-            tile.addView(Ui.text(this, t[i][1], 12, Ui.SUB, false));
-            row.addView(tile, grow(i == 0 ? 0 : 8));
+            int p = Ui.dp(this, 6);
+            tile.setPadding(p, Ui.dp(this, 10), p, Ui.dp(this, 10));
+            // one line each, shrunk to fit a narrow tile, never wrapped or cut through the next tile
+            TextView number = Ui.text(this, t[i][0], 20, Ui.TEXT, true);
+            TextView label = Ui.text(this, t[i][1], 12, Ui.SUB, false);
+            for (TextView v : new TextView[]{number, label}) {
+                v.setMaxLines(1);
+                v.setGravity(Gravity.CENTER);
+                androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(v, 9, v == number ? 20 : 12, 1,
+                        android.util.TypedValue.COMPLEX_UNIT_SP);
+                tile.addView(v, new LinearLayout.LayoutParams(-1, -2));
+            }
+            row.addView(tile, grow(i == 0 ? 0 : 6));
         }
         return row;
+    }
+
+    /** 950, 12.3k, 4.5M: a number short enough for a tile. */
+    static String compact(int n) {
+        if (n < 10_000) {
+            return String.valueOf(n);
+        }
+        if (n < 1_000_000) {
+            return String.format(java.util.Locale.US, "%.1fk", n / 1000.0).replace(".0k", "k");
+        }
+        return String.format(java.util.Locale.US, "%.1fM", n / 1_000_000.0).replace(".0M", "M");
     }
 
     private LinearLayout.LayoutParams grow(int startDp) {

@@ -92,14 +92,22 @@ public final class CampaignChart extends View {
 
     @Override
     protected void onMeasure(int w, int h) {
-        setMeasuredDimension(MeasureSpec.getSize(w), Ui.dp(getContext(), 150));
+        setMeasuredDimension(MeasureSpec.getSize(w), Ui.dp(getContext(), 170));
     }
 
     @Override
     protected void onDraw(Canvas cv) {
         int n = Math.max(1, rows.size());
-        float w = getWidth(), h = getHeight(), labelH = Ui.dp(getContext(), 18), top = Ui.dp(getContext(), 14);
-        float chartH = h - labelH - top;
+        Context ctx = getContext();
+        // room kept for each part, so nothing is drawn over anything else: the caption on top, a gap under it for the
+        // views line's dots, the bars, a gap, then the day labels at the bottom
+        float side = Ui.dp(ctx, 4), caption = Ui.dp(ctx, 16), headroom = Ui.dp(ctx, 8), gap = Ui.dp(ctx, 6);
+        p.setTextSize(Ui.dp(ctx, 10));
+        Paint.FontMetrics fm = p.getFontMetrics();
+        float textH = fm.descent - fm.ascent;
+        float w = getWidth() - 2 * side, h = getHeight();
+        float top = caption + headroom, labelH = textH + gap;
+        float chartH = Math.max(1, h - labelH - top);
         int max = 1;
         for (Row r : rows) {
             max = Math.max(max, people ? r.reactions + r.talk : r.out + r.planned + r.failed);
@@ -108,46 +116,57 @@ public final class CampaignChart extends View {
         for (Row r : rows) {
             maxViews = Math.max(maxViews, r.views);
         }
-        float slot = w / n, bar = Math.min(slot * 0.6f, Ui.dp(getContext(), 28));
-        p.setTextSize(Ui.dp(getContext(), 10));
-        p.setTextAlign(Paint.Align.CENTER);
+        float slot = w / n, bar = Math.max(Ui.dp(ctx, 3), Math.min(slot * 0.6f, Ui.dp(ctx, 28)));
+        // labels: as many as fit side by side with space between them, measured, never on top of each other
+        float widest = 0;
+        for (Row r : rows) {
+            widest = Math.max(widest, p.measureText(r.label));
+        }
+        float need = widest + Ui.dp(ctx, 8);
+        int every = Math.max(1, (int) Math.ceil(need / Math.max(1f, slot)));
+        float radius = Math.min(Ui.dp(ctx, 4), bar / 2);
         float prevX = -1, prevY = -1;
-        int every = Math.max(1, (int) Math.ceil(n / (w / Ui.dp(getContext(), 44)))); // labels that fit
+        float base = top + chartH;
         for (int i = 0; i < rows.size(); i++) {
             Row r = rows.get(i);
-            float cx = slot * i + slot / 2, x0 = cx - bar / 2, base = top + chartH;
+            float cx = side + slot * i + slot / 2, x0 = cx - bar / 2;
             int[] parts = people ? new int[]{r.reactions, r.talk} : new int[]{r.out, r.planned, r.failed};
             int[] colors = people ? new int[]{REACT, TALK} : new int[]{OUT, PLANNED, FAILED};
             float y = base;
+            p.setStyle(Paint.Style.FILL);
             for (int k = 0; k < parts.length; k++) {
                 if (parts[k] <= 0) {
                     continue;
                 }
                 float hh = chartH * parts[k] / max;
                 p.setColor(colors[k]);
-                cv.drawRoundRect(new RectF(x0, y - hh, x0 + bar, y), 6, 6, p);
+                cv.drawRoundRect(new RectF(x0, y - hh, x0 + bar, y), radius, radius, p);
                 y -= hh;
             }
             if (people && r.views > 0) {
-                // views on their own scale: a line across the days
+                // views on their own scale: a line across the days, kept inside the chart's own area
                 float vy = top + chartH - chartH * r.views / maxViews;
                 p.setColor(Ui.TEXT);
-                cv.drawCircle(cx, vy, Ui.dp(getContext(), 3), p);
                 if (prevX >= 0) {
-                    p.setStrokeWidth(Ui.dp(getContext(), 1.5f));
+                    p.setStrokeWidth(Ui.dp(ctx, 1.5f));
                     cv.drawLine(prevX, prevY, cx, vy, p);
                 }
+                cv.drawCircle(cx, vy, Ui.dp(ctx, 3), p);
                 prevX = cx;
                 prevY = vy;
             }
             if (i % every == 0) {
                 p.setColor(Ui.SUB);
-                cv.drawText(r.label, cx, h - Ui.dp(getContext(), 4), p);
+                p.setTextAlign(Paint.Align.CENTER);
+                float half = p.measureText(r.label) / 2;
+                float lx = Math.max(half, Math.min(getWidth() - half, cx)); // the first and last stay inside the card
+                cv.drawText(r.label, lx, h - fm.descent, p);
             }
         }
         p.setColor(Ui.SUB);
         p.setTextAlign(Paint.Align.LEFT);
-        cv.drawText(people ? "most " + max + (maxViews > 1 ? " · views up to " + maxViews : "") : "most " + max + " a day", 0, top - 2, p);
+        String head = people ? "most " + max + (maxViews > 1 ? " \u00B7 views up to " + maxViews : "") : "most " + max + " a day";
+        cv.drawText(head, side, -fm.ascent, p);
     }
 
     /** A titled card with the chart and its key. */
@@ -158,15 +177,24 @@ public final class CampaignChart extends View {
         int pad = Ui.dp(ctx, 14);
         card.setPadding(pad, pad, pad, pad);
         card.addView(Ui.text(ctx, title, 13, Ui.SUB, true));
-        card.addView(new CampaignChart(ctx, rows, people), Ui.wide(ctx, 8));
-        android.widget.LinearLayout key = new android.widget.LinearLayout(ctx);
+        card.addView(new CampaignChart(ctx, rows, people), Ui.wide(ctx, 10));
+        // the key as one text that wraps between its entries (never inside one) on a narrow screen, not a row that
+        // runs off the card
         String[] names = people ? new String[]{"Reactions", "Comments & shares", "Views (line)"} : new String[]{"Out", "To go", "Didn't go out"};
         int[] colors = people ? new int[]{REACT, TALK, Ui.TEXT} : new int[]{OUT, PLANNED, FAILED};
+        android.text.SpannableStringBuilder words = new android.text.SpannableStringBuilder();
         for (int i = 0; i < names.length; i++) {
-            android.widget.TextView t = Ui.text(ctx, "■ " + names[i] + "   ", 12, colors[i], false);
-            key.addView(t);
+            if (i > 0) {
+                words.append("    ");
+            }
+            int at = words.length();
+            words.append("\u25A0\u00A0").append(names[i].replace(' ', '\u00A0'));
+            words.setSpan(new android.text.style.ForegroundColorSpan(colors[i]), at, at + 1, 0);
         }
-        card.addView(key, Ui.wide(ctx, 6));
+        android.widget.TextView key = Ui.text(ctx, "", 12, Ui.SUB, false);
+        key.setText(words);
+        key.setLineSpacing(Ui.dp(ctx, 4), 1f);
+        card.addView(key, Ui.wide(ctx, 10));
         return card;
     }
 }
