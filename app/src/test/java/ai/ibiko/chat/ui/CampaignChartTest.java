@@ -37,4 +37,29 @@ public class CampaignChartTest {
         assertEquals("Facebook", byNet.get(0).label);
         assertEquals(2, byNet.size());
     }
+
+    @Test
+    public void aLongCampaignDrawsOnANarrowCard() {
+        // 30 days on a 300px card: labels are thinned out to fit, and drawing never fails
+        java.util.List<CampaignChart.Row> rows = new java.util.ArrayList<CampaignChart.Row>();
+        for (int i = 0; i < 30; i++) {
+            CampaignChart.Row r = new CampaignChart.Row();
+            r.label = (i + 1) + " Dec";
+            r.out = i % 4;
+            r.views = i * 120;
+            r.reactions = i % 5;
+            r.talk = i % 3;
+            rows.add(r);
+        }
+        android.content.Context ctx = org.robolectric.RuntimeEnvironment.getApplication();
+        for (boolean people : new boolean[]{false, true}) {
+            android.view.View v = CampaignChart.card(ctx, "Chart", rows, people);
+            v.measure(android.view.View.MeasureSpec.makeMeasureSpec(300, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED));
+            v.layout(0, 0, 300, v.getMeasuredHeight());
+            android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(300, v.getMeasuredHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+            v.draw(new android.graphics.Canvas(b));
+            org.junit.Assert.assertTrue(v.getMeasuredHeight() > 0);
+        }
+    }
 }

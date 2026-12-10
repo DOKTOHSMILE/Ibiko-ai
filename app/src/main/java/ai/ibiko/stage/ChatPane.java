@@ -479,6 +479,11 @@ public final class ChatPane extends LinearLayout {
                 if (follow != null && !follow.isEmpty()) {
                     thread.addView(cards(follow));
                 }
+                final List<String> asked = lastReply && (newestButtons == null || newestButtons.isEmpty())
+                        ? ai.ibiko.chat.ReplyQuestions.of(reply.toString()) : null;
+                if (asked != null && asked.size() >= 2) {
+                    thread.addView(questionsCard(asked)); // several questions at once: one box for each, sent together
+                }
                 thread.addView(bar);
                 turnBars.add(bar);
                 if (lastReply && stoppedReply(reply.toString())) {
@@ -1167,6 +1172,30 @@ public final class ChatPane extends LinearLayout {
                     break;
                 }
                 drawn++;
+                if (group.kind == ai.ibiko.agent.StepGroups.Kind.SERIES) {
+                    // each count of the series as its own line under the row, a pictures step still opening its pictures
+                    String raw = list.get(it.index).split("\t")[0];
+                    boolean now = running && it.index == lastIndex;
+                    TextView line = stepLine(raw, !now, now);
+                    line.setPadding(dp(28), line.getPaddingTop(), line.getPaddingRight(), line.getPaddingBottom());
+                    final String[] pics = ai.ibiko.agent.StepDetail.pictures(raw);
+                    final String pkey = pics == null ? null : pics[0] + ":" + pics[1] + ":" + pics[2];
+                    if (pics != null) {
+                        line.setText(line.getText() + "  \u203A");
+                        line.setContentDescription(line.getText() + ", show the pictures");
+                        line.setOnClickListener(v -> {
+                            if (!picsOpen.remove(pkey)) {
+                                picsOpen.add(pkey);
+                            }
+                            fillSteps(all, allDone);
+                        });
+                    }
+                    stepsList.addView(timedRow(line, it.secs, now));
+                    if (pics != null && picsOpen.contains(pkey)) {
+                        stepsList.addView(pictureStrip(pics));
+                    }
+                    continue;
+                }
                 final ai.ibiko.agent.StepDetail.Detail d = details.get(it.index);
                 final String ckey = "c" + it.index;
                 Boolean c = stepOpen.get(ckey);
@@ -1286,7 +1315,8 @@ public final class ChatPane extends LinearLayout {
         android.widget.ImageView icon = new android.widget.ImageView(getContext());
         icon.setImageResource(group.kind == ai.ibiko.agent.StepGroups.Kind.COMMAND ? R.drawable.ic_terminal
                 : group.kind == ai.ibiko.agent.StepGroups.Kind.EDIT ? R.drawable.ic_edit
-                : group.kind == ai.ibiko.agent.StepGroups.Kind.WEB ? R.drawable.ic_globe : R.drawable.ic_search);
+                : group.kind == ai.ibiko.agent.StepGroups.Kind.WEB ? R.drawable.ic_globe
+                : group.kind == ai.ibiko.agent.StepGroups.Kind.SERIES ? R.drawable.ic_deep : R.drawable.ic_search);
         icon.setColorFilter(color(R.color.icon_brand));
         row.addView(icon, new LayoutParams(dp(IconSize.INLINE), dp(IconSize.INLINE)));
         TextView label = plain(group.label);
@@ -2034,6 +2064,44 @@ public final class ChatPane extends LinearLayout {
         return child.getBottom() - (scroll.getScrollY() + scroll.getHeight()) > dp(32);
     }
 
+    /** Chats a title is being made for now, so each is asked about once. */
+    private final java.util.Set<String> naming = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    /**
+     * A chat without a proper title gets one made from what it is about: the model is asked for a few words, off the
+     * main thread; without a model, its first question trimmed to its point. A name the person gave is never changed.
+     */
+    private void nameSoon(final ChatBook.Section page) {
+        if (page == null || !ai.ibiko.chat.ChatTitler.wanted(page) || !naming.add(page.id)) {
+            return;
+        }
+        final String prompt;
+        final String fallback;
+        synchronized (book) {
+            prompt = ai.ibiko.chat.ChatTitler.prompt(page);
+            fallback = ai.ibiko.chat.ChatTitler.fallback(page);
+        }
+        final android.content.Context app = getContext().getApplicationContext();
+        new Thread(() -> {
+            String t = "";
+            try {
+                ai.ibiko.social.campaign.CampaignPlanner.Brain brain = ai.ibiko.social.campaign.CampaignStudio.brain(app);
+                if (brain != null) {
+                    t = ai.ibiko.chat.ChatTitler.clean(brain.ask(ai.ibiko.chat.ChatTitler.SYSTEM, prompt, 40));
+                }
+            } catch (RuntimeException ignored) {
+                // no model now: the first question stands in
+            }
+            final String title = t.isEmpty() ? fallback : t;
+            if (!title.isEmpty() && book.retitle(page.id, title)) {
+                post(() -> {
+                    title(book.current());
+                    fillSections();
+                });
+            }
+        }, "ibiko-chat-title").start();
+    }
+
     private void fillSections() {
         View found = ((Activity) getContext()).findViewById(R.id.historyList);
         if (!(found instanceof LinearLayout)) {
@@ -2048,8 +2116,41 @@ public final class ChatPane extends LinearLayout {
         } catch (RuntimeException e) {
             // the campaigns' count can't be read now: the chats still show
         }
-        List<ChatBook.Section> all = book.groups();
+        ChatBook.Section here = book.current();
+        android.widget.EditText search = ((Activity) getContext()).findViewById(R.id.chatSearch);
+        if (search != null && search.getTag() == null) {
+            search.setTag("watched");
+            search.addTextChangedListener(new android.text.TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence t, int a, int b, int c) {
+                }
+
+                @Override
+                public void onTextChanged(CharSequence t, int a, int b, int c) {
+                }
+
+                @Override
+                public void afterTextChanged(android.text.Editable e) {
+                    fillSections(); // the list narrows as the words are typed
+                }
+            });
+        }
+        String query = search == null || search.getText() == null ? "" : search.getText().toString().trim();
+        if (!query.isEmpty()) {
+            // searching: every chat whose title or messages hold the words, campaign chats too, newest first
+            List<ChatBook.Section> matched = book.search(query);
+            list.addView(drawerHeader(matched.isEmpty() ? "No chats match" : matched.size() + (matched.size() == 1 ? " chat" : " chats")));
+            for (ChatBook.Section s : matched) {
+                list.addView(chatRow(s));
+            }
+            return;
+        }
+        // a chat that repeats one already listed (the same request sent twice, a second empty chat) is listed once
+        List<ChatBook.Section> all = ChatBook.distinct(book.groups(), here.group != null ? here.group : here.id);
         boolean pinned = false, recents = false;
+        // chats not written in for a month go under Archived, folded, so Recents stays short; none is deleted
+        long monthAgo = System.currentTimeMillis() - 30L * 86_400_000L;
+        List<ChatBook.Section> old = new ArrayList<ChatBook.Section>();
         // a campaign's chat opens from the Campaigns fold or All campaigns, not Recents. The row shown for a conversation
         // can be another persona's page of it than the one linked, so the whole conversation (its group) is matched
         android.content.SharedPreferences pr = getContext().getSharedPreferences("ibiko", android.content.Context.MODE_PRIVATE);
@@ -2066,6 +2167,20 @@ public final class ChatPane extends LinearLayout {
             if (campaignGroups.contains(s.group == null ? s.id : s.group)) {
                 continue;
             }
+            if (!s.named && !s.titled && s.title != null && s.title.matches("(?i)^(chat|new chat|obi|ivie|ibiko|ibiko code)$")
+                    && ai.ibiko.chat.ChatTitler.wanted(s)) {
+                String t = ai.ibiko.chat.ChatTitler.fallback(s); // an older chat with no real title: named from its first question
+                if (!t.isEmpty()) {
+                    book.retitle(s.id, t);
+                }
+            }
+            String sg = s.group != null ? s.group : s.id;
+            String hg = here.group != null ? here.group : here.id;
+            long last = s.pinned || sg.equals(hg) ? 0 : book.lastActive(s);
+            if (last > 0 && last < monthAgo) {
+                old.add(s);
+                continue;
+            }
             if (s.pinned && !pinned) {
                 list.addView(drawerHeader("Pinned"));
                 pinned = true;
@@ -2076,7 +2191,24 @@ public final class ChatPane extends LinearLayout {
             }
             list.addView(chatRow(s));
         }
+        if (!old.isEmpty()) {
+            TextView head = drawerRow("Archived (" + old.size() + ")  " + (archivedOpen ? "\u25B4" : "\u25BE"), 0, false);
+            head.setTag("drawer_archived");
+            head.setTextColor(color(R.color.text_secondary));
+            head.setContentDescription((archivedOpen ? "Hide" : "Show") + " " + old.size() + " chats not used for a month");
+            head.setOnClickListener(v -> {
+                archivedOpen = !archivedOpen;
+                fillSections();
+            });
+            list.addView(head);
+            for (int i = 0; archivedOpen && i < old.size(); i++) {
+                list.addView(chatRow(old.get(i)));
+            }
+        }
     }
+
+    /** The Archived fold at the end of the chats is open. */
+    private boolean archivedOpen;
 
     /** The campaign list under the Campaigns row is open. */
     private boolean campaignsOpen;
@@ -2529,6 +2661,9 @@ public final class ChatPane extends LinearLayout {
         }
         boolean wrote = book.reply(persona, text, reserved);
         ai.ibiko.chat.ReplyJournal.clear(getContext().getFilesDir()); // in the chat now: the spare copy goes
+        if (wrote) {
+            nameSoon(book.pageFor(persona)); // its first answer: the chat gets a title made from what it is about
+        }
         if (wrote && reserved != null) {
             voiceStamped = true;
         }
@@ -3185,6 +3320,58 @@ public final class ChatPane extends LinearLayout {
             }
         });
         return c;
+    }
+
+    /** "Answer these 3 questions": opens a form with one box per question, sent together as one message. */
+    private View questionsCard(final List<String> questions) {
+        TextView t = plain("Answer these " + questions.size() + " questions  \u203A");
+        t.setTextColor(color(R.color.accent));
+        t.setTextSize(14f);
+        t.setPadding(dp(14), dp(10), dp(14), dp(10));
+        t.setMinHeight(dp(44));
+        t.setBackgroundResource(ripple());
+        t.setContentDescription("Answer the " + questions.size() + " questions in a form");
+        t.setOnClickListener(v -> answerForm(questions));
+        return t;
+    }
+
+    private void answerForm(final List<String> questions) {
+        LinearLayout form = new LinearLayout(getContext());
+        form.setOrientation(VERTICAL);
+        form.setPadding(dp(20), dp(4), dp(20), 0);
+        final List<android.widget.EditText> boxes = new ArrayList<android.widget.EditText>();
+        for (String q : questions) {
+            TextView label = plain(q);
+            label.setTextSize(14f);
+            label.setPadding(0, dp(10), 0, dp(4));
+            form.addView(label);
+            android.widget.EditText box = new android.widget.EditText(getContext());
+            box.setTextSize(14f);
+            box.setHint("Your answer (or leave empty)");
+            box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                    | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            box.setMaxLines(4);
+            form.addView(box);
+            boxes.add(box);
+        }
+        android.widget.ScrollView scroll = new android.widget.ScrollView(getContext());
+        scroll.addView(form);
+        new androidx.appcompat.app.AlertDialog.Builder(getContext())
+                .setTitle("Your answers")
+                .setView(scroll)
+                .setPositiveButton("Send", (d, w) -> {
+                    List<String> answers = new ArrayList<String>();
+                    for (android.widget.EditText b : boxes) {
+                        answers.add(b.getText() == null ? "" : b.getText().toString());
+                    }
+                    String text = ai.ibiko.chat.ReplyQuestions.answered(questions, answers);
+                    if (!text.isEmpty() && host != null) {
+                        newestButtons = null;
+                        host.onSend(text);
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     /** The user's message the latest reply answers, while drawing; the reply already marked right or wrong. */

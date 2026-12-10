@@ -64,6 +64,8 @@ public final class ChatBook {
         public String persona;
         public boolean pinned;
         public boolean archived;
+        /** Named by the person (Rename), or given a title made from the chat: never retitled on its own. */
+        public boolean named, titled;
         /** The project this chat belongs to (its name), or null. */
         public String project;
         /** Pages for Obi, Ivie and Ibiko that belong to the same conversation share this. */
@@ -156,6 +158,8 @@ public final class ChatBook {
         String id = "c" + next++;
         Section s = new Section(id, title == null || title.isEmpty() ? "Chat" : title, personaOf(persona));
         s.group = group == null || group.isEmpty() ? "g" + id.substring(1) : group;
+        // opened with a real name (a campaign's chat, a project's): kept; "New chat" gets one made from what it's about
+        s.named = !s.title.matches("(?i)^(chat|new chat|obi|ivie|ibiko|ibiko code)$");
         sections.add(s);
         currentId = s.id;
         save();
@@ -226,7 +230,10 @@ public final class ChatBook {
         }
         String title = cur.title != null && !cur.title.matches("(?i)^(chat|new chat|obi|ivie|ibiko|ibiko code)$")
                 ? cur.title : "Chat";
-        return openIn(title, p, group);
+        Section page = openIn(title, p, group);
+        page.named = cur.named; // another page of the same conversation: named as the conversation is
+        page.titled = cur.titled;
+        return page;
     }
 
     /** The persona pages of a conversation that have messages, in page order (Obi, Ivie, Ibiko). */
@@ -389,7 +396,7 @@ public final class ChatBook {
         if ("user".equals(role) && (s.title == null || s.title.equals("Chat") || s.title.equals("New chat")
                 || s.title.equals("Obi") || s.title.equals("Ivie") || s.title.equals("Ibiko code") || s.title.equals("Chat"))
                 && s.messages.isEmpty()) {
-            String t = body.trim().replace('\n', ' ');
+            String t = unslashed(body.trim().replace('\n', ' '));
             s.title = t.length() > 48 ? t.substring(0, 48) : t;
             for (Section other : sections) {
                 if (s.group.equals(other.group)) {
@@ -778,6 +785,7 @@ public final class ChatBook {
         }
         for (Section s : sections) {
             if (s.id.equals(id)) {
+                s.named = true; // the person's own name for it: kept
                 s.title = t.length() > 48 ? t.substring(0, 48) : t;
                 for (Section other : sections) {
                     if (s.group.equals(other.group)) {
@@ -1033,6 +1041,136 @@ public final class ChatBook {
         return out;
     }
 
+    /**
+     * The chats once each, as the drawer lists them: a chat that repeats another one above it (the same title, the
+     * same first message and the same last one, say the same request sent twice) is left out, and so is a second empty
+     * chat. {@code keep} (the chat on screen) is always listed, in place of a copy of it.
+     */
+    public static List<Section> distinct(List<Section> chats, String keep) {
+        Map<String, Section> first = new LinkedHashMap<String, Section>();
+        for (Section s : chats) {
+            String k = sameKey(s);
+            Section had = first.get(k);
+            if (had == null || (keep != null && (keep.equals(s.id) || keep.equals(s.group)))) {
+                first.put(k, s);
+            }
+        }
+        List<Section> out = new ArrayList<Section>();
+        for (Section s : chats) {
+            if (first.get(sameKey(s)) == s) {
+                out.add(s);
+            }
+        }
+        return out;
+    }
+
+    private static String sameKey(Section s) {
+        if (s.messages.isEmpty()) {
+            return "\u0000empty";
+        }
+        String firstAsk = "", last = s.messages.get(s.messages.size() - 1).body;
+        for (Message m : s.messages) {
+            if ("user".equals(m.role)) {
+                firstAsk = m.body == null ? "" : m.body;
+                break;
+            }
+        }
+        return norm(s.title) + "\u0001" + norm(firstAsk) + "\u0001" + norm(last);
+    }
+
+    private static String norm(String t) {
+        return t == null ? "" : t.trim().replaceFirst("^/+", "").replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** A title without a slash in front ("/Plan a campaign" from the prompt list is "Plan a campaign"). */
+    static String unslashed(String t) {
+        String u = t == null ? "" : t.replaceFirst("^\\s*/+\\s*", "");
+        return u.isEmpty() ? (t == null || t.trim().equals("/") ? "Chat" : t) : u;
+    }
+
+    /**
+     * The chat {@code id}'s title made from what it is about, on it and on every page of its conversation; never over a
+     * name the person gave. False when nothing changed.
+     */
+    public synchronized boolean retitle(String id, String title) {
+        String t = title == null ? "" : title.trim();
+        Section page = byId(id);
+        if (t.isEmpty() || page == null || page.named) {
+            return false;
+        }
+        for (Section s : sections) {
+            if (s == page || page.group != null && page.group.equals(s.group)) {
+                if (!s.named) {
+                    s.title = t.length() > 48 ? t.substring(0, 48) : t;
+                    s.titled = true;
+                }
+            }
+        }
+        save();
+        return true;
+    }
+
+    /** When a message was written, read from its id ("m" + the time in base 36 + a count); 0 when it can't be told. */
+    static long timeOf(String id) {
+        if (id == null || id.length() < 9 || id.charAt(0) != 'm') {
+            return 0;
+        }
+        try {
+            long t = Long.parseLong(id.substring(1, 9), 36);
+            return t > 1_500_000_000_000L && t < 4_100_000_000_000L ? t : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** When the conversation {@code s} belongs to was last written in (any of its pages); 0 when it can't be told. */
+    public synchronized long lastActive(Section s) {
+        long last = 0;
+        for (Section p : sections) {
+            if (p == s || s.group != null && s.group.equals(p.group)) {
+                for (int i = p.messages.size() - 1; i >= 0 && i >= p.messages.size() - 3; i--) {
+                    last = Math.max(last, timeOf(p.messages.get(i).id));
+                }
+            }
+        }
+        return last;
+    }
+
+    /**
+     * The conversations (one row each, as {@link #groups()}) whose title or any message on any of their pages holds
+     * every word of {@code query}, newest first.
+     */
+    public synchronized List<Section> search(String query) {
+        String[] words = query == null ? new String[0] : query.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+");
+        java.util.Set<String> hit = new java.util.HashSet<String>();
+        for (Section p : sections) {
+            if (p.archived) {
+                continue;
+            }
+            StringBuilder hay = new StringBuilder(p.title == null ? "" : p.title).append('\n');
+            for (Message m : p.messages) {
+                if ("text".equals(m.kind)) {
+                    hay.append(m.body).append('\n');
+                }
+            }
+            String h = hay.toString().toLowerCase(java.util.Locale.ROOT);
+            boolean all = true;
+            for (String w : words) {
+                all &= w.isEmpty() || h.contains(w);
+            }
+            if (all) {
+                hit.add(p.group != null ? p.group : p.id);
+            }
+        }
+        List<Section> out = new ArrayList<Section>();
+        for (Section s : groups()) {
+            if (hit.contains(s.group != null ? s.group : s.id)) {
+                out.add(s);
+            }
+        }
+        return out;
+    }
+
     /** The projects, newest first. */
     public synchronized List<String> projectsNewestFirst() {
         List<String> out = new ArrayList<String>(projects);
@@ -1145,8 +1283,10 @@ public final class ChatBook {
                     }
                     Map<?, ?> m = (Map<?, ?>) item;
                     Section s = new Section(MiniJson.str(m.get("id"), "c" + next),
-                            MiniJson.str(m.get("title"), "Chat"), personaOf(MiniJson.str(m.get("persona"), "ivie")));
+                            unslashed(MiniJson.str(m.get("title"), "Chat")), personaOf(MiniJson.str(m.get("persona"), "ivie")));
                     s.pinned = Boolean.TRUE.equals(m.get("pinned"));
+                    s.named = Boolean.TRUE.equals(m.get("named"));
+                    s.titled = Boolean.TRUE.equals(m.get("titled"));
                     s.archived = Boolean.TRUE.equals(m.get("archived"));
                     String proj = MiniJson.str(m.get("project"), "");
                     s.project = proj.isEmpty() ? null : proj;
@@ -1256,6 +1396,12 @@ public final class ChatBook {
             m.put("title", s.title);
             m.put("persona", s.persona);
             m.put("pinned", Boolean.valueOf(s.pinned));
+            if (s.named) {
+                m.put("named", Boolean.TRUE);
+            }
+            if (s.titled) {
+                m.put("titled", Boolean.TRUE);
+            }
             m.put("archived", Boolean.valueOf(s.archived));
             if (s.project != null) {
                 m.put("project", s.project);
