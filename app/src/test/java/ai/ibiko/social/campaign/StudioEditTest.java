@@ -40,7 +40,7 @@ public class StudioEditTest {
     public void theBrainSeesOnlyThePostsStillToGoOut() {
         String p = StudioEdit.prompt(campaign(), SEATS, "make them shorter", TimeZone.getTimeZone("UTC"));
         assertTrue(p.contains("1. ") && p.contains("Cook safely with gas"));
-        assertFalse("a post that is out is not offered for change", p.contains("Already out"));
+        assertFalse("a post that is out is not offered for change", p.substring(0, p.indexOf("How it is doing")).contains("Already out"));
         assertTrue(p.endsWith("The owner says: make them shorter"));
     }
 

@@ -109,7 +109,7 @@ public final class StudioEdit {
                 .append(failed).append(" didn't go out; ").append(views).append(" views, ").append(reactions).append(" reactions, ")
                 .append(talk).append(" comments or shares.\n");
         if (each.length() > 0) {
-            s.append("Latest posts out:\n").append(each);
+            s.append("Latest posts out (for reading only, not numbered: they can't be changed):\n").append(each);
         }
         return s.toString();
     }
