@@ -158,6 +158,8 @@ public final class Campaign {
         public final List<String> photos = new ArrayList<String>();
         /** This post's own format ({@link Campaign#FORMAT_PICTURE}, VIDEO or TEXT), or "" to follow the campaign's. */
         public String format = "";
+        /** The owner chose to post this one again (not saved): a store write may turn POSTED back into PLANNED. */
+        public transient boolean repost;
 
         Map<String, Object> json() {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
