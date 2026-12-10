@@ -20,10 +20,25 @@ public final class CampaignStore {
     private final File file;
     private final List<Campaign> all = new ArrayList<Campaign>();
 
+    /** True for the archive: deleted campaigns whose history is kept (never filtered as deleted). */
+    private final boolean archive;
+
     public CampaignStore(File dir) {
-        this.file = new File(dir, "campaigns.json");
+        this(dir, "campaigns.json", false);
+    }
+
+    private CampaignStore(File dir, String name, boolean archive) {
+        this.file = new File(dir, name);
+        this.archive = archive;
         load();
-        all.removeIf(c -> deleted(dir, c.id)); // one written back by a late save before this fix: gone for good
+        if (!archive) {
+            all.removeIf(c -> deleted(dir, c.id)); // one written back by a late save before this fix: gone for good
+        }
+    }
+
+    /** Deleted campaigns kept for their history (posts, results), read-only, in {@code archive.json}. */
+    public static CampaignStore archive(File dir) {
+        return new CampaignStore(dir, "archive.json", true);
     }
 
     /** The campaigns deleted, kept by id so that nothing still working on one (planning, posting) brings it back. */
@@ -83,7 +98,7 @@ public final class CampaignStore {
 
     /** Keeps a campaign (a new one, or a changed one replacing its old copy) and saves. */
     public synchronized void put(Campaign c) throws IOException {
-        if (deleted(file.getParentFile(), c.id)) {
+        if (!archive && deleted(file.getParentFile(), c.id)) {
             return; // deleted: a planner or a posting run still holding it never writes it back
         }
         all.removeIf(o -> o.id.equals(c.id));
@@ -95,8 +110,8 @@ public final class CampaignStore {
                     drop = o;
                 }
             }
-            if (drop == null) {
-                break; // never a running or paused one
+            if (drop == null || archive) {
+                break; // never a running or paused one; the archive keeps every one
             }
             all.remove(drop);
         }
@@ -105,7 +120,7 @@ public final class CampaignStore {
 
     public synchronized void remove(String id) throws IOException {
         File dir = file.getParentFile();
-        if (dir != null && !deleted(dir, id)) {
+        if (!archive && dir != null && !deleted(dir, id)) {
             dir.mkdirs();
             Files.write(new File(dir, DELETED).toPath(), (id + "\n").getBytes(StandardCharsets.UTF_8),
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);

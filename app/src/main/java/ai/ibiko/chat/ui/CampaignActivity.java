@@ -79,9 +79,12 @@ public final class CampaignActivity extends AppCompatActivity {
 
     private void fill() {
         body.removeAllViews();
-        final Campaign c = id == null ? null : CampaignRunner.store(this).get(id);
+        Campaign live = id == null ? null : CampaignRunner.store(this).get(id);
+        // deleted with its history kept: shown from the archive, to read (and erase)
+        final boolean gone = live == null;
+        final Campaign c = live != null ? live : id == null ? null : CampaignRunner.archive(this).get(id);
         if (c == null) {
-            finish(); // deleted meanwhile
+            finish(); // erased meanwhile
             return;
         }
         long now = System.currentTimeMillis();
@@ -94,8 +97,17 @@ public final class CampaignActivity extends AppCompatActivity {
                 + day.format(new java.util.Date(span[1]))) + (CampaignBoard.networks(c).isEmpty() ? ""
                 : " · " + String.join(", ", CampaignBoard.networks(c))), 14, Ui.SUB, false), Ui.wide(this, 2));
 
+        if (gone) {
+            body.addView(Ui.text(this, "Deleted on " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(new java.util.Date(c.deletedAt))
+                    + ". Its history is kept: its posts, results, leads and chats.", 14, Ui.SUB, false), Ui.wide(this, 8));
+            TextView erase = action("Erase its history", false, v -> CampaignMenu.confirmErase(this, c, this::finish));
+            body.addView(erase, Ui.wide(this, 10));
+        }
         // what can be done with it now
         LinearLayout acts = new LinearLayout(this);
+        if (gone) {
+            acts.setVisibility(View.GONE);
+        }
         if (c.status == Campaign.Status.DRAFT && !c.items.isEmpty()) {
             acts.addView(action("Review and approve", true, v -> CampaignReview.show(this, c, this::fill)), grow(0));
         } else if (c.status == Campaign.Status.ACTIVE) {
@@ -112,14 +124,8 @@ public final class CampaignActivity extends AppCompatActivity {
         acts.addView(action("Studio chat", false, v -> startActivity(ai.ibiko.CampaignRoom.intent(this, c.id))),
                 grow(acts.getChildCount() > 0 ? 8 : 0));
         acts.addView(action("Paid ads", false, v -> AdsActivity.open(this, c)), grow(8));
-        acts.addView(action("Delete", false, v -> new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setMessage("Delete “" + c.name + "”? Posts already out stay on the networks; the rest won't go out.")
-                .setPositiveButton("Delete", (d, w) -> {
-                    CampaignRunner.delete(this, c);
-                    finish();
-                })
-                .setNegativeButton("Keep", null)
-                .show()), grow(acts.getChildCount() > 0 ? 8 : 0));
+        acts.addView(action("Delete", false, v -> CampaignMenu.confirmDelete(this, c, this::finish)),
+                grow(acts.getChildCount() > 0 ? 8 : 0));
         body.addView(acts, Ui.wide(this, 14));
 
         // how it is doing

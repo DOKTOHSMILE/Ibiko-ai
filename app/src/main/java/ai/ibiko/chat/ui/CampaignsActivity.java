@@ -152,7 +152,12 @@ public final class CampaignsActivity extends AppCompatActivity {
         int pp = Ui.dp(this, 14);
         perf.setPadding(pp, pp, pp, pp);
         perf.addView(Ui.text(this, "Performance", 13, Ui.SUB, true));
-        TextView perfText = Ui.text(this, results.insights(all, java.util.TimeZone.getDefault()), 14, Ui.TEXT, false);
+        // deleted campaigns' history still counts: what worked is learned from every campaign ever run
+        List<Campaign> deleted = CampaignRunner.archive(this).all();
+        deleted.sort((x, y) -> Long.compare(y.deletedAt, x.deletedAt));
+        List<Campaign> ever = new java.util.ArrayList<Campaign>(all);
+        ever.addAll(deleted);
+        TextView perfText = Ui.text(this, results.insights(ever, java.util.TimeZone.getDefault()), 14, Ui.TEXT, false);
         perfText.setTextIsSelectable(true);
         perf.addView(perfText, Ui.wide(this, 6));
         perf.addView(Ui.text(this, "Counted from your accounts' notifications (reactions, comments, replies, shares). The next"
@@ -180,11 +185,11 @@ public final class CampaignsActivity extends AppCompatActivity {
         tabs.setPadding(tp, tp, tp, tp);
         tabs.addView(tabButton(CampaignBoard.Bucket.RUNNING, "Running", running.size()), new LinearLayout.LayoutParams(0, -2, 1f));
         tabs.addView(tabButton(CampaignBoard.Bucket.UPCOMING, "Coming up", upcoming.size()), new LinearLayout.LayoutParams(0, -2, 1f));
-        tabs.addView(tabButton(CampaignBoard.Bucket.PAST, "Past", past.size()), new LinearLayout.LayoutParams(0, -2, 1f));
+        tabs.addView(tabButton(CampaignBoard.Bucket.PAST, "Past", past.size() + deleted.size()), new LinearLayout.LayoutParams(0, -2, 1f));
         body.addView(tabs, Ui.wide(this, 18));
 
         List<Campaign> shown = tab == CampaignBoard.Bucket.RUNNING ? running : tab == CampaignBoard.Bucket.UPCOMING ? upcoming : past;
-        if (shown.isEmpty()) {
+        if (shown.isEmpty() && !(tab == CampaignBoard.Bucket.PAST && !deleted.isEmpty())) {
             String none = tab == CampaignBoard.Bucket.RUNNING ? "No campaign is running. Plan one, approve it, and it posts by itself."
                     : tab == CampaignBoard.Bucket.UPCOMING ? "Nothing coming up. Campaigns being planned, waiting for your review,"
                     + " or approved to start later show here." : "No finished campaigns yet.";
@@ -207,6 +212,16 @@ public final class CampaignsActivity extends AppCompatActivity {
                 found += l.campaign.equals(c.id) && l.kind == Lead.Kind.LEAD ? 1 : 0;
             }
             body.addView(card(c, planning.contains(c.id), results, accounts, found, now), Ui.wide(this, 12));
+        }
+        if (tab == CampaignBoard.Bucket.PAST && !deleted.isEmpty()) {
+            body.addView(Ui.text(this, "Deleted \u00B7 history kept", 15, Ui.TEXT, true), Ui.wide(this, 20));
+            for (Campaign c : deleted) {
+                int found = 0;
+                for (Lead l : leads) {
+                    found += l.campaign.equals(c.id) && l.kind == Lead.Kind.LEAD ? 1 : 0;
+                }
+                body.addView(card(c, false, results, accounts, found, now), Ui.wide(this, 12));
+            }
         }
         if (planningNow) {
             body.postDelayed(refresh, 3000); // planning's progress, as it goes
@@ -272,13 +287,21 @@ public final class CampaignsActivity extends AppCompatActivity {
         card.setBackground(Ui.round(this, Ui.SURFACE, 0, 20));
         int p = Ui.dp(this, 16);
         card.setPadding(p, Ui.dp(this, 14), p, Ui.dp(this, 14));
-        String state = CampaignBoard.state(c, planning, now);
+        String state = c.deletedAt > 0 ? "Deleted" : CampaignBoard.state(c, planning, now);
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         TextView name = Ui.text(this, c.name.isEmpty() ? "Campaign" : c.name, 16, Ui.TEXT, true);
         name.setMaxLines(2);
         top.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
         top.addView(stateChip(state), marginStart(8));
+        // its menu: open its page, pause or resume, delete
+        android.widget.ImageView more = Ui.icon(this, ai.ibiko.R.drawable.ic_more_vert, Ui.SUB, ai.ibiko.IconSize.STANDARD);
+        int mp = Ui.dp(this, 10);
+        more.setPadding(mp, mp, mp, mp);
+        more.setContentDescription("More for " + (c.name.isEmpty() ? "this campaign" : c.name));
+        more.setOnClickListener(v -> CampaignMenu.show(this, c, this::fill));
+        Ui.press(more);
+        top.addView(more, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
         card.addView(top);
         DateFormat day = DateFormat.getDateInstance(DateFormat.MEDIUM), time = DateFormat.getTimeInstance(DateFormat.SHORT);
         long[] span = CampaignBoard.span(c);
@@ -327,7 +350,17 @@ public final class CampaignsActivity extends AppCompatActivity {
         }
         card.setContentDescription(c.name + ", " + state);
         Ui.press(card);
-        card.setOnClickListener(v -> open(c, planning));
+        card.setOnClickListener(v -> {
+            if (c.deletedAt > 0) {
+                startActivity(new Intent(this, CampaignActivity.class).putExtra(CampaignActivity.EXTRA_ID, c.id));
+            } else {
+                open(c, planning);
+            }
+        });
+        card.setOnLongClickListener(v -> {
+            CampaignMenu.show(this, c, this::fill);
+            return true;
+        });
         return card;
     }
 

@@ -109,6 +109,38 @@
                 android:textSize="13sp"
                 android:visibility="gone" />
 
+            <!-- Notifications, in the bar: everything Ibiko notified about; the count is the unread ones -->
+            <FrameLayout
+                android:layout_width="48dp"
+                android:layout_height="48dp">
+
+                <ImageButton
+                    android:id="@+id/btnNotices"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Notifications"
+                    android:scaleType="center"
+                    android:src="@drawable/ic_notifications" />
+
+                <TextView
+                    android:id="@+id/noticeBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="16dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginEnd="4dp"
+                    android:background="@drawable/bg_badge"
+                    android:gravity="center"
+                    android:minWidth="16dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:textColor="#FFFFFF"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </FrameLayout>
+
             <ImageButton
                 android:id="@+id/btnNewChat"
                 android:layout_width="48dp"
@@ -313,43 +345,6 @@
             android:textColor="@color/text_primary"
             android:textSize="16sp" />
 
-        <!-- Notifications: everything Ibiko notified about; the count is the unread ones -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/btnDrawerNotices"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_drawer_row"
-                android:drawableStart="@drawable/ic_notifications"
-                android:drawablePadding="12dp"
-                android:gravity="center_vertical"
-                android:paddingStart="10dp"
-                android:text="Notifications"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp" />
-
-            <TextView
-                android:id="@+id/noticeBadge"
-                android:layout_width="wrap_content"
-                android:layout_height="20dp"
-                android:layout_marginEnd="48dp"
-                android:background="@drawable/bg_badge"
-                android:gravity="center"
-                android:minWidth="20dp"
-                android:paddingStart="6dp"
-                android:paddingEnd="6dp"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-        </LinearLayout>
-
         <!-- Campaigns: the row opens the dashboard; its count says what needs the person; the arrow opens the list here -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -393,8 +388,7 @@
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Show campaigns"
                 android:scaleType="center"
-                android:src="@drawable/ic_chevron_down"
-                android:visibility="gone" />
+                android:src="@drawable/ic_chevron_down" />
         </LinearLayout>
 
         <LinearLayout

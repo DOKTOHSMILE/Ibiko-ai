@@ -261,6 +261,12 @@ public final class CampaignRoom {
             a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, "Here's the plan to review: change any post, then approve it to start."), null);
             return true;
         }
+        if (low.matches("(?:please )?(?:delete|remove|cancel and delete|get rid of)(?: this| the| my)? campaign(?: for good)?")) {
+            // asked first, as from its page; the campaign's posts already out stay on the networks
+            ai.ibiko.chat.ui.CampaignMenu.confirmDelete(a, c, () -> a.play(ai.ibiko.turn.LocalTurn.speakAs(agent,
+                    "Deleted. Its posts that already went out stay on the networks; nothing else will go out."), null));
+            return true;
+        }
         if (low.matches("(?:show(?: me)?|list|see)(?: the| all the| all)? posts|the posts|posts")) {
             a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, posts(c)), null);
             return true;

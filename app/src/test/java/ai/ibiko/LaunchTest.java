@@ -1290,12 +1290,30 @@ public class LaunchTest {
 
     /** Each chip over the message box opens what it names, nothing else. */
     @Test
+    public void theCampaignFoldHoldsTheCampaignRowsAndTheBellIsInTheBar() {
+        org.robolectric.android.controller.ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        MainActivity a = c.get();
+        org.junit.Assert.assertNotNull(a.findViewById(ai.ibiko.R.id.btnNotices));
+        android.widget.LinearLayout fold = a.findViewById(ai.ibiko.R.id.drawerCampaignList);
+        org.junit.Assert.assertEquals(android.view.View.GONE, fold.getVisibility());
+        a.findViewById(ai.ibiko.R.id.btnCampaignsMore).performClick();
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        String[] order = { "drawer_today", "drawer_leads", "drawer_products", "drawer_accounts", "drawer_all_campaigns" };
+        int last = -1;
+        for (String tag : order) {
+            android.view.View v = fold.findViewWithTag(tag);
+            org.junit.Assert.assertNotNull(tag, v);
+            org.junit.Assert.assertTrue(tag, fold.indexOfChild(v) > last);
+            last = fold.indexOfChild(v);
+        }
+    }
+
+    @Test
     public void theQuickChipsOpenWhatTheyName() throws Exception {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-        String[][] cases = { { "chip_tools", "on in this chat" }, { "chip_tools", "Agent mode" }, { "chip_code", "Workspace files" }, { "chip_code", "Shell" },
-                { "chip_explore", "Social accounts" }, { "chip_explore", "Connectors" }, { "chip_more", "Settings" },
-                { "chip_more", "What Ibiko remembers" } };
+        String[][] cases = { { "chip_tools", "on in this chat" }, { "chip_tools", "Agent mode" } };
         for (String[] k : cases) {
             int id = c.get().getResources().getIdentifier(k[0], "id", c.get().getPackageName());
             android.view.View chip = c.get().findViewById(id);
@@ -1310,7 +1328,20 @@ public class LaunchTest {
             org.junit.Assert.assertFalse(k[0] + " opens " + k[1], found.isEmpty());
             sheet.dismiss();
         }
+        // Shell opens the shell; what Explore and More held is in the ☰ menu, so they are gone
+        c.get().findViewById(ai.ibiko.R.id.chip_code).performClick();
+        android.content.Intent opened = org.robolectric.Shadows.shadowOf(c.get()).getNextStartedActivity();
+        org.junit.Assert.assertEquals(ai.ibiko.chat.ui.TerminalActivity.class.getName(), opened.getComponent().getClassName());
+        for (String gone : new String[]{"chip_explore", "chip_more"}) {
+            org.junit.Assert.assertEquals(gone, 0, c.get().getResources().getIdentifier(gone, "id", c.get().getPackageName()));
+        }
         android.widget.EditText field = c.get().findViewById(ai.ibiko.R.id.et_message);
+        // the / button puts a slash in the box, which lists the prompts
+        c.get().findViewById(ai.ibiko.R.id.chip_slash).performClick();
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        org.junit.Assert.assertEquals("/", String.valueOf(field.getText()));
+        field.setText("");
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         org.junit.Assert.assertEquals("Ask Ibiko anything", String.valueOf(field.getHint()));
         org.junit.Assert.assertNull("one tools button: the chip", c.get().findViewById(c.get().getResources().getIdentifier("btn_tools", "id",
                 c.get().getPackageName())));

@@ -237,7 +237,9 @@ public final class CampaignStudio {
                 + " for people who need it. You can leave this screen; it carries on.", System.currentTimeMillis());
         new Thread(() -> {
             try {
-                c.brief.lessons = CampaignRunner.results(app).lessons(sameBusiness(CampaignRunner.store(app).all(), c), TimeZone.getDefault());
+                java.util.List<Campaign> ever = new java.util.ArrayList<Campaign>(CampaignRunner.store(app).all());
+                ever.addAll(CampaignRunner.archive(app).all()); // deleted campaigns' history still teaches the next plan
+                c.brief.lessons = CampaignRunner.results(app).lessons(sameBusiness(ever, c), TimeZone.getDefault());
             } catch (RuntimeException e) {
                 c.brief.lessons = "";
             }
