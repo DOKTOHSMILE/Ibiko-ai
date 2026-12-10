@@ -1734,7 +1734,7 @@ public final class ChatPane extends LinearLayout {
         if (rest.isEmpty()) {
             return false;
         }
-        boolean wrote = book.replyOn(e.page, persona, rest + "\n\n" + ai.ibiko.chat.ReplyJournal.CUT);
+        boolean wrote = book.replyOn(e.page, persona, ai.ibiko.chat.ReplyJournal.restored(rest));
         if (wrote) {
             show();
         }
@@ -1755,11 +1755,13 @@ public final class ChatPane extends LinearLayout {
         }
         replyStreaming = t != null; // the face smiles while the reply's words come in
         if (clean != null && !clean.trim().isEmpty() && book != null) {
-            // a spare copy on disk as it comes in: brought back if the phone stops Ibiko before the reply is saved
+            // a spare copy on disk as it comes in, buttons line and all (a decision question keeps its choices):
+            // brought back if the phone stops Ibiko before the reply is saved
             try {
                 String who = writer();
-                ai.ibiko.chat.ReplyJournal.note(getContext().getFilesDir(), book.pageFor(who).id, who, clean.trim(),
-                        System.currentTimeMillis(), false);
+                String kept = ai.ibiko.suit.FunctionCode.hidden(text).trim();
+                ai.ibiko.chat.ReplyJournal.note(getContext().getFilesDir(), book.pageFor(who).id, who, kept,
+                        System.currentTimeMillis(), !ai.ibiko.chat.ReplyButtons.split(kept).buttons.isEmpty());
             } catch (RuntimeException ignored) {
                 // no spare copy this time
             }

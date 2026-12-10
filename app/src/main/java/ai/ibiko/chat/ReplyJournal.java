@@ -19,7 +19,9 @@ public final class ReplyJournal {
     /** A kept reply older than this is not brought back: it belongs to another day's conversation. */
     static final long KEEP_MS = 24 * 3_600_000L;
     /** Said under a reply brought back unfinished. */
-    public static final String CUT = "(Ibiko was stopped before it finished this reply. Ask again for the rest.)";
+    public static final String CUT = "(Ibiko was stopped before it finished this reply.)";
+    /** The choice under a reply brought back unfinished: a tap carries on where it stopped. */
+    public static final String GO_ON = "Continue";
 
     private static long lastWrite;
     private static String lastText = "";
@@ -106,5 +108,18 @@ public final class ReplyJournal {
             return k.substring(s.length()).trim();
         }
         return k;
+    }
+
+    /**
+     * A kept reply as it goes back into the chat. One that got as far as its choices (a decision question with its
+     * buttons line) was finished, so it comes back whole and its buttons answer it; one cut short says so and offers
+     * a Continue button, so a tap carries the conversation on.
+     */
+    public static String restored(String rest) {
+        String r = rest == null ? "" : rest.trim();
+        if (!ReplyButtons.split(r).buttons.isEmpty()) {
+            return r;
+        }
+        return r + "\n\n" + CUT + "\n[buttons: " + GO_ON + "]";
     }
 }

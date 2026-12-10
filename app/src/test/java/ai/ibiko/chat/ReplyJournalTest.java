@@ -23,10 +23,11 @@ public class ReplyJournalTest {
         assertNotNull(e);
         assertEquals(page, e.page);
         String rest = ReplyJournal.missing(e.text, book.lastAnswerOf(e.page));
-        assertTrue(book.replyOn(e.page, e.persona, rest + "\n\n" + ReplyJournal.CUT));
+        assertTrue(book.replyOn(e.page, e.persona, ReplyJournal.restored(rest)));
         ChatBook again = new ChatBook(new File(dir, "chats.json"));
         String said = again.current().messages.get(again.current().messages.size() - 1).body;
         assertTrue(said, said.contains("Tuesday: send") && said.contains("stopped before it finished"));
+        assertEquals(java.util.Collections.singletonList("Continue"), ReplyButtons.split(said).buttons); // a tap goes on
 
         ReplyJournal.clear(dir);
         assertNull(ReplyJournal.pending(dir, 3000L));
@@ -38,5 +39,12 @@ public class ReplyJournalTest {
         ReplyJournal.note(dir, "p", "ibiko", "Hello there", 0L, true);
         assertNull(ReplyJournal.pending(dir, 25L * 3600 * 1000));
         assertEquals("", ReplyJournal.missing("Hello there", "Hello there"));
+    }
+
+    @Test
+    public void aDecisionQuestionComesBackWithItsChoices() {
+        String back = ReplyJournal.restored("Shall I post it tonight or tomorrow?\n[buttons: Tonight | Tomorrow]");
+        assertEquals(java.util.Arrays.asList("Tonight", "Tomorrow"), ReplyButtons.split(back).buttons);
+        assertTrue(back, !back.contains("stopped"));
     }
 }
