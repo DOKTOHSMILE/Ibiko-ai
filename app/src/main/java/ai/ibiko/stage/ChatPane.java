@@ -3348,24 +3348,42 @@ public final class ChatPane extends LinearLayout {
                 if (liveTurn) {
                     out[first] = last; // still going: one working row, the live words under it
                 } else {
-                    // a finished turn: only the steps fold. Every answer, question and note between them shows in the
-                    // chat (a campaign's work logged steps after its answers, and folded them all out of sight)
-                    for (int k = first; k <= last; k++) {
-                        if (!"activity".equals(all.get(k).kind)) {
+                    // a finished turn: the steps and the progress notes between them fold, but a note that asks
+                    // something, and the turn's last words (its answer), always show in the chat. A campaign's work
+                    // logged steps after its answers and questions, and folded them all out of sight.
+                    int lastWords = -1;
+                    for (int k = s; k <= e; k++) {
+                        lastWords = "text".equals(all.get(k).kind) ? k : lastWords;
+                    }
+                    int k = first;
+                    while (k <= last) {
+                        if (stands(all.get(k), k == lastWords)) {
+                            k++;
                             continue;
                         }
-                        int end = k;
-                        while (end + 1 <= last && "activity".equals(all.get(end + 1).kind)) {
+                        int start = k, end = k, lastStep = "activity".equals(all.get(k).kind) ? k : -1;
+                        while (end + 1 <= last && !stands(all.get(end + 1), end + 1 == lastWords)) {
                             end++;
+                            lastStep = "activity".equals(all.get(end).kind) ? end : lastStep;
                         }
-                        out[k] = end;
-                        k = end;
+                        while (start < lastStep && !"activity".equals(all.get(start).kind)) {
+                            start++; // a row starts and ends on a step; a note outside them stays out
+                        }
+                        if (lastStep >= 0) {
+                            out[start] = lastStep;
+                        }
+                        k = end + 1;
                     }
                 }
             }
             s = e + 1;
         }
         return out;
+    }
+
+    /** Words between a finished turn's steps that stay in view: a question asked, or the turn's answer. */
+    private static boolean stands(ChatBook.Message m, boolean answer) {
+        return "text".equals(m.kind) && (answer || (m.body != null && m.body.contains("?")));
     }
 
     private View processRow(List<ChatBook.Message> all, int from, int to) {
