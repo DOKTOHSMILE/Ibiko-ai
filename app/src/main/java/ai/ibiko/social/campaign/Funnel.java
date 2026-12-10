@@ -122,15 +122,14 @@ public final class Funnel {
         return m.find() ? m.group(1).toUpperCase(Locale.ROOT) : null;
     }
 
-    /** The greeting a post's WhatsApp link opens with, its reference at the end. */
-    public static String greeting(Campaign.Brief b, String ref) {
-        return WhatsApp.greeting(b) + " (ref " + ref + ")";
-    }
-
-    /** The post's own WhatsApp link (with its reference), or "" when the campaign has no WhatsApp. */
+    /**
+     * The post's own WhatsApp link, short so it reads cleanly in a post ("wa.me/2348031234567?text=Hi%20ref%20Q4-7"):
+     * the customer's first message is just "Hi ref Q4-7", which still tells which post the chat came from. "" when the
+     * campaign has no WhatsApp; a ready-made wa.me or group link the person gave stays as it is.
+     */
     public static String link(Campaign c, String ref) {
-        String l = WhatsApp.link(c.brief.whatsapp, greeting(c.brief, ref));
-        return l == null ? "" : l;
+        String l = WhatsApp.link(c.brief.whatsapp, "Hi ref " + ref);
+        return l == null ? "" : l.replaceFirst("^https://(wa\\.me/)", "$1");
     }
 
     /**

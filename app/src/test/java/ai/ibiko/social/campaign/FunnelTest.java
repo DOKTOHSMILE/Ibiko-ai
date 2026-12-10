@@ -33,7 +33,9 @@ public class FunnelTest {
         String ref = Funnel.ref(c, c.items.get(1));
         assertTrue(ref, ref.matches("[A-Z][2-9]-2"));
         assertTrue(c.items.get(1).text, c.items.get(1).text.contains("wa.me/2348031234567"));
-        assertTrue(c.items.get(1).text, java.net.URLDecoder.decode(c.items.get(1).text).contains("(ref " + ref + ")"));
+        assertTrue(c.items.get(1).text, java.net.URLDecoder.decode(c.items.get(1).text).contains("Hi ref " + ref));
+        assertFalse(c.items.get(1).text, c.items.get(1).text.contains("https://wa.me"));
+        assertTrue(ref, ref.equals(Funnel.refIn("Hi ref " + ref)));
         assertFalse(c.items.get(0).text.equals(c.items.get(1).text));
     }
 
