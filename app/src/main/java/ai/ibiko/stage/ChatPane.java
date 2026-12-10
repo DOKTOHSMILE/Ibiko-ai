@@ -2050,9 +2050,16 @@ public final class ChatPane extends LinearLayout {
             nb.setVisibility(unread > 0 ? VISIBLE : GONE);
             nb.setContentDescription(unread + (unread == 1 ? " unread notification" : " unread notifications"));
         }
+        int leads = 0;
+        try {
+            leads = ai.ibiko.social.campaign.LeadSender.needYou(act);
+        } catch (RuntimeException ignored) {
+            // no count: the row still opens the leads
+        }
+        leadsRow(act, leads);
         View dot = act.findViewById(R.id.menuDot);
         if (dot != null) {
-            dot.setVisibility(needs > 0 || unread > 0 ? VISIBLE : GONE);
+            dot.setVisibility(needs > 0 || unread > 0 || leads > 0 ? VISIBLE : GONE);
         }
         View menu = act.findViewById(R.id.btnMenu);
         if (menu != null) {
@@ -2076,6 +2083,30 @@ public final class ChatPane extends LinearLayout {
             campaigns(fold);
         }
         fold.setVisibility(any && campaignsOpen ? VISIBLE : GONE);
+    }
+
+    /**
+     * Leads in the menu, under Campaigns, with how many need the person (waiting for a tap or due a follow-up): the
+     * people the campaigns found are a tap away, never buried in a settings screen.
+     */
+    private void leadsRow(final Activity act, int need) {
+        LinearLayout fold = act.findViewById(R.id.drawerCampaignList);
+        if (fold == null || !(fold.getParent() instanceof android.view.ViewGroup)) {
+            return;
+        }
+        android.view.ViewGroup parent = (android.view.ViewGroup) fold.getParent();
+        TextView row = parent.findViewWithTag("drawer_leads");
+        if (row == null) {
+            row = drawerRow("Leads", R.drawable.ic_people, false);
+            row.setTag("drawer_leads");
+            row.setOnClickListener(v -> {
+                closeDrawer();
+                act.startActivity(ai.ibiko.chat.ui.SocialActivity.leads(act, null));
+            });
+            parent.addView(row, parent.indexOfChild(fold) + 1);
+        }
+        row.setText(need > 0 ? "Leads  \u00B7  " + need + " need you" : "Leads");
+        row.setContentDescription(need > 0 ? "Leads, " + need + " need you" : "Leads");
     }
 
     /**

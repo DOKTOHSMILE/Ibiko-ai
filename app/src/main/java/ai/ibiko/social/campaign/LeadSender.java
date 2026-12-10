@@ -21,6 +21,28 @@ public final class LeadSender {
     private LeadSender() {
     }
 
+    /** Counts for the Leads screen: [waiting for a tap, pitched, talking, bought, due a follow-up]. */
+    public static int[] tally(java.util.List<Lead> all, long now) {
+        int[] n = new int[5];
+        for (Lead l : all) {
+            if (l.state == Lead.State.NEW) {
+                n[0]++;
+            } else if (l.state == Lead.State.SENT && l.kind == Lead.Kind.LEAD) {
+                n[1]++;
+                n[2] += l.stage == Lead.Stage.TALKING ? 1 : 0;
+                n[3] += l.stage == Lead.Stage.BOUGHT ? 1 : 0;
+                n[4] += l.dueFollowUp(now) ? 1 : 0;
+            }
+        }
+        return n;
+    }
+
+    /** Leads that need the person now: waiting for a tap, or due a follow-up. */
+    public static int needYou(Context c) {
+        int[] n = tally(store(c).all(), System.currentTimeMillis());
+        return n[0] + n[4];
+    }
+
     public static LeadStore store(Context c) {
         return new LeadStore(new File(c.getFilesDir(), "campaigns"));
     }

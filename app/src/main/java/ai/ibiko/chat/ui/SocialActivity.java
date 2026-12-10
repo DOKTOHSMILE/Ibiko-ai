@@ -46,7 +46,7 @@ public final class SocialActivity extends AppCompatActivity {
         close.setOnClickListener(v -> finish());
         Ui.press(close);
         head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48))); // a 48 dp target
-        TextView title = Ui.text(this, "Social accounts", 19, Ui.TEXT, true);
+        TextView title = Ui.text(this, leadsOnly() ? "Leads" : "Social accounts", 19, Ui.TEXT, true);
         title.setGravity(Gravity.CENTER);
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         head.addView(new android.view.View(this), new LinearLayout.LayoutParams(Ui.dp(this, 48), 1)); // as wide as Close: the title centred
@@ -65,7 +65,7 @@ public final class SocialActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         fill(); // back from signing in
-        if (!focused && "leads".equals(getIntent().getStringExtra(EXTRA_FOCUS)) && leadsCard != null) {
+        if (!focused && !leadsOnly() && "leads".equals(getIntent().getStringExtra(EXTRA_FOCUS)) && leadsCard != null) {
             focused = true;
             final android.view.View scroller = (android.view.View) body.getParent();
             body.post(() -> scroller.scrollTo(0, Math.max(0, leadsCard.getTop() - Ui.dp(this, 48))));
@@ -74,6 +74,23 @@ public final class SocialActivity extends AppCompatActivity {
 
     /** Opened to show one part ({@code "leads"}): the screen scrolls there once. */
     static final String EXTRA_FOCUS = "focus";
+    /** Opened as the Leads screen: only the leads (of one campaign, with {@link #EXTRA_CAMPAIGN}). */
+    static final String EXTRA_LEADS = "leads_only", EXTRA_CAMPAIGN = "campaign";
+
+    /** The Leads screen: everyone the campaigns found and pitched, with what each said, where, and what's next. */
+    public static Intent leads(android.content.Context c, String campaignId) {
+        return new Intent(c, SocialActivity.class).putExtra(EXTRA_LEADS, true).putExtra(EXTRA_CAMPAIGN, campaignId);
+    }
+
+    private boolean leadsOnly() {
+        return getIntent().getBooleanExtra(EXTRA_LEADS, false);
+    }
+
+    /** A lead counts here: on the Leads screen of one campaign, only that campaign's. */
+    private boolean mine(ai.ibiko.social.campaign.Lead l) {
+        String only = getIntent().getStringExtra(EXTRA_CAMPAIGN);
+        return only == null || only.isEmpty() || only.equals(l.campaign);
+    }
     private android.view.View leadsCard;
     private boolean focused;
 
@@ -100,6 +117,10 @@ public final class SocialActivity extends AppCompatActivity {
             scroller.post(() -> scroller.setScrollY(place)); // a redraw keeps the place on the screen
         }
         body.removeAllViews();
+        if (leadsOnly()) {
+            leadsScreen();
+            return;
+        }
         TextView intro = Ui.text(this, "Sign in on the sites themselves. Ibiko reads with your accounts when you ask (“search X"
                 + " for …”, “what are people saying on Reddit about …”) and in fact checks, and posts and comments for you on"
                 + " Facebook and X after your yes, a little at a time like a person; it stops if a site shows a warning.", 14, Ui.SUB, false);
@@ -305,6 +326,66 @@ public final class SocialActivity extends AppCompatActivity {
         leads();
     }
 
+    /** The Leads screen: totals at the top, then those waiting, those pitched, and the ones already handled. */
+    private void leadsScreen() {
+        java.util.List<ai.ibiko.social.campaign.Lead> all = new java.util.ArrayList<ai.ibiko.social.campaign.Lead>();
+        for (ai.ibiko.social.campaign.Lead l : ai.ibiko.social.campaign.LeadSender.store(this).all()) {
+            if (mine(l)) {
+                all.add(l);
+            }
+        }
+        int[] n = ai.ibiko.social.campaign.LeadSender.tally(all, System.currentTimeMillis());
+        LinearLayout tiles = new LinearLayout(this);
+        String[][] t = {{String.valueOf(n[0]), "waiting"}, {String.valueOf(n[1]), "pitched"}, {String.valueOf(n[2]), "talking"},
+                {String.valueOf(n[3]), "bought"}};
+        for (int i = 0; i < t.length; i++) {
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            tile.setBackground(Ui.round(this, Ui.SURFACE, 0, 14));
+            int p = Ui.dp(this, 10);
+            tile.setPadding(p, p, p, p);
+            tile.addView(Ui.text(this, t[i][0], 20, Ui.TEXT, true));
+            tile.addView(Ui.text(this, t[i][1], 12, Ui.SUB, false));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            lp.setMarginStart(i == 0 ? 0 : Ui.dp(this, 8));
+            tiles.addView(tile, lp);
+        }
+        body.addView(tiles, Ui.wide(this, 8));
+        if (n[4] > 0) {
+            body.addView(Ui.text(this, n[4] + (n[4] == 1 ? " person is" : " people are") + " due a follow-up.", 14, Ui.ACCENT, true),
+                    Ui.wide(this, 10));
+        }
+        leads();
+        handled(all);
+    }
+
+    /** Leads already handled (dismissed, or a send that failed), the latest first, so nothing found is lost. */
+    private void handled(java.util.List<ai.ibiko.social.campaign.Lead> all) {
+        java.util.List<ai.ibiko.social.campaign.Lead> done = new java.util.ArrayList<ai.ibiko.social.campaign.Lead>();
+        for (ai.ibiko.social.campaign.Lead l : all) {
+            if (l.state == ai.ibiko.social.campaign.Lead.State.DISMISSED || l.state == ai.ibiko.social.campaign.Lead.State.FAILED) {
+                done.add(l);
+            }
+        }
+        if (done.isEmpty()) {
+            return;
+        }
+        done.sort((x, y) -> Long.compare(y.at, x.at));
+        LinearLayout card = section("Handled", ai.ibiko.R.drawable.ic_people);
+        for (int i = 0; i < done.size() && i < 30; i++) {
+            final ai.ibiko.social.campaign.Lead l = done.get(i);
+            LinearLayout r = iconRow(l.network.equals("x") ? ai.ibiko.R.drawable.ic_net_x : ai.ibiko.R.drawable.ic_net_facebook,
+                    (l.state == ai.ibiko.social.campaign.Lead.State.FAILED ? "Didn't send" + (l.result.isEmpty() ? "" : " · " + l.result)
+                            : "Dismissed") + " · " + Math.round(l.fit * 100) + "% fit",
+                    l.snippet.length() > 120 ? l.snippet.substring(0, 120) + "…" : l.snippet);
+            r.setMinimumHeight(Ui.dp(this, 52));
+            Ui.press(r);
+            r.setOnClickListener(v -> lead(l));
+            card.addView(r);
+        }
+    }
+
     /** People the campaigns found who may need the offer, each with the reply drafted for them: Send, Edit, Dismiss. */
     private void leads() {
         LinearLayout card = section("Leads", ai.ibiko.R.drawable.ic_people);
@@ -312,6 +393,9 @@ public final class SocialActivity extends AppCompatActivity {
         java.util.List<ai.ibiko.social.campaign.Lead> waiting = new java.util.ArrayList<ai.ibiko.social.campaign.Lead>();
         int sent = 0;
         for (ai.ibiko.social.campaign.Lead l : ai.ibiko.social.campaign.LeadSender.store(this).all()) {
+            if (!mine(l)) {
+                continue;
+            }
             if (l.state == ai.ibiko.social.campaign.Lead.State.NEW) {
                 waiting.add(l); // people who may need the offer, and replies to comments waiting for a tap
             } else if (l.state == ai.ibiko.social.campaign.Lead.State.SENT) {
@@ -346,7 +430,7 @@ public final class SocialActivity extends AppCompatActivity {
         java.util.List<ai.ibiko.social.campaign.Lead> pitched = new java.util.ArrayList<ai.ibiko.social.campaign.Lead>();
         int bought = 0;
         for (ai.ibiko.social.campaign.Lead l : ai.ibiko.social.campaign.LeadSender.store(this).all()) {
-            if (l.kind == ai.ibiko.social.campaign.Lead.Kind.LEAD && l.state == ai.ibiko.social.campaign.Lead.State.SENT) {
+            if (mine(l) && l.kind == ai.ibiko.social.campaign.Lead.Kind.LEAD && l.state == ai.ibiko.social.campaign.Lead.State.SENT) {
                 pitched.add(l);
                 bought += l.stage == ai.ibiko.social.campaign.Lead.Stage.BOUGHT ? 1 : 0;
             }
