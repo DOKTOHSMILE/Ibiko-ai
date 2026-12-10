@@ -250,6 +250,15 @@ public final class Campaign {
     public boolean aiLabel = false;
     /** Posts go out as a short video made from their pictures (better reach on Reels, TikTok and Shorts). */
     public boolean clips = false;
+    /** Posts go out as words only, no picture (Instagram and TikTok posts keep theirs: they need one). */
+    public boolean textOnly = false;
+
+    /** What its posts are made as: "Videos", "Text only" or "Pictures". */
+    public String format() {
+        return clips ? FORMAT_VIDEO : textOnly ? FORMAT_TEXT : FORMAT_PICTURE;
+    }
+
+    public static final String FORMAT_PICTURE = "Pictures", FORMAT_VIDEO = "Videos", FORMAT_TEXT = "Text only";
     /** The music under the clips: upbeat or calm (composed on the phone), own ({@link #song}) or none. */
     public String music = "upbeat";
     /** The owner's own song for the clips, kept with the campaign. */
@@ -334,6 +343,7 @@ public final class Campaign {
         m.put("whatsappShare", whatsappShare);
         m.put("aiLabel", aiLabel);
         m.put("clips", clips);
+        m.put("textOnly", textOnly);
         m.put("music", music);
         m.put("song", song);
         m.put("explainer", explainer);
@@ -380,6 +390,7 @@ public final class Campaign {
         c.whatsappShare = Boolean.TRUE.equals(m.get("whatsappShare"));
         c.aiLabel = Boolean.TRUE.equals(m.get("aiLabel"));
         c.clips = Boolean.TRUE.equals(m.get("clips"));
+        c.textOnly = Boolean.TRUE.equals(m.get("textOnly"));
         c.music = MiniJson.str(m.get("music"), "upbeat");
         c.song = MiniJson.str(m.get("song"), "");
         c.explainer = Boolean.TRUE.equals(m.get("explainer"));

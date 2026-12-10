@@ -65,6 +65,12 @@ public final class ZoomImageView extends androidx.appcompat.widget.AppCompatImag
     }
 
     @Override
+    public void setImageBitmap(android.graphics.Bitmap bm) {
+        super.setImageBitmap(bm); // on newer Androids this skips setImageDrawable: fitted here too
+        fitToView();
+    }
+
+    @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         fitToView();
@@ -77,10 +83,13 @@ public final class ZoomImageView extends androidx.appcompat.widget.AppCompatImag
             return;
         }
         float w = d.getIntrinsicWidth(), h = d.getIntrinsicHeight();
-        fit = Math.min(getWidth() / w, getHeight() / h);
+        // the room inside any padding (the drawing starts at the padding), so the picture is never larger than it
+        float roomW = Math.max(1, getWidth() - getPaddingLeft() - getPaddingRight());
+        float roomH = Math.max(1, getHeight() - getPaddingTop() - getPaddingBottom());
+        fit = Math.min(roomW / w, roomH / h);
         matrix.reset();
         matrix.postScale(fit, fit);
-        matrix.postTranslate((getWidth() - w * fit) / 2f, (getHeight() - h * fit) / 2f);
+        matrix.postTranslate((roomW - w * fit) / 2f, (roomH - h * fit) / 2f);
         setImageMatrix(matrix);
     }
 

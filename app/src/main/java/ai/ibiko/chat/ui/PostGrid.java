@@ -40,7 +40,10 @@ final class PostGrid {
 
         @Override
         protected void onMeasure(int widthSpec, int heightSpec) {
-            super.onMeasure(widthSpec, widthSpec);
+            // always as tall as wide, at an exact size: measured by its picture instead, a big picture made the tile huge
+            int side = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED ? Ui.dp(getContext(), 120) : MeasureSpec.getSize(widthSpec);
+            int exact = MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY);
+            super.onMeasure(exact, exact);
         }
     }
 
@@ -143,16 +146,27 @@ final class PostGrid {
     static void open(final Activity a, final Campaign c, final Campaign.Item it, Results results, final Runnable redraw) {
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        Square sq = new Square(a);
+        // the picture at its own shape, at most about half the screen tall, never past the sheet; tap for full screen
+        FrameLayout sq = new FrameLayout(a);
         sq.setBackground(Ui.round(a, Ui.SURFACE, 0, 14));
         sq.setClipToOutline(true);
+        sq.setMinimumHeight(Ui.dp(a, 160));
         final ImageView pic = new ImageView(a);
         pic.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        sq.addView(pic, new FrameLayout.LayoutParams(-1, -1));
+        pic.setAdjustViewBounds(true);
+        pic.setMaxHeight((int) (a.getResources().getDisplayMetrics().heightPixels * 0.5f));
+        pic.setContentDescription("The post's picture. Tap to open it full screen.");
+        sq.addView(pic, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
         final TextView drawing = Ui.text(a, it.imagePath.isEmpty() && !it.imageHtml.isEmpty() ? "Drawing the picture…" : "No picture", 13, Ui.SUB, false);
         drawing.setGravity(Gravity.CENTER);
-        sq.addView(drawing, new FrameLayout.LayoutParams(-1, -1));
-        box.addView(sq);
+        sq.addView(drawing, new FrameLayout.LayoutParams(-1, Ui.dp(a, 160), Gravity.CENTER));
+        pic.setOnClickListener(v -> {
+            String path = !it.imagePath.isEmpty() ? it.imagePath : null;
+            if (path != null && new File(path).isFile()) {
+                a.startActivity(new Intent(a, ImageViewActivity.class).putExtra(ImageViewActivity.EXTRA_PATH, path));
+            }
+        });
+        box.addView(sq, new LinearLayout.LayoutParams(-1, -2));
         if (!it.imagePath.isEmpty() && new File(it.imagePath).isFile()) {
             thumb(a, pic, drawing, it.imagePath, 1080);
         } else if (!it.imageHtml.isEmpty()) {

@@ -78,6 +78,10 @@ public class CampaignsDashboardTest {
         ShadowLooper.idleMainLooper();
         View root = c.get().getWindow().getDecorView();
         assertNotNull(byText(root, "Gas week"));
+        assertNotNull("All, the first tab, lists every campaign", byText(root, "November"));
+        byText(root, "Running · 1").performClick();
+        ShadowLooper.idleMainLooper();
+        root = c.get().getWindow().getDecorView();
         assertNull("past campaigns wait on their own tab", byText(root, "November"));
         assertNotNull(byText(root, "2 of 5 posted"));
         byText(root, "Past · 1").performClick();
