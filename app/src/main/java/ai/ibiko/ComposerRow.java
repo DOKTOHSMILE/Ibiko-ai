@@ -96,10 +96,12 @@ final class ComposerRow {
                     return;
                 }
                 CharSequence now = field.getText();
-                if (now == null || now.length() == 0) {
+                if (now == null || now.length() == 0 || now.charAt(0) != '/') {
+                    // what was typed is kept aside: a prompt picked from the list goes in front of it, and clearing the
+                    // "/" brings it back (a "/" in front of the words found no prompt, and was sent with them)
+                    String had = now == null ? "" : now.toString().trim();
+                    field.setTag(ai.ibiko.R.id.et_message, had.isEmpty() ? null : had);
                     field.setText("/");
-                } else if (now.charAt(0) != '/') {
-                    field.getText().insert(0, "/");
                 }
                 field.requestFocus();
                 field.setSelection(field.length());

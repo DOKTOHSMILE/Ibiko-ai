@@ -71,12 +71,20 @@ public final class SendQueue {
     static final long SEND_GUARD_MS = 900;
     private long lastSendAt = -SEND_GUARD_MS;
 
+    /** A "/" left in front of a message that names no prompt is dropped: "/Plan a campaign…" is sent as "Plan a campaign…". */
+    static String unslashed(String text) {
+        if (text.length() > 1 && text.charAt(0) == '/' && ai.ibiko.chat.SlashPrompts.match(text).isEmpty()) {
+            return text.substring(1).trim();
+        }
+        return text;
+    }
+
     public void sendComposer() {
         android.widget.EditText field = host.find(ai.ibiko.R.id.et_message);
         if (field == null || field.getText() == null) {
             return;
         }
-        String text = field.getText().toString().trim();
+        String text = unslashed(field.getText().toString().trim());
         boolean attached = host.hasAttachments();
         long now = android.os.SystemClock.uptimeMillis();
         if (now - lastSendAt < SEND_GUARD_MS) {
