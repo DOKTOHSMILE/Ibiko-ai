@@ -38,6 +38,8 @@ public final class PostShareActivity extends Activity {
                 return new String[]{"com.instagram.android"};
             case "linkedin":
                 return new String[]{"com.linkedin.android"};
+            case "reddit":
+                return new String[]{"com.reddit.frontpage"};
             case "x":
                 return new String[]{"com.twitter.android", "com.twitter.android.lite"};
             case "facebook":
@@ -100,7 +102,7 @@ public final class PostShareActivity extends Activity {
             }
             Toast.makeText(a, uris.size() + " pictures, and the words copied to paste as the caption.", Toast.LENGTH_LONG).show();
             String pkg = "instagram".equals(to) ? "com.instagram.android" : "linkedin".equals(to) ? "com.linkedin.android"
-                    : "facebook".equals(to) ? "com.facebook.katana" : "whatsapp".equals(to) ? "com.whatsapp" : null;
+                    : "facebook".equals(to) ? "com.facebook.katana" : "reddit".equals(to) ? "com.reddit.frontpage" : "whatsapp".equals(to) ? "com.whatsapp" : null;
             if (pkg != null) {
                 many.setPackage(pkg);
                 try {
@@ -125,7 +127,7 @@ public final class PostShareActivity extends Activity {
         } else {
             send.setType("text/plain");
         }
-        if ("instagram".equals(to) || "linkedin".equals(to) || "facebook".equals(to)) {
+        if ("instagram".equals(to) || "linkedin".equals(to) || "facebook".equals(to) || "reddit".equals(to)) {
             ClipboardManager cm = a.getSystemService(ClipboardManager.class);
             if (cm != null) {
                 // Instagram and the Facebook app drop shared words: they are pasted instead

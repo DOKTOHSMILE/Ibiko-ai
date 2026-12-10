@@ -172,4 +172,14 @@ public class CampaignCommandTest {
             CampaignRunner.brands(app).remove(b.id);
         }
     }
+
+    @Test
+    public void onlySignedInNetworksAreShared() {
+        java.util.Set<ai.ibiko.social.Platform> in = new java.util.HashSet<ai.ibiko.social.Platform>(
+                Arrays.asList(ai.ibiko.social.Platform.REDDIT, ai.ibiko.social.Platform.FACEBOOK));
+        assertEquals(Arrays.asList("reddit"), CampaignCommand.shareable(in, "plan a campaign for my bakery"));
+        assertEquals("named, so asked for", Arrays.asList("reddit", "linkedin"),
+                CampaignCommand.shareable(in, "post on LinkedIn too"));
+        assertTrue(CampaignCommand.shareable(new java.util.HashSet<ai.ibiko.social.Platform>(), "a campaign").isEmpty());
+    }
 }

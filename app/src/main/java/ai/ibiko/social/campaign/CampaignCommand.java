@@ -24,7 +24,7 @@ public final class CampaignCommand {
             + " reply with one JSON object only: {\"reply\":\"one or two friendly sentences\",\"do\":\"new|change|list|ads|brand|rivals|none\","
             + "\"campaign\":\"<id from the list>\",\"instruction\":\"<for change: what to do to that campaign, in plain words>\","
             + "\"brief\":{\"business\":\"\",\"offer\":\"\",\"audience\":\"\",\"goal\":\"\",\"tone\":\"\",\"link\":\"\",\"whatsapp\":\"\","
-            + "\"facts\":\"\",\"avoid\":\"\",\"days\":7,\"perDay\":1,\"videos\":false,\"networks\":[\"facebook\",\"x\",\"instagram\",\"linkedin\"],\"brand\":\"<id>\"},"
+            + "\"facts\":\"\",\"avoid\":\"\",\"days\":7,\"perDay\":1,\"videos\":false,\"networks\":[\"<only the networks listed as signed in, unless the owner names others>\"],\"brand\":\"<id>\"},"
             + "\"ads\":{\"budget\":50000,\"currency\":\"NGN\",\"days\":7,\"networks\":[\"META\",\"GOOGLE\",\"TIKTOK\",\"LINKEDIN\",\"X\"],"
             + "\"launched\":[\"META\"]},\"images\":\"use|generate\","
             + "\"brand\":{\"id\":\"<id, or empty for a new business>\",\"name\":\"\",\"about\":\"\",\"voice\":\"\",\"audience\":\"\","
@@ -68,7 +68,7 @@ public final class CampaignCommand {
         }
         s.append("Pictures the owner sent in this chat: ").append(sent).append('\n');
         s.append("Accounts Ibiko posts from: ").append(networks.isEmpty() ? "none signed in" : String.join(", ", networks))
-                .append(" (Instagram and LinkedIn are shared from their app when due)\n\nThe owner says: ").append(said == null ? "" : said.trim());
+                .append(" (plan only for these, unless the owner names another network)\n\nThe owner says: ").append(said == null ? "" : said.trim());
         return s.toString();
     }
 
@@ -92,6 +92,9 @@ public final class CampaignCommand {
         for (SocialAccounts.Account a : usable(app)) {
             nets.add(a.label + " (" + a.platform.shown + ")");
         }
+        for (String n : shareable(app, said)) {
+            nets.add(CampaignRunner.shown(n) + " (shared from its app)");
+        }
         Map<String, Object> m = CampaignPlanner.json(brain.ask(SYSTEM, prompt(all, brands, nets, said, images.size()), 1500));
         if (m == null) {
             return "I couldn't work out what to do with the campaigns. Say it another way?";
@@ -102,7 +105,7 @@ public final class CampaignCommand {
         boolean useImages = "use".equals(MiniJson.str(m.get("images"), "")) && !images.isEmpty();
         switch (what) {
             case "new": {
-                String made = create(app, MiniJson.obj(m.get("brief")), brands, useImages ? images : new ArrayList<String>());
+                String made = create(app, MiniJson.obj(m.get("brief")), brands, useImages ? images : new ArrayList<String>(), said);
                 Map<String, Object> ad = MiniJson.obj(m.get("ads"));
                 Campaign fresh = latest(app);
                 if (fresh != null && MiniJson.num(ad.get("budget"), 0) > 0) {
@@ -174,6 +177,36 @@ public final class CampaignCommand {
 
     /** A new campaign from the brain's brief: planned in the background, waiting for approval. */
     static String create(Context app, Map<String, Object> b, List<Brand> brands, List<String> images) {
+        return create(app, b, brands, images, "");
+    }
+
+    /** The networks the owner shares on from their own app: those signed in here, and any they name now. */
+    static List<String> shareable(Context app, String said) {
+        java.util.Set<Platform> in = new java.util.HashSet<Platform>();
+        for (SocialAccounts.Account a : SocialWeb.accounts(app).all()) {
+            if (a.signedIn) {
+                in.add(a.platform);
+            }
+        }
+        return shareable(in, said);
+    }
+
+    static List<String> shareable(java.util.Set<Platform> signedIn, String said) {
+        String w = said == null ? "" : said.toLowerCase(Locale.US);
+        List<String> out = new ArrayList<String>();
+        if (signedIn.contains(Platform.INSTAGRAM) || w.matches("(?s).*\\b(instagram|insta|ig)\\b.*")) {
+            out.add("instagram");
+        }
+        if (signedIn.contains(Platform.REDDIT) || w.matches("(?s).*\\breddit\\b.*")) {
+            out.add("reddit");
+        }
+        if (w.matches("(?s).*\\blinked ?in\\b.*")) {
+            out.add("linkedin"); // no LinkedIn sign-in in the app: only when the owner asks for it
+        }
+        return out;
+    }
+
+    static String create(Context app, Map<String, Object> b, List<Brand> brands, List<String> images, String said) {
         Campaign c = new Campaign();
         long now = System.currentTimeMillis();
         c.id = "c" + now;
@@ -243,14 +276,13 @@ public final class CampaignCommand {
                 c.accounts.add(a.id);
             }
         }
-        for (String n : new String[]{"instagram", "linkedin"}) {
-            if (want.contains(n)) {
+        for (String n : shareable(app, said)) {
+            if (want.isEmpty() || want.contains(n) || want.contains(n.equals("linkedin") ? "linked in" : n)) {
                 c.handoff.add(n);
             }
         }
         if (c.accounts.isEmpty() && c.handoff.isEmpty()) {
-            return "There's no account to post from yet. Sign in to Facebook or X in Social accounts, or ask for Instagram"
-                    + " or LinkedIn posts you share from their app.";
+            return "There's no account to post from yet. Sign in to Facebook, X, Instagram or Reddit in Social accounts.";
         }
         if (!images.isEmpty()) {
             // the owner's own pictures: copied into the campaign, and the posts written take them first
