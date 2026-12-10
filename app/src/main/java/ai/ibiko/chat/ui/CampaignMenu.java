@@ -17,12 +17,17 @@ public final class CampaignMenu {
     private CampaignMenu() {
     }
 
-    public static final String PAGE = "Open its page", PAUSE = "Pause", RESUME = "Resume", DELETE = "Delete";
+    public static final String PAGE = "Open its page", PAUSE = "Pause", RESUME = "Resume", DELETE = "Delete",
+            ERASE = "Erase its history";
 
     /** The choices for this campaign, in order. */
     static List<String> choices(Campaign c) {
         List<String> out = new ArrayList<String>();
         out.add(PAGE);
+        if (c.deletedAt > 0) {
+            out.add(ERASE); // deleted already: only its history is left
+            return out;
+        }
         if (c.status == Campaign.Status.ACTIVE) {
             out.add(PAUSE);
         } else if (c.status == Campaign.Status.PAUSED) {
@@ -46,6 +51,8 @@ public final class CampaignMenu {
                         if (changed != null) {
                             changed.run();
                         }
+                    } else if (ERASE.equals(pick)) {
+                        confirmErase(a, c, changed);
                     } else {
                         confirmDelete(a, c, changed);
                     }
@@ -53,14 +60,36 @@ public final class CampaignMenu {
                 .show();
     }
 
-    /** Asks first, then deletes the campaign for good. */
+    /**
+     * Asks first, then deletes the campaign: it stops for good and leaves the list, and its history (posts, results,
+     * leads, chats) is kept under Past. "Erase everything" removes the history too, after asking again.
+     */
     public static void confirmDelete(final Activity a, final Campaign c, final Runnable done) {
         new androidx.appcompat.app.AlertDialog.Builder(a)
-                .setMessage("Delete “" + (c.name.isEmpty() ? "this campaign" : c.name) + "”? Posts already out stay"
-                        + " on the networks; the rest won't go out.")
+                .setTitle("Delete \u201c" + (c.name.isEmpty() ? "this campaign" : c.name) + "\u201d?")
+                .setMessage("It stops for good and leaves your campaigns; posts already out stay on the networks. Its"
+                        + " history is kept: its posts, results, leads and chats, under Past \u203A Deleted.")
                 .setPositiveButton("Delete", (d, w) -> {
                     CampaignRunner.delete(a, c);
-                    android.widget.Toast.makeText(a, "Campaign deleted.", android.widget.Toast.LENGTH_SHORT).show();
+                    android.widget.Toast.makeText(a, "Campaign deleted. Its history is kept under Past.",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                    if (done != null) {
+                        done.run();
+                    }
+                })
+                .setNeutralButton("Erase everything", (d, w) -> confirmErase(a, c, done))
+                .setNegativeButton("Keep", null)
+                .show();
+    }
+
+    /** Asks first, then erases the campaign and all its history for good. */
+    public static void confirmErase(final Activity a, final Campaign c, final Runnable done) {
+        new androidx.appcompat.app.AlertDialog.Builder(a)
+                .setMessage("Erase \u201c" + (c.name.isEmpty() ? "this campaign" : c.name) + "\u201d and all its history:"
+                        + " its posts, results, leads and chats? This can't be undone.")
+                .setPositiveButton("Erase", (d, w) -> {
+                    CampaignRunner.erase(a, c);
+                    android.widget.Toast.makeText(a, "Erased.", android.widget.Toast.LENGTH_SHORT).show();
                     if (done != null) {
                         done.run();
                     }

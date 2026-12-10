@@ -97,7 +97,7 @@ public final class CampaignReview {
             if (sheet[0] != null) {
                 sheet[0].dismiss();
             }
-            CampaignRunner.delete(a, c); // everything of it, for good: planning stopped, nothing brings it back
+            CampaignRunner.erase(a, c); // a plan never approved: everything of it, for good: planning stopped, nothing brings it back
             android.widget.Toast.makeText(a, "Campaign discarded. Nothing was posted.", android.widget.Toast.LENGTH_SHORT).show();
             if (done != null) {
                 done.run();

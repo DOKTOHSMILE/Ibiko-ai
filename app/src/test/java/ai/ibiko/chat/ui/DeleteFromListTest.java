@@ -54,7 +54,9 @@ public class DeleteFromListTest {
         ((androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog()).getButton(DialogInterface.BUTTON_POSITIVE).performClick();
         ShadowLooper.idleMainLooper();
         assertNull("deleted", CampaignRunner.store(c).get("list-del"));
-        assertFalse("gone from the list", text(a.getWindow().getDecorView()).contains("Cakes week"));
+        assertFalse("gone from the running list", text(a.getWindow().getDecorView()).contains("Cakes week"));
+        assertNotNull("its history is kept", CampaignRunner.archive(c).get("list-del"));
+        CampaignRunner.erase(c, camp);
     }
 
     private static View byDescription(View v, String d) {

@@ -655,10 +655,49 @@ public final class CampaignRunner extends BroadcastReceiver {
     }
 
     /** Deletes a campaign with its leads and results; posts already out stay on the networks. */
+    /** Deleted campaigns whose history is kept. */
+    public static CampaignStore archive(Context c) {
+        return CampaignStore.archive(new File(c.getFilesDir(), "campaigns"));
+    }
+
+    /** What a post that hadn't gone out says once its campaign was deleted. */
+    static final String DELETED_NOTE = "Not posted: the campaign was deleted.";
+
+    /**
+     * Deletes a campaign but keeps its history: it stops for good (planning too) and leaves the campaigns, and its
+     * record (posts, their results), its leads, sales funnel and studio chat stay, under Past, to read or erase later.
+     */
     public static void delete(Context c, Campaign camp) {
+        CampaignDraft.stop(camp.id);
+        CampaignDraft.cancel(c, camp.id);
+        Campaign latest = store(c).get(camp.id);
+        Campaign kept = Campaign.of((latest == null ? camp : latest).json());
+        long now = System.currentTimeMillis();
+        for (Campaign.Item it : kept.items) {
+            if (it.state == Campaign.State.PLANNED) {
+                it.state = Campaign.State.SKIPPED;
+                it.result = DELETED_NOTE;
+            }
+        }
+        kept.status = Campaign.Status.DONE;
+        kept.deletedAt = now;
+        try {
+            if (!kept.items.isEmpty() || !kept.name.isEmpty()) {
+                archive(c).put(kept);
+            }
+            store(c).remove(camp.id);
+        } catch (IOException ignored) {
+            // the list shows what was kept
+        }
+        arm(c, 0);
+    }
+
+    /** Deletes a campaign and everything of it for good: its history, results, leads, funnel and studio chat too. */
+    public static void erase(Context c, Campaign camp) {
         CampaignDraft.stop(camp.id); // planning it stops at the next post, and what it writes after is refused
         CampaignDraft.cancel(c, camp.id);
         try {
+            archive(c).remove(camp.id);
             store(c).remove(camp.id);
             LeadSender.store(c).forget(camp.id);
             Results r = results(c);
