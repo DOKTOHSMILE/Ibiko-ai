@@ -146,6 +146,8 @@ public final class Campaign {
         public String url = "";
         /** The picture is the person's own (uploaded): {@link #imagePath} is posted as it is, never drawn or redrawn. */
         public boolean own;
+        /** A post the person shares from its app: they tapped Share for it (or let it go). */
+        public boolean shared;
         /** Its writing style in the campaign's A/B test ({@link Optimizer#STYLES}): "A", "B", or "" (none). */
         public String style = "";
         /** Moved by the optimizer already (not moved twice). */
@@ -177,6 +179,7 @@ public final class Campaign {
             m.put("checked", (double) checked);
             m.put("url", url);
             m.put("own", own);
+            m.put("shared", shared);
             m.put("style", style);
             m.put("tuned", tuned);
             m.put("rewrite", rewrite);
@@ -211,6 +214,7 @@ public final class Campaign {
             i.checked = (int) MiniJson.num(m.get("checked"), 0);
             i.url = MiniJson.str(m.get("url"), "");
             i.own = Boolean.TRUE.equals(m.get("own"));
+            i.shared = Boolean.TRUE.equals(m.get("shared"));
             i.style = MiniJson.str(m.get("style"), "");
             i.tuned = Boolean.TRUE.equals(m.get("tuned"));
             i.rewrite = MiniJson.str(m.get("rewrite"), "");
@@ -250,6 +254,8 @@ public final class Campaign {
     public String music = "upbeat";
     /** The owner's own song for the clips, kept with the campaign. */
     public String song = "";
+    /** The videos are explainers: slides with captions, read aloud, over the music ({@link ClipVoice}). */
+    public boolean explainer = false;
     /** Networks Ibiko prepares posts for and the person shares from the app (Instagram, LinkedIn). */
     public final List<String> handoff = new ArrayList<String>();
     /** Posts the planner couldn't write in this planning (not kept: said once when the plan is ready). */
@@ -328,6 +334,7 @@ public final class Campaign {
         m.put("clips", clips);
         m.put("music", music);
         m.put("song", song);
+        m.put("explainer", explainer);
         m.put("handoff", new ArrayList<Object>(handoff));
         m.put("chat", chat);
         m.put("themes", new ArrayList<Object>(themes));
@@ -372,6 +379,7 @@ public final class Campaign {
         c.clips = Boolean.TRUE.equals(m.get("clips"));
         c.music = MiniJson.str(m.get("music"), "upbeat");
         c.song = MiniJson.str(m.get("song"), "");
+        c.explainer = Boolean.TRUE.equals(m.get("explainer"));
         c.handoff.addAll(MiniJson.strings(m.get("handoff")));
         c.chat = MiniJson.str(m.get("chat"), "");
         c.themes.addAll(MiniJson.strings(m.get("themes")));

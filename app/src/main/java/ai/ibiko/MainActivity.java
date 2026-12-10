@@ -1925,6 +1925,63 @@ public final class MainActivity extends AppCompatActivity implements StageListen
 
     /** In {@link SocialPosts}. */
     /** Marketing by prompt ({@code §CM}): the campaign command runs in the background and its answer is said here. */
+    /** Missed-share posts already asked about while the app is open: asked once each. */
+    private final java.util.Set<String> askedMissed = new java.util.HashSet<String>();
+
+    /**
+     * On opening: campaign posts whose time passed while the app was away go out now, and a post the person was to
+     * share themselves that they missed is offered again at once.
+     */
+    void missedCampaignPosts() {
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                final int due = ai.ibiko.social.campaign.CampaignRunner.catchUp(app);
+                java.util.List<Object[]> missed = ai.ibiko.social.campaign.CampaignRunner.missedShares(
+                        ai.ibiko.social.campaign.CampaignRunner.store(app).all(), System.currentTimeMillis());
+                Object[] first = null;
+                for (Object[] m : missed) {
+                    if (!askedMissed.contains(((ai.ibiko.social.campaign.Campaign.Item) m[1]).id)) {
+                        first = m;
+                        break;
+                    }
+                }
+                final Object[] ask = first;
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    if (due > 0) {
+                        android.widget.Toast.makeText(this, due == 1 ? "A missed campaign post is going out now."
+                                : due + " missed campaign posts are going out now.", android.widget.Toast.LENGTH_LONG).show();
+                    }
+                    if (ask != null) {
+                        missedShare((ai.ibiko.social.campaign.Campaign) ask[0], (ai.ibiko.social.campaign.Campaign.Item) ask[1]);
+                    }
+                });
+            } catch (RuntimeException ignored) {
+                // never keeps the app from opening
+            }
+        }, "ibiko-missed-posts").start();
+    }
+
+    private void missedShare(final ai.ibiko.social.campaign.Campaign camp, final ai.ibiko.social.campaign.Campaign.Item it) {
+        askedMissed.add(it.id);
+        final String net = ai.ibiko.social.campaign.CampaignRunner.shown(it.network);
+        final android.content.Context app = getApplicationContext();
+        String when = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date(it.at));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Missed post on " + net)
+                .setMessage("\u201c" + camp.name + "\u201d had a post for you to share on " + net + " at " + when
+                        + ". Share it now?\n\n" + it.text)
+                .setPositiveButton("Share now", (d, w) -> startActivity(
+                        ai.ibiko.chat.ui.PostShareActivity.intent(this, camp.id, it.id, it.network)))
+                .setNeutralButton("Later", null)
+                .setNegativeButton("Skip it", (d, w) -> new Thread(() ->
+                        ai.ibiko.social.campaign.CampaignRunner.shared(app, camp.id, it.id, true), "ibiko-skip-share").start())
+                .show();
+    }
+
     void campaignCommand(final String agent, final String question, final String arg) {
         final String said = question == null || question.trim().isEmpty() ? arg : question;
         final android.content.Context app = getApplicationContext();
@@ -1940,16 +1997,32 @@ public final class MainActivity extends AppCompatActivity implements StageListen
                 }
             }
         }
+        final String origin = chats == null || chats.current() == null ? null : chats.current().id;
         new Thread(() -> {
             String reply;
+            String made = null;
             try {
                 ai.ibiko.social.campaign.CampaignPlanner.Brain brain = ai.ibiko.social.campaign.CampaignStudio.brain(app);
+                java.util.Set<String> before = new java.util.HashSet<String>();
+                for (ai.ibiko.social.campaign.Campaign c : ai.ibiko.social.campaign.CampaignRunner.store(app).all()) {
+                    before.add(c.id);
+                }
                 reply = ai.ibiko.social.campaign.CampaignCommand.run(app, said, brain, pictures);
+                for (ai.ibiko.social.campaign.Campaign c : ai.ibiko.social.campaign.CampaignRunner.store(app).all()) {
+                    if (!before.contains(c.id)) {
+                        made = c.id; // a campaign started here: it is built in this same chat
+                    }
+                }
             } catch (RuntimeException e) {
                 reply = "That didn't work (" + e.getClass().getSimpleName() + "). Try again?";
             }
-            final String out = reply;
-            runOnUiThread(() -> play(LocalTurn.speakAs(agent, out), null));
+            final String out = reply, newCampaign = made;
+            runOnUiThread(() -> {
+                play(LocalTurn.speakAs(agent, out), null);
+                if (newCampaign != null && origin != null) {
+                    campaignRoom.adopt(newCampaign, origin);
+                }
+            });
         }, "ibiko-campaign-command").start();
     }
 
@@ -3500,6 +3573,11 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         handler.postDelayed(this::takeShared, 400); // something shared to Ibiko from another app
         socialCampaigns.startWork(); // campaigns' comments answered and leads found, while Ibiko runs
         inFront = true;
+        missedCampaignPosts();
+        handler.postDelayed(() -> {
+            campaignRoom.sync(); // a campaign chat on screen gets what happened while away, in order
+            campaignRoom.watch();
+        }, 600);
         if (chatPane != null) {
             final ai.ibiko.stage.ChatPane pane = chatPane;
             handler.post(() -> {

@@ -21,7 +21,8 @@ import ai.ibiko.social.campaign.CampaignStudio;
 public final class CampaignRoom {
     /** The extra on a chat-screen intent that opens a campaign's conversation. */
     public static final String EXTRA = "open_campaign";
-    private static final String PAGE = "campaign_page_", SEEN = "campaign_seen_", PURPOSE = "chat_campaign_";
+    private static final String PAGE = "campaign_page_", SEEN = "campaign_seen_", PURPOSE = "chat_campaign_",
+            STEPS = "campaign_steps_shown_";
 
     /** The extra that puts words in the chat's message box (a campaign is created by asking, not by a form). */
     public static final String COMPOSE = "compose_prompt";
@@ -94,16 +95,37 @@ public final class CampaignRoom {
             page = s.id;
             a.prefs.edit().putString(PAGE + campaignId, page).putString(PURPOSE + page, campaignId).putInt(SEEN + campaignId, 0).apply();
         }
+        a.prefs.edit().putString(PURPOSE + page, campaignId).apply(); // this chat now carries on this campaign
         if (a.chatPane != null) {
             a.chatPane.openChatById(page);
         } else {
             a.chats.use(page);
         }
         sync();
+        watch();
+    }
+
+    /** Keeps the chat on screen up to date with its campaign (its planning steps, the studio's messages). */
+    void watch() {
         if (!ticking) {
             ticking = true;
             a.handler.postDelayed(tick, 1500);
         }
+    }
+
+    /**
+     * A campaign asked for in an ordinary chat is built in that same chat: its planning steps, the plan and every change
+     * show there, and what is said there goes to the campaign; no second chat. What the studio recorded so far (the brief,
+     * already said here in the owner's words) counts as shown.
+     */
+    void adopt(String campaignId, String chatId) {
+        if (campaignId == null || chatId == null || a.prefs == null) {
+            return;
+        }
+        a.prefs.edit().putString(PAGE + campaignId, chatId).putString(PURPOSE + chatId, campaignId)
+                .putInt(SEEN + campaignId, CampaignStudio.chat(a, campaignId).all().size()).putInt(STEPS + campaignId, 0).apply();
+        sync();
+        watch();
     }
 
     private final Runnable tick = new Runnable() {
@@ -141,20 +163,28 @@ public final class CampaignRoom {
         }
         String planning = CampaignDraft.planning(id);
         if (working == null && a.chatPane != null) {
-            if (planning != null && !planning.equals(planningShown)) {
-                // the plan being made, step by step, as any work shows; a pictures step opens the pictures made since the last
-                java.util.regex.Matcher pm = PICTURES.matcher(planning);
-                String step = planning;
+            // every planning step not on this chat yet, in order: steps made while the owner was elsewhere (another chat,
+            // the app closed) are added on return, never jumped over
+            List<String> steps = CampaignDraft.steps(id);
+            int shown = Math.min(a.prefs.getInt(STEPS + id, 0), steps.size());
+            for (int i = shown; i < steps.size(); i++) {
+                String step = steps.get(i);
+                java.util.regex.Matcher pm = PICTURES.matcher(step);
                 if (pm.find()) {
+                    // a pictures step opens the pictures made since the last one
                     int to = Integer.parseInt(pm.group(2));
                     int from = picturesShown > 0 && picturesShown < to ? picturesShown + 1 : Math.max(1, to - 5);
-                    step = planning + ai.ibiko.agent.StepDetail.pictures(id, from, to);
+                    step = step + ai.ibiko.agent.StepDetail.pictures(id, from, to);
                     picturesShown = to;
                 }
                 a.chatPane.activityStep(step);
-                planningShown = planning;
-            } else if (planning == null && planningShown != null) {
-                planningShown = null;
+                planningShown = step;
+            }
+            if (steps.size() > shown) {
+                a.prefs.edit().putInt(STEPS + id, steps.size()).apply();
+            }
+            if (planning == null && planningShown != null) {
+                planningShown = null; // done: the steps fold into one line above the plan
                 picturesShown = 0;
                 a.chatPane.activityEnd();
             }

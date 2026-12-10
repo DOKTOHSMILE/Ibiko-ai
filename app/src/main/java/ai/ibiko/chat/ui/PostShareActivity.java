@@ -67,9 +67,17 @@ public final class PostShareActivity extends Activity {
                     }
                 }
             }
-            final File picture = it == null ? null : CampaignRunner.pictureOf(app, camp, it);
-            final java.util.List<File> all = it == null ? new java.util.ArrayList<File>() : CampaignRunner.pictures(picture, it);
+            File drawn = it == null ? null : CampaignRunner.pictureOf(app, camp, it);
+            java.util.List<File> files = it == null ? new java.util.ArrayList<File>() : CampaignRunner.pictures(drawn, it);
+            if (it != null && it.handoff) {
+                files = CampaignRunner.clippedOf(app, camp, it, files); // a video campaign's post goes as its video
+            }
+            final java.util.List<File> all = files;
+            final File picture = all.isEmpty() ? drawn : all.get(0);
             final String text = it == null ? null : it.text;
+            if (it != null && it.handoff && to.equals(it.network)) {
+                CampaignRunner.shared(app, campId, itemId, false); // tapped: not offered again as missed
+            }
             runOnUiThread(() -> {
                 if (text == null) {
                     Toast.makeText(this, "That post is no longer in the campaign.", Toast.LENGTH_SHORT).show();
@@ -118,7 +126,7 @@ public final class PostShareActivity extends Activity {
             a.startActivity(Intent.createChooser(many, "Share the post"));
             return;
         }
-        if (picture != null && picture.isFile() && toGallery(a, picture)) {
+        if (picture != null && picture.isFile() && !ai.ibiko.social.SocialPoster.isVideo(picture) && toGallery(a, picture)) {
             // in the gallery too: if the app drops the picture, it is one tap away in any app's photo picker
             Toast.makeText(a, "The picture is in your gallery (Pictures › Ibiko).", Toast.LENGTH_SHORT).show();
         }

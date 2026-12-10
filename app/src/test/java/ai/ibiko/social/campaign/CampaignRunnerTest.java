@@ -213,4 +213,86 @@ public class CampaignRunnerTest {
         assertEquals("/x/song.mp3", back.song);
         assertEquals("upbeat unless chosen", ClipMusic.UPBEAT, new Campaign().music);
     }
+
+    @Test
+    public void missedPostsAreCaughtUpAndMissedSharesOfferedAgain() throws Exception {
+        long now = 10_000_000L;
+        Campaign c = campaign("late", Campaign.Status.ACTIVE, now - 60_000, now + 3_600_000);
+        Campaign paused = campaign("paused", Campaign.Status.PAUSED, now - 60_000);
+        assertEquals("the 9:09 post, seen at 9:10", 1, CampaignRunner.overdue(java.util.Arrays.asList(c, paused), now));
+
+        // put off for the internet: due again the moment it's back, not at its retry time
+        Campaign.Item later = c.items.get(1);
+        later.result = CampaignRunner.OFFLINE_WAITING;
+        assertEquals(1, CampaignRunner.backOnline(c, now));
+        assertEquals(now, later.at);
+        assertEquals(2, CampaignRunner.overdue(java.util.Arrays.asList(c), now));
+
+        // a post to share from its app, offered while the person was away
+        Campaign.Item share = c.items.get(0);
+        share.handoff = true;
+        share.network = "whatsapp";
+        share.state = Campaign.State.POSTED;
+        assertEquals(1, CampaignRunner.missedShares(java.util.Arrays.asList(c), now).size());
+        assertTrue("not after a day", CampaignRunner.missedShares(java.util.Arrays.asList(c), now + CampaignRunner.SHARE_GRACE_MS).isEmpty());
+        share.shared = true;
+        assertTrue("shared: not offered again", CampaignRunner.missedShares(java.util.Arrays.asList(c), now).isEmpty());
+        assertTrue("kept", Campaign.of(c.json()).items.get(0).shared);
+
+        Context ctx = RuntimeEnvironment.getApplication();
+        share.shared = false;
+        CampaignRunner.store(ctx).put(c);
+        CampaignRunner.shared(ctx, "late", share.id, true);
+        Campaign.Item back = CampaignRunner.item(CampaignRunner.store(ctx).get("late"), share.id);
+        assertTrue(back.shared);
+        assertTrue(back.result, back.result.contains("let it go"));
+        CampaignRunner.store(ctx).remove("late");
+    }
+
+    @Test
+    public void explainersAreSlidesReadAloudOverQuieterMusic() {
+        java.util.List<String> lines = ClipVoice.script("Fresh cakes daily",
+                "Order a birthday cake today! \ud83c\udf82 We bake with real butter and deliver across Lekki. "
+                        + "Chat with us on WhatsApp: https://wa.me/234 #cakes #lagos");
+        assertEquals("Fresh cakes daily", lines.get(0));
+        assertEquals(4, lines.size());
+        for (String l : lines) {
+            assertFalse(l, l.contains("http") || l.contains("#") || l.contains("\ud83c"));
+        }
+        StringBuilder longText = new StringBuilder();
+        for (int i = 0; i < 12; i++) {
+            longText.append("Sentence number ").append(i).append(" about the cakes. ");
+        }
+        java.util.List<String> many = ClipVoice.script("Title", longText.toString());
+        assertEquals(ClipVoice.MOST_SLIDES, many.size());
+        assertTrue("the last line (the call to action) is kept", many.get(many.size() - 1).contains("11"));
+
+        int[] slides = ClipVoice.timing(new int[] {500, 4000});
+        assertEquals(ClipVoice.SHORTEST_MS, slides[0]);
+        assertEquals(4000 + ClipVoice.AFTER_MS, slides[1]);
+        float[] second = ClipMaker.at((int) (3000L * ClipMaker.FPS / 1000), slides);
+        assertEquals("slides last as long as their line", 1f, second[0], 0f);
+
+        // the music dips while the voice speaks
+        int n = ClipMusic.RATE * 2 * 4;
+        short[] music = new short[n];
+        java.util.Arrays.fill(music, (short) 10000);
+        short[] voice = new short[ClipMusic.RATE * 2]; // one second of silence-level voice, on the first slide
+        short[] mixed = ClipVoice.mix(music, java.util.Arrays.asList(voice, null), new int[] {2000, 2000});
+        assertTrue("quiet under the voice", Math.abs(mixed[ClipMusic.RATE * 2 - 2]) < 3000);
+        assertTrue("back up after it", Math.abs(mixed[n - 2]) > 4000);
+
+        // a WAV from the phone's voice, read as 44.1 kHz stereo
+        java.nio.ByteBuffer w = java.nio.ByteBuffer.allocate(44 + 2205 * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        w.putInt(0x46464952).putInt(36 + 4410).putInt(0x45564157).putInt(0x20746d66).putInt(16).putShort((short) 1)
+                .putShort((short) 1).putInt(22050).putInt(44100).putShort((short) 2).putShort((short) 16)
+                .putInt(0x61746164).putInt(4410);
+        short[] pcm = ClipVoice.wav(w.array());
+        assertEquals("0.1 s, stereo, 44.1 kHz", 4410 * 2, pcm.length);
+        assertEquals(100, ClipVoice.ms(pcm));
+
+        Campaign c = new Campaign();
+        c.explainer = true;
+        assertTrue(Campaign.of(c.json()).explainer);
+    }
 }

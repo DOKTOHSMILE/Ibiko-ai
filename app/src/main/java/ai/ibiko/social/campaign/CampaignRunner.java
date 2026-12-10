@@ -133,7 +133,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         PendingIntent fire = PendingIntent.getBroadcast(c, 1, new Intent(c, CampaignRunner.class).setAction(DUE),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         try {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
+            alarm(am, at, fire);
         } catch (RuntimeException ignored) {
             // the run's own alarm still comes
         }
@@ -190,6 +190,8 @@ public final class CampaignRunner extends BroadcastReceiver {
         }
         arm(c, more ? now + GAP_MS : 0);
     }
+
+    static final String OFFLINE_WAITING = "waiting: no internet on the phone";
 
     /** A post due while the phone is offline waits this long, then tries again. */
     static final long OFFLINE_WAIT_MS = 10 * 60_000L;
@@ -314,7 +316,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         }
         if (it.handoff) {
             // a network Ibiko can't post on itself: the post, its picture drawn, is offered to the person to share
-            picture(c, camp, it);
+            clipped(c, camp, it, pictures(picture(c, camp, it), it)); // a video campaign's video, made before the tap
             ai.ibiko.chat.ui.PostShareActivity.offerDue(c, camp, it);
             posted(c).add(whose, it.text, it.headline, now);
             it.state = Campaign.State.POSTED;
@@ -333,7 +335,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         Platform net = a.platform;
         if (!online(c)) {
             it.at = now + OFFLINE_WAIT_MS; // everything is ready on the phone: it goes out when the internet is back
-            it.result = "waiting: no internet on the phone";
+            it.result = OFFLINE_WAITING;
             return;
         }
         String paused = SocialWeb.limits(c).pausedWhy(a.id, now);
@@ -735,7 +737,116 @@ public final class CampaignRunner extends BroadcastReceiver {
             am.cancel(fire);
             return;
         }
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, Math.max(first, System.currentTimeMillis() + 5_000), fire);
+        alarm(am, Math.max(first, System.currentTimeMillis() + 5_000), fire);
+    }
+
+    /** On the minute where Android allows it (a post due at 9:09 goes at 9:09), else as close as it lets. */
+    static void alarm(AlarmManager am, long at, PendingIntent fire) {
+        try {
+            if (am.canScheduleExactAlarms()) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
+                return;
+            }
+        } catch (RuntimeException ignored) {
+            // not allowed after all: the inexact one below
+        }
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
+    }
+
+    /** The posts of running campaigns whose time has come and which haven't gone out yet. */
+    static int overdue(java.util.List<Campaign> all, long now) {
+        int n = 0;
+        for (Campaign camp : all) {
+            if (camp.status != Campaign.Status.ACTIVE) {
+                continue;
+            }
+            for (Campaign.Item it : camp.planned()) {
+                if (it.at <= now) {
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
+    /**
+     * Missed posts go out now: called when the app opens and when the internet comes back. Any post whose time passed
+     * while the phone slept, was offline or the alarm came late starts posting at once. Returns how many were due.
+     */
+    public static int catchUp(Context c) {
+        Context app = c.getApplicationContext();
+        long now = System.currentTimeMillis();
+        if (online(app)) {
+            // posts put off because the phone was offline go now that it isn't, not at their retry time
+            for (Campaign camp : store(app).all()) {
+                if (backOnline(camp, now) > 0) {
+                    try {
+                        store(app).put(camp);
+                    } catch (IOException ignored) {
+                        // their retry time still comes
+                    }
+                }
+            }
+        }
+        int due = overdue(store(app).all(), now);
+        if (due > 0) {
+            app.sendBroadcast(new Intent(app, CampaignRunner.class).setAction(DUE)); // a run already going steps it aside
+        } else {
+            arm(app, 0); // the next one's alarm, set again in case Android dropped it
+        }
+        return due;
+    }
+
+    /** Posts waiting for the internet are due now; returns how many. */
+    static int backOnline(Campaign camp, long now) {
+        int n = 0;
+        if (camp.status != Campaign.Status.ACTIVE) {
+            return 0;
+        }
+        for (Campaign.Item it : camp.planned()) {
+            if (it.at > now && it.result.startsWith(OFFLINE_WAITING)) {
+                it.at = now;
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** How long after its time a post the person shares themselves is still offered again when it wasn't shared. */
+    static final long SHARE_GRACE_MS = 24 * 3_600_000L;
+
+    /** Posts for the person to share that came due and weren't shared (they were away): [campaign, item] pairs. */
+    public static java.util.List<Object[]> missedShares(java.util.List<Campaign> all, long now) {
+        java.util.List<Object[]> out = new java.util.ArrayList<Object[]>();
+        for (Campaign camp : all) {
+            if (camp.status != Campaign.Status.ACTIVE && camp.status != Campaign.Status.DONE) {
+                continue;
+            }
+            for (Campaign.Item it : camp.items) {
+                if (it.handoff && !it.shared && it.state == Campaign.State.POSTED && it.at <= now && now - it.at < SHARE_GRACE_MS) {
+                    out.add(new Object[]{camp, it});
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The person shared a post (or let it go): it isn't offered again. */
+    public static void shared(Context c, String campaign, String item, boolean letGo) {
+        Campaign camp = store(c).get(campaign);
+        Campaign.Item it = camp == null ? null : item(camp, item);
+        if (it == null || it.shared) {
+            return;
+        }
+        it.shared = true;
+        if (letGo) {
+            it.result = "Not shared (you let it go)";
+        }
+        try {
+            store(c).put(camp);
+        } catch (IOException ignored) {
+            // offered once more next time
+        }
     }
 
     /** Starts an approved campaign: its pictures are drawn as it starts, and the alarm is set. Off the main thread. */
@@ -766,14 +877,26 @@ public final class CampaignRunner extends BroadcastReceiver {
     }
 
     /** A post's files as posted: made into one short video when the campaign asks for videos, else as they are. */
+    /** {@link #clipped}, for a post the person shares from its app (WhatsApp Status, Telegram…): the video goes too. */
+    public static java.util.List<File> clippedOf(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files) {
+        return clipped(c, camp, it, files);
+    }
+
     static java.util.List<File> clipped(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files) {
         if (!clipWanted(camp, files)) {
             return files;
         }
         // named by its music, so a change of music makes it again
-        File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + "-" + safe(camp.music) + ".mp4");
-        File clip = out.isFile() && out.length() > 0 ? out : ClipMaker.make(files, it.headline, out,
-                ClipMusic.forClip(camp.music, camp.song, ClipMaker.seconds(ClipMaker.stills(files).size()), it.id.hashCode()));
+        File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + "-" + safe(camp.music)
+                + (camp.explainer ? "-explainer" : "") + ".mp4");
+        File clip = out.isFile() && out.length() > 0 ? out : null;
+        if (clip == null && camp.explainer) {
+            clip = ClipVoice.explainer(c, camp, it, files, out); // slides read aloud; the plain clip if it can't be made
+        }
+        if (clip == null) {
+            clip = ClipMaker.make(files, it.headline, out,
+                    ClipMusic.forClip(camp.music, camp.song, ClipMaker.seconds(ClipMaker.stills(files).size()), it.id.hashCode()));
+        }
         return clip == null ? files : java.util.Collections.singletonList(clip); // couldn't be made: the pictures go
     }
 
