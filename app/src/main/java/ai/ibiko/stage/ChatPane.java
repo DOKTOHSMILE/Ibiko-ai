@@ -1167,6 +1167,30 @@ public final class ChatPane extends LinearLayout {
                     break;
                 }
                 drawn++;
+                if (group.kind == ai.ibiko.agent.StepGroups.Kind.SERIES) {
+                    // each count of the series as its own line under the row, a pictures step still opening its pictures
+                    String raw = list.get(it.index).split("\t")[0];
+                    boolean now = running && it.index == lastIndex;
+                    TextView line = stepLine(raw, !now, now);
+                    line.setPadding(dp(28), line.getPaddingTop(), line.getPaddingRight(), line.getPaddingBottom());
+                    final String[] pics = ai.ibiko.agent.StepDetail.pictures(raw);
+                    final String pkey = pics == null ? null : pics[0] + ":" + pics[1] + ":" + pics[2];
+                    if (pics != null) {
+                        line.setText(line.getText() + "  \u203A");
+                        line.setContentDescription(line.getText() + ", show the pictures");
+                        line.setOnClickListener(v -> {
+                            if (!picsOpen.remove(pkey)) {
+                                picsOpen.add(pkey);
+                            }
+                            fillSteps(all, allDone);
+                        });
+                    }
+                    stepsList.addView(timedRow(line, it.secs, now));
+                    if (pics != null && picsOpen.contains(pkey)) {
+                        stepsList.addView(pictureStrip(pics));
+                    }
+                    continue;
+                }
                 final ai.ibiko.agent.StepDetail.Detail d = details.get(it.index);
                 final String ckey = "c" + it.index;
                 Boolean c = stepOpen.get(ckey);
@@ -1286,7 +1310,8 @@ public final class ChatPane extends LinearLayout {
         android.widget.ImageView icon = new android.widget.ImageView(getContext());
         icon.setImageResource(group.kind == ai.ibiko.agent.StepGroups.Kind.COMMAND ? R.drawable.ic_terminal
                 : group.kind == ai.ibiko.agent.StepGroups.Kind.EDIT ? R.drawable.ic_edit
-                : group.kind == ai.ibiko.agent.StepGroups.Kind.WEB ? R.drawable.ic_globe : R.drawable.ic_search);
+                : group.kind == ai.ibiko.agent.StepGroups.Kind.WEB ? R.drawable.ic_globe
+                : group.kind == ai.ibiko.agent.StepGroups.Kind.SERIES ? R.drawable.ic_deep : R.drawable.ic_search);
         icon.setColorFilter(color(R.color.icon_brand));
         row.addView(icon, new LayoutParams(dp(IconSize.INLINE), dp(IconSize.INLINE)));
         TextView label = plain(group.label);

@@ -13,7 +13,9 @@ import java.util.Set;
  */
 public final class StepGroups {
     public enum Kind {
-        COMMAND, EXPLORE, EDIT, WEB, OTHER
+        COMMAND, EXPLORE, EDIT, WEB, OTHER,
+        /** The same step again and again as it counts up ("Designing pictures 1 of 28", "2 of 28"...): one row. */
+        SERIES
     }
 
     /** One step: the verb shown dim, what it acted on shown bright, where it is in the list, and its seconds. */
@@ -133,7 +135,12 @@ public final class StepGroups {
             String t = i < titles.size() ? titles.get(i) : null;
             long s = i < secs.size() ? secs.get(i) : -1;
             Kind k = kind(w, t);
-            if (!run.isEmpty() && (k != run.get(0).kind || k == Kind.OTHER)) {
+            String shape = shape(w);
+            if (k == Kind.OTHER && shape != null) {
+                k = Kind.SERIES; // a counting step: its run of the same words with other numbers is one row
+            }
+            if (!run.isEmpty() && (k != run.get(0).kind || k == Kind.OTHER
+                    || k == Kind.SERIES && !shape.equals(shape(run.get(0).target)))) {
                 out.add(group(run));
                 run = new ArrayList<Item>();
             }
@@ -194,8 +201,22 @@ public final class StepGroups {
         }
     }
 
+    /** "Designing pictures # of #": a step's words with its numbers taken out, or null when it has no number. */
+    static String shape(String words) {
+        if (words == null || !words.matches("(?s).*\\d.*")) {
+            return null;
+        }
+        return words.replaceAll("\\d+", "#").trim();
+    }
+
     static Group group(List<Item> run) {
         Kind k = run.get(0).kind;
+        if (k == Kind.SERIES && run.size() == 1) {
+            Item only = run.get(0);
+            run = new ArrayList<Item>();
+            run.add(new Item(Kind.OTHER, only.verb, only.target, only.index, only.secs)); // one step: its own line
+            k = Kind.OTHER;
+        }
         long secs = 0;
         boolean timed = false;
         for (Item i : run) {
@@ -257,6 +278,10 @@ public final class StepGroups {
                 label = b.toString();
                 break;
             }
+            case SERIES:
+                // where it got to, and how many steps it took: "Designing pictures 28 of 28 · 28 steps"
+                label = run.get(run.size() - 1).target + " \u00B7 " + run.size() + " steps";
+                break;
             default:
                 label = run.get(0).target;
         }
