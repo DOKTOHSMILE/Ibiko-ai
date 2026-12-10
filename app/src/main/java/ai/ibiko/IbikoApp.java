@@ -186,6 +186,14 @@ public final class IbikoApp extends Application {
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_UI_HIDDEN || level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL) {
+            try {
+                // the voice model is a few hundred MB: out of sight, nothing is being read aloud, it is let go
+                ai.ibiko.voice.NeuralVoice.sleepShared();
+            } catch (RuntimeException ignored) {
+                // a trim must never take the app down
+            }
+        }
         if (level < TRIM_MEMORY_RUNNING_LOW) {
             return;
         }
