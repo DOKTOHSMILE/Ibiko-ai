@@ -2502,12 +2502,17 @@ public final class ChatPane extends LinearLayout {
 
     /** The picture is ready (path) or failed (null): its card goes and the picture is pasted in its chat. */
     public void madeImage(String token, String path) {
+        madeMedia(token, path, "image");
+    }
+
+    /** As {@link #madeImage} for a picture or a video ({@code kind} "image" or "video"). */
+    public void madeMedia(String token, String path, String kind) {
         String was = making.remove(token);
         if (path != null && was != null) {
             String chat = was.substring(0, was.indexOf('\n'));
             // pasted into the chat it was asked in, whichever is open now (add() would follow the latest job's chat)
-            if (!book.addTo(chat, "assistant", "image", path, writer())) {
-                book.add("assistant", "image", path, writer());
+            if (!book.addTo(chat, "assistant", kind, path, writer())) {
+                book.add("assistant", kind, path, writer());
             }
         }
         show();

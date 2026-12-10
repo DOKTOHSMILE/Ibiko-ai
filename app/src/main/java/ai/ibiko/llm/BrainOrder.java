@@ -151,7 +151,7 @@ public final class BrainOrder {
                 + " installed, listed or checked on this device: write the real command yourself, e.g. \"which python\""
                 + " becomes DO SHELL python3 --version; a full Linux with python3, node, git, gcc, pip and pkg is here when"
                 + " Termux is installed),"
-                + " DO IMAGE <what the picture shows, its style and colours> (an icon, a logo, an illustration, any picture to make),"
+                + " DO IMAGE <what the picture shows, its style and colours> (an icon, a logo, an illustration, a 2D cartoon, a cartoon video, any picture to make),"
                 + " DO SOCIAL SEARCH <network>: <words> (what people post), DO SOCIAL TRENDING <network>,"
                 + " DO SOCIAL CONNECT <network> (sign in), DO SOCIAL POST <network>: <what about> (write a post),"
                 + " DO SOCIAL HELP (how to use their social accounts). Networks: facebook, x, instagram, reddit."
@@ -354,12 +354,18 @@ public final class BrainOrder {
 
     private static final java.util.regex.Pattern IMAGE_ASK = java.util.regex.Pattern.compile("(?i)^(?:please |can you |could you )?"
             + "(?:generate|create|make|draw|design|paint|sketch|render)(?: me| us)? (?:a |an |the |some )?"
-            + "(?:(?:[a-z-]+ ){0,3}(?:image|picture|icon|logo|illustration|drawing|artwork"
+            + "(?:(?:[a-z0-9-]+ ){0,3}(?:image|picture|icon|logo|illustration|drawing|artwork"
             + "|poster|wallpaper|banner|sticker|avatar|emoji|cartoon|painting|sketch|graphic))s?\\b.*$");
 
     /** What to picture when the words plainly ask for a picture to be made ("generate a call icon"), else null. */
     public static String imageOf(String said) {
         String t = said == null ? "" : said.trim().replaceAll("[.!?]+$", "");
-        return IMAGE_ASK.matcher(t).matches() ? t : null;
+        if (IMAGE_ASK.matcher(t).matches()) {
+            return t;
+        }
+        // "make an animated video of a fox", "create a 2D cartoon clip about saving money"
+        boolean film = t.matches("(?is)^(?:please |can you |could you )?(?:generate|create|make|produce|animate|draw|design|render)\\b.*")
+                && ai.ibiko.design.Cartoon.video(t);
+        return film ? t : null;
     }
 }

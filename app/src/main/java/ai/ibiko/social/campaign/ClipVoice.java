@@ -258,7 +258,17 @@ public final class ClipVoice {
         if (lines.isEmpty() || ClipMaker.stills(files).isEmpty()) {
             return null;
         }
-        List<short[]> voices = speak(c, lines, new File(out.getParentFile(), "voice-" + it.id));
+        String mood = ClipMusic.NONE.equals(camp.music) ? ClipMusic.NONE : ClipMusic.CALM.equals(camp.music) ? ClipMusic.CALM : ClipMusic.UPBEAT;
+        File song = ClipMusic.OWN.equals(camp.music) && !camp.song.isEmpty() ? new File(camp.song) : null;
+        return told(c, files, lines, mood, song, it.id.hashCode(), new File(out.getParentFile(), "voice-" + it.id), out);
+    }
+
+    /**
+     * Pictures shown one per line while the line is read aloud, over music ducked under the voice (none for
+     * {@link ClipMusic#NONE}; the owner's song when given and readable). Null when there's no voice on this phone.
+     */
+    public static File told(Context c, List<File> files, List<String> lines, String mood, File song, long seed, File voiceDir, File out) {
+        List<short[]> voices = speak(c, lines, voiceDir);
         if (voices == null) {
             return null; // no voice on this phone
         }
@@ -269,12 +279,12 @@ public final class ClipVoice {
         int[] slides = timing(spoken);
         double seconds = ClipMaker.seconds(slides);
         short[] music = null;
-        if (!ClipMusic.NONE.equals(camp.music)) {
-            if (ClipMusic.OWN.equals(camp.music) && !camp.song.isEmpty() && new File(camp.song).isFile()) {
-                music = ClipMusic.read(new File(camp.song), seconds);
+        if (!ClipMusic.NONE.equals(mood)) {
+            if (song != null && song.isFile()) {
+                music = ClipMusic.read(song, seconds);
             }
             if (music == null) {
-                music = ClipMusic.compose(ClipMusic.CALM.equals(camp.music) ? ClipMusic.CALM : ClipMusic.UPBEAT, seconds, it.id.hashCode());
+                music = ClipMusic.compose(ClipMusic.CALM.equals(mood) ? ClipMusic.CALM : ClipMusic.UPBEAT, seconds, seed);
             }
         }
         if (music == null) {
@@ -282,5 +292,11 @@ public final class ClipVoice {
         }
         ClipMusic.Encoded sound = ClipMusic.encode(mix(music, voices, slides));
         return ClipMaker.explainer(files, lines, slides, out, sound);
+    }
+
+    /** As {@link #told} without a voice: each picture held long enough to read its line, over the music. */
+    public static File shown(List<File> files, List<String> lines, String mood, long seed, File out) {
+        int[] ms = ClipMaker.even(files.size());
+        return ClipMaker.explainer(files, lines, ms, out, ClipMusic.forClip(mood, null, ClipMaker.seconds(ms), seed));
     }
 }

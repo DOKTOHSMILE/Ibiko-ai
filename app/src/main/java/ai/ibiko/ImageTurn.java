@@ -23,19 +23,30 @@ final class ImageTurn {
         final java.io.File out = new java.io.File(a.chatSpace(), ai.ibiko.main.ChatSpace.IMAGES); // deleted with its chat
         final java.util.List<ai.ibiko.llm.ImageMaker.Source> sources = ai.ibiko.llm.ImageMaker.sources(
                 new ai.ibiko.llm.ProviderStore(a), a.prefs.getString("image_model", ""));
-        // drawn from HTML unless a photograph-like picture is asked for and an image model can make it
-        final boolean design = !ai.ibiko.design.HtmlDraw.wantsPhoto(what) || sources.isEmpty();
+        // drawn from HTML unless a photograph-like picture (or a cartoon) is asked for and an image model can make it
+        final boolean cartoon = ai.ibiko.design.Cartoon.asked(what);
+        final boolean film = ai.ibiko.design.Cartoon.video(what);
+        final boolean design = !(ai.ibiko.design.HtmlDraw.wantsPhoto(what) || cartoon) || sources.isEmpty();
+        if (film) {
+            ai.ibiko.main.KeepAlive.status(a, job, "Making a cartoon video", what, -1);
+        }
         a.hub.worker.execute(() -> {
-            Made m = draw(what, sources, design, out);
+            Made m = film ? film(what, out) : draw(what, sources, design, out);
             a.handler.post(() -> {
                 ai.ibiko.main.KeepAlive.done(a, job);
                 if (a.isDestroyed()) {
                     return;
                 }
+                String path = m.file == null ? null : m.file.getAbsolutePath();
+                String kind = film ? "video" : "image";
                 if (a.chatPane != null && token != null) {
-                    a.chatPane.madeImage(token, m.file == null ? null : m.file.getAbsolutePath());
-                } else if (a.chatPane != null && m.file != null) {
-                    a.chatPane.image(m.file.getAbsolutePath());
+                    a.chatPane.madeMedia(token, path, kind);
+                } else if (a.chatPane != null && path != null) {
+                    if (film) {
+                        a.chatPane.video(path);
+                    } else {
+                        a.chatPane.image(path);
+                    }
                 }
                 a.play(LocalTurn.speakAs(agent, m.file != null ? "Here it is, made by " + m.by + "." : m.error), null);
             });
@@ -78,6 +89,9 @@ final class ImageTurn {
     private Made draw(String what, java.util.List<ai.ibiko.llm.ImageMaker.Source> sources, boolean design, java.io.File out) {
         Made m = new Made();
         String seen = imagine(what); // the brain only imagines; the generator below makes the picture
+        if (!design && ai.ibiko.design.Cartoon.asked(what)) {
+            seen = "2D cartoon illustration, flat vector colours, bold clean outlines, cel shading: " + seen;
+        }
         if (!design) {
             // a photo-like picture: an image model on the pilot's own providers makes it best
             ai.ibiko.llm.ImageMaker.Result r = ai.ibiko.llm.ImageMaker.make(sources, seen, out, ai.ibiko.llm.ImageMaker.WEB);
@@ -121,6 +135,58 @@ final class ImageTurn {
         } else if (m.error == null) {
             m.error = "I couldn't draw that picture: the brain didn't return a design I can draw. Try again or describe it"
                     + " more simply.";
+        }
+        return m;
+    }
+
+    /**
+     * A cartoon video: the brain plans a few scenes with a cast that stays the same, each scene is drawn as a 2D
+     * cartoon (9:16), and the scenes play in turn, gently zooming and fading, each with its line read aloud over music.
+     */
+    private Made film(String what, java.io.File out) {
+        Made m = new Made();
+        String plan = a.model.remoteTask(ai.ibiko.design.Cartoon.STORYBOARD, what, 1200);
+        boolean local = plan == null;
+        if (local) {
+            plan = a.model.task(ai.ibiko.design.Cartoon.STORYBOARD, what, 600, null);
+        }
+        ai.ibiko.design.Cartoon.Story story = ai.ibiko.design.Cartoon.story(plan, what);
+        String sys = ai.ibiko.design.HtmlDraw.system(1080, 1920);
+        long stamp = System.currentTimeMillis();
+        java.io.File dir = new java.io.File(out, "cartoon-" + stamp);
+        java.util.List<java.io.File> frames = new java.util.ArrayList<>();
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        for (int i = 0; i < story.scenes.size(); i++) {
+            String ask = ai.ibiko.design.Cartoon.scene(story, i);
+            String reply = local ? null : a.model.remoteTask(sys, ask, 6000);
+            if (reply == null) {
+                reply = a.model.task(sys, ask, 3000, null);
+            }
+            String page = ai.ibiko.social.campaign.CampaignImage.page(reply);
+            java.io.File f = page.isEmpty() ? null
+                    : ai.ibiko.social.campaign.CampaignImage.render(a, page, new java.io.File(dir, "scene" + i + ".jpg"), 1080, 1920);
+            if (f != null) {
+                frames.add(f);
+                lines.add(story.lines.get(i));
+            }
+        }
+        if (frames.isEmpty()) {
+            m.error = "I couldn't draw the cartoon's scenes: the brain didn't return pictures I can draw. Try again or"
+                    + " describe it more simply.";
+            return m;
+        }
+        java.io.File clip = new java.io.File(out, "cartoon-" + stamp + ".mp4");
+        String mood = what.toLowerCase(java.util.Locale.US).matches("(?s).*\\b(calm|gentle|soft|bedtime|sad|quiet)\\b.*")
+                ? ai.ibiko.social.campaign.ClipMusic.CALM : ai.ibiko.social.campaign.ClipMusic.UPBEAT;
+        m.file = ai.ibiko.social.campaign.ClipVoice.told(a, frames, lines, mood, null, stamp, new java.io.File(dir, "voice"), clip);
+        if (m.file == null) {
+            m.file = ai.ibiko.social.campaign.ClipVoice.shown(frames, lines, mood, stamp, clip);
+        }
+        if (m.file != null) {
+            m.by = "Ibiko's design studio: " + frames.size() + " cartoon scene" + (frames.size() == 1 ? "" : "s")
+                    + " drawn by " + (local ? "the on-device brain" : "the API brain") + ", narrated, with music";
+        } else {
+            m.error = "I drew the cartoon's scenes but this phone couldn't make them into a video.";
         }
         return m;
     }

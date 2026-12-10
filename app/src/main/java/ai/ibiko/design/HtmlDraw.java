@@ -59,6 +59,7 @@ public final class HtmlDraw {
 
     /** The ask as the designer gets it, with what the brain imagined when it differs. */
     public static String brief(String what, String imagined) {
-        return "Design: " + what + (imagined == null || imagined.equals(what) ? "" : "\nAs imagined: " + imagined);
+        return "Design: " + what + (imagined == null || imagined.equals(what) ? "" : "\nAs imagined: " + imagined)
+                + (Cartoon.asked(what) ? "\n" + Cartoon.STYLE : "");
     }
 }
