@@ -189,4 +189,38 @@ public final class StayAwake {
         }
         return null;
     }
+
+    /** Makers whose own power saving pauses apps beyond Android's battery optimization. */
+    static final java.util.Set<String> STRICT = new java.util.HashSet<String>(java.util.Arrays.asList("transsion", "xiaomi",
+            "samsung", "oneplus", "oppo", "vivo", "huawei", "asus", "meizu", "rugged"));
+
+    /**
+     * Whether to ask when a campaign starts: Android still holds Ibiko back, or the maker has its own saver and Ibiko
+     * hasn't asked yet, or posts came late since it last asked.
+     */
+    public static boolean shouldAsk(boolean exempt, String family, long askedAt, long lateToldAt) {
+        if (askedAt == 0) {
+            return !exempt || STRICT.contains(family);
+        }
+        return lateToldAt > askedAt;
+    }
+
+    /** When a campaign starts: says the phone may pause its posts, and offers the steps for this phone. */
+    public static void askOnStart(final android.app.Activity a) {
+        android.content.SharedPreferences p = a.getSharedPreferences("ibiko", Context.MODE_PRIVATE);
+        String family = family();
+        if (!shouldAsk(exempt(a), family, p.getLong("stay_asked", 0), p.getLong("late_told", 0))) {
+            return;
+        }
+        p.edit().putLong("stay_asked", System.currentTimeMillis()).apply();
+        String who = "other".equals(family) ? "Your phone" : label(family);
+        new androidx.appcompat.app.AlertDialog.Builder(a)
+                .setTitle("Keep posts on time")
+                .setMessage(who + " can pause Ibiko in the background, and then posts and WhatsApp replies wait until you"
+                        + " open Ibiko again. A few settings stop that.")
+                .setPositiveButton("Show me how", (d, w) -> a.startActivity(
+                        new Intent(a, ai.ibiko.chat.ui.SettingsWorkActivity.class)))
+                .setNegativeButton("Later", null)
+                .show();
+    }
 }

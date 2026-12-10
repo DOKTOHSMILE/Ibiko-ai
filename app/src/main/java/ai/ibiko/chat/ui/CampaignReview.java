@@ -128,6 +128,9 @@ public final class CampaignReview {
             a.runOnUiThread(() -> {
                 android.widget.Toast.makeText(a, why == null ? "“" + c.name + "” is running: " + c.progress() : why,
                         android.widget.Toast.LENGTH_LONG).show();
+                if (why == null && !a.isFinishing()) {
+                    ai.ibiko.main.StayAwake.askOnStart(a); // before its first post is due, not after one is missed
+                }
                 if (done != null) {
                     done.run();
                 }

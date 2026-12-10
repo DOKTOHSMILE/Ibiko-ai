@@ -165,6 +165,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         CampaignStore store = store(c);
         Set<String> usedThisRun = new HashSet<String>();
         boolean more = false;
+        LatePosts.Found late = new LatePosts.Found();
         for (Campaign camp : store.all()) {
             if (camp.status != Campaign.Status.ACTIVE) {
                 continue;
@@ -180,6 +181,10 @@ public final class CampaignRunner extends BroadcastReceiver {
                     break; // deleted or paused meanwhile
                 }
                 if (fresh == null || fresh.state != Campaign.State.PLANNED || fresh.at > now) {
+                    continue;
+                }
+                if (!LatePosts.go(fresh, LatePosts.mode(latest), now, late)) {
+                    keep(c, camp.id, fresh); // skipped, or moved to the next day: the phone had paused Ibiko
                     continue;
                 }
                 String account = fresh.account == null ? "" : fresh.account;
@@ -216,7 +221,24 @@ public final class CampaignRunner extends BroadcastReceiver {
                         + ". Open it to plan the next one from what worked.");
             }
         }
+        LatePosts.tell(c, late, now);
         arm(c, more ? now + GAP_MS : 0);
+    }
+
+    /** Sets what a late post of the campaign does (LatePosts.POST, SKIP or TOMORROW). */
+    public static boolean setLatePosts(Context c, String id, String mode) {
+        CampaignStore store = store(c);
+        Campaign camp = store.get(id);
+        if (camp == null || camp.status == Campaign.Status.DONE || !java.util.Arrays.asList(LatePosts.MODES).contains(mode)) {
+            return false;
+        }
+        camp.latePosts = mode;
+        try {
+            store.put(camp);
+        } catch (IOException e) {
+            return false;
+        }
+        return true;
     }
 
     static final String OFFLINE_WAITING = "waiting: no internet on the phone";

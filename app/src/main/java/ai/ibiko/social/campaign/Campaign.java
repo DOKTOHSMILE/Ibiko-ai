@@ -312,6 +312,8 @@ public final class Campaign {
      * "simple" (greetings, prices, availability and how to order go out alone; the rest wait).
      */
     public String botMode = "simple";
+    /** A post that comes due long after its time (the phone paused Ibiko): "post" now, "skip" it, or "tomorrow". */
+    public String latePosts = "post";
     /** The paid-ads plan made by prompt ({@link CampaignCommand}): JSON text, "" when none. Ibiko never spends. */
     public String ads = "";
 
@@ -383,6 +385,7 @@ public final class Campaign {
         m.put("goalKind", goalKind);
         m.put("replyMode", replyMode);
         m.put("botMode", botMode);
+        m.put("latePosts", latePosts);
         m.put("ads", ads);
         return m;
     }
@@ -431,6 +434,7 @@ public final class Campaign {
         c.goalKind = MiniJson.str(m.get("goalKind"), "chats");
         c.replyMode = MiniJson.str(m.get("replyMode"), "simple");
         c.botMode = MiniJson.str(m.get("botMode"), "simple");
+        c.latePosts = MiniJson.str(m.get("latePosts"), "post");
         c.ads = MiniJson.str(m.get("ads"), "");
         return c;
     }

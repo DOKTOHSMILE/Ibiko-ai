@@ -1,6 +1,7 @@
 package ai.ibiko.main;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -34,5 +35,14 @@ public class StayAwakeTest {
             assertTrue(f, StayAwake.steps(f).length >= 2);
             assertTrue(f, !StayAwake.label(f).isEmpty());
         }
+    }
+
+    @Test
+    public void asksOnceOnStrictPhonesAndAgainAfterLatePosts() {
+        assertTrue(StayAwake.shouldAsk(true, "transsion", 0, 0));
+        assertTrue(StayAwake.shouldAsk(false, "pixel", 0, 0));
+        assertFalse(StayAwake.shouldAsk(true, "pixel", 0, 0));
+        assertFalse(StayAwake.shouldAsk(false, "transsion", 100, 50));
+        assertTrue(StayAwake.shouldAsk(true, "transsion", 100, 200));
     }
 }

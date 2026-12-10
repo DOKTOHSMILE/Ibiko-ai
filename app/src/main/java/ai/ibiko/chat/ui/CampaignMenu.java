@@ -8,6 +8,7 @@ import java.util.List;
 
 import ai.ibiko.social.campaign.Campaign;
 import ai.ibiko.social.campaign.CampaignRunner;
+import ai.ibiko.social.campaign.LatePosts;
 
 /**
  * A campaign's own menu, wherever it is listed (the Campaigns screen's ⋮, a long press in the menu): open its page,
@@ -19,7 +20,7 @@ public final class CampaignMenu {
 
     public static final String PAGE = "Open its page", PAUSE = "Pause", RESUME = "Resume", DELETE = "Delete",
             ERASE = "Erase its history", FORMAT = "Make posts as…",
-            REPLIES = "Comment replies…";
+            REPLIES = "Comment replies…", LATE = "Late posts…";
 
     /** The choices for this campaign, in order. */
     static List<String> choices(Campaign c) {
@@ -37,6 +38,7 @@ public final class CampaignMenu {
         if (c.status != Campaign.Status.DONE) {
             out.add(FORMAT); // pictures, videos or text: the posts still to go are remade
             out.add(REPLIES); // off, ask first, simple ones alone, or all alone
+            out.add(LATE); // a post the phone held up: now, skipped, or the next day
         }
         out.add(DELETE);
         return out;
@@ -60,6 +62,8 @@ public final class CampaignMenu {
                         chooseFormat(a, c, changed);
                     } else if (REPLIES.equals(pick)) {
                         chooseReplies(a, c, changed);
+                    } else if (LATE.equals(pick)) {
+                        chooseLate(a, c, changed);
                     } else if (ERASE.equals(pick)) {
                         confirmErase(a, c, changed);
                     } else {
@@ -139,6 +143,29 @@ public final class CampaignMenu {
                     }
                     boolean ok = CampaignRunner.setReplies(a, c.id, REPLY_MODES[which]);
                     android.widget.Toast.makeText(a, ok ? "Comment replies: " + shown[which].split(" · ")[0].toLowerCase(java.util.Locale.ROOT)
+                            + "." : "This campaign can't change now.", android.widget.Toast.LENGTH_SHORT).show();
+                    if (done != null) {
+                        done.run();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    /** What a post does when the phone held it up past its time (paused Ibiko); the one now is ticked. */
+    public static void chooseLate(final Activity a, final Campaign c, final Runnable done) {
+        final int at = java.util.Arrays.asList(LatePosts.MODES).indexOf(LatePosts.mode(c));
+        final String[] shown = { "Post it as soon as Ibiko can", "Skip it · it isn't posted",
+                "Move it to the same time the next day" };
+        new androidx.appcompat.app.AlertDialog.Builder(a)
+                .setTitle("A post more than half an hour late")
+                .setSingleChoiceItems(shown, at, (d, which) -> {
+                    d.dismiss();
+                    if (which == at) {
+                        return;
+                    }
+                    boolean ok = CampaignRunner.setLatePosts(a, c.id, LatePosts.MODES[which]);
+                    android.widget.Toast.makeText(a, ok ? "Late posts: " + shown[which].split(" · ")[0].toLowerCase(java.util.Locale.ROOT)
                             + "." : "This campaign can't change now.", android.widget.Toast.LENGTH_SHORT).show();
                     if (done != null) {
                         done.run();
