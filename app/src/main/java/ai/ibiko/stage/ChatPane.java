@@ -2201,7 +2201,9 @@ public final class ChatPane extends LinearLayout {
             row.setContentDescription("Campaign " + x.name + ", " + state);
             row.setOnClickListener(v -> {
                 closeDrawer();
-                c.startActivity(ai.ibiko.CampaignRoom.intent(c, x.id));
+                // its page: posts, results and settings (its chat is a tap away there)
+                c.startActivity(new android.content.Intent(c, ai.ibiko.chat.ui.CampaignActivity.class)
+                        .putExtra(ai.ibiko.chat.ui.CampaignActivity.EXTRA_ID, x.id));
             });
             if (c instanceof Activity) {
                 // a long press: its menu (page, pause or resume, delete)

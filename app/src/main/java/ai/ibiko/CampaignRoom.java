@@ -55,6 +55,12 @@ public final class CampaignRoom {
         return working != null;
     }
 
+    /** True when the owner asks something (how it did, what's next) rather than asking for a change. */
+    public static boolean asking(String text) {
+        String t = text == null ? "" : text.trim().toLowerCase(java.util.Locale.ROOT);
+        return t.endsWith("?") || t.matches("^(how|what|when|why|which|who|where|did|does|do|is|are|was|were|has|have|can|could|will|show|tell|give me)\\b.*");
+    }
+
     /** The campaign whose conversation is on screen, or null. */
     String onScreen() {
         if (a.prefs == null || a.chats == null || a.chats.current() == null) {
@@ -281,8 +287,15 @@ public final class CampaignRoom {
         working = id;
         a.refreshSend();
         if (a.chatPane != null) {
-            a.chatPane.activityStep("Reading your instruction for " + (c.name == null ? "the campaign" : c.name));
-            a.chatPane.activityStep("Changing the plan with " + CampaignStudio.chosen(a).shown());
+            String name = c.name == null || c.name.isEmpty() ? "the campaign" : c.name;
+            if (asking(text)) {
+                // a question is answered, not taken as a change: the steps say what is really done
+                a.chatPane.activityStep("Looking at how " + name + " is doing");
+                a.chatPane.activityStep("Answering with " + CampaignStudio.chosen(a).shown());
+            } else {
+                a.chatPane.activityStep("Reading your instruction for " + name);
+                a.chatPane.activityStep("Changing the plan with " + CampaignStudio.chosen(a).shown());
+            }
         }
         final int before = CampaignStudio.chat(a, id).all().size() + 1; // with the owner's message, added by the studio
         CampaignStudio.instruct(a, id, text.trim(), () -> a.handler.post(() -> {

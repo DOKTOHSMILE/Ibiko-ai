@@ -121,7 +121,7 @@ public final class CampaignActivity extends AppCompatActivity {
                 fill();
             }), grow(0));
         }
-        acts.addView(action("Studio chat", false, v -> startActivity(ai.ibiko.CampaignRoom.intent(this, c.id))),
+        acts.addView(action("Chat", false, v -> startActivity(ai.ibiko.CampaignRoom.intent(this, c.id))),
                 grow(acts.getChildCount() > 0 ? 8 : 0));
         acts.addView(action("Paid ads", false, v -> AdsActivity.open(this, c)), grow(8));
         acts.addView(action("Delete", false, v -> CampaignMenu.confirmDelete(this, c, this::finish)),

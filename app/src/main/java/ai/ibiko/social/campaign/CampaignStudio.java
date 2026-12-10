@@ -429,7 +429,7 @@ public final class CampaignStudio {
                 List<CampaignPlanner.Seat> seats = seats(app, c, true);
                 String before = chat.recent(8);
                 String prompt = (before.isEmpty() ? "" : "Earlier in this conversation:\n" + before + "\n\n")
-                        + StudioEdit.prompt(c, seats, said, zone);
+                        + StudioEdit.prompt(c, seats, said, zone, CampaignRunner.results(app));
                 String reply = brain.ask(StudioEdit.SYSTEM, prompt, 3500);
                 // made on the campaign as it is now (a post may have gone out while the brain thought)
                 Campaign now = CampaignRunner.store(app).get(campaignId);

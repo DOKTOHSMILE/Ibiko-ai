@@ -391,6 +391,16 @@ public final class CampaignsActivity extends AppCompatActivity {
         name.setMaxLines(2);
         top.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
         top.addView(stateChip(state), marginStart(8));
+        if (c.deletedAt == 0) {
+            // its chat, one tap; the card itself opens its page (posts, results, settings)
+            android.widget.ImageView talk = Ui.icon(this, ai.ibiko.R.drawable.ic_persona_chat, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
+            int tpd = Ui.dp(this, 10);
+            talk.setPadding(tpd, tpd, tpd, tpd);
+            talk.setContentDescription("Chat about " + (c.name.isEmpty() ? "this campaign" : c.name));
+            talk.setOnClickListener(v -> open(c, planning));
+            Ui.press(talk);
+            top.addView(talk, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+        }
         // its menu: open its page, pause or resume, delete
         android.widget.ImageView more = Ui.icon(this, ai.ibiko.R.drawable.ic_more_vert, Ui.SUB, ai.ibiko.IconSize.STANDARD);
         int mp = Ui.dp(this, 10);
@@ -460,13 +470,7 @@ public final class CampaignsActivity extends AppCompatActivity {
         }
         card.setContentDescription(c.name + ", " + state);
         Ui.press(card);
-        card.setOnClickListener(v -> {
-            if (c.deletedAt > 0) {
-                startActivity(new Intent(this, CampaignActivity.class).putExtra(CampaignActivity.EXTRA_ID, c.id));
-            } else {
-                open(c, planning);
-            }
-        });
+        card.setOnClickListener(v -> startActivity(new Intent(this, CampaignActivity.class).putExtra(CampaignActivity.EXTRA_ID, c.id)));
         card.setOnLongClickListener(v -> {
             CampaignMenu.show(this, c, this::fill);
             return true;
