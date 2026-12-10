@@ -74,7 +74,8 @@ public final class PostShareActivity extends Activity {
             }
             final java.util.List<File> all = files;
             final File picture = all.isEmpty() ? drawn : all.get(0);
-            final String text = it == null ? null : it.text;
+            // as it goes out: the owner's link tagged with where the visit came from ("whatsapp" for a Status share)
+            final String text = it == null ? null : CampaignRunner.outgoing(camp, withNetwork(it, to));
             if (it != null && it.handoff && to.equals(it.network)) {
                 CampaignRunner.shared(app, campId, itemId, false); // tapped: not offered again as missed
             }
@@ -108,6 +109,17 @@ public final class PostShareActivity extends Activity {
     /** The share to the app for {@code to}; the share sheet when it isn't on the phone. */
     static void share(Activity a, String to, String text, File picture) {
         share(a, to, text, picture, picture == null ? new java.util.ArrayList<File>() : java.util.Collections.singletonList(picture));
+    }
+
+    /** The post as shared to {@code to} (a post can be shared to WhatsApp as well as its own network). */
+    private static Campaign.Item withNetwork(Campaign.Item it, String to) {
+        if (to == null || to.equals(it.network)) {
+            return it;
+        }
+        Campaign.Item copy = new Campaign.Item();
+        copy.text = it.text;
+        copy.network = to;
+        return copy;
     }
 
     /** The same with every picture of the post: several go as one share (an Instagram carousel, a gallery post). */
