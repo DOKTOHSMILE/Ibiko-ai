@@ -101,7 +101,7 @@ public final class Catalog {
         ai.ibiko.learn.SafeFile.write(file, MiniJson.write(root));
     }
 
-    static String safe(String s) {
+    public static String safe(String s) {
         String t = s == null ? "" : s.replaceAll("[^A-Za-z0-9_-]", "_");
         return t.isEmpty() ? "_" : t;
     }

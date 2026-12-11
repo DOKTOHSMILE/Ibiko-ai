@@ -267,6 +267,7 @@ public final class CampaignPlanner {
                 // no design written out per post: the formula designs each picture fresh (no two alike), so the
                 // model writes only words, and a batch comes back in a fraction of the time
                 .append("Optionally a \"mood\" (dark or light) for its picture.\n")
+                .append(AdDirector.POST_HOW).append("\n")
                 .append("JSON: {\"posts\":[{\"n\":1,\"text\":\"the post\",\"headline\":\"...\",\"line\":\"...\"}]}");
         return s.toString();
     }
@@ -279,7 +280,14 @@ public final class CampaignPlanner {
             m.put("mood", post.get("mood"));
             d = m;
         }
-        return DesignGen.Spec.of(d).json();
+        String json = DesignGen.Spec.of(d).json();
+        Object poster = post.get("poster");
+        if (poster instanceof java.util.Map) { // the model's direction for the post's poster, kept with its design
+            java.util.Map<String, Object> m = MiniJson.obj(MiniJson.parse(json));
+            m.put("poster", poster);
+            json = MiniJson.write(m);
+        }
+        return json;
     }
 
     /** The request for one theme's picture template. */
@@ -643,6 +651,14 @@ public final class CampaignPlanner {
         return s.toString();
     }
 
+    /** A post's picture for its campaign: an advertising poster when the campaign makes posters, else a card. */
+    public static String picture(Campaign c, Campaign.Item it, String photo) {
+        if (c != null && c.posters) {
+            return AdPoster.make(c, it, photo, CampaignImage.SIDE, CampaignImage.SIDE);
+        }
+        return picture(it, photo);
+    }
+
     /** A post's picture from its words, the model's design and its seed ({@code photo}: a product photo, or ""). */
     public static String picture(Campaign.Item it, String photo) {
         Object spec = null;
@@ -888,8 +904,8 @@ public final class CampaignPlanner {
                 }
             }
             c.unwritten = Math.max(c.unwritten, total - c.items.size());
-            if (workers > 1) {
-                designAll(c, brain, progress, stop, pool);
+            if (workers > 1 && !c.posters) {
+                designAll(c, brain, progress, stop, pool); // posters are set by AdPoster: their words stay exact
             }
         } finally {
             pool.shutdownNow();

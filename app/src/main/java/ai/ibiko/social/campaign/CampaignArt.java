@@ -1,0 +1,183 @@
+package ai.ibiko.social.campaign;
+
+import android.content.Context;
+import java.io.File;
+
+/**
+ * The campaign's main photograph, made once by the picture model (when one is set up) and kept for every poster, so
+ * the campaign looks like one piece. The photo carries no words: the poster sets them ({@link AdPoster}).
+ */
+public final class CampaignArt {
+    private CampaignArt() {
+    }
+
+    /** What the picture model is asked for: a commercial photo for the trade, with room for the words, no text. */
+    static String prompt(Campaign.Brief b) {
+        AdPoster.Trade t = AdPoster.trade(b);
+        String scene;
+        switch (t.name) {
+            case "property":
+                scene = "well-kept green plots of land with white survey pegs, a paved estate road and modern houses in the"
+                        + " distance under a bright blue sky, a happy couple of buyers looking over the land on the right";
+                break;
+            case "food":
+                scene = "the food beautifully plated on a warm table, close-up, appetising, steam and fresh ingredients";
+                break;
+            case "tech":
+                scene = "the product on a clean modern desk with soft blue light, a person using it";
+                break;
+            case "fashion":
+            case "beauty":
+                scene = "a confident model wearing or using the product, editorial studio lighting";
+                break;
+            case "events":
+                scene = "an energetic crowd at a well-lit evening event, stage lights and confetti";
+                break;
+            case "travel":
+                scene = "a beautiful destination at golden hour, a happy traveller with luggage";
+                break;
+            case "finance":
+                scene = "a confident professional reviewing growth on a phone in a modern office";
+                break;
+            case "farm":
+                scene = "a thriving farm with healthy produce in sunlight, a proud farmer";
+                break;
+            case "services":
+                scene = "a friendly professional doing the job carefully for a satisfied customer";
+                break;
+            case "health":
+                scene = "a caring health professional with a smiling patient in a bright clean room";
+                break;
+            case "education":
+                scene = "focused, happy students learning together in a bright classroom";
+                break;
+            case "auto":
+                scene = "a gleaming car in a clean modern workshop or showroom";
+                break;
+            default:
+                scene = "a happy customer enjoying what the business offers, in a real setting";
+        }
+        String what = b.offer.isEmpty() ? b.business : b.offer;
+        return "Photorealistic commercial advertising photograph for: " + what + ". " + scene + "."
+                + (b.audience.isEmpty() ? "" : " People like the audience: " + b.audience + ".")
+                + " Natural light, realistic proportions and shadows, professional colour grading, the main subject on the"
+                + " right half, calm open space on the left for text. No text, no letters, no numbers, no logos, no watermark.";
+    }
+
+    /** The photo's file once made (made now when an image model is set up), or null. Off the main thread. */
+    public static File hero(Context c, Campaign camp) {
+        File dir = new File(new File(c.getFilesDir(), "campaigns"), CampaignRunner.safe(camp.id));
+        File kept = new File(dir, "hero.jpg");
+        if (kept.isFile() && kept.length() > 0) {
+            return kept;
+        }
+        File tried = new File(dir, "hero.tried");
+        if (tried.isFile() && System.currentTimeMillis() - tried.lastModified() < 6 * 3_600_000L) {
+            return null; // it failed lately: the drawn scene stands, without asking again for every post
+        }
+        java.util.List<ai.ibiko.llm.ImageMaker.Source> sources = ai.ibiko.llm.ImageMaker.sources(new ai.ibiko.llm.ProviderStore(c),
+                c.getSharedPreferences("ibiko", Context.MODE_PRIVATE).getString("image_model", ""));
+        if (sources.isEmpty()) {
+            return null;
+        }
+        dir.mkdirs();
+        ai.ibiko.llm.ImageMaker.Result r = ai.ibiko.llm.ImageMaker.make(sources, prompt(camp.brief), dir, ai.ibiko.llm.ImageMaker.WEB);
+        if (r.file != null && r.file.isFile() && r.file.renameTo(kept)) {
+            return kept;
+        }
+        try {
+            new java.io.FileOutputStream(tried).close();
+        } catch (java.io.IOException ignored) {
+            // asked again next time
+        }
+        return null;
+    }
+
+    /** The photo for a tile: one benefit the business states, shown as a scene ("Good road access": a paved road). */
+    static String tilePrompt(Campaign.Brief b, String benefit) {
+        String what = b.offer.isEmpty() ? b.business : b.offer;
+        return "Photorealistic commercial photograph showing \"" + benefit + "\" for: " + what + ". A clear, attractive"
+                + " real-world scene, natural light, professional colour grading. No text, no letters, no logos, no watermark.";
+    }
+
+    /** Up to {@code most} tiles: a photo for each of the first benefits, made once and kept; none without a picture model. */
+    public static java.util.List<String[]> tiles(Context c, Campaign camp, int most) {
+        java.util.List<String[]> out = new java.util.ArrayList<String[]>();
+        File dir = new File(new File(c.getFilesDir(), "campaigns"), CampaignRunner.safe(camp.id));
+        java.util.List<ai.ibiko.llm.ImageMaker.Source> sources = null;
+        for (String benefit : AdPoster.benefits(camp.brief, 5)) {
+            if (out.size() >= most) {
+                break;
+            }
+            File kept = new File(dir, "tile-" + Integer.toHexString(benefit.toLowerCase(java.util.Locale.ROOT).hashCode()) + ".jpg");
+            if (!kept.isFile()) {
+                File tried = new File(dir, kept.getName() + ".tried");
+                if (tried.isFile() && System.currentTimeMillis() - tried.lastModified() < 6 * 3_600_000L) {
+                    continue;
+                }
+                if (sources == null) {
+                    sources = ai.ibiko.llm.ImageMaker.sources(new ai.ibiko.llm.ProviderStore(c),
+                            c.getSharedPreferences("ibiko", Context.MODE_PRIVATE).getString("image_model", ""));
+                }
+                if (sources.isEmpty()) {
+                    return out;
+                }
+                dir.mkdirs();
+                ai.ibiko.llm.ImageMaker.Result r = ai.ibiko.llm.ImageMaker.make(sources, tilePrompt(camp.brief, benefit), dir, ai.ibiko.llm.ImageMaker.WEB);
+                if (r.file == null || !r.file.renameTo(kept)) {
+                    try {
+                        new java.io.FileOutputStream(tried).close();
+                    } catch (java.io.IOException ignored) {
+                        // asked again next time
+                    }
+                    continue;
+                }
+            }
+            out.add(new String[] {ART + kept.getName(), benefit});
+        }
+        return out;
+    }
+
+    /** Everything a poster may show for this campaign: the main photo and the tiles (made on first use). */
+    public static AdPoster.Art art(Context c, Campaign camp, Campaign.Item it) {
+        AdPoster.Art a = new AdPoster.Art();
+        if (!it.product.isEmpty()) {
+            a.hero = Catalog.PHOTO + Catalog.safe(it.product); // the real product leads
+        } else {
+            File h = hero(c, camp);
+            a.hero = h == null ? "" : ART + h.getName();
+        }
+        a.tiles.addAll(tiles(c, camp, 3));
+        return a;
+    }
+
+    /** How a poster names one of the campaign's photos; {@link #inline} puts the photo in when it is drawn. */
+    public static final String ART = "ibiko-art:";
+
+    /** The page with each campaign photo it names put in (kept small on disk: photos only when drawn). */
+    public static String inline(Context c, Campaign camp, String html) {
+        if (html == null || !html.contains(ART)) {
+            return html;
+        }
+        File dir = new File(new File(c.getFilesDir(), "campaigns"), CampaignRunner.safe(camp.id));
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(ART) + "([\\w.-]+)").matcher(html);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            File f = new File(dir, m.group(1));
+            String a = f.isFile() ? address(f) : "";
+            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(a));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    /** A photo file as an address the poster page can show. */
+    static String address(File f) {
+        try {
+            byte[] b = java.nio.file.Files.readAllBytes(f.toPath());
+            return "data:image/" + (f.getName().endsWith(".png") ? "png" : "jpeg") + ";base64," + java.util.Base64.getEncoder().encodeToString(b);
+        } catch (java.io.IOException | OutOfMemoryError e) {
+            return "";
+        }
+    }
+}

@@ -24,12 +24,12 @@ public final class StudioEdit {
             + "\"line\":\"...\",\"design\":{...}}],\"remove\":[5],\"hold\":[2],\"letgo\":[4],"
             + "\"move\":[{\"n\":6,\"day\":3,\"time\":\"19:00\"}],\"pause\":false,\"resume\":false,\"approve\":false,"
             + "\"settings\":{\"replyMode\":\"simple|ask|all\",\"botMode\":\"simple|ask|off\",\"engage\":true,\"prospect\":true,"
-            + "\"autoPitch\":false,\"leadDays\":30,\"optimize\":true,\"whatsappShare\":false,\"aiLabel\":false,\"clips\":false,\"music\":\"upbeat|calm|own|none\",\"explainer\":false,\"goalTarget\":30,\"goalKind\":\"chats|leads|customers\"},"
+            + "\"autoPitch\":false,\"leadDays\":30,\"posters\":true,\"optimize\":true,\"whatsappShare\":false,\"aiLabel\":false,\"clips\":false,\"music\":\"upbeat|calm|own|none\",\"explainer\":false,\"goalTarget\":30,\"goalKind\":\"chats|leads|customers\"},"
             + "\"brief\":{\"tone\":\"...\",\"facts\":\"...\",\"avoid\":\"...\",\"audience\":\"...\",\"offer\":\"...\"}}."
             + " hold keeps a post off the schedule until let go; letgo puts a held one back; move gives a post a new day and"
             + " time; approve starts a campaign waiting for approval (only when the owner clearly approves); settings change"
             + " how it runs (replyMode: who answers comments, simple ones alone, ask first, or all alone; botMode: the WhatsApp"
-            + " sales assistant; autoPitch: send lead replies without asking; leadDays: leads only from posts of the last this many days, 0 for any age; goalTarget and goalKind: the goal as a number; aiLabel: end posts with a made-with-AI line; clips: post each"
+            + " sales assistant; autoPitch: send lead replies without asking; leadDays: leads only from posts of the last this many days, 0 for any age; posters: pictures as advertising posters (brand, headline, benefits, call to act, contacts) or false for plain cards; goalTarget and goalKind: the goal as a number; aiLabel: end posts with a made-with-AI line; clips: post each"
             + " post as a short video made from its pictures, for when the owner wants videos or reels; music: what plays under those videos, own being a song they sent; explainer: the videos become narrated"
             + " presentations, each line of the post a captioned slide read aloud);"
             + " brief changes the business facts the posts may state. " + DesignGen.HOW
@@ -257,7 +257,7 @@ public final class StudioEdit {
             it.line = MiniJson.str(a.get("line"), "");
             it.design = DesignGen.Spec.of(a.get("design")).json();
             it.seed = DesignGen.freshSeed(it.id);
-            it.imageHtml = CampaignPlanner.picture(it, "");
+            it.imageHtml = CampaignPlanner.picture(c, it, "");
             it.at = placed(c, day, minute, zone, 10 * 60_000L);
             c.items.add(it);
             d.newItems.add(it);
@@ -300,6 +300,17 @@ public final class StudioEdit {
         }
         if (m.get("autoPitch") instanceof Boolean && (Boolean) m.get("autoPitch") != c.autoPitch) {
             c.autoPitch = (Boolean) m.get("autoPitch") && c.prospect;
+            n++;
+        }
+        if (m.get("posters") instanceof Boolean && (Boolean) m.get("posters") != c.posters) {
+            c.posters = (Boolean) m.get("posters");
+            for (Campaign.Item it : c.items) {
+                if (it.state == Campaign.State.PLANNED && !it.own) {
+                    it.designed = false;
+                    it.imageHtml = CampaignPlanner.picture(c, it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
+                    it.imagePath = ""; // drawn again as the new kind before it goes out
+                }
+            }
             n++;
         }
         if (m.get("leadDays") instanceof Number && ((Number) m.get("leadDays")).intValue() != c.leadDays) {

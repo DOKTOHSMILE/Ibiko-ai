@@ -475,7 +475,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         if (!textOnly && !it.imageHtml.isEmpty() && picture == null && !it.headline.isEmpty()) {
             // the design couldn't be drawn: the formula's picture, whose layout always draws, takes its place
             it.designed = false;
-            it.imageHtml = CampaignPlanner.picture(it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
+            it.imageHtml = CampaignPlanner.picture(camp, it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
             it.imagePath = "";
             picture = picture(c, camp, it);
         }
@@ -632,7 +632,7 @@ public final class CampaignRunner extends BroadcastReceiver {
                 it.headline = fresh;
                 it.seed = DesignGen.freshSeed(it.id);
                 it.designed = false;
-                it.imageHtml = CampaignPlanner.picture(it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
+                it.imageHtml = CampaignPlanner.picture(camp, it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
                 if (!it.imagePath.isEmpty()) {
                     new File(it.imagePath).delete();
                 }
@@ -697,7 +697,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         }
         it.seed = DesignGen.freshSeed(it.id);
         it.designed = page != null && !page.isEmpty();
-        it.imageHtml = it.designed ? page : CampaignPlanner.picture(it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
+        it.imageHtml = it.designed ? page : CampaignPlanner.picture(camp, it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
         if (!it.imagePath.isEmpty() && !it.own) {
             new File(it.imagePath).delete(); // a drawn picture; the person's own upload is never deleted
         }
@@ -742,7 +742,12 @@ public final class CampaignRunner extends BroadcastReceiver {
             return kept;
         }
         File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + ".jpg");
-        CampaignImage.Drawn d = CampaignImage.drawn(c, catalog(c).inline(it.imageHtml), out, CampaignImage.SIDE, CampaignImage.SIDE);
+        if (camp.posters && !it.designed) {
+            // the poster with the campaign's photos: the main one and a tile for each benefit, made once by the
+            // picture model when one is set up; without one, the drawn scene
+            it.imageHtml = AdPoster.make(camp, it, CampaignArt.art(c, camp, it), CampaignImage.SIDE, CampaignImage.SIDE);
+        }
+        CampaignImage.Drawn d = CampaignImage.drawn(c, CampaignArt.inline(c, camp, catalog(c).inline(it.imageHtml)), out, CampaignImage.SIDE, CampaignImage.SIDE);
         // strict about the words: a picture whose words still collide or run off it after the layout check is not
         // posted; the formula, whose layout keeps its words clear, draws it again (a few fresh seeds at most)
         for (int tries = 0; d.file != null && d.problem != null && tries < 3; tries++) {
@@ -751,8 +756,8 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
             it.seed = DesignGen.freshSeed(it.id + tries);
             it.designed = false;
-            it.imageHtml = CampaignPlanner.picture(it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
-            d = CampaignImage.drawn(c, catalog(c).inline(it.imageHtml), out, CampaignImage.SIDE, CampaignImage.SIDE);
+            it.imageHtml = CampaignPlanner.picture(camp, it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
+            d = CampaignImage.drawn(c, CampaignArt.inline(c, camp, catalog(c).inline(it.imageHtml)), out, CampaignImage.SIDE, CampaignImage.SIDE);
         }
         File made = d.file;
         if (made != null) {
