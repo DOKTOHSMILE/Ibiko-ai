@@ -345,6 +345,20 @@
             android:textColor="@color/text_primary"
             android:textSize="16sp" />
 
+        <!-- the Ibiko network: phones in reach, connections, backups between phones -->
+        <TextView
+            android:id="@+id/btnDrawerNetwork"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_drawer_row"
+            android:drawableStart="@drawable/ic_set_network"
+            android:drawablePadding="12dp"
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:text="Ibiko network"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp" />
+
         <!-- Campaigns: the row opens the dashboard; its count says what needs the person; the arrow opens the list here -->
         <LinearLayout
             android:layout_width="match_parent"

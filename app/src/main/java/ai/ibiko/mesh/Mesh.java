@@ -413,6 +413,30 @@ public final class Mesh {
         return "Connected to " + (who.isEmpty() ? "that Ibiko" : who) + " (" + Connections.shown(id) + ").";
     }
 
+    /** An Ibiko that asked to connect and waits for the pilot: its id, name and the code both phones show. */
+    public static final class Invite {
+        public final String id, name, code;
+
+        Invite(String id, String name, String code) {
+            this.id = id;
+            this.name = name;
+            this.code = code;
+        }
+    }
+
+    /** The Ibikos waiting for the pilot to accept or decline. */
+    public List<Invite> invites() {
+        List<Invite> out = new ArrayList<Invite>();
+        synchronized (invites) {
+            for (Map.Entry<String, byte[]> e : invites.entrySet()) {
+                String who = nodeName(e.getKey());
+                out.add(new Invite(e.getKey(), who.isEmpty() ? Connections.shown(e.getKey()) : who,
+                        Connections.code(keys.publicKey(), e.getValue())));
+            }
+        }
+        return out;
+    }
+
     public void decline(String id) {
         synchronized (invites) {
             invites.remove(id);

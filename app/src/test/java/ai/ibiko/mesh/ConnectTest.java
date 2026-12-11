@@ -86,7 +86,13 @@ public class ConnectTest {
         assertTrue(said.contains(warriSaw.code)); // both pilots see the same code
         assertFalse(m[0].connections.has(m[1].me));
         assertFalse(m[1].connections.has(m[0].me));
+        // the Network screen lists the request with the same code, until it is answered
+        assertEquals(1, m[1].invites().size());
+        assertEquals("Lagos", m[1].invites().get(0).name);
+        assertEquals(warriSaw.code, m[1].invites().get(0).code);
+        assertTrue(m[0].invites().isEmpty());
         assertTrue(m[1].accept(m[0].me, now).startsWith("Connected to Lagos"));
+        assertTrue(m[1].invites().isEmpty());
         assertTrue(m[0].connections.has(m[1].me));
         assertTrue(m[1].connections.has(m[0].me));
         assertEquals("Warri", lagosSaw.connected);

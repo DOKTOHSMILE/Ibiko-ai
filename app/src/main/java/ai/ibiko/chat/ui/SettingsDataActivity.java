@@ -68,7 +68,7 @@ public class SettingsDataActivity extends SettingsActivity {
     }
 
     /** Seals a backup for a connected Ibiko in reach; the password is typed here, never in a chat. */
-    private void sendToIbiko() {
+    protected void sendToIbiko() {
         final java.util.List<ai.ibiko.mesh.NodeDirectory.Node> to = ai.ibiko.mesh.MeshService.connectedInReach();
         if (to.isEmpty()) {
             new androidx.appcompat.app.AlertDialog.Builder(this).setMessage("No connected Ibiko is in reach. Turn the Ibiko"
@@ -103,7 +103,7 @@ public class SettingsDataActivity extends SettingsActivity {
     }
 
     /** Restores the backup a connected Ibiko sealed for this one, after the pilot confirms and enters its password. */
-    private void receiveFromIbiko() {
+    protected void receiveFromIbiko() {
         final ai.ibiko.mesh.BackupOffers.Offer o = ai.ibiko.mesh.BackupOffers.shared.waiting(System.currentTimeMillis());
         if (o == null) {
             new androidx.appcompat.app.AlertDialog.Builder(this).setMessage("No backup is waiting. On your other phone, open"
