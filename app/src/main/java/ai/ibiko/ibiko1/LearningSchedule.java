@@ -40,6 +40,9 @@ public final class LearningSchedule {
 
         /** True when {@code now} is inside the window (which may cross midnight). */
         public boolean inWindow(long now, TimeZone zone) {
+            if (start == end) {
+                return true; // the same start and end minute: open all day (as learning now reads it), never "never"
+            }
             int m = minuteOfDay(now, zone);
             return start <= end ? m >= start && m < end : m >= start || m < end;
         }
