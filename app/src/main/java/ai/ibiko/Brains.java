@@ -169,7 +169,11 @@ final class Brains {
                         for (String m : ai.ibiko.llm.ModelRing.choose(providers.model(which), live)) {
                             providers.addModel(which, m);
                         }
-                        a.model.bench(providers.models(which));
+                        // only if it is still the one in use: the owner may have switched while the list came
+                        java.util.List<ai.ibiko.llm.Providers> now = providers.usable();
+                        if ("api".equals(brainPick()) && !now.isEmpty() && now.get(0).name().equals(which.name())) {
+                            a.model.bench(providers.models(which));
+                        }
                     } catch (java.io.IOException ignored) {
                         // the models already saved still stand
                     }

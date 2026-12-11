@@ -151,7 +151,8 @@ final class WritingTurns {
                 for (int i = 0; i < versions.size(); i++) {
                     shown.append("\n\n**Version ").append(i + 1).append("**\n").append(versions.get(i));
                 }
-                if (a.autoPost()) {
+                final String app0 = platform == ai.ibiko.social.Platform.X ? "x" : "facebook";
+                if (a.autoPost() && ai.ibiko.social.PostDrafts.tooLong(app0, versions.get(0)) == null) {
                     shown.append("\n\nAuto-post is on, so version 1 is going out now.");
                 }
                 if (a.chatPane != null) {

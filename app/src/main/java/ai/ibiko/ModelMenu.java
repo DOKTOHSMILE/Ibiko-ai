@@ -151,6 +151,10 @@ final class ModelMenu {
             boolean on = "device".equals(pick) && m.file.equals(a.hub.chosen().file)
                     || "api".equals(pick) && apis.isEmpty() && m.file.equals(a.hub.chosen().file);
             list.addView(brainRow(m.weights, "Offline, on this device. " + m.about + " Needs " + m.ramGb + " GB of memory.", on, () -> {
+                if (!m.file.equals(a.hub.chosen().file) && a.hub.downloading()) {
+                    a.note("Pause the model download first, then switch."); // the API stays connected meanwhile
+                    return;
+                }
                 a.prefs.edit().putString("brain_pick", "device").putBoolean("llm_on", true).apply();
                 a.applyProvider();
                 if (m.file.equals(a.hub.chosen().file)) {

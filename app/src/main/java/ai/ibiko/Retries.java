@@ -129,9 +129,10 @@ final class Retries {
                 .setMessage("Delete this chat's files on this device: its cloned repositories, its memories and pictures?"
                         + " Other chats' files stay. Changes that weren't pushed are lost.")
                 .setPositiveButton("Delete", (d, w) -> new Thread(() -> {
-                    deleteTree(ws);
-                    a.handler.post(() -> a.play(LocalTurn.speakAs(a.stage.agent(),
-                            "Done. This chat's files are deleted; other chats keep theirs."), null));
+                    final boolean gone = deleteTree(ws);
+                    a.handler.post(() -> a.play(LocalTurn.speakAs(a.stage.agent(), gone
+                            ? "Done. This chat's files are deleted; other chats keep theirs."
+                            : "Some of this chat's files couldn't be deleted (one may be in use). Try again in a moment."), null));
                 }, "ibiko-clear-workspace").start())
                 .setNegativeButton("Keep it", null) // nothing happened, so nothing is said
                 .show();
@@ -141,13 +142,14 @@ final class Retries {
      * Deletes {@code f} and what is in it. A link is removed, never followed: a link in a chat's files (made by a
      * command, or by git) to /sdcard or to the app's own folder made "delete this chat's files" delete those.
      */
-    static void deleteTree(java.io.File f) {
+    static boolean deleteTree(java.io.File f) {
+        boolean ok = true;
         java.io.File[] kids = java.nio.file.Files.isSymbolicLink(f.toPath()) ? null : f.listFiles();
         if (kids != null) {
             for (java.io.File k : kids) {
-                deleteTree(k);
+                ok &= deleteTree(k);
             }
         }
-        f.delete();
+        return (f.delete() || !f.exists()) && ok;
     }
 }

@@ -193,7 +193,8 @@ final class SocialPosts {
      * time. Off (the default): every one waits for their yes.
      */
     boolean autoPost() {
-        return act.prefs != null && act.prefs.getBoolean("social_auto", false);
+        // Share's "post without asking" (actions_auto) is the same choice
+        return act.prefs != null && (act.prefs.getBoolean("social_auto", false) || act.prefs.getBoolean("actions_auto", false));
     }
 
     /** A post or comment: straight out when auto-post is on, otherwise shown and waiting for the yes. */

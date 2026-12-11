@@ -381,7 +381,7 @@ final class ToolsMenu {
                                 }
                             }
                             tools.setRepos(chosen);
-                            tools.set(ai.ibiko.suit.ChatTools.Tool.GITHUB, !chosen.isEmpty() || tools.isOn(ai.ibiko.suit.ChatTools.Tool.GITHUB));
+                            tools.set(ai.ibiko.suit.ChatTools.Tool.GITHUB, !chosen.isEmpty()); // none picked is none, not every repository
                             a.prefs.edit().putString(a.toolsKey(persona), tools.write()).apply();
                             about.setText(chosen.isEmpty() ? ai.ibiko.suit.ChatTools.Tool.GITHUB.about
                                     : String.join(", ", chosen));
