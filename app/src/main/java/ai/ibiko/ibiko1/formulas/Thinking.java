@@ -144,7 +144,11 @@ public final class Thinking {
         }
         List<Move> out = new ArrayList<Move>();
         for (String s : best.split(",")) {
-            out.add(Move.valueOf(s));
+            try {
+                out.add(Move.valueOf(s));
+            } catch (IllegalArgumentException unknown) {
+                return null; // a move this version doesn't know: the pattern can't be followed
+            }
         }
         return out;
     }

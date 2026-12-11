@@ -56,7 +56,7 @@ final class PhoneActs {
                         order.kind == ai.ibiko.llm.BrainOrder.Kind.UNZIP ? "unzip the zip file"
                                 : "find the zip file",
                         a.shellRoots(), new java.io.File(a.getFilesDir(), "shell"));
-                a.play(LocalTurn.speakAs("ibiko",
+                a.play(LocalTurn.speakAs(agent,
                         report == null ? "I can't carry out that file task." : report), null);
                 return;
             case NAME:

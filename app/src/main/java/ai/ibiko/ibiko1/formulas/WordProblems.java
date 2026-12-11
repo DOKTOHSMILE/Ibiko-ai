@@ -258,6 +258,9 @@ public final class WordProblems {
         double i = monthlyRate ? r / 100 : r / 100 / 12;
         int n = (int) Math.round(t * 12);
         double M = i == 0 ? P / n : P * i * Math.pow(1 + i, n) / (Math.pow(1 + i, n) - 1);
+        if (n <= 0 || !Double.isFinite(M)) {
+            return null;
+        }
         return "What's known: loan P = " + money(cur, P) + ", " + plain(monthlyRate ? r : r) + "% " + (monthlyRate ? "a month" : "a year")
                 + " (" + plain(i * 100) + "% a month), over " + n + " months.\n"
                 + "• Formula (equal monthly repayments): M = P·i(1 + i)ⁿ ÷ ((1 + i)ⁿ − 1).\n"
@@ -288,6 +291,9 @@ public final class WordProblems {
         boolean down = low.matches("(?s).*\\b(depreciat\\w*|loses?|decreases? by|falls?|drops?)\\b.*");
         double factor = down ? 1 - r / 100 : 1 + r / 100;
         double V = P * Math.pow(factor, t);
+        if (!Double.isFinite(V)) {
+            return null;
+        }
         return "What's known: starting value " + money(cur, P) + ", " + (down ? "losing " : "growing ") + plain(r) + "% each year, for " + plain(t)
                 + (t == 1 ? " year" : " years") + ".\n"
                 + "• Formula: V = P(1 " + (down ? "−" : "+") + " r)ᵗ (each year's change is on the year before's value).\n"
@@ -353,6 +359,9 @@ public final class WordProblems {
             String cur = ch.group(1) != null ? ch.group(1) : currency(m);
             double a = number(ch.group(2), ch.group(3)), b2 = number(ch.group(5), ch.group(6));
             double pc = (b2 - a) / a * 100;
+            if (!Double.isFinite(pc)) {
+                return null;
+            }
             return "What's known: from " + money(cur, a) + " to " + money(cur, b2) + ".\n"
                     + "• Formula: % change = (new − old) ÷ old × 100.\n"
                     + "• (" + money(cur, b2) + " − " + money(cur, a) + ") ÷ " + money(cur, a) + " × 100 = " + plain(pc) + "%.\n"

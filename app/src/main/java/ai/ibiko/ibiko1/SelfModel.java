@@ -276,7 +276,8 @@ public final class SelfModel {
         Matcher can = Pattern.compile("^(?:can|could|will|would) you\\s+(.+?)[?!.]*$").matcher(q);
         if (can.matches()) {
             String act = can.group(1);
-            if (act.matches("(help|talk|chat|answer|explain|remember|learn|read|write|calculate|count|convert|summari[sz]e|look|find|teach|tell).*")) {
+            if (act.matches("(help|talk|chat|answer|explain|remember|learn|read|write|calculate|count|convert|summari[sz]e|look|find|teach|tell)\\b.*")
+                    && !act.matches("(?:help|find|look|read|write)\\b.*\\b(?:car|house|room|floor|dishes|laundry|shop|store|walk|drive|cook|clean|carry|lift|move|fix|repair|buy|pay|deliver|call|phone|visit|meet|hug)\\b.*")) {
                 return "Yes, I can " + act + ". Go ahead.";
             }
             return "That's not something I can do: I'm an AI on your phone, so I can talk, read, work things out and remember,"

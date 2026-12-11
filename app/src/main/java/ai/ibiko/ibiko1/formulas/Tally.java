@@ -101,7 +101,7 @@ public final class Tally {
         if (!counts.containsKey(k)) {
             return by >= 0 ? set(thing, by, false) : null;
         }
-        int n = Math.max(0, counts.get(k) + by);
+        int n = (int) Math.max(0, Math.min(Integer.MAX_VALUE, (long) counts.get(k) + by));
         counts.put(k, n);
         working.get(k).add((by >= 0 ? "+ " : "− ") + Math.abs(by));
         last = thing;
@@ -136,7 +136,7 @@ public final class Tally {
     static int number(String w) {
         String x = w.toLowerCase(Locale.ROOT).trim();
         if (x.matches("\\d+")) {
-            return Integer.parseInt(x);
+            return x.length() > 9 ? Integer.MAX_VALUE : Integer.parseInt(x);
         }
         String[] words = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
                 "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"};

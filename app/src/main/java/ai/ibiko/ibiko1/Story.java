@@ -66,7 +66,7 @@ public final class Story {
     /** The sentence each time of day is reached by ("noon" → 1). */
     final Map<String, Integer> marks = new LinkedHashMap<String, Integer>();
 
-    private static final String NUM = "(\\d[\\d,]*(?:\\.\\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|hundred)";
+    private static final String NUM = "(\\d[\\d,]*(?:\\.\\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|hundred)";
     private static final String UNIT = "(?:(?:bags?|sacks?|crates?|baskets?|bottles?|boxes|box|packs?|packets?|kilos?|kg|tins?|cartons?|loaves|loaf|pieces?|bunches|bunch|tubers?|heads?|dozens?|liters?|litres?|cups?|plates?|bowls?)\\s+of\\s+)?";
     private static final String ITEM = "([a-z][a-z-]*(?:\\s+[a-z][a-z-]*)?)";
     /** A word that says what state a thing is in, not what it is ("24 broken smartphones", "10 new cables"). */
@@ -93,7 +93,7 @@ public final class Story {
             + "prepared|loaded|collected|keeps|kept|keep|owns|owned|grows|grew|bakes|makes|picked|caught|bought)\\b");
     /** "and sold 15": a number given away with its thing left unsaid (the one just named). */
     private static final Pattern GIVES_BARE = Pattern.compile("(?i)\\b(?:sold|gave away|gave|used|ate|lost|spoiled|delivered|donated)\\s+(\\d[\\d,]*|"
-            + "one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|forty|fifty|half)\\b(?!\\s*/)(?!\\s+(?:more\\s+)?[a-z]+)");
+            + "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|half)\\b(?!\\s*/)(?!\\s+(?:more\\s+)?[a-z]+)");
     private static final Pattern GIVES = Pattern.compile("(?i)\\b(?:sold|sells|gave away|gave|used|ate|lost|spoiled|delivered|donated|threw away)\\b");
     private static final Pattern BUYS = Pattern.compile("(?i)\\b(?:bought|buys|buy|buying|purchased|purchase|took home|paid for|ordered|restocked|restock)\\b");
     private static final String CUR = "([₦$£€]|N(?=\\d))?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(naira|dollars?|pounds?|euros?|cedis?)?";
@@ -625,6 +625,9 @@ public final class Story {
         if (irregular != null) {
             return irregular;
         }
+        if (k.matches(".*shoes|(?:hoe|toe|tiptoe|canoe|oboe|foe|floe|sloe)s")) {
+            return k.substring(0, k.length() - 1); // "shoes" is a shoe, not a "sho"
+        }
         if (k.matches(".*(?:oes)$")) {
             return k.substring(0, k.length() - 2);
         }
@@ -716,7 +719,13 @@ public final class Story {
             case "ten": return 10;
             case "eleven": return 11;
             case "twelve": return 12;
+            case "thirteen": return 13;
+            case "fourteen": return 14;
             case "fifteen": return 15;
+            case "sixteen": return 16;
+            case "seventeen": return 17;
+            case "eighteen": return 18;
+            case "nineteen": return 19;
             case "twenty": return 20;
             case "thirty": return 30;
             case "forty": return 40;

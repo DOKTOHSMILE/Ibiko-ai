@@ -60,13 +60,14 @@ final class WritingTurns {
         final long since = System.currentTimeMillis();
         a.stopPlay();
         a.armThink("Writing the document", "Making the " + fmt.extension.toUpperCase(java.util.Locale.US));
+        final int thought = a.thinkToken; // a late end never clears a newer turn
         final String source = ofChat && a.chats != null ? a.chats.transcript(60000) : ofThat ? a.lastReply() : null;
         a.hub.worker.execute(() -> {
             String content = source;
             if (content == null || content.trim().isEmpty()) {
                 if (a.model == null || !a.model.ready() && !a.model.remoteOn()) {
                     a.handler.post(() -> {
-                        a.endThink();
+                        a.endThink(thought);
                         a.play(LocalTurn.speakAs(persona, "I need a model to write that document. Ask me after it has loaded."), null);
                     });
                     return;
@@ -107,7 +108,7 @@ final class WritingTurns {
                 if (!a.alive(id)) {
                     return;
                 }
-                a.endThink();
+                a.endThink(thought);
                 a.attachWork(null, since); // the file, as a pill under this reply
                 a.play(LocalTurn.speakAs(persona, reply), null);
             });
@@ -129,6 +130,7 @@ final class WritingTurns {
         final java.util.List<String> tags = ai.ibiko.social.PostDrafts.tags(words);
         final String about = ai.ibiko.social.PostDrafts.withoutTags(words);
         a.armThink("Writing " + ai.ibiko.social.PostDrafts.VERSIONS + " versions for " + platform.shown, "Writing");
+        final int thought = a.thinkToken; // a late end never clears a newer turn
         final int id = a.nextAsk(); // Stop ends this turn: then nothing is shown or posted
         new Thread(() -> {
             String answer = a.model == null ? null : a.model.task("You write social media posts for the user, in their own voice.",
@@ -139,7 +141,7 @@ final class WritingTurns {
                 if (!a.alive(id)) {
                     return; // stopped: not shown, and never posted
                 }
-                a.endThink();
+                a.endThink(thought);
                 if (versions.isEmpty()) {
                     String why = a.model == null ? null : a.model.problem();
                     a.play(LocalTurn.speakAs(agent, "I couldn't write the post" + (why == null || why.isEmpty() ? "." : ": " + why + ".")), null);
@@ -180,6 +182,7 @@ final class WritingTurns {
         final int id = a.nextAsk();
         a.stopPlay();
         a.armThink("Understanding the request", "Writing");
+        final int thought = a.thinkToken; // a late end never clears a newer turn
         final ai.ibiko.llm.TaskSize.Tier strong = ai.ibiko.llm.TaskSize.Tier.STRONG;
         final int room = Math.max(1500, ai.ibiko.chat.Tuning.CHAT_TOKENS.get(a.prefs) * 4);
         final String system = "You are " + a.labelOf(persona) + ", writing for the user. You plan a piece before you write it.";
@@ -188,7 +191,7 @@ final class WritingTurns {
             String outline = a.model.task(system, ai.ibiko.agent.WritingPlan.outlinePrompt(task), room, piece -> a.alive(id), strong);
             if (outline == null || !a.alive(id)) {
                 a.handler.post(() -> {
-                    a.endThink();
+                    a.endThink(thought);
                     String why = a.model.problem();
                     a.play(LocalTurn.speakAs(persona, "I couldn't plan it" + (why == null || why.isEmpty() ? "." : ": " + why + ".")), null);
                 });
@@ -246,7 +249,7 @@ final class WritingTurns {
                 if (!a.alive(id)) {
                     return;
                 }
-                a.endThink();
+                a.endThink(thought);
                 if (piece.isEmpty()) {
                     a.play(LocalTurn.speakAs(persona, "I planned it but couldn't write it: " + a.model.problem() + "."), null);
                     return;

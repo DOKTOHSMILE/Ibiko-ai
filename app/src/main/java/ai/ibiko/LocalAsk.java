@@ -127,7 +127,7 @@ final class LocalAsk {
         final String situation = act.situation(ivie);
         final String mindQuestion = question != null && question.trim().split("\\s+").length >= 3 ? question : "";
         ai.ibiko.main.LiveWork.began(act);
-        act.hub.worker.execute(() -> {
+        final Runnable replyWork = () -> {
             // off the main thread: the dictionary and the stores may still be opening (a tap must never wait on them)
             // and the way that worked before, and what this is likely to lead to (premeditation)
             // the thought process (learn/Mind): the brain's sections read, recall, weigh and judge what was gathered about
@@ -582,6 +582,27 @@ final class LocalAsk {
                 } // the microphone never opens by itself: only a tap on the mic
                 act.setStreamOpen(false);
             });
+        };
+        act.hub.worker.execute(() -> {
+            try {
+                replyWork.run();
+            } catch (RuntimeException e) {
+                // a reply that threw never leaves the chat "still working"
+                act.handler.post(() -> {
+                    ai.ibiko.main.LiveWork.ended(act);
+                    act.writing.remove(id);
+                    String w = act.replyWorkers.remove(id);
+                    if (w != null) {
+                        ai.ibiko.agent.AgentBoard.end(w, ai.ibiko.agent.AgentBoard.Outcome.FAILED);
+                    }
+                    if (act.alive(id)) {
+                        act.setStreamOpen(false);
+                        act.endThink();
+                        act.note("That reply failed: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()) + ".");
+                    }
+                    ai.ibiko.main.LiveWork.refresh(act);
+                });
+            }
         });
         return true;
     }

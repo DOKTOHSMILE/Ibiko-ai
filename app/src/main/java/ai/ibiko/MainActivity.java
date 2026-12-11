@@ -1744,6 +1744,13 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     }
 
     /** In {@link ThinkBar}. */
+    /** Ends the thinking of the turn that {@code token} armed; a newer turn's is left as it is. */
+    void endThink(int token) {
+        if (token == thinkToken) {
+            endThink();
+        }
+    }
+
     void endThink() {
         thinkBar.endThink();
     }

@@ -25,7 +25,7 @@ public final class Lexicon {
 
         /** "Ubiquitous (adjective): being everywhere at once." */
         public String said() {
-            return Character.toUpperCase(word.charAt(0)) + word.substring(1) + " (" + part.toLowerCase(Locale.US) + "): " + meaning;
+            return (word.isEmpty() ? "" : Character.toUpperCase(word.charAt(0)) + word.substring(1)) + " (" + part.toLowerCase(Locale.US) + "): " + meaning;
         }
     }
 
@@ -142,7 +142,7 @@ public final class Lexicon {
         }
         StringBuilder b = new StringBuilder();
         for (Word w : words.values()) {
-            b.append(w.word).append('\t').append(w.part).append('\t').append(w.meaning.replace('\t', ' ').replace('\n', ' ')).append('\n');
+            b.append(w.word.replaceAll("[\t\n\r]", " ")).append('\t').append(w.part.replaceAll("[\t\n\r]", " ")).append('\t').append(w.meaning.replace('\t', ' ').replace('\n', ' ')).append('\n');
         }
         try {
             if (file.getParentFile() != null) {

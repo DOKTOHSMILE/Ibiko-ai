@@ -303,7 +303,7 @@ public final class Person {
         }
         if (t.matches("(am i a|am i) (man|woman|boy|girl|guy|lady)|what('s| is) my gender")) {
             String g = get("gender");
-            return g == null ? unknown : t.contains(g) || t.startsWith("what") ? "You told me you're a " + g + "." : "You told me you're a " + g + ", not a " + t.replaceFirst("am i a? ?", "") + ".";
+            return g == null ? unknown : t.matches(".*\\b" + java.util.regex.Pattern.quote(g) + "$") || t.startsWith("what") ? "You told me you're a " + g + "." : "You told me you're a " + g + ", not a " + t.replaceFirst("am i a? ?", "") + ".";
         }
         if (t.matches("how old am i|what('s| is) my age")) {
             String a = get("age");
@@ -311,8 +311,13 @@ public final class Person {
                 return unknown;
             }
             int year = java.time.LocalDate.now().getYear();
-            int since = Math.max(0, year - Integer.parseInt(p.getProperty("age_year", String.valueOf(year))));
-            int age = Integer.parseInt(a) + since;
+            int since, age;
+            try {
+                since = Math.max(0, year - Integer.parseInt(p.getProperty("age_year", String.valueOf(year)).trim()));
+                age = Integer.parseInt(a.trim()) + since;
+            } catch (NumberFormatException bad) {
+                return "You told me you're " + a + ".";
+            }
             return since == 0 ? "You told me you're " + age + "." : "You told me you were " + a + ", so you're about " + age + " now.";
         }
         java.util.regex.Matcher later = java.util.regex.Pattern.compile("how old (will|would) i be in (\\d{1,3}) years?( time)?|how old was i (\\d{1,3}) years? ago")

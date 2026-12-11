@@ -60,7 +60,7 @@ public final class Affect {
             last = now;
             return;
         }
-        float dt = Math.min(5f, (now - last) / 1000f);
+        float dt = Math.max(0f, Math.min(5f, (now - last) / 1000f)); // a clock set back never grows the mood
         last = now;
         float k = (float) Math.exp(-dt * 0.035f);
         valence *= k;

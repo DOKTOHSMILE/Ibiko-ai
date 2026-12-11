@@ -73,6 +73,7 @@ public final class CampaignImage {
         final Bitmap[] shot = {null};
         final String[] problem = {null};
         final WebView[] holder = {null};
+        final boolean[] gone = {false}; // the WebView was destroyed: a queued callback must not touch it
         main.post(() -> {
             try {
                 slowDraw();
@@ -110,7 +111,15 @@ public final class CampaignImage {
 
                     @Override
                     public void onPageFinished(WebView view, String url) {
-                        main.postDelayed(() -> view.evaluateJavascript(Layout.CHECK, found -> main.postDelayed(() -> {
+                        main.postDelayed(() -> {
+                            if (gone[0]) {
+                                return;
+                            }
+                            view.evaluateJavascript(Layout.CHECK, found -> main.postDelayed(() -> {
+                            if (gone[0]) {
+                                done.countDown();
+                                return;
+                            }
                             Layout.Report rep = Layout.Report.of(found);
                             Bitmap b = capture(view, width, height);
                             if (b == null) {
@@ -127,6 +136,10 @@ public final class CampaignImage {
                             // words that don't stand out: set in white or near-black, then drawn again and read again
                             b.recycle();
                             view.evaluateJavascript(Layout.legible(dull), ignored -> main.postDelayed(() -> {
+                                if (gone[0]) {
+                                    done.countDown();
+                                    return;
+                                }
                                 Bitmap again = capture(view, width, height);
                                 if (again != null) {
                                     shot[0] = again;
@@ -135,7 +148,8 @@ public final class CampaignImage {
                                 }
                                 done.countDown();
                             }, Layout.REDRAW_MS));
-                        }, Layout.REDRAW_MS)), SETTLE_MS);
+                        }, Layout.REDRAW_MS));
+                        }, SETTLE_MS);
                     }
                 });
                 w.loadDataWithBaseURL("https://ibiko.local/", fit(html, width, height), "text/html", "utf-8", null);
@@ -149,6 +163,7 @@ public final class CampaignImage {
             Thread.currentThread().interrupt();
         }
         main.post(() -> {
+            gone[0] = true;
             if (holder[0] != null) {
                 holder[0].stopLoading();
                 holder[0].destroy();

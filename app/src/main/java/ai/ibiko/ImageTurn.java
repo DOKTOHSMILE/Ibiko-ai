@@ -167,10 +167,12 @@ final class ImageTurn {
         java.io.File dir = new java.io.File(out, "cartoon-" + stamp);
         java.util.List<java.io.File> frames = new java.util.ArrayList<>();
         java.util.List<String> lines = new java.util.ArrayList<>();
+        int fellBack = 0;
         for (int i = 0; i < story.scenes.size(); i++) {
             String ask = ai.ibiko.design.Cartoon.scene(story, i);
             String reply = local ? null : a.model.remoteTask(sys, ask, 6000);
             if (reply == null) {
+                fellBack += local ? 0 : 1;
                 reply = a.model.task(sys, ask, 3000, null);
             }
             String page = ai.ibiko.social.campaign.CampaignImage.page(reply);
@@ -195,7 +197,8 @@ final class ImageTurn {
         }
         if (m.file != null) {
             m.by = "Ibiko's design studio: " + frames.size() + " cartoon scene" + (frames.size() == 1 ? "" : "s")
-                    + " drawn by " + (local ? "the on-device brain" : "the API brain") + ", narrated, with music";
+                    + " drawn by " + (local || fellBack == story.scenes.size() ? "the on-device brain"
+                            : fellBack > 0 ? "the API brain and the on-device brain" : "the API brain") + ", narrated, with music";
         } else {
             m.error = "I drew the cartoon's scenes but this phone couldn't make them into a video.";
         }

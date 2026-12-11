@@ -44,7 +44,11 @@ public final class Apps {
             while ((line = r.readLine()) != null) {
                 String[] f = line.split("\t");
                 if (!line.startsWith("#") && f.length >= 7) {
-                    apps.add(new App(f));
+                    try {
+                        apps.add(new App(f));
+                    } catch (java.util.regex.PatternSyntaxException bad) {
+                        // a line with a broken pattern is skipped; the rest still load
+                    }
                 }
             }
         } catch (IOException ignored) {

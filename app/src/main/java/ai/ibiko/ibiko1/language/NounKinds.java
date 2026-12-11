@@ -57,6 +57,9 @@ public final class NounKinds {
             } catch (RuntimeException e) {
                 continue;
             }
+            if (up == null) {
+                continue;
+            }
             for (String u : up) {
                 queue.add(new String[]{u.toLowerCase(Locale.ROOT).trim(), String.valueOf(depth + 1)});
             }

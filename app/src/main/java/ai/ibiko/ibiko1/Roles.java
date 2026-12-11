@@ -242,7 +242,7 @@ public final class Roles {
             for (String f : forms) {
                 // passive: "<form> (up to four words) by NAME"
                 Matcher m = Pattern.compile("\\b" + Pattern.quote(f) + "\\b(?:\\s+[\\p{L},'-]+){0,4}?\\s+by\\s+" + NAME).matcher(s);
-                if (m.find() && f.matches(".*(ed|en|n|t|wn|ng)$|made|built|written|drawn|sung|led|won|found|held|taught|bought|sold|given|taken|seen|known")) {
+                if (m.find() && f.matches(".*(ed|en|wn)$|made|built|bent|burnt|dealt|dreamt|felt|kept|leant|learnt|left|lent|lit|lost|meant|met|put|sent|shot|slept|spent|spilt|split|spun|swept|wept|cut|hit|hurt|set|shut|struck|slain|sworn|torn|worn|born|shown|thrown|blown|grown|flown|seen|known|done|gone|begun|run|won|sung|hung|rung|stung|swung|wrung|brought|caught|fought|sought|thought|got|painted|built|written|drawn|sung|led|won|found|held|taught|bought|sold|given|taken|seen|known")) {
                     String who = tidyName(m.group(1));
                     if (who != null) {
                         return who;

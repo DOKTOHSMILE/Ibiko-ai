@@ -396,6 +396,9 @@ public final class Algebra {
                 if (start == at) {
                     throw new NotAlgebra("a power must be a whole number");
                 }
+                if (at - start > 3) {
+                    throw new NotAlgebra("that power is too large to expand");
+                }
                 int k = Integer.parseInt(s.substring(start, at));
                 if (k > 12) {
                     throw new NotAlgebra("power too high");

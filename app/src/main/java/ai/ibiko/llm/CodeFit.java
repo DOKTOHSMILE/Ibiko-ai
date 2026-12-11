@@ -56,6 +56,9 @@ public final class CodeFit {
         if (c.want != null) {
             boolean same = same(order, c.want) || same(order, c.also);
             if (same) {
+                if (order.kind == BrainOrder.Kind.SHELL && !commandNamed(order.arg, userSaid == null ? "" : userSaid.toLowerCase(Locale.US))) {
+                    return false; // a command that shares no word with the request was not asked for
+                }
                 return guarded(order.kind) ? words : true; // plan, auto, and yes stay on the user's own words
             }
             if (!open(order.kind)) {
@@ -130,6 +133,25 @@ public final class CodeFit {
     }
 
     /** Whether the order fits the user's words (always true for a null order or an empty message's harmless codes). */
+    static final Pattern SHELL_ASKED = p("command|terminal|shell|bash|execute|install|uninstall");
+
+    /**
+     * A command fits only when the request shares a word with it ("clone" for git clone, "notes" for mkdir notes) or
+     * asks for a command outright: "run through this with me" shares nothing with rm -rf, so it can't start it.
+     */
+    static boolean commandNamed(String command, String said) {
+        String c = command == null ? "" : command.trim().toLowerCase(Locale.US);
+        if (c.isEmpty() || SHELL_ASKED.matcher(said).matches()) {
+            return true;
+        }
+        for (String part : c.split("[^a-z0-9]+")) {
+            if (part.length() >= 3 && Pattern.compile("(?s).*\\b" + Pattern.quote(part) + "\\b.*").matcher(said).matches()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean words(BrainOrder order, String userSaid) {
         if (order == null) {
             return true;
@@ -150,7 +172,7 @@ public final class CodeFit {
             case MAKEFILE:
                 return FILE.matcher(t).matches();
             case SHELL:
-                return SHELL.matcher(t).matches();
+                return SHELL.matcher(t).matches() && commandNamed(order.arg, t);
             case WORK:
                 return WORK.matcher(t).matches();
             case WRITEPLAN:

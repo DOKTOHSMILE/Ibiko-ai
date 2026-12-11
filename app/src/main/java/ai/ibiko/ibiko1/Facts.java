@@ -300,11 +300,18 @@ public final class Facts {
     /** How far apart two measures are, as a share of the larger; 0 when either isn't a number. */
     static double apart(String a, String b) {
         try {
-            double x = Double.parseDouble(a.replaceAll("[^0-9.]", "")), y = Double.parseDouble(b.replaceAll("[^0-9.]", ""));
-            return Math.max(x, y) == 0 ? 0 : Math.abs(x - y) / Math.max(x, y);
+            double x = measure(a), y = measure(b), most = Math.max(Math.abs(x), Math.abs(y));
+            return most == 0 ? 0 : Math.abs(x - y) / most; // -10 and 10 are far apart
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    /** The number in a measure, its sign kept ("-10 °C" is -10). */
+    private static double measure(String m) {
+        String n = m.replaceAll("[^0-9.\\-\u2212]", "").replace('\u2212', '-');
+        boolean minus = n.startsWith("-");
+        return (minus ? -1 : 1) * Double.parseDouble(n.replace("-", ""));
     }
 
     /** T4: settled by the person: {@code keep} is made sure, {@code drop} is forgotten. */
@@ -382,8 +389,9 @@ public final class Facts {
     }
 
     static String norm(String s) {
-        return (s == null ? "" : s).toLowerCase(Locale.US).replaceFirst("^(the|a|an)\\s+", "").replaceAll("[^\\p{L}\\p{N} ]", "")
-                .replaceAll("s\\b", "").replaceAll("\\s+", " ").trim();
+        // a plural's s goes ("cats" is "cat"), but never a name's ("James" stays James): names are written with a capital
+        return (s == null ? "" : s).replaceAll("\\b(\\p{Ll}\\p{L}+?)s\\b", "$1").toLowerCase(Locale.US).replaceFirst("^(the|a|an)\\s+", "").replaceAll("[^\\p{L}\\p{N} ]", "")
+                .replaceAll("\\s+", " ").trim();
     }
 
     /** True when a fact's subject names what was asked about ("Microsoft" for "Microsoft Corporation"). */

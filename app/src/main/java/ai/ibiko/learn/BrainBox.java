@@ -451,19 +451,26 @@ public final class BrainBox {
         if (msg.isEmpty()) {
             return null;
         }
-        // where the user's words sit in the message (lower case, in the order they were written)
-        String[] parts = msg.split("\\s+", -1);
-        StringBuilder phrase = new StringBuilder();
-        for (String part : parts) {
-            if (part.isEmpty()) {
-                continue;
+        // the user's words the order carries: the longest run of the message's words (after its opening) that the
+        // order repeats, in the order they were written
+        String[] parts = msg.trim().split("\\s+");
+        String lowerOrder = raw.toLowerCase(Locale.US);
+        String arg = "";
+        for (int i = 1; i < parts.length; i++) {
+            StringBuilder run = new StringBuilder();
+            for (int j = i; j < parts.length; j++) {
+                if (run.length() > 0) {
+                    run.append(' ');
+                }
+                run.append(parts[j]);
+                if (!lowerOrder.contains(run)) {
+                    break;
+                }
+                if (run.length() > arg.length()) {
+                    arg = run.toString();
+                }
             }
-            if (phrase.length() > 0) {
-                phrase.append(' ');
-            }
-            phrase.append(part);
         }
-        String arg = phrase.toString();
         if (arg.length() < 3) {
             return null;
         }

@@ -57,6 +57,8 @@ public final class Foresight {
     /** n(A to B), A then B joined by a tab. */
     private final Map<String, Double> counts = new LinkedHashMap<String, Double>();
     /** The last words seen of each kind: how a predicted request is put to the pilot. */
+    /** The most kinds of opening kept: the oldest go first. */
+    static final int MOST_KINDS = 300;
     private final Map<String, String> examples = new LinkedHashMap<String, String>();
     private String lastKind;
     private long lastAt;
@@ -80,7 +82,20 @@ public final class Foresight {
             String key = lastKind + "\t" + kind;
             counts.put(key, (counts.containsKey(key) ? counts.get(key) : 0) + 1);
         }
+        examples.remove(kind); // the newest goes last, so the oldest is dropped first
         examples.put(kind, clip(Shapes.mask(message.trim()), 120));
+        while (examples.size() > MOST_KINDS) {
+            examples.remove(examples.keySet().iterator().next());
+        }
+        while (counts.size() > MOST_KINDS * 4) {
+            String weakest = null;
+            for (Map.Entry<String, Double> e : counts.entrySet()) {
+                if (weakest == null || e.getValue() < counts.get(weakest)) {
+                    weakest = e.getKey();
+                }
+            }
+            counts.remove(weakest);
+        }
         lastKind = kind;
         lastAt = now;
         save();

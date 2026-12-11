@@ -135,7 +135,11 @@ public final class Json {
                         if (pos + 4 > src.length()) {
                             throw error("bad unicode");
                         }
-                        sb.append((char) Integer.parseInt(src.substring(pos, pos + 4), 16));
+                        try {
+                            sb.append((char) Integer.parseInt(src.substring(pos, pos + 4), 16));
+                        } catch (NumberFormatException bad) {
+                            throw error("bad unicode");
+                        }
                         pos += 4;
                         break;
                     default: sb.append(e);
@@ -210,6 +214,9 @@ public final class Json {
             sb.append("null");
         } else if (v instanceof String) {
             quote((String) v, sb);
+        } else if (v instanceof Double && (((Double) v).isNaN() || ((Double) v).isInfinite())
+                || v instanceof Float && (((Float) v).isNaN() || ((Float) v).isInfinite())) {
+            sb.append("null"); // JSON has no NaN or Infinity
         } else if (v instanceof Number || v instanceof Boolean) {
             if (v instanceof Double && ((Double) v) == Math.rint((Double) v) && !((Double) v).isInfinite()) {
                 sb.append(((Double) v).longValue());

@@ -280,6 +280,7 @@ final class ModelMenu {
                 .setPositiveButton("Add and use", (d, w) -> {
                     String m = name.getText().toString().trim();
                     if (m.isEmpty()) {
+                        a.note("No model was added: type or pick its name, then Add and use.");
                         return;
                     }
                     providers.addModel(p, m);
