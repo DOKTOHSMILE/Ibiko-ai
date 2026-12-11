@@ -269,7 +269,7 @@ final class Curiosity {
             String verb = m.group(2);
             String object = m.group(3);
             if (a.matches("(?i).+\\s+and\\s+.+") && verb.matches("(?i)\\w+[^s]s") && !verb.matches("(?i)\\w+ss")) {
-                verb = verb.replaceFirst("(?i)(?<=(sh|ch|x|z|o))es$|s$", ""); // "Ada and Obi own it", not "owns"
+                verb = verb.replaceFirst("(?i)(?<=(sh|ch|x|z|o))es$|s$", ""); // "Ada and Tunde own it", not "owns"
             }
             body = a + " " + verb + " " + me(object);
         }

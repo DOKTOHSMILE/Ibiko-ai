@@ -31,9 +31,6 @@ tasks.register("robolectricJars", Copy) {
     into "${rootProject.buildDir}/robolectric"
 }
 
-// Builds the shipped 3D human assets (obi.dvhm, ivie.dvhm) from the anatomical recipe.
-// Pure Java: runs on the compiled app classes, no device needed.
-
 
 // After changing the engine's C++ (src/main/cpp), refresh the ready-built copy that builds without the NDK ship.
 // Run it after a build, on its own: gradle :app:assembleDebug, then gradle :app:refreshNativeEngine, then build again.

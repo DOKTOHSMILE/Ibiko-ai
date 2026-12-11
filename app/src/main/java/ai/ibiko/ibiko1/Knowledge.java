@@ -57,7 +57,7 @@ public final class Knowledge {
     private static final Set<String> STOP = new HashSet<String>(Arrays.asList("a", "an", "the", "please", "pls", "can",
             "could", "would", "will", "you", "u", "me", "my", "i", "to", "for", "of", "is", "are", "was", "were", "be",
             "been", "it", "its", "this", "that", "these", "those", "and", "or", "on", "in", "at", "by", "do", "does", "did",
-            "just", "now", "kindly", "hey", "ibiko", "ivie", "obi", "ibiko", "what", "whats", "who", "whos", "whom",
+            "just", "now", "kindly", "hey", "ibiko", "what", "whats", "who", "whos", "whom",
             "when", "where", "which", "why", "how", "tell", "know", "explain", "describe", "give", "show", "about",
             "there", "any", "some", "much", "many", "really", "actually", "exactly", "please", "with", "as", "from",
             "into", "has", "have", "had", "if", "so", "let", "want", "like", "need", "wonder", "wondering", "curious",

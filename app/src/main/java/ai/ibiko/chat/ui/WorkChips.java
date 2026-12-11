@@ -29,7 +29,7 @@ import ai.ibiko.connect.GitHubGit;
 /**
  * The pills under a reply, as in Claude Code: "Diff +12 −3" (the lines that reply changed in the cloned repositories;
  * tap for them, green for added and red for removed), "Pull requests · 1" (the ones it opened; tap to open one on
- * GitHub) and "Artifacts · 2" (the files it made, such as Ivie's exported models; tap to open, hold to share). Each
+ * GitHub) and "Artifacts · 2" (the files it made, such as Create's exported models; tap to open, hold to share). Each
  * reply that did work has its own {@link Run}, kept on the phone with the chat, so the pills stay under that reply.
  */
 public final class WorkChips {

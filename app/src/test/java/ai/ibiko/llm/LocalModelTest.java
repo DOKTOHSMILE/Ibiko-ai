@@ -19,10 +19,10 @@ import org.junit.Test;
 public class LocalModelTest {
     @Test
     public void personasSpeakInTheirOwnManner() {
-        String obi = PersonaPrompt.system(false, "Val"), ivie = PersonaPrompt.system(true, null);
-        assertTrue(obi.startsWith("You are Ibiko") && obi.contains("Val") && obi.endsWith("/no_think"));
-        assertTrue(ivie.startsWith("You are Ibiko") && !ivie.contains("user's name"));
-        assertTrue(obi.contains("no lists, markdown") && obi.contains("Never claim to have done"));
+        String talk = PersonaPrompt.system(false, "Val"), create = PersonaPrompt.system(true, null);
+        assertTrue(talk.startsWith("You are Ibiko") && talk.contains("Val") && talk.endsWith("/no_think"));
+        assertTrue(create.startsWith("You are Ibiko") && !create.contains("user's name"));
+        assertTrue(talk.contains("no lists, markdown") && talk.contains("Never claim to have done"));
     }
 
     private static ModelSpec spec(byte[] data) throws Exception {

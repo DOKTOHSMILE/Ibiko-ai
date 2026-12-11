@@ -47,11 +47,11 @@ count.groups	counting	There are 4 bags with 6 oranges each. How many oranges are
 count.share	counting	Kemi has 14 biscuits and shares them equally among 4 friends. How many does each get?	\b3\b
 count.impossible	counting	I have 2 pens and lose 5. How many are left?	can't|cannot
 count.change	counting	I had 2000 naira and spent 750. How much do I have left?	1,?250
-order.tallest	order	Ada is taller than Obi. Obi is taller than Emeka. Who is the tallest?	^Ada\b
-order.shortest	order	Ada is taller than Obi. Obi is taller than Emeka. Who is the shortest?	^Emeka\b
-order.compare	order	Ada is taller than Obi. Obi is taller than Emeka. Is Ada taller than Emeka?	^Yes
+order.tallest	order	Ada is taller than Tunde. Tunde is taller than Emeka. Who is the tallest?	^Ada\b
+order.shortest	order	Ada is taller than Tunde. Tunde is taller than Emeka. Who is the shortest?	^Emeka\b
+order.compare	order	Ada is taller than Tunde. Tunde is taller than Emeka. Is Ada taller than Emeka?	^Yes
 order.younger	order	Kemi is younger than Tunde. Bisi is younger than Kemi. Who is the oldest?	^Tunde\b
-order.unknown	order	Ada is taller than Obi. Bola is taller than Obi. Who is the tallest?	can't tell
+order.unknown	order	Ada is taller than Tunde. Bola is taller than Tunde. Who is the tallest?	can't tell
 order.later	order	Ngozi is older than Chidi. || Chidi is older than Femi. || Who is the youngest?	^Femi\b
 order.facts.bigger	order	Which is bigger, Nigeria or Ghana?	^Nigeria
 order.facts.people	order	Which has more people, Lagos or Kano?	^Lagos
@@ -124,7 +124,7 @@ h.ellipsis.it	follow-ups	Tell me about the Nile || How long is it?	\b6,?[56]\d\d
 h.logic.syllogism	logic	All cats are mammals. Tom is a cat. Is Tom a mammal?	^Yes
 h.logic.syllogism.no	logic	All birds have feathers. A bat has no feathers. Is a bat a bird?	^No
 h.logic.ifthen	logic	If it rains, the ground gets wet. It rained. Is the ground wet?	^Yes
-h.logic.mixed	logic	Ada is older than Obi but younger than Bisi. Who is the oldest?	^Bisi\b
+h.logic.mixed	logic	Ada is older than Tunde but younger than Bisi. Who is the oldest?	^Bisi\b
 h.logic.even	logic	Is 97 a prime number?	\byes\b
 h.math.shop	maths2	A shirt costs 2500 naira. How much do 3 shirts cost?	7,?500
 h.math.discount	maths2	What is 20% off 5000?	\b4,?000\b

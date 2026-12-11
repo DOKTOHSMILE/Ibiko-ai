@@ -1702,7 +1702,7 @@ public final class ChatPane extends LinearLayout {
     /** The step the user should read: Thinking, Reading, Planning, or the file, never "and 3 more steps". */
     static String stepName(String line) {
         String s = stripTimer(line == null ? "" : line);
-        s = s.replaceFirst("(?i)^(ibiko|obi|ivie)\\s+is\\s+", "");
+        s = s.replaceFirst("(?i)^ibiko\\s+is\\s+", "");
         if (s.matches("(?i)working.*") || s.equalsIgnoreCase("working")) {
             return "Thinking";
         }
@@ -2172,7 +2172,7 @@ public final class ChatPane extends LinearLayout {
             if (campaignGroups.contains(s.group == null ? s.id : s.group)) {
                 continue;
             }
-            if (!s.named && !s.titled && s.title != null && s.title.matches("(?i)^(chat|new chat|obi|ivie|ibiko|ibiko code)$")
+            if (!s.named && !s.titled && s.title != null && s.title.matches("(?i)^(chat|new chat|ibiko|ibiko code)$")
                     && ai.ibiko.chat.ChatTitler.wanted(s)) {
                 String t = ai.ibiko.chat.ChatTitler.fallback(s); // an older chat with no real title: named from its first question
                 if (!t.isEmpty()) {
@@ -2447,7 +2447,7 @@ public final class ChatPane extends LinearLayout {
         TextView row = drawerRow(named, s.pinned ? R.drawable.ic_pin : 0, on);
         java.util.List<String> pages = book.pagesOf(s.group);
         if (pages.size() > 1) {
-            // one chat, its persona pages under its name: "Obi · Ivie · Ibiko"
+            // one chat, its persona pages under its name: "Talk · Create · Ibiko"
             StringBuilder names = new StringBuilder();
             for (String p : pages) {
                 names.append(names.length() == 0 ? "" : " \u00B7 ").append(Character.toUpperCase(p.charAt(0))).append(p.substring(1));
@@ -2816,18 +2816,18 @@ public final class ChatPane extends LinearLayout {
     }
 
     static int personaIcon(String persona) {
-        return "ivie".equals(persona) ? R.drawable.ic_persona_graphics : "ibiko".equals(persona) ? R.drawable.ic_persona_tools
+        return "create".equals(persona) ? R.drawable.ic_persona_graphics : "ibiko".equals(persona) ? R.drawable.ic_persona_tools
                 : R.drawable.ic_persona_chat;
     }
 
     static int personaColor(String persona) {
         switch (persona) {
-            case "ivie":
+            case "create":
                 return 0xFFE58FD0;
             case "ibiko":
                 return 0xFF6FCF8E;
             default:
-                return 0xFF7AA7FF; // Obi
+                return 0xFF7AA7FF; // Talk
         }
     }
 
@@ -2959,7 +2959,7 @@ public final class ChatPane extends LinearLayout {
             return activityRecord(m);
         }
         if ("handoff".equals(m.kind)) {
-            // "Hand to Ibiko": the task goes to him, here in the group
+            // "Hand to Ibiko": the task goes to Ibiko, here in the group
             String[] parts = (m.body == null ? "" : m.body).split("\n", 2);
             final String to = parts[0], task = parts.length > 1 ? parts[1] : "";
             final String name = "Ibiko";
@@ -3753,7 +3753,7 @@ public final class ChatPane extends LinearLayout {
             return;
         }
         String name = cur.title == null || cur.title.trim().isEmpty() || cur.title.matches("(?i)^chat$") ? "New chat" : cur.title;
-        if (cur.messages.isEmpty() && (cur.title == null || cur.title.matches("(?i)^(chat|new chat|obi|ivie|ibiko|ibiko code)$"))) {
+        if (cur.messages.isEmpty() && (cur.title == null || cur.title.matches("(?i)^(chat|new chat|ibiko|ibiko code)$"))) {
             name = "Ibiko";
         }
         t.setText(name);

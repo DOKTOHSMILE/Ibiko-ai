@@ -9,7 +9,7 @@ import java.util.Set;
 
 /**
  * The tools one chat page lets its brain use, chosen by the pilot from the tools button beside the microphone. Each
- * persona has its own list (Obi talks, looks things up and writes; Ivie makes pictures and 3D; Ibiko codes on GitHub
+ * persona has its own list (Talk talks, looks things up and writes; Create makes pictures and 3D; Ibiko codes on GitHub
  * and the device), and each page keeps its own choice, with the GitHub repositories Ibiko may work on. The brain is
  * told only the codes of the tools that are on ({@link #allowedCodes}), so a tool that is off cannot be used. The
  * suit's own controls (new chat, switch persona, retry, settings, time, calculator) are always there. Pure Java.
@@ -47,7 +47,7 @@ public final class ChatTools {
             FunctionCode.CO, FunctionCode.YS, FunctionCode.CX);
 
     /**
-     * The tools on offer, in the order the sheet shows them. The chat is a group: Obi, Ivie and Ibiko are all in it, so
+     * The tools on offer, in the order the sheet shows them. The chat is a group: Talk, Create and Ibiko are all in it, so
      * every tool is there whoever answers.
      */
     public static List<Tool> offered(String persona) {

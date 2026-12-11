@@ -63,7 +63,7 @@ public final class VoicePacks {
             return Math.round(bytes / 1048576.0) + " MB";
         }
 
-        /** The voice for a man (Ibiko, Obi) or a woman (Ivie): the one named, else the pack's first of that kind. */
+        /** The voice for a man or a woman: the one named, else the pack's first of that kind. */
         public Speaker speaker(boolean male, String named) {
             for (Speaker s : speakers) {
                 if (s.name.equals(named)) {

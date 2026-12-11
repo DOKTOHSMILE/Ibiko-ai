@@ -27,7 +27,7 @@ public class RoutingAuditTest {
     private static final class Chat implements Ibiko1.Host {
         final List<String> said = Collections.synchronizedList(new ArrayList<String>());
         final List<String> steps = Collections.synchronizedList(new ArrayList<String>());
-        @Override public String persona() { return "obi"; }
+        @Override public String persona() { return "talk"; }
         @Override public void step(String step) { steps.add(step); }
         @Override public void stepsDone() { }
         @Override public void say(String persona, String text) { said.add(text); }
@@ -70,7 +70,7 @@ public class RoutingAuditTest {
         {"logic-turns", "All gloops are flarns.", null},
         {"logic-turns", "Zed is a gloop.", null},
         {"logic-turns", "Is Zed a flarn?", "^Yes"},
-        {"order-turns", "Obi is taller than Emeka.", null},
+        {"order-turns", "Tunde is taller than Emeka.", null},
         {"order-turns", "Emeka is taller than Femi.", null},
         {"order-turns", "Who is the shortest?", "\\bFemi\\b"},
         {"story-one-message", "Tunde is a farmer in Jos. Tunde keeps 4 cows and grows maize. How many cows does Tunde keep?", "\\b4\\b"},

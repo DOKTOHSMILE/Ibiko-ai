@@ -13,10 +13,10 @@ public class HandoffOwnerTest {
     @Test
     public void eachTaskHasItsPersona() {
         assertEquals("ibiko", Handoff.owner("fix the login crash in my android app"));
-        assertEquals("ivie", Handoff.owner("Write a short story about a girl and a lion"));
-        assertEquals("ivie", Handoff.owner("create a script for a 2 minute skit"));
-        assertEquals("obi", Handoff.owner("prepare a report on the Lagos fuel market"));
-        assertEquals("obi", Handoff.owner("draft a business plan for a bakery"));
+        assertEquals("create", Handoff.owner("Write a short story about a girl and a lion"));
+        assertEquals("create", Handoff.owner("create a script for a 2 minute skit"));
+        assertEquals("talk", Handoff.owner("prepare a report on the Lagos fuel market"));
+        assertEquals("talk", Handoff.owner("draft a business plan for a bakery"));
         assertNull("a question stays where it is", Handoff.owner("what is a business plan?"));
         assertNull("a social post is anyone's", Handoff.owner("write a Facebook post about my story"));
         assertNull(Handoff.owner("hello"));
@@ -49,34 +49,30 @@ public class HandoffOwnerTest {
 
     @Test
     public void inTheGroupANameAddressesThatPersona() {
-        assertEquals("ivie", Handoff.mentioned("@Ivie draw me a cat"));
-        assertEquals("obi", Handoff.mentioned("Obi, what's the time in Lagos?"));
         assertEquals("ibiko", Handoff.mentioned("please @ibiko run the tests"));
-        assertNull(Handoff.mentioned("ask obi later"));
-        assertNull(Handoff.mentioned("email me@ivie.com"));
+        assertNull(Handoff.mentioned("ask ibiko later"));
+        assertNull(Handoff.mentioned("email me@ibiko.com"));
     }
 
     @Test
     public void inTheGroupTheWordsChooseWhoAnswers() {
-        assertEquals("ivie", Handoff.groupRoute("@Ivie what do you think?", "obi"));
-        assertEquals("ibiko", Handoff.groupRoute("fix the crash in my android app", "obi"));
-        assertEquals("ivie", Handoff.groupRoute("write a story about rain", "ibiko"));
+        assertEquals("ibiko", Handoff.groupRoute("fix the crash in my android app", "talk"));
+        assertEquals("create", Handoff.groupRoute("write a story about rain", "ibiko"));
         assertEquals("the one working carries on", "ibiko", Handoff.groupRoute("continue", "ibiko"));
-        assertEquals("ivie", Handoff.groupRoute("yes", "ivie"));
-        assertEquals("everything else is Obi's", "obi", Handoff.groupRoute("what's the weather in Lagos?", "ibiko"));
-        assertEquals("obi", Handoff.groupRoute("tell me a joke", "ivie"));
+        assertEquals("create", Handoff.groupRoute("yes", "create"));
+        assertEquals("everything else is Talk's", "talk", Handoff.groupRoute("what's the weather in Lagos?", "ibiko"));
+        assertEquals("talk", Handoff.groupRoute("tell me a joke", "create"));
     }
 
     @Test
     public void commandsToCarryOutAreIbikos() {
-        assertEquals("ibiko", Handoff.groupRoute("Pull it now", "obi"));
-        assertEquals("ibiko", Handoff.groupRoute("ibiko Pull it now", "obi"));
-        assertEquals("ibiko", Handoff.groupRoute("Run it directly", "obi"));
-        assertEquals("ibiko", Handoff.groupRoute("Install the necessary files needed by Linux", "obi"));
-        assertEquals("ibiko", Handoff.groupRoute("Use the internal Linux environment", "obi"));
-        assertEquals("ibiko", Handoff.groupRoute("Update local Ibiko ai files from GitHub it's been updated", "obi"));
-        assertEquals("a name at the start is enough, no comma needed", "ivie", Handoff.groupRoute("Ivie draw me a cat", "obi"));
-        assertEquals("talk about someone is not a call to them", "obi", Handoff.groupRoute("Ibiko is fast today", "obi"));
-        assertEquals("obi", Handoff.groupRoute("What can you do?", "obi"));
+        assertEquals("ibiko", Handoff.groupRoute("Pull it now", "talk"));
+        assertEquals("ibiko", Handoff.groupRoute("ibiko Pull it now", "talk"));
+        assertEquals("ibiko", Handoff.groupRoute("Run it directly", "talk"));
+        assertEquals("ibiko", Handoff.groupRoute("Install the necessary files needed by Linux", "talk"));
+        assertEquals("ibiko", Handoff.groupRoute("Use the internal Linux environment", "talk"));
+        assertEquals("ibiko", Handoff.groupRoute("Update local Ibiko ai files from GitHub it's been updated", "talk"));
+        assertEquals("talk about someone is not a call to them", "talk", Handoff.groupRoute("Ibiko is fast today", "talk"));
+        assertEquals("talk", Handoff.groupRoute("What can you do?", "talk"));
     }
 }

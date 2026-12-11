@@ -208,7 +208,7 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
-            <!-- who answers: Obi (chat, first and the default), Ivie (graphics) or Ibiko (tools); icons, with the chosen one's name -->
+            <!-- Ibiko's tools mode; hidden in the group chat -->
             <LinearLayout
                 android:id="@+id/personaTabs"
                 android:layout_width="wrap_content"
@@ -219,35 +219,9 @@
                 android:orientation="horizontal"
                 android:padding="2dp">
 
-                <TextView
-                    android:id="@+id/tabObi"
-                    android:layout_width="wrap_content"
-                    android:layout_height="match_parent"
-                    android:contentDescription="Obi"
-                    android:drawableStart="@drawable/ic_persona_chat"
-                    android:drawablePadding="4dp"
-                    android:gravity="center"
-                    android:minWidth="40dp"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:text="Obi"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
+                
 
-                <TextView
-                    android:id="@+id/tabIvie"
-                    android:layout_width="wrap_content"
-                    android:layout_height="match_parent"
-                    android:contentDescription="Ivie"
-                    android:drawableStart="@drawable/ic_persona_graphics"
-                    android:drawablePadding="4dp"
-                    android:gravity="center"
-                    android:minWidth="40dp"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:text="Ivie"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
+                
 
                 <TextView
                     android:id="@+id/tabIbiko"

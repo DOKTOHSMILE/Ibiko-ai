@@ -82,12 +82,6 @@ final class Commands {
             case NEW_CHAT:
                 a.startNewChatSafely();
                 break;
-            case SWITCH_IVIE:
-                a.selectPersona("ivie");
-                break;
-            case SWITCH_OBI:
-                a.selectPersona("obi");
-                break;
             case SWITCH_IBIKO:
                 a.selectPersona("ibiko", true);
                 break;

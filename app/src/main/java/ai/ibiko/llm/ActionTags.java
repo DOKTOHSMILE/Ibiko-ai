@@ -4,12 +4,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Takes the brain's action tags out of what it writes, as it streams: "[[switch:obi]]" is acted on and never
+ * Takes the brain's action tags out of what it writes, as it streams: "[[switch:talk]]" is acted on and never
  * spoken. A tag split across pieces is held back until it is whole; text that only looked like the start of a tag
  * is let through. Only the known personas are accepted. Pure Java.
  */
 public final class ActionTags {
-    private static final Pattern TAG = Pattern.compile("\\[\\[\\s*switch\\s*:\\s*(ivie|obi|ibiko)\\s*\\]\\]", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TAG = Pattern.compile("\\[\\[\\s*switch\\s*:\\s*(create|talk|ibiko)\\s*\\]\\]", Pattern.CASE_INSENSITIVE);
     private static final Pattern ANY = Pattern.compile("\\[\\[[^\\]]{0,24}\\]\\]");
     private final StringBuilder held = new StringBuilder();
     private String switchTo;

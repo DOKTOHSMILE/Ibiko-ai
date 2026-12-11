@@ -183,6 +183,6 @@ public class SocialIntelTest {
         ai.ibiko.llm.BrainOrder o = ai.ibiko.llm.BrainOrder.leading("§SI social.search.similar pixel battery\nLooking.");
         assertEquals(ai.ibiko.llm.BrainOrder.Kind.SOCIALINTEL, o.kind);
         assertEquals("social.search.similar pixel battery", o.arg);
-        assertTrue(ai.ibiko.suit.ChatTools.defaults("obi").allowedCodes().contains(ai.ibiko.suit.FunctionCode.SI));
+        assertTrue(ai.ibiko.suit.ChatTools.defaults("talk").allowedCodes().contains(ai.ibiko.suit.FunctionCode.SI));
     }
 }

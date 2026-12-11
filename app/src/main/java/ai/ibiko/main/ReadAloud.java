@@ -105,8 +105,8 @@ public final class ReadAloud {
             host.readingStopped();
             return;
         }
-        talk.setRobot("ibiko".equals(persona)); // Ibiko's own voice, not Obi's
-        talk.speak("ivie".equals(persona), readingSentences.get(readingAt), () -> {
+        talk.setRobot("ibiko".equals(persona)); // Ibiko's own voice, not Talk's
+        talk.speak("create".equals(persona), readingSentences.get(readingAt), () -> {
             if (!readingOn) {
                 return;
             }
@@ -115,7 +115,7 @@ public final class ReadAloud {
         });
         if (readingAt + 1 < readingSentences.size()) {
             // the next sentence is made while this one is heard: no long silence at the full stop
-            talk.prepare("ivie".equals(persona), readingSentences.get(readingAt + 1));
+            talk.prepare("create".equals(persona), readingSentences.get(readingAt + 1));
         }
     }
 

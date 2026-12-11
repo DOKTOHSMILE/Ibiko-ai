@@ -1,0 +1,249 @@
+package ai.ibiko.chat.ui;
+
+import android.content.pm.PackageManager;
+import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import ai.ibiko.mesh.Connections;
+import ai.ibiko.mesh.Mesh;
+import ai.ibiko.mesh.MeshService;
+import ai.ibiko.mesh.NodeDirectory;
+import java.util.List;
+
+/**
+ * Settings › Ibiko network: the phone-to-phone network on one screen. The switch and this Ibiko's name, the Ibikos
+ * in reach with Connect, the connected ones with Disconnect, the LoRa board and watching switches, the map and the
+ * status. What is in reach is read again every few seconds while the screen is open.
+ */
+public class SettingsNetworkActivity extends SettingsActivity {
+    static final int ASK_BLUETOOTH = 41;
+    static final long REFRESH_MS = 4000;
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private LinearLayout inReach, connected;
+    private TextView status, map;
+    private android.widget.Switch onSwitch;
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            refresh();
+            ui.postDelayed(this, REFRESH_MS);
+        }
+    };
+
+    @Override
+    protected int layoutRes() {
+        return ai.ibiko.R.layout.activity_settings_network;
+    }
+
+    @Override
+    protected String sectionTitle() {
+        return "Ibiko network";
+    }
+
+    @Override
+    protected void buildSection() {
+        LinearLayout net = group("Ibiko network", "Ibikos in reach, connections, LoRa radio, the map");
+        LinearLayout on = (LinearLayout) toggle("Ibiko network", "Other phones with Ibiko, over Bluetooth: no internet"
+                + " needed. Connected Ibikos share knowledge, models and internet.", MeshService.PREF_ON, false, this::turn);
+        onSwitch = (android.widget.Switch) on.getChildAt(on.getChildCount() - 1);
+        net.addView(on);
+        net.addView(Ui.text(this, "This Ibiko's name", 16, Ui.TEXT, false), Ui.wide(this, 6));
+        final android.widget.EditText name = Ui.field(this, "As other Ibikos see it",
+                prefs.getString(MeshService.PREF_NAME, ""), false, false);
+        name.setOnFocusChangeListener((v, focused) -> {
+            if (!focused) {
+                saveName(name.getText().toString());
+            }
+        });
+        name.setOnEditorActionListener((v, action, e) -> {
+            saveName(name.getText().toString());
+            return false;
+        });
+        net.addView(name, Ui.wide(this, 8));
+
+        LinearLayout reach = group("In reach", "Ibikos this phone can hear now");
+        inReach = new LinearLayout(this);
+        inReach.setOrientation(LinearLayout.VERTICAL);
+        reach.addView(inReach);
+
+        LinearLayout linked = group("Connected", "Ibikos you accepted, with the same code on both phones");
+        connected = new LinearLayout(this);
+        connected.setOrientation(LinearLayout.VERTICAL);
+        linked.addView(connected);
+
+        LinearLayout radios = group("Radios", "The LoRa board and watching");
+        radios.addView(toggle("LoRa board", "A Meshtastic board paired over Bluetooth carries short messages across town."
+                + " Models and files stay on Bluetooth and Wi-Fi Direct.", MeshService.PREF_LORA, false,
+                v -> MeshService.lora(this, v)));
+        radios.addView(toggle("Watch this phone", "Every 15 minutes, tell connected Ibikos the battery and heat; raise an"
+                + " alert when the battery is low or the phone runs hot.", MeshService.PREF_WATCH, false,
+                v -> MeshService.watching(this, v)));
+
+        LinearLayout where = group("Map and status", "Who reaches whom, and what is waiting");
+        map = mono();
+        where.addView(map);
+        status = mono();
+        where.addView(status, Ui.wide(this, 12));
+        refresh();
+    }
+
+    private TextView mono() {
+        TextView t = Ui.text(this, "", 13, Ui.SUB, false);
+        t.setTypeface(Typeface.MONOSPACE);
+        t.setTextIsSelectable(true);
+        return t;
+    }
+
+    private void saveName(String raw) {
+        String n = raw.trim().replaceAll("\\s+", " ");
+        if (n.length() > 24) {
+            n = n.substring(0, 24);
+        }
+        prefs.edit().putString(MeshService.PREF_NAME, n).apply();
+        Mesh m = MeshService.current();
+        if (m != null) {
+            m.name = n;
+        }
+    }
+
+    /** The switch: on asks for Bluetooth first when it is not given yet. */
+    private void turn(boolean on) {
+        if (!on) {
+            MeshService.stop(this);
+            refresh();
+            return;
+        }
+        if (!MeshService.allowed(this)) {
+            requestPermissions(MeshService.PERMISSIONS, ASK_BLUETOOTH);
+            return;
+        }
+        if (MeshService.mesh(this) == null) {
+            toast("This phone couldn't make its signing key: the network can't start.");
+            setOn(false);
+            return;
+        }
+        MeshService.start(this);
+        ui.postDelayed(this::refresh, 1500);
+    }
+
+    private void setOn(boolean on) {
+        prefs.edit().putBoolean(MeshService.PREF_ON, on).apply();
+        if (onSwitch != null && onSwitch.isChecked() != on) {
+            onSwitch.setOnCheckedChangeListener(null);
+            onSwitch.setChecked(on);
+            onSwitch.setOnCheckedChangeListener((b, v) -> {
+                prefs.edit().putBoolean(MeshService.PREF_ON, v).apply();
+                turn(v);
+            });
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code != ASK_BLUETOOTH) {
+            return;
+        }
+        boolean all = results.length > 0;
+        for (int r : results) {
+            all &= r == PackageManager.PERMISSION_GRANTED;
+        }
+        if (all) {
+            turn(true);
+        } else {
+            toast("The Ibiko network needs Bluetooth and nearby devices.");
+            setOn(false);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        ui.removeCallbacks(tick);
+        ui.postDelayed(tick, REFRESH_MS);
+    }
+
+    @Override
+    protected void onPause() {
+        ui.removeCallbacks(tick);
+        super.onPause();
+    }
+
+    /** Reads the network again: who is in reach, who is connected, the map and the status. */
+    void refresh() {
+        if (inReach == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        boolean running = MeshService.running();
+        Mesh m = MeshService.current();
+        inReach.removeAllViews();
+        connected.removeAllViews();
+        if (!running || m == null) {
+            inReach.addView(Ui.text(this, prefs.getBoolean(MeshService.PREF_ON, false) ? "Starting…"
+                    : "The network is off. Turn it on to see the Ibikos in reach.", 14, Ui.SUB, false));
+        } else {
+            List<NodeDirectory.Node> near = m.nodes.nearby(now);
+            if (near.isEmpty()) {
+                inReach.addView(Ui.text(this, "No other Ibiko is in reach. The other phone needs Ibiko open with the"
+                        + " network on, within about 10 metres.", 14, Ui.SUB, false));
+            }
+            for (NodeDirectory.Node n : near) {
+                boolean linked = m.connections.has(n.id);
+                String about = (n.hops == 0 ? "next to this phone" : (n.hops + 1) + " hops away")
+                        + (n.about.isEmpty() ? "" : " · " + Mesh.plain(n.about))
+                        + " · heard " + Math.max(0, (now - n.heard) / 1000) + "s ago";
+                inReach.addView(row(n.label(), Connections.shown(n.id) + " · " + about,
+                        linked ? "Connected ✓" : "Connect", linked ? null : () -> connect(m, n.id)));
+            }
+        }
+        List<Connections.Peer> peers = m == null ? new java.util.ArrayList<Connections.Peer>() : m.connections.all();
+        if (peers.isEmpty()) {
+            connected.addView(Ui.text(this, "None yet. Tap Connect on an Ibiko in reach; both phones show a code to"
+                    + " compare.", 14, Ui.SUB, false));
+        }
+        for (final Connections.Peer p : peers) {
+            String label = p.name.isEmpty() ? Connections.shown(p.id) : p.name;
+            connected.addView(row(label, Connections.shown(p.id), "Disconnect", () ->
+                    new androidx.appcompat.app.AlertDialog.Builder(this)
+                            .setMessage("Disconnect from " + label + "? You'd need to connect again to share.")
+                            .setPositiveButton("Disconnect", (d, w) -> {
+                                m.disconnect(p.id);
+                                refresh();
+                            })
+                            .setNegativeButton("Cancel", null).show()));
+        }
+        map.setText(running && m != null ? m.map(now) : "");
+        status.setText(running && m != null ? m.status(now) : m == null ? "" : "This Ibiko's id: " + m.id() + ".");
+    }
+
+    private void connect(Mesh m, String id) {
+        toast(m.connect(id, System.currentTimeMillis()));
+        refresh();
+    }
+
+    private LinearLayout row(String title, String about, String button, Runnable tap) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setPadding(0, 0, Ui.dp(this, 12), 0);
+        words.addView(Ui.text(this, title, 16, Ui.TEXT, false));
+        words.addView(Ui.text(this, about, 12, Ui.SUB, false), Ui.wide(this, 2));
+        r.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView b = Ui.button(this, button, tap != null);
+        b.setContentDescription(button + " " + title);
+        if (tap != null) {
+            b.setOnClickListener(v -> tap.run());
+        } else {
+            b.setEnabled(false);
+        }
+        r.addView(b);
+        return r;
+    }
+}

@@ -31,7 +31,7 @@ public final class Ibiko1 {
 
     /** What Ibiko v1 needs from the screen it answers on. */
     public interface Host {
-        /** The persona answering ("obi"). */
+        /** The mode answering ("talk"). */
         String persona();
 
         /** A step shown while it thinks, and the end of the steps. */
@@ -2786,7 +2786,7 @@ public final class Ibiko1 {
         if (coding != null) {
             offered.add(ai.ibiko.ibiko1.formulas.Readings.Kind.CODING);
         }
-        // comparisons said ("Ada is taller than Obi"), kept for the conversation; a question about them reasoned from them
+        // comparisons said ("Ada is taller than Tunde"), kept for the conversation; a question about them reasoned from them
         List<ai.ibiko.ibiko1.formulas.Order.Fact> compared = ai.ibiko.ibiko1.formulas.Order.read(message);
         if (!compared.isEmpty()) {
             synchronized (orderFacts) {
@@ -3450,7 +3450,7 @@ public final class Ibiko1 {
                 + " " + today.getYear() + ".";
     }
 
-    /** The comparisons said in this conversation ("Ada is taller than Obi"), for "who is the tallest?" later. */
+    /** The comparisons said in this conversation ("Ada is taller than Tunde"), for "who is the tallest?" later. */
     private final List<ai.ibiko.ibiko1.formulas.Order.Fact> orderFacts = new ArrayList<ai.ibiko.ibiko1.formulas.Order.Fact>();
 
     /**

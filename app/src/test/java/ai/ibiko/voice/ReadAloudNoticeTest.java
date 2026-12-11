@@ -24,18 +24,18 @@ public class ReadAloudNoticeTest {
     public void showsPauseAndStopThenGoes() {
         Context c = RuntimeEnvironment.getApplication();
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        ReadAloudNotice.show(c, true, false, "Abuja is the capital of Nigeria.", "Obi", ai.ibiko.MainActivity.class);
+        ReadAloudNotice.show(c, true, false, "Abuja is the capital of Nigeria.", "Talk", ai.ibiko.MainActivity.class);
         Notification n = Shadows.shadowOf(nm).getNotification(ReadAloudNotice.ID);
         assertNotNull(n);
-        assertEquals("Obi is reading aloud", n.extras.getString(Notification.EXTRA_TITLE));
+        assertEquals("Talk is reading aloud", n.extras.getString(Notification.EXTRA_TITLE));
         assertEquals("Abuja is the capital of Nigeria.", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
         assertEquals("Pause", n.actions[0].title.toString());
         assertEquals("Stop", n.actions[1].title.toString());
         assertTrue("can't be swiped away while reading", (n.flags & Notification.FLAG_ONGOING_EVENT) != 0);
         assertNotNull("swiping it away stops the reading", n.deleteIntent);
-        ReadAloudNotice.show(c, true, true, "Abuja is the capital of Nigeria.", "Ivie", ai.ibiko.MainActivity.class);
+        ReadAloudNotice.show(c, true, true, "Abuja is the capital of Nigeria.", "Create", ai.ibiko.MainActivity.class);
         n = Shadows.shadowOf(nm).getNotification(ReadAloudNotice.ID);
-        assertEquals("Ivie · paused", n.extras.getString(Notification.EXTRA_TITLE));
+        assertEquals("Create · paused", n.extras.getString(Notification.EXTRA_TITLE));
         assertEquals("Resume", n.actions[0].title.toString());
         ReadAloudNotice.show(c, false, false, null, "", ai.ibiko.MainActivity.class);
         assertNull(Shadows.shadowOf(nm).getNotification(ReadAloudNotice.ID));

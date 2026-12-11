@@ -5,8 +5,8 @@ import android.content.Context;
 import java.util.Locale;
 
 /**
- * Which agent a persona is, and how many steps that agent may take. Obi reads, Ivie reviews, Ibiko writes.
- * A missing row falls back to Obi so a run still starts.
+ * Which agent a persona is, and how many steps that agent may take. Talk reads, Create reviews, Ibiko writes.
+ * A missing row falls back to Talk so a run still starts.
  */
 public final class ModelRegistry {
     public static final class Agent {
@@ -21,8 +21,8 @@ public final class ModelRegistry {
         }
     }
 
-    private static final Agent OBI = new Agent("obi", "Ibiko (reader)", 20);
-    private static final Agent IVIE = new Agent("ivie", "Ibiko (reviewer)", 20);
+    private static final Agent TALK = new Agent("talk", "Ibiko (reader)", 20);
+    private static final Agent CREATE = new Agent("create", "Ibiko (reviewer)", 20);
     private static final Agent IBIKO = new Agent("ibiko", "Ibiko", 40);
 
     private ModelRegistry() {
@@ -37,19 +37,19 @@ public final class ModelRegistry {
         if (p.startsWith("ibiko") || p.startsWith("yibiku")) {
             return "ibiko";
         }
-        if (p.startsWith("ivie") || p.startsWith("evie")) {
-            return "ivie";
+        if (p.startsWith("create")) {
+            return "create";
         }
-        return "obi";
+        return "talk";
     }
 
     public Agent agent(String id) {
         if ("ibiko".equals(id)) {
             return IBIKO;
         }
-        if ("ivie".equals(id)) {
-            return IVIE;
+        if ("create".equals(id)) {
+            return CREATE;
         }
-        return OBI;
+        return TALK;
     }
 }

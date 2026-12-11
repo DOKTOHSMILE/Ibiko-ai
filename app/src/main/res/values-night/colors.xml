@@ -2,8 +2,8 @@
 <!-- Night: Ibiko dark, deep blue-black with a violet accent. -->
 <resources>
     <color name="black">#FF000000</color>
-    <color name="obi">#FF00E5FF</color>
-    <color name="ivie">#FFFFB300</color>
+    <color name="talk">#FF00E5FF</color>
+    <color name="create">#FFFFB300</color>
     <color name="banner_border">#FCD34D</color>
     <color name="chat_text">#ECECF3</color>
     <color name="chat_hint">#878696</color>

@@ -15,7 +15,7 @@ public class ChatBookTest {
     public void sectionsKeepTheirOwnTranscriptAndShareMemory() throws Exception {
         File dir = java.nio.file.Files.createTempDirectory("chats").toFile();
         ChatBook book = new ChatBook(new File(dir, "chats.json"));
-        book.add("user", "text", "the front tyre is off", "ivie");
+        book.add("user", "text", "the front tyre is off", "create");
         book.remember("the motorcycle's front tyre was detached");
         ChatBook.Section second = book.open("Build notes", "ibiko");
         book.add("user", "text", "what did we do to the tyre?", "ibiko");
@@ -49,15 +49,15 @@ public class ChatBookTest {
     public void theTranscriptIsOnlyTheOpenChat() throws Exception {
         File dir = java.nio.file.Files.createTempDirectory("chats").toFile();
         ChatBook book = new ChatBook(new File(dir, "chats.json"));
-        book.add("user", "text", "keep this in chat one", "ivie");
-        book.reply("ivie", "Noted in the first chat.");
-        book.open("Second", "obi");
-        book.add("user", "text", "only the second chat", "obi");
+        book.add("user", "text", "keep this in chat one", "create");
+        book.reply("create", "Noted in the first chat.");
+        book.open("Second", "talk");
+        book.add("user", "text", "only the second chat", "talk");
         String here = book.transcript(700);
         assertTrue(here, here.contains("only the second chat"));
-        assertTrue(here.contains("This chat (obi)"));
+        assertTrue(here.contains("This chat (talk)"));
         assertFalse(here.contains("keep this in chat one"));
-        book.add("assistant", "image", "/tmp/not-a-real-photo.png", "obi");
+        book.add("assistant", "image", "/tmp/not-a-real-photo.png", "talk");
         assertTrue(book.transcript(700).contains("[a photograph file is in this chat]"));
         assertFalse(book.transcript(700).contains("not-a-real-photo"));
     }
@@ -67,25 +67,25 @@ public class ChatBookTest {
         java.io.File f = java.nio.file.Files.createTempFile("chats", ".json").toFile();
         f.delete();
         ChatBook b = new ChatBook(f);
-        for (String p : new String[]{"obi", "ivie", "ibiko"}) {
+        for (String p : new String[]{"talk", "create", "ibiko"}) {
             b.forPersona(p);
             b.add("user", "text", "old talk with " + p, p);
         }
-        String oldIvie = b.forPersona("ivie").id;
-        ChatBook.Section obi = b.freshForAll("obi");
-        org.junit.Assert.assertTrue(obi.messages.isEmpty());
-        org.junit.Assert.assertTrue("Ivie starts clean too", b.forPersona("ivie").messages.isEmpty());
+        String oldCreate = b.forPersona("create").id;
+        ChatBook.Section talk = b.freshForAll("talk");
+        org.junit.Assert.assertTrue(talk.messages.isEmpty());
+        org.junit.Assert.assertTrue("Create starts clean too", b.forPersona("create").messages.isEmpty());
         org.junit.Assert.assertTrue("and Ibiko", b.forPersona("ibiko").messages.isEmpty());
-        org.junit.Assert.assertNotEquals(oldIvie, b.current().id.equals(oldIvie) ? "" : oldIvie + "x");
+        org.junit.Assert.assertNotEquals(oldCreate, b.current().id.equals(oldCreate) ? "" : oldCreate + "x");
         b.add("user", "text", "new talk with ibiko", "ibiko");
         String newIbiko = b.current().id;
-        b.forPersona("obi");
+        b.forPersona("talk");
         org.junit.Assert.assertEquals("back and forth keeps the new chats", newIbiko, b.forPersona("ibiko").id);
         ChatBook again = new ChatBook(f); // kept on the phone
-        org.junit.Assert.assertTrue("after a restart Ivie is still clean", again.forPersona("ivie").messages.isEmpty());
+        org.junit.Assert.assertTrue("after a restart Create is still clean", again.forPersona("create").messages.isEmpty());
         boolean listed = false;
         for (ChatBook.Section s : again.sections()) {
-            listed |= s.id.equals(oldIvie);
+            listed |= s.id.equals(oldCreate);
         }
         org.junit.Assert.assertTrue("the old chats stay in the list", listed);
     }
@@ -94,19 +94,26 @@ public class ChatBookTest {
     public void eachConversationHasItsOwnCleanPersonaPages() throws Exception {
         File dir = java.nio.file.Files.createTempDirectory("chats").toFile();
         ChatBook book = new ChatBook(new File(dir, "chats.json"));
-        book.forPersona("ivie");
-        book.add("user", "text", "draw the first car", "ivie");
+        book.forPersona("create");
+        book.add("user", "text", "draw the first car", "create");
         String first = book.current().group;
-        book.forPersona("obi");
-        book.add("user", "text", "plan the first car", "obi");
+        book.forPersona("talk");
+        book.add("user", "text", "plan the first car", "talk");
         org.junit.Assert.assertEquals(first, book.current().group);
-        book.freshForAll("obi");
+        book.freshForAll("talk");
         org.junit.Assert.assertTrue(book.current().messages.isEmpty());
         org.junit.Assert.assertNotEquals(first, book.current().group);
-        book.forPersona("ivie");
+        book.forPersona("create");
         org.junit.Assert.assertTrue(book.current().messages.isEmpty());
         org.junit.Assert.assertFalse(book.transcript(700).contains("draw the first car"));
-        book.use(book.sections().get(0).id);
+        String drawn = null;
+        for (ChatBook.Section s : book.sections()) {
+            if (!s.messages.isEmpty() && s.messages.get(0).body.equals("draw the first car")) {
+                drawn = s.id;
+            }
+        }
+        org.junit.Assert.assertNotNull("the earlier conversation stays in the list", drawn);
+        book.use(drawn);
         org.junit.Assert.assertEquals("draw the first car", book.current().messages.get(0).body);
     }
 
@@ -120,8 +127,8 @@ public class ChatBookTest {
         b.add("user", "text", "Audit the wallet", "ibiko");
         String audit = b.current().id;
         b.moveTo(audit, "Harvana app");
-        b.fresh("obi");
-        b.add("user", "text", "Plan my week", "obi");
+        b.fresh("talk");
+        b.add("user", "text", "Plan my week", "talk");
         b.moveTo(b.current().id, "Life admin"); // a project named here is made
         ChatBook again = new ChatBook(f); // kept on the phone
         org.junit.Assert.assertEquals(java.util.Arrays.asList("Harvana app", "Life admin"), again.projects());
@@ -142,9 +149,9 @@ public class ChatBookTest {
     @org.junit.Test
     public void theDrawerIsNewestFirst() throws Exception {
         ChatBook b = new ChatBook(new File(java.nio.file.Files.createTempDirectory("book").toFile(), "chats.json"));
-        b.open("first", "obi").pinned = false;
-        b.open("second", "obi");
-        ChatBook.Section third = b.open("third", "obi");
+        b.open("first", "talk").pinned = false;
+        b.open("second", "talk");
+        ChatBook.Section third = b.open("third", "talk");
         java.util.List<String> titles = new java.util.ArrayList<String>();
         for (ChatBook.Section s : b.groups()) {
             titles.add(s.title);
@@ -160,12 +167,12 @@ public class ChatBookTest {
     @org.junit.Test
     public void aBackgroundReplyLandsOnItsOwnPage() throws Exception {
         ChatBook b = new ChatBook(new File(java.nio.file.Files.createTempDirectory("book").toFile(), "chats.json"));
-        ChatBook.Section obi = b.forPersona("obi");
-        ChatBook.Section ivie = b.forPersona("ivie");
-        b.replyToPage("obi", "Obi's answer");
-        org.junit.Assert.assertEquals(ivie.id, b.current().id);
-        org.junit.Assert.assertEquals("Obi's answer", obi.messages.get(obi.messages.size() - 1).body);
-        org.junit.Assert.assertTrue(ivie.messages.isEmpty());
+        ChatBook.Section talk = b.forPersona("talk");
+        ChatBook.Section create = b.forPersona("create");
+        b.replyToPage("talk", "Talk's answer");
+        org.junit.Assert.assertEquals(create.id, b.current().id);
+        org.junit.Assert.assertEquals("Talk's answer", talk.messages.get(talk.messages.size() - 1).body);
+        org.junit.Assert.assertTrue(create.messages.isEmpty());
     }
 
     @Test
@@ -175,22 +182,22 @@ public class ChatBookTest {
         ChatBook.Section ibikoA = book.forPersona("ibiko");
         book.add("user", "text", "Update the frontend", "ibiko");
         book.workOn("ibiko"); // Ibiko starts work on this page
-        // the user opens another conversation and Obi's page there, while Ibiko keeps working
-        ChatBook.Section obiB = book.freshForAll("obi");
-        book.add("user", "text", "Write a post", "obi");
-        book.workOn("obi");
+        // the user opens another conversation and Talk's page there, while Ibiko keeps working
+        ChatBook.Section talkB = book.freshForAll("talk");
+        book.add("user", "text", "Write a post", "talk");
+        book.workOn("talk");
         book.add("assistant", "activity", "3\nRan 2 commands", "ibiko");
         book.reply("ibiko", "The handbook has an old merge.");
-        book.reply("obi", "What should the post be about?");
-        assertEquals("the page on screen is Obi's in the new chat", obiB, book.current());
-        assertEquals(2, obiB.messages.size());
-        assertEquals("What should the post be about?", obiB.messages.get(1).body);
+        book.reply("talk", "What should the post be about?");
+        assertEquals("the page on screen is Talk's in the new chat", talkB, book.current());
+        assertEquals(2, talkB.messages.size());
+        assertEquals("What should the post be about?", talkB.messages.get(1).body);
         assertEquals(3, ibikoA.messages.size());
         assertEquals("The handbook has an old merge.", ibikoA.messages.get(2).body);
-        assertTrue(book.onScreen("obi"));
+        assertTrue(book.onScreen("talk"));
         org.junit.Assert.assertFalse(book.onScreen("ibiko"));
-        book.noteHere("obi", "Waiting");
-        assertEquals("Waiting", obiB.messages.get(2).body);
+        book.noteHere("talk", "Waiting");
+        assertEquals("Waiting", talkB.messages.get(2).body);
     }
 
     /** Every message keeps its own id for good; deleting a chat deletes the voice kept for its messages. */

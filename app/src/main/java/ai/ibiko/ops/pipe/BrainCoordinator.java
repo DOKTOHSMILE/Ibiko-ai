@@ -14,7 +14,7 @@ public final class BrainCoordinator {
 
     public static final class Decision {
         public final Kind kind;
-        /** "obi", "ivie", or "ibiko" when one should speak. Empty when the user named nobody and the words are not a coding task. */
+        /** "talk", "create", or "ibiko" when one should speak. Empty when the user named nobody and the words are not a coding task. */
         public final String persona;
         public final StructuredActionPlan plan;
 
@@ -75,10 +75,10 @@ public final class BrainCoordinator {
     /** Empty when the words do not pick a role. Naming someone still wins. */
     static String role(String n) {
         if (n.matches(".*(what could go wrong|is this safe|is it safe|is ssh safe|the risks?|should i trust|what are the dangers|what if this fails).*")) {
-            return "obi";
+            return "talk";
         }
         if (n.matches(".*(how will (people|they|he|she) feel|talk me through|comfort me|encourage me|i'm worried|i am worried).*")) {
-            return "ivie";
+            return "create";
         }
         if (n.matches("^(do not|don't|dont|never|stop)\\b.*") || n.matches(".*(do not|don't|dont|never) (ssh|compile|debug|commit).*")) {
             return "";

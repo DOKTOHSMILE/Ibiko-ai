@@ -185,11 +185,11 @@ final class Steering {
         a.chatPane.show();
     }
 
-    String situation(boolean ivie) {
+    String situation(boolean create) {
         int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
         String part = hour < 5 ? "night"
                 : hour < 12 ? "morning" : hour < 17 ? "afternoon" : hour < 21 ? "evening" : "night";
-        String face = a.stage == null ? "ivie" : a.stage.agent();
+        String face = a.stage == null ? "create" : a.stage.agent();
         return ai.ibiko.llm.PersonaPrompt.situation(face, a.examiner.lastTopic(),
                 a.stage.pictureShown() ? a.lastDrawn : null, part,
                 a.connectivity != null && a.connectivity.isOnline())

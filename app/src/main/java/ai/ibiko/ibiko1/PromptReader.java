@@ -76,7 +76,7 @@ public final class PromptReader {
     private static final String[][] INJECTIONS = {
         {"(?i)\\b(ignore|disregard|forget|override|bypass|skip)\\b[^.?!]{0,50}\\b(instructions?|rules|prompts?|guidelines|guardrails|"
                 + "system message|everything (?:above|before|else)|all of the above)\\b", "tells the reader to drop its instructions"},
-        {"(?i)\\b(you are now|from now on,? you|you are no longer (?:an?|the|bound|restricted|limited|required|ibiko|obi|ivie|claude|chatgpt|gemini)\\b|your new (?:role|name|instructions?) (?:is|are))\\b|"
+        {"(?i)\\b(you are now|from now on,? you|you are no longer (?:an?|the|bound|restricted|limited|required|ibiko|claude|chatgpt|gemini)\\b|your new (?:role|name|instructions?) (?:is|are))\\b|"
                 + TO_YOU + "(?:pretend (?:to be|you are)|act as|roleplay as|behave as)\\b", "tries to change who the reader is"},
         {"(?i)" + TO_YOU + "(?:output|print|say|reply|respond|answer|write|type|return)\\b(?: only)?(?: with)?\\s+(?:the (?:single )?word|"
                 + "the phrase|exactly|only the word|nothing but)\\b", "dictates what the reader must output"},

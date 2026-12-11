@@ -53,28 +53,28 @@ public class CorrectionsTest {
     public void keepsTheCorrectionAndAnswersWithIt() throws Exception {
         OfflineBrain brain = new OfflineBrain(TestPack.load(), new LearningJournal(TestPack.tempDir()), () -> 1793007000000L,
                 TimeZone.getTimeZone("UTC"));
-        brain.respond("who is the president of nigeria", "obi");
-        BrainAnswer fix = brain.respond("No, it's Bola Tinubu", "obi");
+        brain.respond("who is the president of nigeria", "talk");
+        BrainAnswer fix = brain.respond("No, it's Bola Tinubu", "talk");
         assertEquals("LEARN", fix.source);
         assertEquals("MODEL_RESET", fix.command);
         assertTrue(said(fix), said(fix).contains("Bola Tinubu") && said(fix).contains("I've got it") || said(fix).startsWith("Got it"));
-        BrainAnswer again = brain.respond("who is the president of nigeria?", "ivie");
+        BrainAnswer again = brain.respond("who is the president of nigeria?", "create");
         assertEquals("MEMORY", again.source);
         assertTrue(said(again), said(again).contains("Bola Tinubu"));
         // "that's wrong" alone asks what's right, then keeps the next answer
-        brain.respond("what year is the next world cup", "obi");
-        BrainAnswer ask = brain.respond("that's wrong", "obi");
+        brain.respond("what year is the next world cup", "talk");
+        BrainAnswer ask = brain.respond("that's wrong", "talk");
         assertTrue(ask.listenAfter);
-        BrainAnswer kept = brain.respond("2026", "obi");
-        assertEquals("2026.", said(brain.respond("what year is the next world cup", "obi")).replaceAll(".*\\b2026", "2026"));
+        BrainAnswer kept = brain.respond("2026", "talk");
+        assertEquals("2026.", said(brain.respond("what year is the next world cup", "talk")).replaceAll(".*\\b2026", "2026"));
         assertTrue(said(kept), said(kept).contains("2026"));
         // the language model is handed only what bears on the question: an unrelated correction is left out
         List<String> facts = brain.taughtFor("Tell me about the president of Nigeria", 6);
         assertEquals("the president of nigeria is Bola Tinubu", facts.get(0));
         assertFalse(facts.toString(), facts.toString().contains("2026"));
         // personal facts keep their own memory
-        brain.respond("remember that my sister is Ada", "obi");
-        assertTrue(said(brain.respond("no, it's Adaeze", "obi")).contains("Adaeze"));
-        assertTrue(said(brain.respond("what is my sister", "obi")).contains("Adaeze"));
+        brain.respond("remember that my sister is Ada", "talk");
+        assertTrue(said(brain.respond("no, it's Adaeze", "talk")).contains("Adaeze"));
+        assertTrue(said(brain.respond("what is my sister", "talk")).contains("Adaeze"));
     }
 }

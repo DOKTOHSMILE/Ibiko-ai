@@ -12,13 +12,7 @@ final class ChatChrome {
 
     void bindHeader() {
 
-        android.view.View ivie = a.findViewById(R.id.tabIvie);
-        android.view.View obi = a.findViewById(R.id.tabObi);
         android.view.View ibiko = a.findViewById(R.id.tabIbiko);
-        if (ivie != null)
-            ivie.setOnClickListener(v -> a.selectPersona("ivie"));
-        if (obi != null)
-            obi.setOnClickListener(v -> a.selectPersona("obi"));
         if (ibiko != null)
             ibiko.setOnClickListener(v -> a.selectPersona("ibiko", true));
 
@@ -100,12 +94,12 @@ final class ChatChrome {
         android.view.View scrim = a.findViewById(R.id.drawerScrim);
         if (scrim != null)
             scrim.setOnClickListener(v -> a.closeDrawer());
-        // the app opens on an empty chat with Obi (the chats so far are in the menu), not on the last conversation
+        // the app opens on an empty chat with Talk (the chats so far are in the menu), not on the last conversation
         if (a.chats != null) {
-            a.chats.fresh(StageView.OBI);
+            a.chats.fresh(StageView.TALK);
         }
         a.setThink(0, false); // the chat the app opens on is a new section, so thinking starts at Ordinary
-        a.selectPersona(StageView.OBI);
+        a.selectPersona(StageView.TALK);
         a.bindComposer();
         a.refreshSend();
         a.crash.bind();

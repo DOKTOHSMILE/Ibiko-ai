@@ -5,208 +5,70 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Offline turn order. Mirrors the backend debate rules:
- * one voice when the request is simple, both points of view when it is not,
- * at most one rebuttal, then one joint close. Never both at once;
- * the voice switches as each line starts.
+ * Offline lines in Ibiko's one voice: a call answered, words said as they are, and a careful short reply to a
+ * consequential request (nothing sent, deleted or approved). The mode that says them ("talk", "create" or "ibiko")
+ * only picks the voice and what Ibiko is doing.
  */
 public final class LocalTurn {
     private LocalTurn() {
     }
 
-    public static List<TurnLine> call(boolean ivie) {
+    /** Ibiko answers a call. */
+    public static List<TurnLine> call(String agent) {
         List<TurnLine> lines = new ArrayList<TurnLine>();
-        if (ivie) {
-            lines.add(new TurnLine("ivie", "SAY", "How can I help?"));
-        } else {
-            lines.add(new TurnLine("obi", "SAY", "How can I help?"));
-        }
+        lines.add(new TurnLine(mode(agent), "SAY", "create".equals(agent) ? "What would you like to make?" : "How can I help?"));
         return lines;
     }
 
-    /** Ibiko answers a call: the cheerful coding robot. */
-    public static List<TurnLine> call(String agent) {
-        if ("ibiko".equals(agent)) {
-            List<TurnLine> lines = new ArrayList<TurnLine>();
-            lines.add(new TurnLine("ibiko", "SAY", "How can I help?"));
-            return lines;
-        }
-        return call("ivie".equals(agent));
+    static String mode(String agent) {
+        return "create".equals(agent) || "ibiko".equals(agent) ? agent : "talk";
     }
 
-    /** The words, said by this persona ("ivie", "obi" or "ibiko"). */
+    /** The words, said in this mode ("talk", "create" or "ibiko"). */
     public static List<TurnLine> speakAs(String agent, String text) {
-        if (!"ibiko".equals(agent)) {
-            return speakAs("ivie".equals(agent), text);
-        }
         String clean = ai.ibiko.chat.ReplyText.prepare(text);
         if (clean.length() == 0) {
             return call(agent);
         }
         List<TurnLine> lines = new ArrayList<TurnLine>();
-        lines.add(new TurnLine("ibiko", "SAY", clean));
-        return lines;
-    }
-
-    public static List<TurnLine> speakAs(boolean ivie, String text) {
-        List<TurnLine> lines = new ArrayList<TurnLine>();
-        String clean = ai.ibiko.chat.ReplyText.prepare(text);
-        if (clean.length() == 0) {
-            return call(ivie);
-        }
-        lines.add(new TurnLine(ivie ? "ivie" : "obi", "SAY", clean));
+        lines.add(new TurnLine(mode(agent), "SAY", clean));
         return lines;
     }
 
     public static TurnRoute route(String raw, String onScreen) {
         String text = clean(raw).toLowerCase(Locale.US);
-        String target = Names.switchTarget(Names.normalize(text));
-        boolean ivie = calls(text, "ivie", "eva", "evee", "ivee") || "ivie".equals(target);
-        boolean obi = calls(text, "obi", "ubi", "obee") || "obi".equals(target);
-        boolean ibiko = calls(text, "ibiko") || "ibiko".equals(target);
-        if (ibiko && !ivie && !obi) {
-            return new TurnRoute(true, false, call("ibiko"));
+        if ("ibiko".equals(Names.switchTarget(Names.normalize(text))) || text.matches("(switch to |switch )?ibiko( switch)?")) {
+            return new TurnRoute(true, call("ibiko"));
         }
-        if (ivie && !obi) {
-            return new TurnRoute(true, true, call(true));
-        }
-        if (obi && !ivie) {
-            return new TurnRoute(true, false, call(false));
-        }
-        return new TurnRoute(false, false, script(raw, onScreen));
+        return new TurnRoute(false, script(raw, onScreen));
     }
 
     public static boolean consequential(String raw) {
         return blocked(clean(raw).toLowerCase(Locale.US));
     }
 
-    private static boolean calls(String text, String... names) {
-        for (int i = 0; i < names.length; i++) {
-            String name = names[i];
-            if (text.equals(name)
-                    || text.equals(name + " switch")
-                    || text.equals("switch " + name)
-                    || text.equals("switch to " + name)
-                    || text.equals(name + ", switch")) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Typed or spoken words, split across the two voices without rewriting them. */
-    public static List<TurnLine> duet(String text) {
-        String clean = clean(text);
-        List<TurnLine> lines = new ArrayList<TurnLine>();
-        if (clean.length() == 0) {
-            return script("Should we plan this and compare the kind path?", "obi");
-        }
-        String[] parts = clean.split("(?<=[.!?])\\s+");
-        if (parts.length < 2) {
-            String[] words = clean.split(" ");
-            int mid = Math.max(1, words.length / 2);
-            StringBuilder left = new StringBuilder();
-            StringBuilder right = new StringBuilder();
-            for (int i = 0; i < words.length; i++) {
-                StringBuilder side = i < mid ? left : right;
-                if (side.length() > 0) {
-                    side.append(' ');
-                }
-                side.append(words[i]);
-            }
-            lines.add(new TurnLine("obi", "SAY", left.toString()));
-            if (right.length() > 0) {
-                lines.add(new TurnLine("ivie", "SAY", right.toString()));
-            }
-            return lines;
-        }
-        boolean ivie = false;
-        for (int i = 0; i < parts.length; i++) {
-            String part = parts[i].trim();
-            if (part.length() == 0) {
-                continue;
-            }
-            lines.add(new TurnLine(ivie ? "ivie" : "obi", "SAY", part));
-            ivie = !ivie;
-        }
-        return lines;
-    }
-
+    /** One careful reply: a consequential or hurried request is weighed, and nothing is done without the user. */
     public static List<TurnLine> script(String raw, String onScreen) {
         String text = clean(raw).toLowerCase(Locale.US);
-        boolean askIvie = hasWord(text, "ivie");
-        boolean askObi = hasWord(text, "obi");
         boolean blocked = blocked(text);
         boolean rush = !blocked && rush(text);
-        boolean complex = blocked || rush || askIvie && askObi || words(text) > 12
-                || hasWord(text, "should") || hasWord(text, "plan") || hasWord(text, "compare")
-                || hasWord(text, "which");
+        String agent = mode(onScreen);
         List<TurnLine> lines = new ArrayList<TurnLine>();
-        if (!complex) {
-            String agent = askIvie ? "ivie" : askObi ? "obi" : (onScreen == null ? "obi" : onScreen);
-            lines.add(new TurnLine(agent, "THINK", null));
-            lines.add(new TurnLine(agent, "SAY", "ivie".equals(agent)
-                    ? "What would you like to make?"
-                    : "How can I help?"));
-            return lines;
-        }
-        boolean ivieOpens = askIvie && !askObi;
-        if (ivieOpens) {
-            lines.add(new TurnLine("ivie", "THINK", null));
-            lines.add(new TurnLine("ivie", "SAY", openLine(true, blocked, rush)));
-            lines.add(new TurnLine("obi", "THINK", null));
-            lines.add(new TurnLine("obi", "SAY", replyLine(false, blocked, rush)));
+        lines.add(new TurnLine(agent, "THINK", null));
+        if (blocked) {
+            lines.add(new TurnLine(agent, "SAY", "This is consequential, so I won't treat it as allowed. I checked the risk and the impact."
+                    + " Nothing was sent, deleted, or approved."));
+        } else if (rush) {
+            lines.add(new TurnLine(agent, "SAY", "The fast path skips the check. One small reversible step is fine, and we"
+                    + " still verify it."));
+        } else if (words(text) > 12 || hasWord(text, "should") || hasWord(text, "plan") || hasWord(text, "compare")
+                || hasWord(text, "which")) {
+            lines.add(new TurnLine(agent, "SAY", "We need the constraint, the failure case, and a way to verify it. Name the"
+                    + " goal and we can go further."));
         } else {
-            lines.add(new TurnLine("obi", "THINK", null));
-            lines.add(new TurnLine("obi", "SAY", openLine(false, blocked, rush)));
-            lines.add(new TurnLine("ivie", "THINK", null));
-            lines.add(new TurnLine("ivie", "SAY", replyLine(true, blocked, rush)));
-        }
-        if (rush) {
-            lines.add(new TurnLine("obi", "THINK", null));
-            lines.add(new TurnLine("obi", "SAY", "Then one small reversible step only, and we still verify it."));
-            lines.add(new TurnLine("ivie", "SAY",
-                    "They did not start in agreement. The compromise is one small reversible step, and nothing consequential."));
-        } else if (blocked) {
-            lines.add(new TurnLine("ivie", "SAY",
-                    "I checked the risk and the impact. Nothing was sent, deleted, or approved."));
-        } else {
-            lines.add(new TurnLine(ivieOpens ? "obi" : "ivie", "SAY",
-                    "I checked the structure and the impact. We can go further when you name the goal."));
+            lines.add(new TurnLine(agent, "SAY", "create".equals(agent) ? "What would you like to make?" : "How can I help?"));
         }
         return lines;
-    }
-
-    private static String openLine(boolean ivie, boolean blocked, boolean rush) {
-        if (blocked) {
-            return ivie
-                    ? "I don't want this pushed through. You should stay in control."
-                    : "This is consequential. I won't treat it as allowed.";
-        }
-        if (rush) {
-            return ivie
-                    ? "I disagree with a cold stop if a small safe step would help you today."
-                    : "The fast path skips the check. I don't recommend it.";
-        }
-        return ivie
-                ? "I'd start with how this lands on you, and what a kinder path looks like."
-                : "Structurally, we need the constraint, the failure case, and a way to verify it.";
-    }
-
-    private static String replyLine(boolean ivie, boolean blocked, boolean rush) {
-        if (blocked) {
-            return ivie
-                    ? "I agree we stop. A faster path isn't worth losing you the choice."
-                    : "Then we stop. No side effect, and no pretend success.";
-        }
-        if (rush) {
-            return ivie
-                    ? "I disagree with a cold stop if a small safe step would help you today."
-                    : "The fast path skips the check. I don't recommend it.";
-        }
-        return ivie
-                ? "I'd ask how it feels on your side, and whether a softer step still works."
-                : "I'd still want the constraint, the failure case, and what we can check.";
     }
 
     static String clean(String raw) {

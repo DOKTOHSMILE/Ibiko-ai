@@ -17,9 +17,9 @@ import ai.ibiko.turn.TurnLine;
 public class DeskClientTest {
     static final String BASE = "https://desk.example";
     static final String EVENTS = "[{\"eventId\":1,\"state\":\"RECEIVED\",\"agent\":null,\"cue\":\"STATUS\",\"message\":\"Received\"},"
-            + "{\"eventId\":7,\"state\":\"EXECUTING\",\"agent\":\"obi\",\"cue\":\"THINK\",\"message\":\"Weigh the cost first.\"},"
-            + "{\"eventId\":8,\"state\":\"EXECUTING\",\"agent\":\"ivie\",\"cue\":\"SAY\",\"message\":\"Start small, then grow.\"},"
-            + "{\"eventId\":9,\"state\":\"EXECUTING\",\"agent\":\"obi\",\"cue\":\"SAY\",\"message\":\"Agreed.\"},"
+            + "{\"eventId\":7,\"state\":\"EXECUTING\",\"agent\":\"talk\",\"cue\":\"THINK\",\"message\":\"Weigh the cost first.\"},"
+            + "{\"eventId\":8,\"state\":\"EXECUTING\",\"agent\":\"create\",\"cue\":\"SAY\",\"message\":\"Start small, then grow.\"},"
+            + "{\"eventId\":9,\"state\":\"EXECUTING\",\"agent\":\"talk\",\"cue\":\"SAY\",\"message\":\"Agreed.\"},"
             + "{\"eventId\":10,\"state\":\"COMPLETED\",\"agent\":null,\"cue\":\"STATUS\",\"message\":\"Completed\"}]";
 
     /** Answers like the real server, with switches to fail in particular ways. */
@@ -78,16 +78,16 @@ public class DeskClientTest {
         FakeServer server = new FakeServer();
         Rooms rooms = new Rooms();
         DeskClient c = new DeskClient(() -> BASE, () -> "tok", () -> { }, rooms, server);
-        List<TurnLine> lines = c.ask("Should I start a farm?", "ivie");
+        List<TurnLine> lines = c.ask("Should I start a farm?", "create");
         assertNotNull(lines);
         assertEquals(3, lines.size());
         assertEquals("THINK", lines.get(0).cue);
-        assertEquals("obi", lines.get(0).agent);
+        assertEquals("talk", lines.get(0).agent);
         assertEquals("Start small, then grow.", lines.get(1).text);
         assertEquals("room-1-abcdef", rooms.room);
         assertEquals("tok", server.tokens.get(0));
         // the room is reused
-        c.ask("And then?", "obi");
+        c.ask("And then?", "talk");
         assertEquals(1, server.rooms);
     }
 
@@ -98,27 +98,27 @@ public class DeskClientTest {
         int[] invalidated = {0};
         DeskClient c = new DeskClient(() -> BASE, () -> "tok", () -> invalidated[0]++, rooms, server);
         server.refuseTokens = 1;
-        assertNotNull(c.ask("hello there", "obi"));
+        assertNotNull(c.ask("hello there", "talk"));
         assertEquals(1, invalidated[0]);
         // the server forgot the room: the client makes a new one and tries again
         rooms.room = "room-gone-123456";
-        assertNotNull(c.ask("hello again", "obi"));
+        assertNotNull(c.ask("hello again", "talk"));
         assertEquals("room-2-abcdef", rooms.room);
         // a server that keeps refusing gives up after one retry
         server.refuseTokens = 5;
-        assertNull(c.ask("still there?", "obi"));
+        assertNull(c.ask("still there?", "talk"));
     }
 
     @Test
     public void noServerNoTokenOrNoNetworkMeansTheOfflineAnswer() {
         FakeServer server = new FakeServer();
-        assertNull(new DeskClient(() -> null, () -> "tok", () -> { }, new Rooms(), server).ask("hi", "obi"));
-        assertNull(new DeskClient(() -> BASE, () -> null, () -> { }, new Rooms(), server).ask("hi", "obi"));
+        assertNull(new DeskClient(() -> null, () -> "tok", () -> { }, new Rooms(), server).ask("hi", "talk"));
+        assertNull(new DeskClient(() -> BASE, () -> null, () -> { }, new Rooms(), server).ask("hi", "talk"));
         server.down = true;
-        assertNull(new DeskClient(() -> BASE, () -> "tok", () -> { }, new Rooms(), server).ask("hi", "obi"));
+        assertNull(new DeskClient(() -> BASE, () -> "tok", () -> { }, new Rooms(), server).ask("hi", "talk"));
         assertTrue(DeskClient.lines("[]").isEmpty());
-        // the server's "Obi is thinking" placeholder becomes an empty thought (the bubble's dots)
-        List<TurnLine> l = DeskClient.lines("[{\"agent\":\"obi\",\"cue\":\"THINK\",\"message\":\"Obi is thinking\"}]");
+        // the server's "Talk is thinking" placeholder becomes an empty thought (the bubble's dots)
+        List<TurnLine> l = DeskClient.lines("[{\"agent\":\"talk\",\"cue\":\"THINK\",\"message\":\"Talk is thinking\"}]");
         assertEquals(1, l.size());
         assertEquals("", l.get(0).text);
     }

@@ -6,18 +6,18 @@ import android.media.AudioTrack;
 
 /**
  * A soft, slow, low instrumental pad, synthesised on the phone (no audio
- * files). It swells gently while Obi or Ivie speak and fades in silence.
- * Obi's chord is lower and darker; Ivie's is warmer and brighter.
+ * files). It swells gently while Ibiko speaks and fades in silence.
+ * The male voice's chord is lower and darker; the female voice's is warmer and brighter.
  */
 public final class AmbientPad implements Runnable {
     private static final int RATE = 22050;
-    // A minor add9 for Obi, C major 9 for Ivie, both voiced low and wide
-    private static final double[] OBI = {55.0, 82.41, 110.0, 130.81, 164.81, 246.94};
-    private static final double[] IVIE = {65.41, 98.0, 130.81, 164.81, 196.0, 293.66};
+    // A minor add9 for the male voice, C major 9 for the female voice, both voiced low and wide
+    private static final double[] MALE = {55.0, 82.41, 110.0, 130.81, 164.81, 246.94};
+    private static final double[] FEMALE = {65.41, 98.0, 130.81, 164.81, 196.0, 293.66};
 
     private volatile boolean running;
     private volatile boolean enabled = true;
-    private volatile boolean ivie;
+    private volatile boolean female;
     private volatile float target;
     private Thread thread;
     private AudioTrack track;
@@ -30,8 +30,8 @@ public final class AmbientPad implements Runnable {
         return enabled;
     }
 
-    public void setPersona(boolean ivie) {
-        this.ivie = ivie;
+    public void setPersona(boolean female) {
+        this.female = female;
     }
 
     /** 0 silent .. 1 full (which is still very quiet). */
@@ -111,7 +111,7 @@ public final class AmbientPad implements Runnable {
         double[] phase = new double[6];
         double t = 0;
         float level = 0f;
-        float mixIvie = ivie ? 1f : 0f;
+        float mixFemale = female ? 1f : 0f;
         AudioTrack out = null;
         while (running) {
             float goal = enabled ? target : 0f;
@@ -137,11 +137,11 @@ public final class AmbientPad implements Runnable {
             }
             for (int i = 0; i < buf.length; i += 2) {
                 level += (goal - level) * 0.00004f;
-                mixIvie += ((ivie ? 1f : 0f) - mixIvie) * 0.00002f;
+                mixFemale += ((female ? 1f : 0f) - mixFemale) * 0.00002f;
                 double left = 0;
                 double right = 0;
                 for (int k = 0; k < 6; k++) {
-                    double f = OBI[k] + (IVIE[k] - OBI[k]) * mixIvie;
+                    double f = MALE[k] + (FEMALE[k] - MALE[k]) * mixFemale;
                     phase[k] += 2 * Math.PI * f / RATE;
                     if (phase[k] > Math.PI * 2) {
                         phase[k] -= Math.PI * 2;

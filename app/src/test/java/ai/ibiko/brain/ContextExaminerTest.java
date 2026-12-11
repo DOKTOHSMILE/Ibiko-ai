@@ -12,23 +12,22 @@ public class ContextExaminerTest {
     @Test
     public void readsKindAddresseeAndCore() {
         ContextExaminer x = new ContextExaminer();
-        ContextExaminer.Reading r = x.examine("Ivie, could you please tell me what a black hole is?");
-        assertEquals("ivie", r.addressee);
+        ContextExaminer.Reading r = x.examine("Ibiko, could you please tell me what a black hole is?");
+        assertEquals("ibiko", r.addressee);
         assertEquals(ContextExaminer.Kind.QUESTION, r.kind);
         assertEquals("what is a black hole", r.core);
         assertEquals("black hole", r.topic);
         assertEquals("black hole", x.lastTopic());
         x.clearTopic();
         assertNull(x.lastTopic());
-        r = x.examine("Show me the time, Obi");
-        assertEquals("obi", r.addressee);
+        r = x.examine("Show me the time, Ibiko");
+        assertEquals("ibiko", r.addressee);
         assertEquals("show me the time", r.core);
         assertEquals(ContextExaminer.Kind.REQUEST, r.kind);
         assertEquals(ContextExaminer.Kind.GREETING, x.examine("Hello there").kind);
         assertEquals(ContextExaminer.Kind.THANKS, x.examine("thanks a lot").kind);
-        assertEquals("both", x.examine("both of you discuss money").addressee);
         // a name inside the sentence is not someone being spoken to
-        assertNull(x.examine("ask obi").addressee);
+        assertNull(x.examine("ask ibiko").addressee);
     }
 
     @Test

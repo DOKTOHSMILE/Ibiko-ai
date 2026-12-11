@@ -17,7 +17,7 @@ public class AuditFixesTest {
         File f = new File(dir, "chats.json");
         ai.ibiko.chat.ChatBook b = ai.ibiko.chat.ChatBook.open(f);
         b.coalesce(true);
-        b.open("Secret chat", "ivie");
+        b.open("Secret chat", "create");
         b.wipe();
         b.flush();
         String left = f.isFile() ? new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8) : "";

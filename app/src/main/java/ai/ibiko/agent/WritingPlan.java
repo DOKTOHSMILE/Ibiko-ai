@@ -7,7 +7,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The Blueprint for long writing: Ivie's stories and scripts, Obi's reports. The piece is planned before it is
+ * The Blueprint for long writing: Create's stories and scripts, Talk's reports. The piece is planned before it is
  * written, as code is:
  *
  * <pre>

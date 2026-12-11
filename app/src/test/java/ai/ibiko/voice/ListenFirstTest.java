@@ -42,7 +42,7 @@ public class ListenFirstTest {
             public void onError(String id) {
             }
         };
-        v.speak(none, "OBI-1", "Read this now.", 0, 1f, 1f, false);
+        v.speak(none, "TALK-1", "Read this now.", 0, 1f, 1f, false);
         Method next = NeuralVoice.class.getDeclaredMethod("next");
         next.setAccessible(true);
         StringBuilder order = new StringBuilder();
@@ -55,8 +55,8 @@ public class ListenFirstTest {
             order.append(id.get(it)).append(':').append(text.get(it)).append(" | ");
         }
         String o = order.toString();
-        assertTrue(o, o.startsWith("OBI-1:Read this now."));
-        assertEquals(o, "OBI-1:Read this now. | ahead:The first sentence of an old reply. | "
+        assertTrue(o, o.startsWith("TALK-1:Read this now."));
+        assertEquals(o, "TALK-1:Read this now. | ahead:The first sentence of an old reply. | "
                 + "ahead:The second sentence of an old reply. | mark: | ahead:Another reply, made ahead too. | ", o);
     }
 }

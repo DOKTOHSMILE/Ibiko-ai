@@ -240,8 +240,8 @@ public final class PlayStep {
         }
         final TurnLine line = lines.get(index);
         index++;
-        // the one the line belongs to ("Ibiko online!" is Ibiko's, though Obi was on it a moment ago)
-        final String who = line.agent != null && line.agent.matches("obi|ivie|ibiko") ? line.agent : host.stage().agent();
+        // the one the line belongs to ("Ibiko online!" is Ibiko's, though Talk was on it a moment ago)
+        final String who = line.agent != null && line.agent.matches("talk|create|ibiko") ? line.agent : host.stage().agent();
         host.stage().ensureFace(who, () -> {
             if (!host.samePlay(token)) {
                 return;
@@ -264,12 +264,12 @@ public final class PlayStep {
                 if (host.speakReply() && talk != null && !host.spokenLive(line)
                         && line.text != null) {
                     SentenceStream cut = new SentenceStream();
-                    boolean ivieVoice = "ivie".equals(who);
+                    boolean createVoice = "create".equals(who);
                     for (String sentence : cut.add(spokenLine(line.text))) {
-                        talk.queue(ivieVoice, sentence);
+                        talk.queue(createVoice, sentence);
                     }
                     for (String sentence : cut.finish()) {
-                        talk.queue(ivieVoice, sentence);
+                        talk.queue(createVoice, sentence);
                     }
                 }
                 host.handler().post(() -> step(token));

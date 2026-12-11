@@ -22,11 +22,11 @@ public class SpeechOrderTest {
     @Test
     public void theOfflineBrainDoesNotBounceAShortRequest() throws Exception {
         OfflineBrain brain = TestPack.brain(TestPack.tempDir());
-        BrainAnswer termux = brain.respond("let's intel install termux", "obi");
+        BrainAnswer termux = brain.respond("let's intel install termux", "talk");
         assertEquals("INSTALL_TERMUX", termux.command);
         assertFalse(termux.spoken().toLowerCase().contains("not sure i follow"));
         assertFalse(termux.listenAfter);
-        BrainAnswer odd = brain.respond("the blue one goes sideways", "ivie");
+        BrainAnswer odd = brain.respond("the blue one goes sideways", "create");
         assertFalse(odd.listenAfter);
         assertFalse(odd.spoken().toLowerCase().contains("what do you mean"));
         assertFalse(odd.spoken().toLowerCase().contains("not sure i follow"));

@@ -36,7 +36,7 @@ public final class TalkBridge extends UtteranceProgressListener {
 
     /** Lets the ambience swell while a line is spoken. */
     public interface Listener {
-        void onSpeaking(boolean ivie, boolean speaking);
+        void onSpeaking(boolean female, boolean speaking);
     }
 
     public void setListener(Listener listener) {
@@ -46,7 +46,7 @@ public final class TalkBridge extends UtteranceProgressListener {
     /** Told when reading starts, pauses, carries on or ends (for the notification with Pause and Stop). */
     public interface StateListener {
         /** {@code reading}: something is being read or is paused; {@code text}: the sentence it is on. */
-        void onState(boolean reading, boolean paused, String text, boolean ivie);
+        void onState(boolean reading, boolean paused, String text, boolean female);
     }
 
     private StateListener state;
@@ -57,11 +57,11 @@ public final class TalkBridge extends UtteranceProgressListener {
 
     /** A sentence waiting in the queue, or being read: kept so a pause can carry on from it. */
     private static final class Line {
-        final boolean ivie;
+        final boolean female;
         final String text, id;
 
-        Line(boolean ivie, String text, String id) {
-            this.ivie = ivie;
+        Line(boolean female, String text, String id) {
+            this.female = female;
             this.text = text;
             this.id = id;
         }
@@ -69,16 +69,16 @@ public final class TalkBridge extends UtteranceProgressListener {
 
     private final List<Line> lines = new ArrayList<Line>();
     /** What {@link #speak} is reading (one sentence with its callback), for a pause. */
-    private boolean sayIvie, sayThought;
+    private boolean sayFemale, sayThought;
     private String sayText;
     /** Paused: what to read again on {@link #resume}. */
     private boolean paused;
     private List<Line> pausedLines = new ArrayList<Line>();
     private String pausedSay;
-    private boolean pausedSayIvie, pausedSayThought;
+    private boolean pausedSayFemale, pausedSayThought;
     private TalkDone pausedDone;
     private Runnable pausedQuiet;
-    private boolean lastIvie;
+    private boolean lastFemale;
 
     public boolean paused() {
         return paused;
@@ -99,7 +99,7 @@ public final class TalkBridge extends UtteranceProgressListener {
         }
         pausedLines = new ArrayList<Line>(lines);
         pausedSay = pending != null ? sayText : null;
-        pausedSayIvie = sayIvie;
+        pausedSayFemale = sayFemale;
         pausedSayThought = sayThought;
         pausedDone = pending;
         pausedQuiet = whenQuiet;
@@ -113,7 +113,7 @@ public final class TalkBridge extends UtteranceProgressListener {
         }
         neural.stop();
         paused = true;
-        tell(true, true, pausedSay != null ? pausedSay : pausedLines.isEmpty() ? "" : pausedLines.get(0).text, lastIvie);
+        tell(true, true, pausedSay != null ? pausedSay : pausedLines.isEmpty() ? "" : pausedLines.get(0).text, lastFemale);
         return true;
     }
 
@@ -133,16 +133,16 @@ public final class TalkBridge extends UtteranceProgressListener {
             pausedSay = null;
             TalkDone d = pausedDone;
             pausedDone = null;
-            say(pausedSayIvie, t, d, pausedSayThought, true);
+            say(pausedSayFemale, t, d, pausedSayThought, true);
         }
         for (Line l : again) {
-            queue(l.ivie, l.text, true);
+            queue(l.female, l.text, true);
         }
         if (quiet != null) {
             whenQuiet(quiet);
         }
         if (!resumingSay && again.isEmpty() && quiet == null) {
-            tell(false, false, "", lastIvie);
+            tell(false, false, "", lastFemale);
         }
         return true;
     }
@@ -209,7 +209,7 @@ public final class TalkBridge extends UtteranceProgressListener {
         }
     }
 
-    private void tell(final boolean reading, final boolean isPaused, final String text, final boolean ivie) {
+    private void tell(final boolean reading, final boolean isPaused, final String text, final boolean female) {
         if (reading) {
             sounding = true;
             preparing(false);
@@ -227,17 +227,17 @@ public final class TalkBridge extends UtteranceProgressListener {
         });
         final StateListener l = state;
         if (l != null) {
-            main.post(() -> l.onState(reading, isPaused, text, ivie));
+            main.post(() -> l.onState(reading, isPaused, text, female));
         }
         for (final StateListener o : stateListeners) {
-            main.post(() -> o.onState(reading, isPaused, text, ivie));
+            main.post(() -> o.onState(reading, isPaused, text, female));
         }
     }
 
     /** Nothing left to read: told after a moment, so the gap between two sentences doesn't count as the end. */
     private final Runnable endCheck = () -> {
         if (!reading()) {
-            tell(false, false, "", lastIvie);
+            tell(false, false, "", lastFemale);
         }
     };
 
@@ -439,7 +439,7 @@ public final class TalkBridge extends UtteranceProgressListener {
     }
 
     /** The speaker in the downloaded pack: a woman's or a man's voice, as chosen in Settings. */
-    private int speakerFor(boolean ivie) {
+    private int speakerFor(boolean female) {
         VoicePacks.Pack p = VoicePacks.byKey(neuralKey); // the chosen pack, even while it is still loading
         if (p == null) {
             return 0;
@@ -462,32 +462,32 @@ public final class TalkBridge extends UtteranceProgressListener {
     }
 
     /** Restores saved tuning (from preferences); null keeps the defaults. */
-    public void setTuning(boolean ivie, VoiceTuning t) {
+    public void setTuning(boolean female, VoiceTuning t) {
         if (t != null) {
-            tuning[ivie ? 1 : 0] = t;
+            tuning[female ? 1 : 0] = t;
         }
     }
 
-    public VoiceTuning tuning(boolean ivie) {
-        return tuning[ivie ? 1 : 0];
+    public VoiceTuning tuning(boolean female) {
+        return tuning[female ? 1 : 0];
     }
 
     /** Applies a voice command for one persona. Returns true if it changed. */
-    public boolean adjust(boolean ivie, String command) {
-        String other = tuning[ivie ? 0 : 1].voice;
-        return tuning[ivie ? 1 : 0].apply(command, ivie, ranked, other);
+    public boolean adjust(boolean female, String command) {
+        String other = tuning[female ? 0 : 1].voice;
+        return tuning[female ? 1 : 0].apply(command, female, ranked, other);
     }
 
     /**
-     * Ibiko's voice is Obi's pitch and pace shifted by the robot constants in {@link VoiceTuning}: a little
-     * brighter, a little slower — the bright little robot next to Obi's baritone, without the sharp, hurried
+     * Ibiko's voice is the male voice's pitch and pace shifted by the robot constants in {@link VoiceTuning}: a little
+     * brighter, a little slower — the bright little robot next to the male baritone, without the sharp, hurried
      * edge the system voice used to have.
      */
-    private float bright(boolean ivie) {
+    private float bright(boolean female) {
         return 1f; // one assistant, one voice: no brightened "robot" pitch on top of the voice chosen
     }
 
-    private float quick(boolean ivie) {
+    private float quick(boolean female) {
         return 1f;
     }
 
@@ -517,27 +517,27 @@ public final class TalkBridge extends UtteranceProgressListener {
         rateScale = 1f; // normal speed, not a setting: the kept recordings are made and played at one speed
     }
 
-    /** Ibiko's voice: Obi's voice made a touch brighter and a touch slower ({@link VoiceTuning#ROBOT_BRIGHT}). */
+    /** Ibiko's voice: the male voice made a touch brighter and a touch slower ({@link VoiceTuning#ROBOT_BRIGHT}). */
     public void setRobot(boolean on) {
         robot = on;
     }
 
-    public void speak(boolean ivie, String text, TalkDone done) {
-        say(ivie, text, done, false);
+    public void speak(boolean female, String text, TalkDone done) {
+        say(female, text, done, false);
     }
 
     /**
      * The sentence that will be said next (reading aloud): its sound is made now, while this one plays, so there is no
      * wait at the full stop. Only for the human voice; the same speed and voice {@link #speak} will use.
      */
-    public void prepare(boolean ivie, String text) {
-        ivie = woman();
+    public void prepare(boolean female, String text) {
+        female = woman();
         String said = SentenceStream.speakable(text);
         if (neural == null || !humanChosen() || said == null || said.trim().isEmpty()) {
             return;
         }
-        VoiceTuning t = tuning[ivie ? 1 : 0];
-        neural.prepare(said, speakerFor(ivie), madeRate(t.rate));
+        VoiceTuning t = tuning[female ? 1 : 0];
+        neural.prepare(said, speakerFor(female), madeRate(t.rate));
     }
 
     /**
@@ -566,9 +566,9 @@ public final class TalkBridge extends UtteranceProgressListener {
             }
             return;
         }
-        boolean ivie = woman();
+        boolean female = woman();
         for (String sentence : SentenceStream.split(text)) {
-            prepare(ivie, sentence);
+            prepare(female, sentence);
         }
         if (ready != null) {
             neural.afterMade(ready);
@@ -580,12 +580,12 @@ public final class TalkBridge extends UtteranceProgressListener {
         if (neural == null || !humanChosen() || text == null) {
             return true; // the device's voice: nothing to make ahead
         }
-        boolean ivie = woman();
-        VoiceTuning t = tuning[ivie ? 1 : 0];
+        boolean female = woman();
+        VoiceTuning t = tuning[female ? 1 : 0];
         for (String sentence : SentenceStream.split(text)) {
             String said = SentenceStream.speakable(sentence);
             if (said != null && !said.trim().isEmpty()
-                    && !neural.has(said, speakerFor(ivie), madeRate(t.rate))) {
+                    && !neural.has(said, speakerFor(female), madeRate(t.rate))) {
                 return false;
             }
         }
@@ -597,12 +597,12 @@ public final class TalkBridge extends UtteranceProgressListener {
         if (neural == null || !humanChosen() || text == null) {
             return true; // the device's voice: nothing to make ahead
         }
-        boolean ivie = woman();
-        VoiceTuning t = tuning[ivie ? 1 : 0];
+        boolean female = woman();
+        VoiceTuning t = tuning[female ? 1 : 0];
         for (String sentence : SentenceStream.split(text)) {
             String said = SentenceStream.speakable(sentence);
             if (said != null && !said.trim().isEmpty()
-                    && !neural.has(messageOwner, said, speakerFor(ivie), madeRate(t.rate))) {
+                    && !neural.has(messageOwner, said, speakerFor(female), madeRate(t.rate))) {
                 return false;
             }
         }
@@ -610,16 +610,16 @@ public final class TalkBridge extends UtteranceProgressListener {
     }
 
     /** The inner-thought voice: same voice, softer, a touch lower and slower. */
-    public void whisper(boolean ivie, String text, TalkDone done) {
-        say(ivie, text, done, true);
+    public void whisper(boolean female, String text, TalkDone done) {
+        say(female, text, done, true);
     }
 
-    private void say(boolean ivie, String text, TalkDone done, boolean thought) {
-        say(ivie, text, done, thought, false);
+    private void say(boolean female, String text, TalkDone done, boolean thought) {
+        say(female, text, done, thought, false);
     }
 
-    private void say(boolean ivie, String text, TalkDone done, boolean thought, boolean again) {
-        ivie = woman();
+    private void say(boolean female, String text, TalkDone done, boolean thought, boolean again) {
+        female = woman();
         if (!again) {
             dropPause(); // something new to read: what was paused is let go
         }
@@ -633,13 +633,13 @@ public final class TalkBridge extends UtteranceProgressListener {
             main.postDelayed(() -> finish(token), 280);
             return;
         }
-        VoiceTuning t = tuning[ivie ? 1 : 0];
+        VoiceTuning t = tuning[female ? 1 : 0];
         if (humanChosen()) {
             speaking = text;
             sayText = text;
-            sayIvie = ivie;
+            sayFemale = female;
             sayThought = thought;
-            lastIvie = ivie;
+            lastFemale = female;
             if (tts != null) {
                 tts.stop();
             }
@@ -647,7 +647,7 @@ public final class TalkBridge extends UtteranceProgressListener {
             if (!sounding) {
                 preparing(true);
             }
-            neural.speak(voiceEvents, (ivie ? "IVIE-" : "OBI-") + token, text, speakerFor(ivie),
+            neural.speak(voiceEvents, (female ? "FEMALE-" : "MALE-") + token, text, speakerFor(female),
                     madeRate(thought ? t.thoughtRate() : t.rate), thought ? VoiceTuning.THOUGHT_VOLUME : 1f, true);
             return;
         }
@@ -656,19 +656,19 @@ public final class TalkBridge extends UtteranceProgressListener {
             tts.setVoice(v);
         }
         String g = t.voice == null ? "" : genders.getOrDefault(t.voice, "");
-        float pitch = t.pitchFor(ivie, g);
-        float bright = bright(ivie), quick = quick(ivie);
+        float pitch = t.pitchFor(female, g);
+        float bright = bright(female), quick = quick(female);
         tts.setPitch(VoiceTuning.warm((thought ? pitch * t.thoughtPitch() / Math.max(0.01f, t.pitch) : pitch) * bright));
         tts.setSpeechRate((thought ? t.thoughtRate() : t.rate) * quick * rateScale * playerSpeed);
         takeOver();
         speaking = text;
         sayText = text;
-        sayIvie = ivie;
+        sayFemale = female;
         sayThought = thought;
-        lastIvie = ivie;
+        lastFemale = female;
         Bundle params = new Bundle();
         params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, thought ? VoiceTuning.THOUGHT_VOLUME : 1f);
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, (ivie ? "IVIE-" : "OBI-") + token);
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, (female ? "FEMALE-" : "MALE-") + token);
     }
 
     /** Sentences queued by {@link #queue} that haven't finished being spoken. */
@@ -680,32 +680,32 @@ public final class TalkBridge extends UtteranceProgressListener {
      * Speaks a sentence after those already queued, without cutting them off: the reply is read out sentence by
      * sentence while the model is still writing the rest.
      */
-    public void queue(boolean ivie, String text) {
-        queue(ivie, text, false);
+    public void queue(boolean female, String text) {
+        queue(female, text, false);
     }
 
-    private void queue(boolean ivie, String text, boolean again) {
-        ivie = woman();
+    private void queue(boolean female, String text, boolean again) {
+        female = woman();
         if (!again && paused) {
-            pausedLines.add(new Line(ivie, SentenceStream.clean(text), "")); // a reply still coming in: kept for Resume
+            pausedLines.add(new Line(female, SentenceStream.clean(text), "")); // a reply still coming in: kept for Resume
             return;
         }
         text = SentenceStream.speakable(text);
         if (!(ready || humanChosen()) || text == null || text.trim().isEmpty()) {
             return;
         }
-        VoiceTuning t = tuning[ivie ? 1 : 0];
+        VoiceTuning t = tuning[female ? 1 : 0];
         if (humanChosen()) {
             speaking = text;
             queued++;
-            lastIvie = ivie;
-            String id = (ivie ? "IVIE-Q" : "OBI-Q") + generation + "x" + queued + "n" + (++serial);
-            lines.add(new Line(ivie, text, id));
+            lastFemale = female;
+            String id = (female ? "FEMALE-Q" : "MALE-Q") + generation + "x" + queued + "n" + (++serial);
+            lines.add(new Line(female, text, id));
             takeOver();
             if (!sounding) {
                 preparing(true);
             }
-            neural.speak(voiceEvents, id, text, speakerFor(ivie), madeRate(t.rate), 1f, false);
+            neural.speak(voiceEvents, id, text, speakerFor(female), madeRate(t.rate), 1f, false);
             return;
         }
         Voice v = t.voice == null ? null : byName.get(t.voice);
@@ -713,15 +713,15 @@ public final class TalkBridge extends UtteranceProgressListener {
             tts.setVoice(v);
         }
         String g = t.voice == null ? "" : genders.getOrDefault(t.voice, "");
-        float bright = bright(ivie), quick = quick(ivie);
-        tts.setPitch(VoiceTuning.warm(t.pitchFor(ivie, g) * bright));
+        float bright = bright(female), quick = quick(female);
+        tts.setPitch(VoiceTuning.warm(t.pitchFor(female, g) * bright));
         tts.setSpeechRate(t.rate * quick * rateScale * playerSpeed);
         takeOver();
         speaking = text;
         queued++;
-        lastIvie = ivie;
-        String id = (ivie ? "IVIE-Q" : "OBI-Q") + generation + "x" + queued + "n" + (++serial);
-        lines.add(new Line(ivie, text, id));
+        lastFemale = female;
+        String id = (female ? "FEMALE-Q" : "MALE-Q") + generation + "x" + queued + "n" + (++serial);
+        lines.add(new Line(female, text, id));
         Bundle params = new Bundle();
         params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1f);
         tts.speak(text, TextToSpeech.QUEUE_ADD, params, id);
@@ -779,7 +779,7 @@ public final class TalkBridge extends UtteranceProgressListener {
         neural.stop();
         preparing(false);
         if (was) {
-            tell(false, false, "", lastIvie);
+            tell(false, false, "", lastFemale);
         }
         maybeEnded();
     }
@@ -852,13 +852,13 @@ public final class TalkBridge extends UtteranceProgressListener {
     }
 
     /** The voice each persona speaks with and its gender, for "test your voices". */
-    public String describe(boolean ivie) {
-        ivie = woman();
+    public String describe(boolean female) {
+        female = woman();
         if (human()) {
             VoicePacks.Pack p = neural.pack();
             return p.speaker(false, SPEAKER).title + ", on the device";
         }
-        VoiceTuning t = tuning[ivie ? 1 : 0];
+        VoiceTuning t = tuning[female ? 1 : 0];
         String g = t.voice == null ? "" : genders.getOrDefault(t.voice, "");
         return (t.voice == null ? "the device's default voice" : t.voice) + (g.isEmpty() ? "" : " (" + g + ")");
     }
@@ -866,11 +866,11 @@ public final class TalkBridge extends UtteranceProgressListener {
     @Override
     public void onStart(String utteranceId) {
         if (utteranceId != null) {
-            tell(true, false, speakingFor(utteranceId), utteranceId.startsWith("IVIE"));
+            tell(true, false, speakingFor(utteranceId), utteranceId.startsWith("FEMALE"));
         }
         if (listener != null && utteranceId != null) {
-            final boolean ivie = utteranceId.startsWith("IVIE");
-            main.post(() -> listener.onSpeaking(ivie, true));
+            final boolean female = utteranceId.startsWith("FEMALE");
+            main.post(() -> listener.onSpeaking(female, true));
         }
     }
 

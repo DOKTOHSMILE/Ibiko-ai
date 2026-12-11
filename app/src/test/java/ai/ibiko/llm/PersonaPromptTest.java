@@ -24,12 +24,12 @@ public class PersonaPromptTest {
 
     @Test
     public void theMasterSpecificationsCharacterAndVoices() {
-        String obi = PersonaPrompt.system("obi", null, null), ivie = PersonaPrompt.system("ivie", null, null),
+        String talk = PersonaPrompt.system("talk", null, null), create = PersonaPrompt.system("create", null, null),
                 ibiko = PersonaPrompt.system("ibiko", null, null);
-        assertTrue("one assistant, whatever key is passed", obi.equals(ivie) && ivie.equals(ibiko));
-        assertTrue(obi.startsWith("You are Ibiko") && obi.contains("first principles") && obi.contains("lands on people"));
-        assertTrue(obi.contains("never mention any other assistant or persona") && !obi.contains("Obi") && !obi.contains("Ivie"));
-        for (String s : new String[]{obi, ivie, ibiko}) {
+        assertTrue("one assistant, whatever key is passed", talk.equals(create) && create.equals(ibiko));
+        assertTrue(talk.startsWith("You are Ibiko") && talk.contains("first principles") && talk.contains("lands on people"));
+        assertTrue(talk.contains("never mention any other assistant or persona") && !talk.contains("Talk") && !talk.contains("Create"));
+        for (String s : new String[]{talk, create, ibiko}) {
             assertTrue(s.contains("grace and truth together (John 1:14)"));
             assertTrue(s.contains("Viktor Frankl") && s.contains("Daniel Kahneman") && s.contains("Myles Munroe") && s.contains("Stoic"));
             assertTrue(s.contains("never preach")); // a manner, not a sermon
@@ -38,7 +38,7 @@ public class PersonaPromptTest {
             assertTrue(s.endsWith("/no_think"));
         }
         ai.ibiko.voice.VoiceTuning o = ai.ibiko.voice.VoiceTuning.defaults(false), i = ai.ibiko.voice.VoiceTuning.defaults(true);
-        // Warm side of neutral: pushed-up system voices turn thin and sharp, so Ivie sits just under 1.0 and Obi below it.
+        // Warm side of neutral: pushed-up system voices turn thin and sharp, so Create sits just under 1.0 and Talk below it.
         org.junit.Assert.assertEquals(0.80f, o.pitch, 1e-6);
         org.junit.Assert.assertEquals(0.98f, o.rate, 1e-6);
         org.junit.Assert.assertEquals(0.97f, i.pitch, 1e-6);

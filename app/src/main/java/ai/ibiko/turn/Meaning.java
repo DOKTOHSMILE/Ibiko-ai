@@ -24,8 +24,6 @@ public final class Meaning {
         MODEL_OFF("turn off the model", false, "stop using the device's own model"),
         MODEL_ON("turn on the model", false, "start using the device's own model again"),
         NEW_CHAT("start a new chat", false, "start a new, empty chat"),
-        SWITCH_IVIE("switch to Ivie", false, "not used: there is one assistant, Ibiko"),
-        SWITCH_OBI("switch to Obi", false, "not used: there is one assistant, Ibiko"),
         SWITCH_IBIKO("switch to Ibiko", false, "talk to Ibiko (coding) from now on; only when the message is just about switching"),
         STOP("stop", false, "stop the reply or the work going on now"),
         AUTO_ON("turn auto-accept on", false, "let Ibiko run commands, pushes and pull requests without asking first"),

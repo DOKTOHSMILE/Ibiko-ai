@@ -37,7 +37,7 @@ public class EngineTest {
     }
 
     private static BrainAnswer answer(OfflineBrain brain, String text) {
-        return brain.respond(text, "obi");
+        return brain.respond(text, "talk");
     }
 
     private static OfflineBrain brain() {

@@ -20,16 +20,16 @@ public class OrderTest {
 
     @Test
     public void theChainFollowed() {
-        assertEquals("Ada is the tallest: Ada is taller than Obi, and Obi is taller than Emeka.",
-                ask("Ada is taller than Obi. Obi is taller than Emeka. Who is the tallest?"));
-        assertEquals("Emeka is the shortest: Ada is taller than Obi, and Obi is taller than Emeka.",
-                ask("Ada is taller than Obi. Obi is taller than Emeka. Who is the shortest?"));
-        assertEquals("Yes: Ada is taller than Obi, and Obi is taller than Emeka.",
-                ask("Ada is taller than Obi. Obi is taller than Emeka. Is Ada taller than Emeka?"));
-        assertEquals("No: it's the other way round. Ada is taller than Obi, and Obi is taller than Emeka.",
-                ask("Ada is taller than Obi. Obi is taller than Emeka. Is Emeka taller than Ada?"));
-        assertEquals("the other word for the same scale", "Yes: Ada is taller than Obi, and Obi is taller than Emeka.",
-                ask("Ada is taller than Obi. Obi is taller than Emeka. Is Emeka shorter than Ada?"));
+        assertEquals("Ada is the tallest: Ada is taller than Tunde, and Tunde is taller than Emeka.",
+                ask("Ada is taller than Tunde. Tunde is taller than Emeka. Who is the tallest?"));
+        assertEquals("Emeka is the shortest: Ada is taller than Tunde, and Tunde is taller than Emeka.",
+                ask("Ada is taller than Tunde. Tunde is taller than Emeka. Who is the shortest?"));
+        assertEquals("Yes: Ada is taller than Tunde, and Tunde is taller than Emeka.",
+                ask("Ada is taller than Tunde. Tunde is taller than Emeka. Is Ada taller than Emeka?"));
+        assertEquals("No: it's the other way round. Ada is taller than Tunde, and Tunde is taller than Emeka.",
+                ask("Ada is taller than Tunde. Tunde is taller than Emeka. Is Emeka taller than Ada?"));
+        assertEquals("the other word for the same scale", "Yes: Ada is taller than Tunde, and Tunde is taller than Emeka.",
+                ask("Ada is taller than Tunde. Tunde is taller than Emeka. Is Emeka shorter than Ada?"));
         assertEquals("From oldest to youngest: Tunde, Kemi, Bisi.", ask("Kemi is younger than Tunde. Bisi is younger than Kemi. Put them in order."));
     }
 
@@ -39,21 +39,21 @@ public class OrderTest {
         assertEquals("Musa is the most careful.", ask("Musa is more careful than Sani. Who is the most careful?"));
         assertEquals("Yes: Joy is faster than Ann.", ask("Ann is not as fast as Joy. Is Joy faster than Ann?"));
         assertEquals("Bayo is the richest.", ask("Bayo is much richer than Femi. Who is the richest?"));
-        assertEquals("the second comparison is the first one's subject's", "Bisi is the oldest: Bisi is older than Ada, and Ada is older than Obi.",
-                ask("Ada is older than Obi but younger than Bisi. Who is the oldest?"));
+        assertEquals("the second comparison is the first one's subject's", "Bisi is the oldest: Bisi is older than Ada, and Ada is older than Tunde.",
+                ask("Ada is older than Tunde but younger than Bisi. Who is the oldest?"));
     }
 
     @Test
     public void contradictionsAndGaps() {
-        assertTrue(ask("Ada is taller than Obi. Obi is taller than Ada. Who is the tallest?").startsWith("That can't all be true:"));
+        assertTrue(ask("Ada is taller than Tunde. Tunde is taller than Ada. Who is the tallest?").startsWith("That can't all be true:"));
         assertEquals("I can't tell from what you said: it's Ada or Bola, and nothing says which of them is taller.",
-                ask("Ada is taller than Obi. Bola is taller than Obi. Who is the tallest?"));
+                ask("Ada is taller than Tunde. Bola is taller than Tunde. Who is the tallest?"));
         assertEquals("You haven't told me anything about Zainab and tall, so I can't say.",
-                ask("Ada is taller than Obi. Is Zainab taller than Obi?"));
+                ask("Ada is taller than Tunde. Is Zainab taller than Tunde?"));
         assertNull("no comparison said", ask("Who is the tallest man in the world?"));
-        List<Order.Fact> before = Order.read("Ada is taller than Obi. Obi is taller than Emeka.");
+        List<Order.Fact> before = Order.read("Ada is taller than Tunde. Tunde is taller than Emeka.");
         assertNull("a question of its own after a puzzle", Order.asked("Who is the tallest man in the world?", before));
         assertEquals("Ada is the tallest of them: the people compared", "tall", Order.asked("Who is the tallest of them?", before).scale);
-        assertNull("a question isn't a statement", ask("Is Ada taller than Obi?"));
+        assertNull("a question isn't a statement", ask("Is Ada taller than Tunde?"));
     }
 }

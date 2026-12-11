@@ -37,7 +37,7 @@ public class ReshapeTest {
         assertEquals(Reshape.Ask.SIMPLER, Reshape.asked("I don't understand"));
         assertEquals(Reshape.Ask.EXAMPLE, Reshape.asked("Give me an example"));
         assertEquals(Reshape.Ask.EXAMPLE, Reshape.asked("like what?"));
-        assertNull("a question of its own", Reshape.asked("Who is shorter, Ada or Obi?"));
+        assertNull("a question of its own", Reshape.asked("Who is shorter, Ada or Tunde?"));
         assertNull(Reshape.asked("Give me an example of a mammal"));
         assertNull(Reshape.asked("Make a list of countries in Africa"));
     }

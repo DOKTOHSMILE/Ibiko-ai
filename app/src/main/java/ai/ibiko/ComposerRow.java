@@ -66,16 +66,16 @@ final class ComposerRow {
         if (a.chats == null) {
             return;
         }
-        // a new chat starts clean, on Obi: nothing still working, nothing carried over from the chat before
+        // a new chat starts clean, on Talk: nothing still working, nothing carried over from the chat before
         if (a.generating || a.thinkPace != null) {
             a.stopGeneration();
         }
         if (a.chatPane != null) {
             a.chatPane.activityDrop();
         }
-        // a clean start for all three: Ivie's and Ibiko's older chats stay in the list, but switching to them now opens
+        // a clean start for all three: Create's and Ibiko's older chats stay in the list, but switching to them now opens
         // a new chat, not the old one
-        ai.ibiko.chat.ChatBook.Section section = a.chats.freshForAll(StageView.OBI);
+        ai.ibiko.chat.ChatBook.Section section = a.chats.freshForAll(StageView.TALK);
         if (a.chatPane != null) {
             a.chatPane.show();
         }

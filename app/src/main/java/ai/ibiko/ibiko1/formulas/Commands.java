@@ -19,7 +19,7 @@ public final class Commands {
             {"OS", Pattern.compile("^(?:please )?open (?:the )?settings$"), 0},
             {"RT", Pattern.compile("^(?:please )?(?:retry|try (?:that )?again|ask (?:that )?again)$"), 0},
             {"TM", Pattern.compile("^what(?:'s| is) the (?:time|date)(?: now| today)?$|^what time is it(?: now)?$|^what(?:'s| is) today'?s date$"), 0},
-            {"SW", Pattern.compile("^(?:please )?(?:switch|change|go) to (ivie|obi|ibiko)$"), 1},
+            {"SW", Pattern.compile("^(?:please )?(?:switch|change|go) to (ibiko)$"), 1},
             {"NM", Pattern.compile("^(?:please )?call me (.{1,40})$"), 1},
             {"SR", Pattern.compile("^(?:please )?(?:search(?: the web| online| google)? for|google|look up) (.{2,200})$"), 1},
             {"PH", Pattern.compile("^(?:please )?show(?: me)? (?:a |some )?(?:photos?|pictures?|images?) of (.{2,120})$"), 1},
@@ -134,7 +134,7 @@ public final class Commands {
         return null;
     }
 
-    private static final Pattern HO = Pattern.compile("^(?:please )?(?:hand|pass|give) (?:this|that|it) to (ivie|obi|ibiko)$");
+    private static final Pattern HO = Pattern.compile("^(?:please )?(?:hand|pass|give) (?:this|that|it) to (ibiko)$");
     private static final Pattern ST = Pattern.compile("^(?:please )?(?:tell|steer) the (?:job|task)(?::| to)? (.{2,400})$");
     private static final Pattern SO_SEARCH = Pattern.compile("^(?:please )?search (x|twitter|facebook|instagram|reddit) for (.{2,200})$");
     private static final Pattern SO_TREND = Pattern.compile("^(?:please )?(?:what's|what is) trending on (x|twitter|facebook|instagram|reddit)$");

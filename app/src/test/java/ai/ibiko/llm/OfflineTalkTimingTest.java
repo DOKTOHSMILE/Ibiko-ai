@@ -7,12 +7,12 @@ import java.io.File;
 import org.junit.Test;
 
 /**
- * How long Obi takes on the phone's own model, as the app asks it (the persona's whole instructions with Ibiko's
+ * How long Talk takes on the phone's own model, as the app asks it (the persona's whole instructions with Ibiko's
  * self sheet), and what the reading step in front of it costs. Env-gated like NativeBridgeTest.
  */
-public class OfflineObiTimingTest {
+public class OfflineTalkTimingTest {
     @Test
-    public void obiTimings() {
+    public void talkTimings() {
         String lib = System.getenv("IBIKO_NATIVE_LIB"), gguf = System.getenv("IBIKO_MODEL");
         if (lib == null || gguf == null) {
             return;
@@ -25,9 +25,9 @@ public class OfflineObiTimingTest {
         facts.version = "0.67.0";
         facts.device = "TECNO Spark";
         facts.userName = "DOKTOHSMILE";
-        facts.speaking = "obi";
-        String system = PersonaPrompt.system("obi", "DOKTOHSMILE", "Tuesday 3 November 2026", IbikoSelf.sheet(facts));
-        System.out.println("TIMING obi system: " + system.length() + " chars");
+        facts.speaking = "talk";
+        String system = PersonaPrompt.system("talk", "DOKTOHSMILE", "Tuesday 3 November 2026", IbikoSelf.sheet(facts));
+        System.out.println("TIMING talk system: " + system.length() + " chars");
         long t = System.currentTimeMillis();
         m.reply(system, "Hello", 160, null);
         System.out.println("TIMING first hello (reads the instructions): " + (System.currentTimeMillis() - t) + " ms");

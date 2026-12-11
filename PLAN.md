@@ -695,7 +695,7 @@
 - [x] Plans are added to, never replaced.
 - [x] 2,379 built-in facts.
 - [x] The composer chips (Tools, Code, Media, Explore, More), in 0.99.58.
-- [ ] Rename internal keys and classes (obi, ivie, ibiko) once old data can be migrated.
+- [x] Rename internal keys and classes to modes (talk, create, ibiko); old saved ids open as talk.
 - [ ] The full Wikidata set when it is reachable, and more subjects.
 
 # The job stays on screen until it is done (0.99.56)
@@ -726,7 +726,7 @@
 - [x] The organisation: ARCH, CPGC, ROLX, SCRB and ten specialists; time on every part; hands under each agent.
 - [x] One record file a project with an exact resume point; workers kept to the project's folder.
 - [x] Ibiko 1 answers from facts shipped in the app (starter set).
-- [ ] Remove Obi and Ivie from the code itself (classes, voices, canvas wiring, tests).
+- [x] Remove the old two-persona design from the code itself (classes, voices, canvas wiring, tests).
 - [ ] The full built-in dataset (run tools/build_world_facts.py when Wikidata allows; then more subjects).
 - [ ] The organisation for features outside the coding agent.
 
@@ -760,11 +760,11 @@
 
 # Group chat without buttons (0.99.48)
 
-- [x] The persona buttons are hidden in the group chat; the message chooses who answers, Obi by default.
+- [x] The persona buttons are hidden in the group chat; the message chooses the mode, talk by default.
 
 # Group chat and auto-post (0.99.47)
 
-- [x] One thread for Obi, Ivie and Ibiko; names on replies; buttons and @names pick who answers.
+- [x] One thread for every mode; the words pick the mode.
 - [x] Auto-post on your behalf, off by default.
 - [x] The version choices (post, edit, schedule, copy; X length) that 0.99.46 announced but did not contain.
 - [ ] Two or three personas working at the same time in the group.
@@ -775,7 +775,7 @@
 - [x] Stories, scripts and reports: outline, check, write section by section.
 - [x] Social accounts: icons, counts, quick actions, posting settings, scheduled posts, recent activity.
 - [x] Each post version: post, edit, schedule or copy; X length checked.
-- [x] One group chat for Obi, Ivie and Ibiko (built in 0.99.47).
+- [x] One group chat for every mode (built in 0.99.47).
 
 # Posts, tags, comments and the Scribe (0.99.45)
 
@@ -949,7 +949,7 @@ The shell runs inside the app. Termux is not required and is not opened.
 
 The order is in `docs/IBIKO_MASTER_BUILD_HANDBOOK.md` §10. The canvas is the next piece after the drawer, the tools sheet, the model menu and Ibiko 1.
 
-- [x] Ivie's 3D canvas and its full-screen mode live in `main/IvieCanvas.java`. `MainActivity` still decides when to show it, and Back still leaves full screen first.
+- [x] The 3D canvas and its full-screen mode live in `main/ObjectCanvas.java`. `MainActivity` still decides when to show it, and Back still leaves full screen first.
 - [x] The social order (connect, help, post, search, trending) lives in `main/SocialFlow.java`. The screen still speaks, opens the sign-in pages, and runs the search.
 - [ ] The gateway routes and `carryOut` are still in `MainActivity`.
 
@@ -998,7 +998,7 @@ Design and status: `docs/SOCIAL_INTELLIGENCE.md`.
 - [ ] (not in the repo, checked 0.96.4) `config/model-registry.toml` at the repo root: models (id, name, provider, api,
       contextWindow, reasoning, needsApiKey), agents (id, name, brain, provider, maxSteps,
       maxTokens, side, description), providers (id, api key env, docs).
-- [ ] (checked 0.96.4: `ModelRegistry` is a fixed table of three agents, Obi 20 steps, Ivie 20, Ibiko 40; no file, no `Toml` reader) `app/src/main/java/ai/ibiko/config/ModelRegistry.java`: reads that file from the app's own
+- [ ] (checked 0.96.4: `ModelRegistry` is a fixed table of three agents, talk 20 steps, create 20, Ibiko 40; no file, no `Toml` reader) `app/src/main/java/ai/ibiko/config/ModelRegistry.java`: reads that file from the app's own
       files (or `~/Ibiko/config/`), copies the bundled one on first launch, parses TOML with a
       small `Toml` reader (`T[]` arrays of tables, `#` comments, quotes, escapes).
 - [ ] (no `ModelBrain` class, checked 0.96.4) `ModelBrain`: one object per agent row, so the crew runs several brains at once.

@@ -26,7 +26,7 @@ public class MethodsTest {
 
     @Test
     public void oneWayServesEveryRequestOfItsKind() {
-        assertEquals(Methods.kind("How much is fuel in Lagos today?"), Methods.kind("Obi, how much is rice in Abuja?"));
+        assertEquals(Methods.kind("How much is fuel in Lagos today?"), Methods.kind("Ibiko, how much is rice in Abuja?"));
         assertTrue(!Methods.kind("Fix the login crash").equals(Methods.kind("Who is the president of Ghana?")));
     }
 

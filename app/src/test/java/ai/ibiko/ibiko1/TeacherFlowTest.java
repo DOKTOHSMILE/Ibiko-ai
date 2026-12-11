@@ -31,7 +31,7 @@ public class TeacherFlowTest {
         volatile String lastQuestion;
         String teacherSays = "The national bird of Zorbania is the blue heron. It was chosen in 1952.";
 
-        @Override public String persona() { return "obi"; }
+        @Override public String persona() { return "talk"; }
         @Override public void step(String step) { steps.add(step); }
         @Override public void stepsDone() { }
         @Override public void say(String persona, String text) { said.add(text); }

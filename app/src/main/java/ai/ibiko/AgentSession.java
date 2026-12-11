@@ -31,7 +31,7 @@ final class AgentSession {
         a.model.coding = true;
         ai.ibiko.main.LiveWork.began(a);
         a.showIbikoMode(true); // the agent's mode in the header while it works
-        final String agentId = ai.ibiko.config.ModelRegistry.agentIdFor(persona); // Obi reads, Ivie reviews, Ibiko writes
+        final String agentId = ai.ibiko.config.ModelRegistry.agentIdFor(persona); // Talk reads, Create reviews, Ibiko writes
         final ai.ibiko.config.ModelRegistry.Agent agentRow = ai.ibiko.config.ModelRegistry.of(a).agent(agentId);
         final int taskTier = ai.ibiko.chat.Tuning.TASK_TIER.get(a.prefs); // 0 = auto
         final int brainTier = ai.ibiko.chat.Tuning.BRAIN_TIER.get(a.prefs);
@@ -168,7 +168,7 @@ final class AgentSession {
                     };
             // long work (Ibiko changing things): rounds of steps, a progress note in the chat after each, until it is
             // done, stopped, or the time limit; the phone's foreground service keeps it going while minimised
-            // every agent (Ibiko changing things, Obi or Ivie reading files) except a plan being drawn up
+            // every agent (Ibiko changing things, Talk or Create reading files) except a plan being drawn up
             final boolean rounds = !planning && !ai.ibiko.agent.Blueprint.pointed(task)
                     && a.prefs.getBoolean("ibiko_keep_going", true);
             final ai.ibiko.scribe.RunMode pace = ai.ibiko.scribe.RunMode.of(ai.ibiko.chat.Tuning.RUN_MODE.get(a.prefs));
@@ -314,7 +314,7 @@ final class AgentSession {
                 a.refreshSend();
                 a.endThink();
                 if (passedTo != null) {
-                    a.handOver(persona, task, passedTo); // not Ibiko's work: Obi or Ivie answers it
+                    a.handOver(persona, task, passedTo); // not Ibiko's work: Talk or Create answers it
                     return;
                 }
                 a.attachWork(readOnly ? null : changed, since); // the diff, pull requests and files, under this reply

@@ -56,7 +56,7 @@ Kemi baked fresh bread for the whole street.
 Ifeoma asked whether the bus to Ibadan had left.
 Musa is learning to repair phones and laptops.
 Zainab paid for the four new screens herself.
-Bisi, Obi and Femi waited by the river in Kano.
+Bisi, Tunde and Femi waited by the river in Kano.
 Can you believe how quickly the children grew?
 Why does the moon change its shape every night?
 Which road is faster at this time of day?

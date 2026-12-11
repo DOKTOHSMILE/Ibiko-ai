@@ -82,7 +82,7 @@ public final class Methods {
     public static String kind(String request) {
         String t = (request == null ? "" : request).toLowerCase(Locale.US).replaceAll("https?://\\S+", " ")
                 .replaceAll("[^a-z' ]", " ").replaceAll("\\s+", " ").trim()
-                .replaceFirst("^(?:(?:hey|hi|ok|okay|please|obi|ivie|ibiko|can you|could you|would you|i want you to|i need you to|kindly)\\s+)+", "");
+                .replaceFirst("^(?:(?:hey|hi|ok|okay|please|ibiko|can you|could you|would you|i want you to|i need you to|kindly)\\s+)+", "");
         String[] w = t.isEmpty() ? new String[0] : t.split(" ");
         StringBuilder open = new StringBuilder();
         for (int i = 0; i < w.length && i < 3; i++) {
@@ -127,7 +127,7 @@ public final class Methods {
         if (l.matches("^(ran |installed |run |running ).*") || l.endsWith(" in linux")) return Step.RUN;
         if (l.matches("^(cloned|pulled|pushed|committed|opened a pull request|merged|git ).*")) return Step.GIT;
         if (l.matches("^(working it out|calculat).*")) return Step.CALC;
-        if (l.matches(".*\\b(think(ing)? together|obi, ivie and ibiko)\\b.*")) return Step.TOGETHER;
+        if (l.matches(".*\\b(think(ing)? together)\\b.*")) return Step.TOGETHER;
         if (l.matches("^(that's something the app does|using \\S+\\.\\S+).*") || l.contains("§")) return Step.FUNCTION;
         return null;
     }

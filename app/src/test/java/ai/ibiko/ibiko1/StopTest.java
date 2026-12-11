@@ -24,7 +24,7 @@ public class StopTest {
         final List<String> said = Collections.synchronizedList(new ArrayList<String>());
         /** Its steps wait here, as on a screen, until the test lets time pass. */
         final ArrayDeque<Runnable> waiting = new ArrayDeque<Runnable>();
-        @Override public String persona() { return "obi"; }
+        @Override public String persona() { return "talk"; }
         @Override public void step(String step) { }
         @Override public void stepsDone() { }
         @Override public void say(String persona, String text) { said.add(text); }

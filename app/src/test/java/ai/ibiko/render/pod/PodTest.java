@@ -72,11 +72,11 @@ public class PodTest {
             m.step(1f / 30f, StageMode.THINKING);
         }
         assertTrue(m.think > 0.8f && m.listen < 0.3f);
-        m.speaker("ivie");
+        m.speaker("create");
         for (int i = 0; i < 60; i++) {
             m.step(1f / 30f, StageMode.CONTENT);
         }
-        assertTrue("Ivie's light is violet", m.tint[0] > 0.7f);
+        assertTrue("Create's light is violet", m.tint[0] > 0.7f);
         m.setDim(true);
         for (int i = 0; i < 120; i++) {
             m.step(1f / 30f, StageMode.CONTENT);

@@ -18,7 +18,7 @@ import ai.ibiko.turn.TurnLine;
 
 /**
  * The online client (M7): when the phone can't answer by itself, the
- * question goes to the server's Obi/Ivie deliberation and comes back as
+ * question goes to the server's deliberation and comes back as
  * lines to think and say. The phone keeps one desk room per user (created
  * on first use, recreated if the server lost it) and every question carries
  * a fresh request id, so a retry never runs it twice. Blocking: call it off
@@ -71,7 +71,7 @@ public final class DeskClient {
                 Map<String, Object> body = new LinkedHashMap<String, Object>();
                 body.put("requestId", "ph-" + UUID.randomUUID());
                 body.put("text", text.length() > 4000 ? text.substring(0, 4000) : text);
-                if ("obi".equals(onScreen) || "ivie".equals(onScreen)) {
+                if ("talk".equals(onScreen) || "create".equals(onScreen)) {
                     body.put("activeAgent", onScreen);
                 }
                 SessionClient.Reply r = http.send("POST", base + "/api/v1/desk-rooms/" + room + "/commands", t,
@@ -112,14 +112,12 @@ public final class DeskClient {
             String cue = MiniJson.str(e.get("cue"), "");
             String agent = MiniJson.str(e.get("agent"), "");
             String message = MiniJson.str(e.get("message"), "").trim();
-            if ("THINK".equals(cue) && message.matches("(?i)(obi|ivie) is thinking\\.?")) {
+            if ("THINK".equals(cue) && message.matches("(?i)[\\w ]{1,20} is thinking\\.?")) {
                 message = ""; // a placeholder, not a thought: the bubble shows thinking dots
             } else if (!("SAY".equals(cue) || "THINK".equals(cue)) || message.isEmpty()) {
                 continue;
             }
-            if (!"obi".equals(agent) && !"ivie".equals(agent)) {
-                continue;
-            }
+            agent = "create".equals(agent) ? "create" : "talk"; // the desk's own names are not shown
             out.add(new TurnLine(agent, cue, message.length() > 500 ? message.substring(0, 500) : message));
         }
         return out;

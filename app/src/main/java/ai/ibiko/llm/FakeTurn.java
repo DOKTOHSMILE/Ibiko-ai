@@ -16,7 +16,7 @@ public final class FakeTurn {
     /** A line that opens the user's turn ("User:", "Human:", "**User**:"). */
     private static final Pattern USER = Pattern.compile("(?m)^[ \\t]*(?:\\*\\*)?(?:user|human)(?:\\*\\*)?[ \\t]*:", Pattern.CASE_INSENSITIVE);
     /** A line that opens another turn of the assistant's after its first ("\nibiko: …"). */
-    private static final Pattern AGAIN = Pattern.compile("(?m)^[ \\t]*(?:\\*\\*)?(?:ibiko|obi|ivie|assistant)(?:\\*\\*)?[ \\t]*:", Pattern.CASE_INSENSITIVE);
+    private static final Pattern AGAIN = Pattern.compile("(?m)^[ \\t]*(?:\\*\\*)?(?:ibiko|assistant)(?:\\*\\*)?[ \\t]*:", Pattern.CASE_INSENSITIVE);
 
     /** Where the invented turn starts, or -1 when there is none. */
     public static int at(String text) {

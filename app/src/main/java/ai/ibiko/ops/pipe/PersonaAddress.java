@@ -5,18 +5,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The three personas in the app are Obi, Ivie, and Ibiko. "EV" is how speech often hears Ivie.
- * "Aka" is not a persona in this codebase.
+ * A request that starts with a name ("Ibiko, ...", "hey Aka, ..."). Ibiko is the one assistant; any other name is not
+ * a persona here, and the user is told so.
  */
 public final class PersonaAddress {
     private static final Pattern LEAD = Pattern.compile(
-            "^(?:hey |hi |hello |ok |okay )?(obi|obie|obey|ivie|evie|eva|ev|ivy|ivee|ibiko|ibeko|ebiko|ibico|aka|akah|aca)\\b[,!:]?\\s*(.*)$",
+            "^(?:hey |hi |hello |ok |okay )?(ibiko|ibeko|ebiko|ibico|aka|akah|aca)\\b[,!:]?\\s*(.*)$",
             Pattern.CASE_INSENSITIVE);
 
     public static final class Address {
-        /** "obi", "ivie", "ibiko", or null when the sentence names nobody. */
+        /** "ibiko", or null when the sentence names nobody. */
         public final String persona;
-        /** A name the user used that is not one of the three, or null. */
+        /** A name the user used that is not Ibiko, or null. */
         public final String unknown;
         /** The request with the name taken off. */
         public final String request;
@@ -47,20 +47,9 @@ public final class PersonaAddress {
         return new Address(known, null, rest.isEmpty() ? raw : rest);
     }
 
-    /** Null when the token is not a known persona (including Aka). */
+    /** Null when the token is not Ibiko (including Aka). */
     public static String canonical(String token) {
         switch (token) {
-            case "obi":
-            case "obie":
-            case "obey":
-                return "obi";
-            case "ivie":
-            case "evie":
-            case "eva":
-            case "ev":
-            case "ivy":
-            case "ivee":
-                return "ivie";
             case "ibiko":
             case "ibeko":
             case "ebiko":

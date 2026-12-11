@@ -36,8 +36,8 @@ public class MemoryActivityTest {
         Context app = RuntimeEnvironment.getApplication();
         ChatBook chats = ChatBook.open(new File(app.getFilesDir(), "chats.json"));
         chats.remember("Tobi is my brother");
-        chats.add("user", "text", "Plan a trip to Lagos", "obi");
-        chats.fresh("obi");
+        chats.add("user", "text", "Plan a trip to Lagos", "talk");
+        chats.fresh("talk");
         String deleted = chats.sections().get(0).id;
         chats.delete(deleted); // what was said there is kept as a note
         LearningJournal journal = LearningJournal.open(new File(app.getFilesDir(), "learning"));

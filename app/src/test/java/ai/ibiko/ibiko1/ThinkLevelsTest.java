@@ -30,7 +30,7 @@ public class ThinkLevelsTest {
         int level = 1;
         @Override public int thinkLevel() { return level; }
 
-        @Override public String persona() { return "obi"; }
+        @Override public String persona() { return "talk"; }
         @Override public void step(String step) { steps.add(step); }
         @Override public void stepsDone() { }
         @Override public void say(String persona, String text) { said.add(text); }

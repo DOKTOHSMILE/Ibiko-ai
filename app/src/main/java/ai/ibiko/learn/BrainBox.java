@@ -39,7 +39,7 @@ public final class BrainBox {
     private static final Set<String> STOP = new HashSet<String>(java.util.Arrays.asList(
             "a", "an", "the", "please", "pls", "can", "could", "would", "you", "u", "me", "my", "i", "to", "for", "of",
             "is", "are", "it", "this", "that", "and", "or", "on", "in", "at", "be", "do", "just", "now", "kindly", "hey",
-            "ibiko", "ivie", "obi", "ibiko", "what", "whats"));
+            "ibiko", "create", "talk", "ibiko", "what", "whats"));
 
     /** One learned example: the words, the order or answer, and how often it was chosen again. */
     static final class Example {
@@ -630,7 +630,7 @@ public final class BrainBox {
         String t = (text == null ? "" : text).toLowerCase(Locale.US).trim();
         boolean smallTalk = t.matches("^(hi|hello|hey|hiya|howdy|good (morning|afternoon|evening|night)|morning|evening|thanks?|"
                 + "thank you|thanks a lot|ok|okay|cool|nice|great|lol|yes|yeah|no|nope|how are you|how far|wetin dey|sup|what'?s up)"
-                + "\\b[\\s\\p{P}\\p{So}]*(there|ibiko|obi|ivie|bro|sis|friend|dear|o)?[\\s\\p{P}\\p{So}]*$");
+                + "\\b[\\s\\p{P}\\p{So}]*(there|ibiko|bro|sis|friend|dear|o)?[\\s\\p{P}\\p{So}]*$");
         String needs;
         switch (kindName) {
             case "GREET":
@@ -652,7 +652,7 @@ public final class BrainBox {
                 needs = "\\b(retry|again|redo|regenerate|try (that|it)|once more)";
                 break;
             case "SWITCH":
-                needs = "\\b(switch|change|swap|talk to|speak to|use|bring|call)\\b|\\b(obi|ivie|ibiko)\\b";
+                needs = "\\b(switch|change|swap|talk to|speak to|use|bring|call)\\b|\\b(ibiko)\\b";
                 break;
             case "CONFIRM":
                 needs = "^(yes|yeah|yep|ok|okay|sure|go ahead|do it|confirm|approve|proceed|send it|post it)\\b";

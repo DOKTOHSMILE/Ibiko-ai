@@ -79,7 +79,7 @@ final class Pages {
     }
 
     /**
-     * The Obi · Ivie · Ibiko buttons are for the three-page chat. In the group chat they are hidden: who answers comes
+     * The Talk · Create · Ibiko buttons are for the three-page chat. In the group chat they are hidden: who answers comes
      * from the message ({@link ai.ibiko.agent.Handoff#groupRoute}), as in a group of people.
      */
     void showPersonaBar() {
@@ -98,7 +98,7 @@ final class Pages {
 
     /**
      * What one run belongs to: the page (three pages), or the conversation and the persona addressed (the group: Ibiko
-     * coding doesn't make a question to Obi wait as if it were for Ibiko).
+     * coding doesn't make a question to Talk wait as if it were for Ibiko).
      */
     String pageKey() {
         String id = a.chats == null || a.chats.current() == null ? "" : a.chats.current().id;

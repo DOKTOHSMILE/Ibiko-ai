@@ -33,10 +33,10 @@ public enum FunctionCode {
     UZ("UNZIP", "unzip the zip file just shared", ""),
     FZ("FINDZIP", "find zip files on this device", ""),
     NC("NEWCHAT", "start a new chat", ""),
-    SW("SWITCH", "switch to another persona", "<ivie|obi|ibiko>"),
+    SW("SWITCH", "switch mode", "<create|talk|ibiko>"),
     HO("HANDOVER", "pass this message to the one whose work it is, who then answers it: ibiko for code, commands, files,"
-            + " repositories, GitHub and the built-in Linux; ivie for stories, scripts, poems, drawings, design and 3D; obi for"
-            + " conversation, questions, research, reports and plans. Only when it is not your own work", "<ivie|obi|ibiko>"),
+            + " repositories, GitHub and the built-in Linux; create for stories, scripts, poems, drawings, design and 3D; talk for"
+            + " conversation, questions, research, reports and plans. Only when it is not your own work", "<create|talk|ibiko>"),
     WK("WORK", "real work for the agents, not a reply: write, fix, build, run, test or audit code; work on files, a"
             + " repository or GitHub; run commands in the built-in Linux; build or audit an app's or a site's interface."
             + " The agent organisation plans it, splits it and carries it out", ""),
@@ -167,11 +167,11 @@ public enum FunctionCode {
             case NC:
                 return "start a new chat. Write \u00A7NC.";
             case SW:
-                return "switch persona. Write \u00A7SW ibiko (also ivie or obi).";
+                return "switch persona. Write \u00A7SW ibiko (also create or talk).";
             case HO:
                 return "pass this message to the persona whose work it is, and only when it is not yours."
                         + " Write \u00A7HO ibiko for code, commands, files, repositories and Linux;"
-                        + " \u00A7HO ivie for stories, scripts, poems, drawings and design; \u00A7HO obi for questions, research and plans.";
+                        + " \u00A7HO create for stories, scripts, poems, drawings and design; \u00A7HO talk for questions, research and plans.";
             case WK:
                 return "real code work for the agents: write, fix, build, run, test or audit, or work a repository."
                         + " Write \u00A7WK. The user's message is the task.";

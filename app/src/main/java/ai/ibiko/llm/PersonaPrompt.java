@@ -1,15 +1,15 @@
 package ai.ibiko.llm;
 
 /**
- * How Obi and Ivie speak when the language model answers: aloud, briefly, in their own manner, honest about
+ * How Talk and Create speak when the language model answers: aloud, briefly, in their own manner, honest about
  * what they know and about what they can't do on the phone. Pure Java.
  */
 public final class PersonaPrompt {
     private PersonaPrompt() {
     }
 
-    public static String system(boolean ivie, String userName) {
-        return system(ivie, userName, null);
+    public static String system(boolean create, String userName) {
+        return system(create, userName, null);
     }
 
     /**
@@ -53,11 +53,11 @@ public final class PersonaPrompt {
      * too), what the conversation was just about, what is on show, the time of day and whether the phone is online.
      * Any part may be null; null when there is nothing to say.
      */
-    public static String situation(boolean ivie, String topic, String onShow, String partOfDay, boolean online) {
-        return situation(ivie ? "ivie" : "obi", topic, onShow, partOfDay, online);
+    public static String situation(boolean create, String topic, String onShow, String partOfDay, boolean online) {
+        return situation(create ? "create" : "talk", topic, onShow, partOfDay, online);
     }
 
-    /** As {@link #situation(boolean, String, String, String, boolean)} for Ivie, Obi or Ibiko. */
+    /** As {@link #situation(boolean, String, String, String, boolean)} for Create, Talk or Ibiko. */
     public static String situation(String persona, String topic, String onShow, String partOfDay, boolean online) {
         StringBuilder s = new StringBuilder();
         s.append("You are Ibiko, the one assistant here.");
@@ -75,12 +75,12 @@ public final class PersonaPrompt {
     }
 
     /** {@code today} ("Tuesday 27 October 2026") tells the model the date, which its training doesn't know. */
-    public static String system(boolean ivie, String userName, String today) {
-        return system(ivie ? "ivie" : "obi", userName, today, null);
+    public static String system(boolean create, String userName, String today) {
+        return system(create ? "create" : "talk", userName, today, null);
     }
 
     /**
-     * The persona speaking ("ivie", "obi" or "ibiko"), the user's name, today's date, and what the brain knows about
+     * The persona speaking ("create", "talk" or "ibiko"), the user's name, today's date, and what the brain knows about
      * the app it runs in ({@link IbikoSelf#sheet}, may be null).
      */
     public static String system(String agent, String userName, String today) {
@@ -174,13 +174,6 @@ public final class PersonaPrompt {
         if (whom == null) {
             return null;
         }
-        String s = speaker == null ? "ivie" : speaker.trim().toLowerCase(java.util.Locale.US);
-        if (!"ivie".equals(s) && !"obi".equals(s) && !"ibiko".equals(s)) {
-            s = "ivie";
-        }
-        if ("self".equals(whom)) {
-            whom = s;
-        }
         return "I'm Ibiko, the one assistant in this app: I talk, look things up, write, make pictures, and write and run code on this device.";
     }
 
@@ -189,21 +182,12 @@ public final class PersonaPrompt {
             return null;
         }
         String t = said.trim().toLowerCase(java.util.Locale.US).replaceAll("[.!?]+$", "").replaceAll("\\s+", " ");
-        t = t.replace("evie", "ivie").replace("eva", "ivie").replace("ibeko", "ibiko").replace("ebiko", "ibiko");
+        t = t.replace("ibeko", "ibiko").replace("ebiko", "ibiko");
         if (t.matches("^(who are you|what are you|what is your name|what's your name|whats your name|who is this|who am i (chatting|talking|speaking) (with|to))$")) {
             return "self";
         }
-        if (t.matches("^(who are the personas|what are the personas|who are the three)$")) {
-            return "all";
-        }
         if (t.matches("^(who is|who's|whos|tell me about|what is) ibiko$")) {
             return "ibiko";
-        }
-        if (t.matches("^(who is|who's|whos|tell me about|what is) obi$")) {
-            return "obi";
-        }
-        if (t.matches("^(who is|who's|whos|tell me about|what is|what does) ivie( mean)?$")) {
-            return "ivie";
         }
         return null;
     }

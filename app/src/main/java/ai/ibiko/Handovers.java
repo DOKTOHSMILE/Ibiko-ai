@@ -34,7 +34,7 @@ import ai.ibiko.voice.ListenBridge;
 import ai.ibiko.voice.ListenCallback;
 import ai.ibiko.voice.TalkBridge;
 
-/** Work handed between personas, files on the phone, and discussions. Moved out of MainActivity. */
+/** Work handed between modes, and files on the phone. Moved out of MainActivity. */
 final class Handovers {
     private final MainActivity a;
 
@@ -50,7 +50,7 @@ final class Handovers {
         if (question == null) {
             return; // nothing to hand over or answer
         }
-        if (to == null || !to.matches("ivie|obi|ibiko") || a.handedOver || question == null) {
+        if (to == null || !to.matches("create|talk|ibiko") || a.handedOver || question == null) {
             // already passed once, or to itself: it answers as it is, with no codes, so the message is never dropped
             a.askLocal(question, null, false, ai.ibiko.chat.Tuning.CHAT_TOKENS.get(a.prefs));
             return;
@@ -103,62 +103,5 @@ final class Handovers {
         }
         a.handedOver = false;
         handOver(a.stage.agent(), task, persona);
-    }
-
-    void discuss(final ai.ibiko.turn.DualAgentCoordinator.Request r) {
-        a.stopPlay();
-        final String first = r.first != null ? r.first : a.stage.agent();
-        a.armThink("Preparing both sides", "Writing the line");
-        final boolean online = a.desk != null && a.connectivity != null && a.connectivity.isOnline()
-                && a.serverUrl() != null && a.serverUrl().trim().startsWith("https://");
-        final ai.ibiko.turn.DualAgentCoordinator c = new ai.ibiko.turn.DualAgentCoordinator(
-                a.agentFor("obi", online), a.agentFor("ivie", online));
-        a.discussion = c;
-        final int id = a.nextAsk();
-        a.deskThread.execute(() -> {
-            List<TurnLine> said;
-            try {
-                said = c.discuss(r.question, first, r.mode, null);
-            } catch (RuntimeException e) {
-                said = null; // ends below instead of staying on "Preparing both sides"
-            }
-            final List<TurnLine> out = said;
-            a.handler.post(() -> {
-                if (!a.alive(id) || a.discussion != c) {
-                    return;
-                }
-                if (out == null && !a.isFinishing()) {
-                    a.endThink();
-                    a.discussion = null;
-                    a.play(ai.ibiko.turn.LocalTurn.speakAs(a.stage.agent(), "The two sides couldn't be prepared this time. Ask again."), null);
-                    return;
-                }
-                if (a.isFinishing() || a.chatPane == null) {
-                    StringBuilder kept = new StringBuilder();
-                    if (out != null) {
-                        for (TurnLine line : out) {
-                            if (line != null && line.text != null && !line.text.trim().isEmpty()) {
-                                if (kept.length() > 0) {
-                                    kept.append("\n\n");
-                                }
-                                kept.append(line.text.trim());
-                            }
-                        }
-                    }
-                    a.endThink();
-                    a.keepAnswer(first, kept.toString());
-                    if (a.discussion == c) {
-                        a.discussion = null;
-                    }
-                    return;
-                }
-                a.endThink();
-                a.play(out, () -> {
-                    if (a.discussion == c) {
-                        a.discussion = null;
-                    }
-                });
-            });
-        });
     }
 }

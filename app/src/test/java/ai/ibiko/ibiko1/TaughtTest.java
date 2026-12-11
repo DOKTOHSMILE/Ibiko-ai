@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config;
 public class TaughtTest {
     private static final class Chat implements Ibiko1.Host {
         final List<String> said = Collections.synchronizedList(new ArrayList<String>());
-        @Override public String persona() { return "obi"; }
+        @Override public String persona() { return "talk"; }
         @Override public void step(String step) { }
         @Override public void stepsDone() { }
         @Override public void say(String persona, String text) { said.add(text); }

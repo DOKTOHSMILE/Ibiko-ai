@@ -115,7 +115,7 @@ public final class Passage {
             }
             count.merge(n, 1, Integer::sum);
         }
-        // "Ada" and "Ada Obi" are one person: the short form's mentions go to the long one
+        // "Ada" and "Ada Tunde" are one person: the short form's mentions go to the long one
         List<String> keys = new ArrayList<String>(count.keySet());
         for (String shortName : keys) {
             for (String longName : keys) {
@@ -231,7 +231,7 @@ public final class Passage {
         return out;
     }
 
-    /** What it is about, as said: "Ada Obi and Lagos" or its main words. */
+    /** What it is about, as said: "Ada Tunde and Lagos" or its main words. */
     public String about() {
         List<String> parts = names.isEmpty() ? words.subList(0, Math.min(3, words.size())) : names.subList(0, Math.min(3, names.size()));
         if (parts.isEmpty()) {
@@ -314,7 +314,7 @@ public final class Passage {
         if (!named && shared < 2) {
             return null; // a question about the world that shares a word with the text isn't about the text
         }
-        // its roles first: "who started the company?" from "Ada Obi started the company in 2019"
+        // its roles first: "who started the company?" from "Ada Tunde started the company in 2019"
         List<String> said = named();
         String all = String.join(" ", said);
         Roles.Reading r = Roles.question(q);

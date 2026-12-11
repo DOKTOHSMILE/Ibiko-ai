@@ -291,8 +291,8 @@ public class OpsPipelineTest {
         assertTrue(o.speech.contains("Wednesday"));
         assertTrue(o.speech.contains("28 October 2026"));
         assertFalse(o.speech.toLowerCase(Locale.US).contains("have not changed"));
-        Outcome named = core.hear("Obi, what is today's date?", 1);
-        assertEquals("obi", named.persona);
+        Outcome named = core.hear("Ibiko, what is today's date?", 1);
+        assertEquals("ibiko", named.persona);
         assertTrue(named.speech.contains("28 October 2026"));
     }
 
@@ -315,8 +315,8 @@ public class OpsPipelineTest {
     @Test
     public void abilitiesStayInsideTheOfflinePhone() throws Exception {
         AssistantCore core = AssistantCore.offline(dir());
-        Outcome o = core.hear("Ivie, what can you do offline?", 1);
-        assertEquals("ivie", o.persona);
+        Outcome o = core.hear("Ibiko, what can you do offline?", 1);
+        assertEquals("ibiko", o.persona);
         assertTrue(o.handled);
         String s = o.speech.toLowerCase(Locale.US);
         assertTrue(s.contains("photograph"));
@@ -330,9 +330,9 @@ public class OpsPipelineTest {
         Outcome explained = core.hear("explain photosynthesis", 1);
         assertFalse(explained.handled);
         assertFalse(explained.speech.toLowerCase(Locale.US).contains("have not changed"));
-        Outcome news = core.hear("Obi, tell me today's news.", 1);
+        Outcome news = core.hear("Ibiko, tell me today's news.", 1);
         assertTrue(news.handled);
-        assertEquals("obi", news.persona);
+        assertEquals("ibiko", news.persona);
         assertTrue(news.speech.toLowerCase(Locale.US).contains("won't invent"));
         assertFalse(news.speech.toLowerCase(Locale.US).contains("have not changed"));
         Outcome car = core.hear("create a 3D model of a car", 1);
@@ -346,15 +346,15 @@ public class OpsPipelineTest {
         Outcome o = core.hear("Aka, create a 3D model of a car.", 1);
         assertTrue(o.speech.contains("Ibiko"));
         assertTrue(o.speech.contains("Aka"));
-        assertTrue("no other persona named", !o.speech.contains("Obi") && !o.speech.contains("Ivie"));
+        assertTrue("no other persona named", !o.speech.contains("Talk") && !o.speech.contains("Create"));
         assertNull(core.orchestrator().scene());
     }
 
     @Test
     public void namedPersonaOpensTheDocumentPicker() throws Exception {
         AssistantCore core = AssistantCore.offline(dir());
-        Outcome o = core.hear("EV, open a document.", 1);
-        assertEquals("ivie", o.persona);
+        Outcome o = core.hear("Ibiko, open a document.", 1);
+        assertEquals("ibiko", o.persona);
         assertEquals("document", o.picker);
         assertTrue(o.handled);
         Outcome image = core.hear("Ibiko, let me select an image.", 1);

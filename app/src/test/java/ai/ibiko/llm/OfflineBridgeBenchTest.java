@@ -20,7 +20,7 @@ public class OfflineBridgeBenchTest {
         }
         assertTrue(NativeLlm.loadFrom(lib));
         File f = new File(gguf);
-        StringBuilder sys = new StringBuilder(PersonaPrompt.system("obi", "Smile", "Tuesday 3 November 2026", ""));
+        StringBuilder sys = new StringBuilder(PersonaPrompt.system("talk", "Smile", "Tuesday 3 November 2026", ""));
         for (int i = 0; i < 12; i++) {
             sys.append(" Note ").append(i).append(": the user runs a small shop in Lagos selling phones and accessories,"
                     + " and asks about prices, suppliers, stock, customers and how to grow the business online.");
