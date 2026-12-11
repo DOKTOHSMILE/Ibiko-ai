@@ -34,6 +34,10 @@ public class ReplyWatchTest {
         ReplyWatch stuck = new ReplyWatch(12_000, 180_000, 600_000, 0);
         org.junit.Assert.assertFalse(stuck.expired(600_000)); // ten minutes of reading is not a failure
         org.junit.Assert.assertEquals("", stuck.reason(600_000));
+        // but a reply that never starts is stopped once the reading limit has passed (audit finding 62)
+        org.junit.Assert.assertTrue(stuck.expired(600_001));
+        org.junit.Assert.assertEquals("read", stuck.reason(600_001));
+        stuck.finish();
         org.junit.Assert.assertFalse(stuck.expired(3_600_000));
     }
 }

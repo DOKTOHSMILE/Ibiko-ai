@@ -174,7 +174,8 @@ public final class LocalModel {
     public volatile long watchIdleMs, watchCapMs, watchReadMs;
 
     /** The longest the phone's model may spend reading a question before its first word. */
-    static final long READ_MS = 600_000;
+    /** The longest a reply may read the question without writing a word (finding 62): fifteen minutes at least. */
+    static final long READ_MS = 900_000;
 
     /** How many times a reply that is still too long is cut down further and tried again. */
     static final int FIT_TRIES = 4;
@@ -987,10 +988,10 @@ public final class LocalModel {
     private String withTimeout(NativeLlm.Sink sink, java.util.function.Function<NativeLlm.Sink, String> call,
             boolean remote, final RemoteBrain own, final String[] why) {
         final int mine = replies.open();
-        // silence between words, and a cap on writing. Reading the prompt has no clock: that wait is the work.
+        // silence between words, a cap on writing, and a long limit on reading the prompt before the first word
         long idle = remote ? Math.max(remoteIdleMs, watchIdleMs) : watchIdleMs > 0 ? watchIdleMs : IDLE_MS;
         long cap = remote ? Long.MAX_VALUE / 4 : watchCapMs > 0 ? watchCapMs : 180_000;
-        long read = watchReadMs > 0 ? watchReadMs : READ_MS;
+        long read = Math.max(READ_MS, watchReadMs); // a run mode may allow longer, never less than fifteen minutes
         final ReplyWatch watch = new ReplyWatch(idle, cap, read, System.currentTimeMillis());
         final int ticket = epoch.get();
         final boolean background = BACKGROUND.get();
@@ -1029,7 +1030,9 @@ public final class LocalModel {
                 // a stuck background call on the phone's model is ended too (it holds the model); an API one ends above
                 if (watch.expired(now) && replies.mine(mine) && (!background || !remote)) {
                     String reason = watch.reason(now);
-                    problem = "cap".equals(reason) ? "the reply took too long" : "the reply went quiet";
+                    problem = "cap".equals(reason) ? "the reply took too long"
+                            : "read".equals(reason) ? "the model read for " + (read / 60_000) + " minutes without starting to answer"
+                            : "the reply went quiet";
                     cancel();
                     return;
                 }
