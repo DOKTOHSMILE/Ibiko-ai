@@ -39,6 +39,8 @@ public final class TextCode {
         try {
             return new Decoding(in); // decoded as it is read: only the vocabulary is held, never the whole text
         } catch (IOException | RuntimeException e) {
+            // shipped but damaged: kept apart from a file the app doesn't carry
+            Store.PROBLEMS.put(path, "damaged: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
             try {
                 in.close();
             } catch (IOException ignored) {

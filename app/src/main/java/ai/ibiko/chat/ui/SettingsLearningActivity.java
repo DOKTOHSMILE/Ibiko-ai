@@ -246,6 +246,10 @@ public class SettingsLearningActivity extends SettingsActivity {
             } catch (RuntimeException e) {
                 said = "The knowledge store couldn't be read.";
             }
+            // a shipped knowledge file that was damaged or couldn't be unpacked is said, never passed off as missing
+            for (java.util.Map.Entry<String, String> bad : ai.ibiko.ibiko1.Store.problems().entrySet()) {
+                said = (said == null ? "" : said + "\n") + bad.getKey().replaceAll("^.*/", "") + " " + bad.getValue() + ".";
+            }
             final String s = said;
             runOnUiThread(() -> knowledgeSummary.setText(s));
         }, "ibiko-knowledge").start();
