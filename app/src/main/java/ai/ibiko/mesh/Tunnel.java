@@ -38,6 +38,11 @@ public final class Tunnel {
     /** The files this phone gives connected Ibikos (models): a checked, whole file by name, or null. */
     public interface Shelf {
         java.io.File find(String name);
+
+        /** The file for this Ibiko: some (a backup) are given only to the one they were meant for. */
+        default java.io.File find(String name, String askerId) {
+            return find(name);
+        }
     }
 
     /** Reaches a host on the helping phone's own internet. */
@@ -304,7 +309,7 @@ public final class Tunnel {
                     String name = host.substring(FILE.length());
                     boolean ok = name.matches("[A-Za-z0-9._-]{1,120}") && !name.startsWith(".") && port == 0
                             && connected.test(Packet.nodeId(key)) && MeshKeys.verify(key, proof(nonce, host, port), sig);
-                    java.io.File f = ok && shelf != null ? shelf.find(name) : null;
+                    java.io.File f = ok && shelf != null ? shelf.find(name, Packet.nodeId(key)) : null;
                     if (!ok || f == null || !f.isFile() || from < 0 || from > f.length()) {
                         out.write(ok ? UNREACHABLE : REFUSED);
                         out.flush();

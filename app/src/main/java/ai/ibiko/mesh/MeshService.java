@@ -97,14 +97,75 @@ public final class MeshService extends Service {
 
     /** The models this phone gives connected Ibikos: only catalogue models, whole (their size checked). */
     static Tunnel.Shelf shelf(final java.io.File models) {
-        return name -> {
-            ai.ibiko.llm.ModelSpec spec = ai.ibiko.llm.ModelSpec.byFile(name);
-            if (spec == null || !spec.file.equals(name)) {
-                return null;
+        return new Tunnel.Shelf() {
+            @Override
+            public java.io.File find(String name) {
+                ai.ibiko.llm.ModelSpec spec = ai.ibiko.llm.ModelSpec.byFile(name);
+                if (spec == null || !spec.file.equals(name)) {
+                    return null;
+                }
+                java.io.File f = new java.io.File(models, spec.file);
+                return f.isFile() && f.length() == spec.bytes ? f : null;
             }
-            java.io.File f = new java.io.File(models, spec.file);
-            return f.isFile() && f.length() == spec.bytes ? f : null;
+
+            @Override
+            public java.io.File find(String name, String askerId) {
+                return BackupOffers.NAME.matcher(name).matches()
+                        ? BackupOffers.shared.find(name, askerId, System.currentTimeMillis()) : find(name);
+            }
         };
+    }
+
+    /**
+     * Seals this phone's data (no models: they come from nearby Ibikos) with the pilot's password, keeps it for an hour
+     * for one connected Ibiko, and tells that Ibiko. Blocks while sealing: never on the screen's thread.
+     */
+    public static String sendBackup(Context c, String toId, String toName, String password, ai.ibiko.backup.Backup.Progress p)
+            throws Exception {
+        Mesh m = mesh;
+        if (m == null || !running()) {
+            return "The Ibiko network is off. Turn it on first.";
+        }
+        java.io.File dir = new java.io.File(c.getCacheDir(), "mesh-backups");
+        dir.mkdirs();
+        java.io.File f = new java.io.File(dir, BackupOffers.newName());
+        String what;
+        try (java.io.OutputStream o = new java.io.FileOutputStream(f)) {
+            what = ai.ibiko.backup.Backup.write(c, o, password, p, false);
+        } catch (Exception e) {
+            f.delete();
+            throw e;
+        }
+        long now = System.currentTimeMillis();
+        BackupOffers.shared.keep(f, toId, now);
+        if (!m.offerBackup(toId, f.getName(), f.length(), now)) {
+            BackupOffers.shared.expire(Long.MAX_VALUE);
+            return toName + " isn't connected to this Ibiko.";
+        }
+        return "Sealed " + what + " for " + toName + ". On " + toName + ", open Settings \u203A Data \u203A Receive a backup"
+                + " within the hour, and enter the same password. Models aren't included: get them from nearby Ibikos.";
+    }
+
+    /** Connected Ibikos in reach, for choosing where a backup goes. */
+    public static java.util.List<NodeDirectory.Node> connectedInReach() {
+        Mesh m = mesh;
+        return m == null || !running() ? new java.util.ArrayList<NodeDirectory.Node>()
+                : m.connectedInReach(System.currentTimeMillis());
+    }
+
+    /** Fetches the waiting backup over Wi-Fi Direct and restores it. Blocks: never on the screen's thread. */
+    public static String receiveBackup(Context c, BackupOffers.Offer o, String password, ai.ibiko.backup.Backup.Progress p)
+            throws Exception {
+        if (mesh == null || !running()) {
+            return "The Ibiko network is off. Turn it on first.";
+        }
+        p.say("Joining " + o.from + " over Wi-Fi Direct\u2026");
+        String out;
+        try (java.io.InputStream in = MeshTunnel.file(o.fromId, o.file, 0)) {
+            out = ai.ibiko.backup.Backup.read(c, in, password, p);
+        }
+        BackupOffers.shared.received();
+        return out;
     }
 
     /** Connections and shared knowledge reach the pilot as notifications, whatever screen is open. */
@@ -132,6 +193,13 @@ public final class MeshService extends Service {
             public void learned(String name, int kept) {
                 tell(app, ("k" + name).hashCode(), name + " shared knowledge", kept == 0 ? "Nothing new to this Ibiko."
                         : kept + " new " + (kept == 1 ? "fact" : "facts") + ", kept as unconfirmed until you confirm them.");
+            }
+
+            @Override
+            public void backupOffered(String id, String name, String file, long bytes) {
+                BackupOffers.shared.offered(id, name, file, bytes, System.currentTimeMillis());
+                tell(app, ("b" + id).hashCode(), name + " sent you a backup", "Open Settings \u203A Data \u203A Receive a backup"
+                        + " within the hour and enter its password. It replaces this phone's chats, settings and keys.");
             }
 
             @Override
@@ -273,6 +341,7 @@ public final class MeshService extends Service {
                 m.hello(now);
             }
             m.tick(now);
+            BackupOffers.shared.expire(now);
             watch(m, now);
             final Mesh.Web w = web;
             final MeshTunnel t = (MeshTunnel) m.tunnels;

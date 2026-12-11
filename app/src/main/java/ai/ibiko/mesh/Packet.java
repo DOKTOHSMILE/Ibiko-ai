@@ -56,7 +56,9 @@ public final class Packet {
         /** An alert from a pilot or a watching Ibiko, for every Ibiko in reach; shown only from connected ones. */
         ALERT,
         /** What a watching Ibiko reads (battery, heat, power), for its connected Ibikos. */
-        REPORT
+        REPORT,
+        /** A sealed backup waits for the recipient on the sender's shelf: "name\tbytes". */
+        BACKUP
     }
 
     public final Kind kind;
