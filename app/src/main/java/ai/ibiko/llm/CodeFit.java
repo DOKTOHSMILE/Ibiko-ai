@@ -81,7 +81,7 @@ public final class CodeFit {
     /** Mode changes and a yes or a no are never inferred. The user's words have to say them. */
     private static boolean guarded(BrainOrder.Kind kind) {
         switch (kind) {
-            case PLANMODE: case AUTOON: case AUTOOFF: case CONFIRM: case CANCEL: case NEWCHAT:
+            case PLANMODE: case AUTOON: case AUTOOFF: case CONFIRM: case CANCEL: case NEWCHAT: case SHELL:
                 return true;
             default:
                 return false;
@@ -130,6 +130,21 @@ public final class CodeFit {
     }
 
     /** Whether the order fits the user's words (always true for a null order or an empty message's harmless codes). */
+    static final Pattern SHELL_ASKED = p("command|terminal|shell|bash|execute|install|uninstall");
+
+    /**
+     * A command fits only when the user named its program or asked for a command outright: "run through this with me"
+     * names no program, so it can't start one.
+     */
+    static boolean commandNamed(String command, String said) {
+        String c = command == null ? "" : command.trim().toLowerCase(Locale.US);
+        if (c.isEmpty() || SHELL_ASKED.matcher(said).matches()) {
+            return true;
+        }
+        String program = c.split("\\s+")[0].replaceAll("^.*/", "");
+        return !program.isEmpty() && Pattern.compile("(?s).*\\b" + Pattern.quote(program) + "\\b.*").matcher(said).matches();
+    }
+
     private static boolean words(BrainOrder order, String userSaid) {
         if (order == null) {
             return true;
@@ -150,7 +165,7 @@ public final class CodeFit {
             case MAKEFILE:
                 return FILE.matcher(t).matches();
             case SHELL:
-                return SHELL.matcher(t).matches();
+                return SHELL.matcher(t).matches() && commandNamed(order.arg, t);
             case WORK:
                 return WORK.matcher(t).matches();
             case WRITEPLAN:

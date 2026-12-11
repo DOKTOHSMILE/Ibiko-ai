@@ -774,7 +774,7 @@ public final class LocalModel {
         String learned = l == null || (quick(question, maxTokens) && !judgement) ? "" : l.examplesFor(question, 1, 700);
         if (!learned.isEmpty()) {
             step("Recalled how a similar request was decided");
-            asked = learned + "\n\n" + (context == null ? "" : context + "\n\n") + "The user says: " + question;
+            asked = learned + "\n\n" + (context == null ? "" : context + "\n\n") + "The user says: " + guarded;
         }
         if (!across.isEmpty() && !asked.startsWith(across)) {
             asked = across + "\n\n" + asked;
