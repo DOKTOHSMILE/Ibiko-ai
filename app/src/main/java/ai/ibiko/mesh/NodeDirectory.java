@@ -10,6 +10,8 @@ import java.util.Map;
 public final class NodeDirectory {
     /** How long an Ibiko counts as in reach after it was last heard. */
     public static final long REACH_MS = 180_000;
+    /** The most Ibikos remembered at once. */
+    static final int MOST_NODES = 500;
 
     public static final class Node {
         public final String id;
@@ -45,7 +47,14 @@ public final class NodeDirectory {
     /** Notes the sender of a packet that passed the router. */
     public synchronized void heard(Packet p, long now) {
         Node was = nodes.get(p.sender());
+        if (was == null && nodes.size() >= MOST_NODES) {
+            nodes.values().removeIf(n -> now - n.heard > REACH_MS); // long gone: a flood of new keys can't fill the phone
+            if (nodes.size() >= MOST_NODES) {
+                nodes.remove(nodes.keySet().iterator().next());
+            }
+        }
         String about = p.kind == Packet.Kind.HELLO ? p.body : was == null ? "" : was.about;
+        nodes.remove(p.sender()); // the latest heard last, so the oldest goes first when full
         nodes.put(p.sender(), new Node(p.sender(), p.name, about, now, p.hops, p.from));
     }
 

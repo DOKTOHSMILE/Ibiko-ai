@@ -25,6 +25,8 @@ public final class Lead {
     public String id = "", campaign = "", account = "", network = "", url = "", snippet = "", why = "", reply = "", result = "";
     public double fit;
     public long at, sentAt;
+    /** When the post was written, 0 when its page didn't say. */
+    public long posted;
     public Kind kind = Kind.LEAD;
     public State state = State.NEW;
     public Stage stage = Stage.CONTACTED;
@@ -49,6 +51,7 @@ public final class Lead {
         m.put("fit", fit);
         m.put("at", (double) at);
         m.put("sentAt", (double) sentAt);
+        m.put("posted", (double) posted);
         m.put("kind", kind.name());
         m.put("state", state.name());
         m.put("stage", stage.name());
@@ -74,6 +77,7 @@ public final class Lead {
         l.fit = MiniJson.num(m.get("fit"), 0);
         l.at = (long) MiniJson.num(m.get("at"), 0);
         l.sentAt = (long) MiniJson.num(m.get("sentAt"), 0);
+        l.posted = (long) MiniJson.num(m.get("posted"), 0);
         l.followUpAt = (long) MiniJson.num(m.get("followUpAt"), 0);
         l.remindedAt = (long) MiniJson.num(m.get("remindedAt"), 0);
         l.note = MiniJson.str(m.get("note"), "");

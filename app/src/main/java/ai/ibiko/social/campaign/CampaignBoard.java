@@ -162,6 +162,7 @@ public final class CampaignBoard {
         if (c.prospect) {
             also.add(c.autoPitch ? "find people who need it and pitch them (up to " + LeadSender.MOST_AUTO_PITCHES
                     + " a day)" : "find people who need it (pitches wait for you)");
+            also.add(c.leadDays > 0 ? "leads from posts of the last " + c.leadDays + " days" : "leads from posts of any age");
         }
         if (c.whatsappShare) {
             also.add("offer each post for WhatsApp Status");
