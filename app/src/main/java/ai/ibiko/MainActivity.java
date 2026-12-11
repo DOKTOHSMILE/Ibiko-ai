@@ -49,6 +49,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     final LocalAsk localAsk = new LocalAsk(this);
     final Handovers handovers = new Handovers(this);
     final InternetWait internetWait = new InternetWait(this);
+    final MeshTurns meshTurns = new MeshTurns(this);
     final Steering steering = new Steering(this);
     final BrainGate gates = new BrainGate(this);
     /** The Learning chat: Ibiko and the API model talking, the pilot welcome to join. */
@@ -1362,6 +1363,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
 
         prefs = getSharedPreferences("ibiko", MODE_PRIVATE);
         internetWait.restore(); // messages that waited for the network before Android closed the app
+        meshTurns.start(); // other Ibikos can ask this one, and the network comes back if the pilot left it on
         restoreStaged();
         loadHeld();
         if (!prefs.getBoolean("chat_spaces_adopted", false)) {
@@ -3466,6 +3468,10 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             } else if (waiting != null) {
                 note("Not run: that command needs the permission. It is asked again next time.");
             }
+            return;
+        }
+        if (requestCode == MeshTurns.ASK_BLUETOOTH) {
+            meshTurns.permitted(results);
             return;
         }
         if (requestCode != MIC) {

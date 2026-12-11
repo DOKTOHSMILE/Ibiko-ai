@@ -51,7 +51,10 @@ public enum FunctionCode {
     AO("AUTOON", "Ibiko runs commands, pushes and pull requests without asking", ""),
     AF("AUTOOFF", "Ibiko asks before commands, pushes and pull requests", ""),
     RT("RETRY", "ask the last question again", ""),
-    OS("SETTINGS", "open Settings", "");
+    OS("SETTINGS", "open Settings", ""),
+    IA("IBIKOASK", "ask another Ibiko, or every Ibiko in reach, a question over the Ibiko network", "<ibiko | nearby | all>: <question>"),
+    IN("IBIKONEARBY", "list the Ibikos in reach, with what they offer", ""),
+    IS("IBIKOSTATUS", "the Ibiko network's state: the radio, who is in reach, and what is waiting to send", "");
 
     /**
      * The app's functions as a document any model (or person) can read: docs/APP_FUNCTIONS.md is this text, checked by a
@@ -185,6 +188,13 @@ public enum FunctionCode {
                 return "ask the last question again. Write \u00A7RT.";
             case OS:
                 return "open Settings. Write \u00A7OS.";
+            case IA:
+                return "they want another Ibiko (a phone nearby, by its name) or every Ibiko in reach asked something."
+                        + " Write \u00A7IA nearby: what is the price of cement there today?";
+            case IN:
+                return "they ask which Ibikos are nearby or in reach. Write \u00A7IN.";
+            case IS:
+                return "they ask about the Ibiko network: is it on, what is waiting. Write \u00A7IS.";
             default:
                 return c.does;
         }
