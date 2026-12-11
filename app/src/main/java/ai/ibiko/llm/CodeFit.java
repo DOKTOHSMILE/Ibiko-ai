@@ -137,6 +137,7 @@ public final class CodeFit {
             case IBIKOGET: return code == ai.ibiko.suit.FunctionCode.IG;
             case IBIKOBRAIN: return code == ai.ibiko.suit.FunctionCode.IB;
             case IBIKOTASK: return code == ai.ibiko.suit.FunctionCode.IT;
+            case IBIKORADIO: return code == ai.ibiko.suit.FunctionCode.IR;
             default: return false;
         }
     }
@@ -172,7 +173,7 @@ public final class CodeFit {
                 return true;
             case IBIKOCONNECT:
                 return MESH.matcher(t).matches() || p("connect|pair|link").matcher(t).matches();
-            case IBIKOASK: case IBIKOKNOW: case IBIKOGET: case IBIKOBRAIN: case IBIKOTASK:
+            case IBIKOASK: case IBIKOKNOW: case IBIKOGET: case IBIKOBRAIN: case IBIKOTASK: case IBIKORADIO:
                 // the pilot's words go to other phones only when the pilot named them
                 return MESH.matcher(t).matches();
             case STAGE: case SCHEDULEPOST:

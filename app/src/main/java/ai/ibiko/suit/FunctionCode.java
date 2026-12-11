@@ -63,7 +63,9 @@ public enum FunctionCode {
             "<ibiko | nearby>: <what>"),
     IB("IBIKOBRAIN", "use another Ibiko's model to answer here (by name, or the strongest), or go back to this phone's own",
             "<ibiko | strongest | off>"),
-    IT("IBIKOTASK", "hand a task to another Ibiko's model and collect its report", "<ibiko | any>: <task>");
+    IT("IBIKOTASK", "hand a task to another Ibiko's model and collect its report", "<ibiko | any>: <task>"),
+    IR("IBIKORADIO", "the Ibiko network's radios and watching: a LoRa board, battery and heat reports, alerts, and a map",
+            "<lora on | lora off | watch on | watch off | alert: <words> | map>");
 
     /**
      * The app's functions as a document any model (or person) can read: docs/APP_FUNCTIONS.md is this text, checked by a
@@ -215,6 +217,9 @@ public enum FunctionCode {
                         + " or \u00A7IB Warri or \u00A7IB off.";
             case IT:
                 return "they want another Ibiko to do a task and report back. Write \u00A7IT any: summarise this plan.";
+            case IR:
+                return "they want the LoRa board on or off, this Ibiko to watch and report, to send an alert across the"
+                        + " network, or a map of it. Write \u00A7IR map or \u00A7IR lora on or \u00A7IR alert: road flooded.";
             case IG:
                 return "they want a model from the phone next to them, or ask what other Ibikos can give. Write"
                         + " \u00A7IG nearby: model.";

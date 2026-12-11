@@ -644,7 +644,7 @@ public final class CodeAgent {
     private File docsCache;
 
     public CodeAgent lessons(File file) {
-        lessons = file == null ? null : new CodingLessons(file);
+        lessons = file == null ? null : CodingLessons.of(file);
         return this;
     }
 

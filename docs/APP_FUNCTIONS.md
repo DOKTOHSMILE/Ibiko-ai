@@ -48,6 +48,7 @@ Accepted forms on the first line: `§XX arguments`, `[[XX]] arguments`, `⟦XX�
 | `§IG` | IBIKOGET | get a model from a connected Ibiko nearby instead of the internet, or list what they can give | `<ibiko \| nearby>: <what>` |
 | `§IB` | IBIKOBRAIN | use another Ibiko's model to answer here (by name, or the strongest), or go back to this phone's own | `<ibiko \| strongest \| off>` |
 | `§IT` | IBIKOTASK | hand a task to another Ibiko's model and collect its report | `<ibiko \| any>: <task>` |
+| `§IR` | IBIKORADIO | the Ibiko network's radios and watching: a LoRa board, battery and heat reports, alerts, and a map | `<lora on \| lora off \| watch on \| watch off \| alert: <words> \| map>` |
 
 Examples: `§SR weather in Lagos` · `§SW ibiko` · `§MF pdf` · `§SP x 9am daily: Good morning` · `§AC post on x: We're live`.
 
@@ -96,3 +97,4 @@ Where you are: the Ibiko app on the user's phone. Linux is Alpine, one shell. Th
 - §IG <ibiko | nearby>: <what> — they want a model from the phone next to them, or ask what other Ibikos can give. Write §IG nearby: model.
 - §IB <ibiko | strongest | off> — they want another Ibiko's model to answer here, or to go back to this phone's. Write §IB strongest or §IB Warri or §IB off.
 - §IT <ibiko | any>: <task> — they want another Ibiko to do a task and report back. Write §IT any: summarise this plan.
+- §IR <lora on | lora off | watch on | watch off | alert: <words> | map> — they want the LoRa board on or off, this Ibiko to watch and report, to send an alert across the network, or a map of it. Write §IR map or §IR lora on or §IR alert: road flooded.

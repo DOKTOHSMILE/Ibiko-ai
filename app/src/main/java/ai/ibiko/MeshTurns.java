@@ -42,6 +42,14 @@ final class MeshTurns {
         MeshService.knower = new Mesh.Knower() {
             @Override
             public java.util.List<String[]> find(String subject) {
+                java.util.regex.Matcher l = LESSONS.matcher(subject);
+                if (l.matches()) {
+                    java.util.List<String[]> out = new java.util.ArrayList<String[]>();
+                    for (String[] f : lessons().about(l.group(1) == null ? "" : l.group(1), 20)) {
+                        out.add(new String[] {FIX + f[0], f[1]});
+                    }
+                    return out;
+                }
                 return sharable(a.ibiko1().knowledge().confirmed(), subject);
             }
 
@@ -50,6 +58,14 @@ final class MeshTurns {
                 ai.ibiko.ibiko1.Knowledge k = a.ibiko1().knowledge();
                 int kept = 0;
                 for (String[] f : facts) {
+                    if (f[0].startsWith(FIX)) { // a coding lesson: what fixed this error on the other phone
+                        String sig = f[0].substring(FIX.length()).trim();
+                        if (!sig.isEmpty() && lessons().recall(sig) == null) {
+                            lessons().learn(sig, f[1] + ai.ibiko.agent.CodingLessons.FROM + from);
+                            kept++;
+                        }
+                        continue;
+                    }
                     if (k.learnUnchecked(f[0], f[1])) {
                         kept++;
                     }
@@ -63,6 +79,46 @@ final class MeshTurns {
             }
         });
         MeshService.resume(a);
+    }
+
+    /** "coding lessons", "fixes about gradle": the coding agent's lessons, not facts. */
+    static final java.util.regex.Pattern LESSONS = java.util.regex.Pattern.compile(
+            "(?i)\\s*(?:(?:my|your|the|all)\\s+)?(?:coding\\s+lessons?|lessons?|fixes|error\\s+fixes)"
+                    + "(?:\\s+(?:about|on|for)\\s+(.+?))?\\s*[.?!]?\\s*");
+    static final String FIX = "fix: ";
+
+    private ai.ibiko.agent.CodingLessons lessons() {
+        return ai.ibiko.agent.CodingLessons.of(new java.io.File(a.getFilesDir(), "learning/coding_lessons.tsv"));
+    }
+
+    /** §IR: the LoRa board, watching, alerts and the map. */
+    private String radio(Mesh m, String arg, long now) {
+        String w = arg.toLowerCase(java.util.Locale.ROOT);
+        java.util.regex.Matcher alert = java.util.regex.Pattern.compile("(?is)(?:alert|warn|warning)\\s*:?\\s*(.+)").matcher(arg);
+        if (alert.matches()) {
+            return m.alert(alert.group(1), now);
+        }
+        if (w.matches("(?:lora|radio|board)\\s+(?:on|start)")) {
+            MeshService.lora(this.a, true);
+            return "Looking for the Meshtastic LoRa board: switch it on and pair it in Bluetooth settings if you haven't."
+                    + " Ibiko's packets then go across town in pieces, still signed. Questions, answers, hellos, lessons"
+                    + " and alerts fit; models, files and the internet stay on Bluetooth and Wi-Fi Direct. Say \"Ibiko"
+                    + " network map\" to see who it reaches.";
+        }
+        if (w.matches("(?:lora|radio|board)\\s+(?:off|stop)")) {
+            MeshService.lora(this.a, false);
+            return "The LoRa board is off. The network goes on over Bluetooth.";
+        }
+        if (w.matches("watch(?:ing)?\\s+(?:on|start)")) {
+            MeshService.watching(this.a, true);
+            return "This Ibiko now watches: every 15 minutes it tells connected Ibikos its battery and heat, and raises an"
+                    + " alert across the network when the battery is low off the charger or the phone runs hot.";
+        }
+        if (w.matches("watch(?:ing)?\\s+(?:off|stop)")) {
+            MeshService.watching(this.a, false);
+            return "This Ibiko stopped watching.";
+        }
+        return m.map(now);
     }
 
     void run(String agent, ai.ibiko.llm.BrainOrder order) {
@@ -126,6 +182,9 @@ final class MeshTurns {
                 }
                 break;
             }
+            case IBIKORADIO:
+                said = radio(m, order.arg == null ? "" : order.arg.trim(), now);
+                break;
             case IBIKOTASK: {
                 String arg = order.arg == null ? "" : order.arg.trim();
                 int colon = arg.indexOf(':');

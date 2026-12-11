@@ -52,7 +52,11 @@ public final class Packet {
         /** For a connected Ibiko's own model: "system\u0001prompt". Words back, nothing run. */
         THINK,
         /** What that model wrote, for a {@link #THINK}. */
-        THOUGHT
+        THOUGHT,
+        /** An alert from a pilot or a watching Ibiko, for every Ibiko in reach; shown only from connected ones. */
+        ALERT,
+        /** What a watching Ibiko reads (battery, heat, power), for its connected Ibikos. */
+        REPORT
     }
 
     public final Kind kind;

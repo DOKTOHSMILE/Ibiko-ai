@@ -55,6 +55,10 @@ public final class Mesh {
 
         /** A connected Ibiko shared facts unasked; {@code kept} were new. */
         void learned(String name, int kept);
+
+        /** A connected Ibiko raised an alert; it spreads to every Ibiko in reach. */
+        default void alert(String name, String text) {
+        }
     }
 
     /** This phone's own internet, used for connected Ibikos that have none. */
@@ -128,6 +132,8 @@ public final class Mesh {
     public volatile Events events;
     public volatile Web web;
     public volatile Knower knower;
+    /** Which Ibikos said each fact, once per installation. */
+    public volatile Sightings sightings = new Sightings(null);
     public volatile Tunnels tunnels;
     public volatile Thinker thinker;
     private final Map<Long, java.util.concurrent.CompletableFuture<String>> thinking =
@@ -148,6 +154,12 @@ public final class Mesh {
     private final Map<Long, java.util.concurrent.CompletableFuture<String>> webWaiting =
             new java.util.concurrent.ConcurrentHashMap<Long, java.util.concurrent.CompletableFuture<String>>();
     private volatile int answered, asked, passedOn;
+    /** The latest report from each connected Ibiko that watches: id to {text, when}. */
+    private final Map<String, Object[]> reports = new java.util.concurrent.ConcurrentHashMap<String, Object[]>();
+    /** The latest alerts heard, newest last. */
+    private final List<String> alertsHeard = new java.util.concurrent.CopyOnWriteArrayList<String>();
+    static final long ALERT_LIFE_MS = 6 * 3600_000L;
+    static final int MOST_ALERT_CHARS = 300;
 
     public Mesh(MeshKeys.Signer keys, Outbox outbox, java.util.concurrent.ExecutorService work) {
         this.keys = keys;
@@ -235,6 +247,14 @@ public final class Mesh {
 
     private void deliver(final Packet p, long now) {
         switch (p.kind) {
+            case ALERT:
+                alertFrom(p, now);
+                return;
+            case REPORT:
+                if (connections.has(p.sender())) {
+                    reports.put(p.sender(), new Object[] {cap(plain(p.body)), now});
+                }
+                return;
             case ASK:
                 answer(p, now);
                 return;
@@ -823,6 +843,9 @@ public final class Mesh {
             return; // knowledge is taken only from connected Ibikos
         }
         List<String[]> facts = facts(p.body);
+        for (String[] f : facts) {
+            sightings.saw(f[0], f[1], p.sender()); // once per installation, however often it is sent
+        }
         Knower k = knower;
         int kept = 0;
         if (k != null && !facts.isEmpty()) {
@@ -848,7 +871,9 @@ public final class Mesh {
                 StringBuilder s = new StringBuilder(facts.size() + (facts.size() == 1 ? " fact" : " facts") + ", "
                         + kept + " new to me. I keep them as unconfirmed, and ask \"accurate?\" when I use one:");
                 for (String[] f : facts) {
-                    s.append("\n- ").append(f[0]).append(": ").append(f[1]);
+                    int n = sightings.count(f[0], f[1]);
+                    s.append("\n- ").append(f[0]).append(": ").append(f[1])
+                            .append(n > 1 ? " (" + n + " Ibikos say so)" : "");
                 }
                 w.to.answered(label(p), s.toString());
             }
@@ -981,10 +1006,95 @@ public final class Mesh {
                 + "\nInternet through a connected Ibiko: " + (MeshTunnel.active() ? "on, through " + MeshTunnel.helper()
                 + " over Wi-Fi Direct" : internetPeer(now) == null ? "none in reach" : internetPeer(now).label() + " can lend it")
                 + "."
-                + "\nBluetooth: " + (l == null ? "off" : l.state()) + "."
+                + "\nRadios: " + (l == null ? "off" : l.state()) + "."
                 + "\nIn reach: " + nodes.nearby(now).size() + "."
                 + "\nWaiting to send: " + outbox.size() + "; questions waiting for answers: " + open + "."
                 + "\nAsked " + asked + ", answered " + answered + ", passed on " + passedOn + " since the network started.";
+    }
+
+    private static String cap(String t) {
+        return t.length() > MOST_ALERT_CHARS ? t.substring(0, MOST_ALERT_CHARS - 1) + "\u2026" : t;
+    }
+
+    /** Sends an alert to every Ibiko in reach, carried on over every hop; connected Ibikos show it to their pilots. */
+    public String alert(String text, long now) {
+        String t = cap(plain(text));
+        if (t.isEmpty()) {
+            return "What should the alert say?";
+        }
+        send(new Packet(Packet.Kind.ALERT, random.nextLong(), 0, keys.publicKey(), Packet.EVERYONE, name, now,
+                now + ALERT_LIFE_MS, t));
+        return "Alert sent to every Ibiko in reach, and passed on from there: \"" + t + "\". Ibikos connected to this one"
+                + " show it to their pilots.";
+    }
+
+    /** What this watching Ibiko reads, for its connected Ibikos. */
+    public void report(String text, long now) {
+        send(new Packet(Packet.Kind.REPORT, random.nextLong(), 0, keys.publicKey(), Packet.EVERYONE, name, now,
+                now + 30 * 60_000L, cap(plain(text))));
+    }
+
+    private void alertFrom(Packet p, long now) {
+        if (!connections.has(p.sender())) {
+            return; // carried on for others, but shown only from Ibikos this pilot connected to
+        }
+        String t = cap(plain(p.body));
+        alertsHeard.add(label(p) + ": " + t);
+        while (alertsHeard.size() > 10) {
+            alertsHeard.remove(0);
+        }
+        Events e = events;
+        if (e != null) {
+            e.alert(label(p), t);
+        }
+    }
+
+    /** The network as text: this phone, the radios, every Ibiko by how many hops away, reports and alerts. */
+    public String map(long now) {
+        Link l = link;
+        StringBuilder s = new StringBuilder("Map of the Ibiko network\n");
+        s.append("\u25C9 ").append(name.isEmpty() ? "Ibiko " + me.substring(0, 6) : name).append(" (this phone) \u2014 ")
+                .append(l == null ? "radios off" : l.state()).append('\n');
+        List<NodeDirectory.Node> in = nodes.nearby(now);
+        int most = 0;
+        for (NodeDirectory.Node n : in) {
+            most = Math.max(most, n.hops);
+        }
+        for (int h = 0; h <= most; h++) {
+            boolean head = false;
+            for (NodeDirectory.Node n : in) {
+                if (n.hops != h) {
+                    continue;
+                }
+                if (!head) {
+                    s.append(h == 0 ? "  \u251C next to this phone\n" : "  \u251C " + (h + 1) + " hops away\n");
+                    head = true;
+                }
+                s.append("  \u2502   \u2022 ").append(n.label()).append(connections.has(n.id) ? " \u2713" : "");
+                String brain = brainOf(n);
+                if (!brain.isEmpty()) {
+                    s.append(", brain ").append(brain);
+                }
+                Object[] r = reports.get(n.id);
+                if (r != null) {
+                    s.append(", reports ").append(r[0]).append(" (").append(Math.max(0, (now - (Long) r[1]) / 60_000))
+                            .append(" min ago)");
+                }
+                s.append('\n');
+            }
+        }
+        if (in.isEmpty()) {
+            s.append("  \u2514 no other Ibiko in reach\n");
+        }
+        s.append("Internet: ").append(MeshTunnel.active() ? "through " + MeshTunnel.helper()
+                : internetPeer(now) == null ? "none lent in reach" : internetPeer(now).label() + " can lend it").append('\n');
+        if (!alertsHeard.isEmpty()) {
+            s.append("Latest alerts:");
+            for (String a : alertsHeard) {
+                s.append("\n  ! ").append(a);
+            }
+        }
+        return s.toString().trim();
     }
 
     private String names(long now) {
