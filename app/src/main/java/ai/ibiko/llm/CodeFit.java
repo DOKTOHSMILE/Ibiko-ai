@@ -56,6 +56,9 @@ public final class CodeFit {
         if (c.want != null) {
             boolean same = same(order, c.want) || same(order, c.also);
             if (same) {
+                if (order.kind == BrainOrder.Kind.SHELL && !commandNamed(order.arg, userSaid == null ? "" : userSaid.toLowerCase(Locale.US))) {
+                    return false; // a command that shares no word with the request was not asked for
+                }
                 return guarded(order.kind) ? words : true; // plan, auto, and yes stay on the user's own words
             }
             if (!open(order.kind)) {
@@ -81,7 +84,7 @@ public final class CodeFit {
     /** Mode changes and a yes or a no are never inferred. The user's words have to say them. */
     private static boolean guarded(BrainOrder.Kind kind) {
         switch (kind) {
-            case PLANMODE: case AUTOON: case AUTOOFF: case CONFIRM: case CANCEL: case NEWCHAT: case SHELL:
+            case PLANMODE: case AUTOON: case AUTOOFF: case CONFIRM: case CANCEL: case NEWCHAT:
                 return true;
             default:
                 return false;
@@ -133,16 +136,20 @@ public final class CodeFit {
     static final Pattern SHELL_ASKED = p("command|terminal|shell|bash|execute|install|uninstall");
 
     /**
-     * A command fits only when the user named its program or asked for a command outright: "run through this with me"
-     * names no program, so it can't start one.
+     * A command fits only when the request shares a word with it ("clone" for git clone, "notes" for mkdir notes) or
+     * asks for a command outright: "run through this with me" shares nothing with rm -rf, so it can't start it.
      */
     static boolean commandNamed(String command, String said) {
         String c = command == null ? "" : command.trim().toLowerCase(Locale.US);
         if (c.isEmpty() || SHELL_ASKED.matcher(said).matches()) {
             return true;
         }
-        String program = c.split("\\s+")[0].replaceAll("^.*/", "");
-        return !program.isEmpty() && Pattern.compile("(?s).*\\b" + Pattern.quote(program) + "\\b.*").matcher(said).matches();
+        for (String part : c.split("[^a-z0-9]+")) {
+            if (part.length() >= 3 && Pattern.compile("(?s).*\\b" + Pattern.quote(part) + "\\b.*").matcher(said).matches()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean words(BrainOrder order, String userSaid) {

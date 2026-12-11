@@ -37,6 +37,7 @@ public class CodeFitTest {
     @Test
     public void aPoliteRequestIsTheFunctionAndAnExplanationIsNot() {
         assertTrue(CodeFit.fits(code("§SH mkdir notes"), "make a directory called notes"));
+        assertFalse("a command the request shares no word with", CodeFit.fits(code("§SH rm -rf build"), "please run through this with me"));
         assertTrue(CodeFit.fits(code("§RF"), "read Main.java and tell me what login does"));
         assertTrue(CodeFit.fits(code("§WK"), "add a send button to the chat"));
         assertTrue(CodeFit.fits(code("§PH a red panda"), "show me a photograph of a red panda"));
