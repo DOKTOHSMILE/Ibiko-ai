@@ -41,6 +41,11 @@ public final class MeshTunnel implements Mesh.Tunnels {
     private volatile InetSocketAddress via;
     private volatile Tunnel.LocalProxy proxy;
     private volatile String helper = "";
+    /** The group joined belongs to this Ibiko (node id). */
+    private volatile String helperId = "";
+    /** True when the app's https goes through the group (no internet here); false for a group joined only for files. */
+    private volatile boolean routing;
+    private volatile long lastFile;
     private volatile long asked;
     private volatile boolean joining;
 
@@ -68,7 +73,7 @@ public final class MeshTunnel implements Mesh.Tunnels {
     /** Whether this phone reaches the internet through another Ibiko now. */
     public static boolean active() {
         MeshTunnel t = it;
-        return t != null && t.via != null && t.proxy != null;
+        return t != null && t.via != null && t.proxy != null && t.routing;
     }
 
     /** Which Ibiko the internet comes through, or "". */
@@ -87,6 +92,52 @@ public final class MeshTunnel implements Mesh.Tunnels {
         return Tunnel.open(v, t.mesh.keys(), host, port);
     }
 
+    /**
+     * A file from a connected Ibiko, from byte {@code from}: joins its Wi-Fi Direct group first when needed (leaving
+     * another group). Blocks for up to a minute: never on the screen's thread.
+     */
+    public static java.io.InputStream file(String peerId, String name, long from) throws java.io.IOException {
+        MeshTunnel t = it;
+        if (t == null) {
+            throw new java.io.IOException("the Ibiko network isn't on");
+        }
+        return t.fileFrom(peerId, name, from);
+    }
+
+    private java.io.InputStream fileFrom(String peerId, String name, long from) throws java.io.IOException {
+        lastFile = System.currentTimeMillis();
+        if (via == null || !peerId.equals(helperId)) {
+            if (via != null) {
+                leave(); // one Wi-Fi Direct group at a time
+            }
+            long now = System.currentTimeMillis();
+            if (!mesh.askTunnel(peerId, true, now)) {
+                throw new java.io.IOException("that Ibiko isn't connected");
+            }
+            try {
+                for (int i = 0; i < 120 && (via == null || !peerId.equals(helperId)); i++) {
+                    Thread.sleep(500);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new java.io.IOException("stopped");
+            }
+        }
+        InetSocketAddress v = via;
+        if (v == null || !peerId.equals(helperId)) {
+            throw new java.io.IOException("the other Ibiko's Wi-Fi Direct group couldn't be joined");
+        }
+        lastFile = System.currentTimeMillis();
+        final java.io.InputStream in = Tunnel.file(v, mesh.keys(), name, from);
+        return new java.io.FilterInputStream(in) {
+            @Override
+            public int read(byte[] b, int off, int len) throws java.io.IOException {
+                lastFile = System.currentTimeMillis();
+                return super.read(b, off, len);
+            }
+        };
+    }
+
     /** The app's https goes through the local proxy while the route is up; everything else as before. */
     static final class Selector extends java.net.ProxySelector {
         private final java.net.ProxySelector base;
@@ -99,7 +150,7 @@ public final class MeshTunnel implements Mesh.Tunnels {
         public java.util.List<java.net.Proxy> select(java.net.URI uri) {
             MeshTunnel t = it;
             Tunnel.LocalProxy p = t == null ? null : t.proxy;
-            if (uri != null && "https".equalsIgnoreCase(uri.getScheme()) && p != null && t.via != null) {
+            if (uri != null && "https".equalsIgnoreCase(uri.getScheme()) && p != null && t.via != null && t.routing) {
                 return java.util.Collections.singletonList(new java.net.Proxy(java.net.Proxy.Type.HTTP,
                         new InetSocketAddress("127.0.0.1", p.port())));
             }
@@ -116,8 +167,10 @@ public final class MeshTunnel implements Mesh.Tunnels {
 
     /** Every few seconds from the service: asks for a route when offline, drops it once back online. */
     void tick(long now, boolean online) {
-        if (online) {
-            if (via != null || proxy != null) {
+        if (via != null && !routing && !joining && now - lastFile > 120_000) {
+            leave(); // a group joined for a file, and the file is done
+        } else if (online) {
+            if (routing) {
                 leave();
             }
         } else if (via == null && !joining && now - asked > RETRY_MS && mesh.internetPeer(now) != null) {
@@ -189,7 +242,11 @@ public final class MeshTunnel implements Mesh.Tunnels {
             if (server != null) {
                 server.close();
             }
-            server = new Tunnel.Server(info.groupOwnerAddress, Tunnel.PORT, id -> mesh.connections.has(id), Tunnel.INTERNET);
+            server = new Tunnel.Server(info.groupOwnerAddress, Tunnel.PORT, id -> mesh.connections.has(id), Tunnel.INTERNET,
+                    name -> {
+                        Tunnel.Shelf s = mesh.shelf;
+                        return s == null ? null : s.find(name);
+                    });
             offered = g.getNetworkName() + "\n" + g.getPassphrase() + "\n" + info.groupOwnerAddress.getHostAddress();
             return offered;
         } catch (InterruptedException e) {
@@ -219,7 +276,7 @@ public final class MeshTunnel implements Mesh.Tunnels {
 
     /** The helping Ibiko's group: joined on a thread of its own, then the proxy starts. */
     @Override
-    public void ready(final String body, final String from) {
+    public void ready(final String body, final String from, final String id, final boolean forFiles) {
         final String[] f = body == null ? new String[0] : body.split("\n");
         if (f.length < 3 || joining || via != null || p2p == null || channel == null) {
             return;
@@ -227,7 +284,7 @@ public final class MeshTunnel implements Mesh.Tunnels {
         joining = true;
         Thread t = new Thread(() -> {
             try {
-                join(f[0], f[1], f[2], from);
+                join(f[0], f[1], f[2], from, id, forFiles);
             } finally {
                 joining = false;
             }
@@ -236,7 +293,7 @@ public final class MeshTunnel implements Mesh.Tunnels {
         t.start();
     }
 
-    private void join(String name, String pass, String address, String from) {
+    private void join(String name, String pass, String address, String from, String id, boolean forFiles) {
         try {
             final CountDownLatch done = new CountDownLatch(1);
             final boolean[] ok = {false};
@@ -269,10 +326,18 @@ public final class MeshTunnel implements Mesh.Tunnels {
                 return;
             }
             InetSocketAddress v = new InetSocketAddress(owner, Tunnel.PORT);
+            helper = from;
+            helperId = id;
+            lastFile = System.currentTimeMillis();
+            if (forFiles) {
+                routing = false;
+                via = v;
+                return; // only files: the app's own internet (if any) is left as it is
+            }
             Tunnel.LocalProxy p = new Tunnel.LocalProxy(() -> via, mesh.keys());
+            routing = true;
             via = v;
             proxy = p;
-            helper = from;
             Runnable r = changed;
             if (r != null) {
                 r.run();
@@ -287,10 +352,12 @@ public final class MeshTunnel implements Mesh.Tunnels {
     /** Back on this phone's own internet (or the network stopped): the route and the group go. */
     void leave() {
         Tunnel.LocalProxy p = proxy;
-        boolean was = via != null;
+        boolean was = via != null && routing;
         via = null;
         proxy = null;
+        routing = false;
         helper = "";
+        helperId = "";
         if (p != null) {
             p.close();
         }

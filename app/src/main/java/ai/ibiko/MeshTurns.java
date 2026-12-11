@@ -94,6 +94,18 @@ final class MeshTurns {
                 }
                 break;
             }
+            case IBIKOGET:
+                if (starting) {
+                    said = "The Ibiko network is starting. Ask me again in a minute, once connected Ibikos are in reach.";
+                } else {
+                    said = "Asking connected Ibikos in reach which models they can give\u2026";
+                    final String asked = a.chats == null ? null : a.chats.conversation();
+                    new Thread(() -> {
+                        String r = models(m);
+                        a.runOnUiThread(() -> tell(agent, asked, r));
+                    }, "ibiko-mesh-get").start();
+                }
+                break;
             case IBIKOKNOW: {
                 String arg = order.arg == null ? "" : order.arg.trim();
                 boolean share = arg.toLowerCase(java.util.Locale.ROOT).startsWith("share");
@@ -137,6 +149,45 @@ final class MeshTurns {
             }
         }
         a.play(LocalTurn.speakAs(agent, said), null);
+    }
+
+    /** Which catalogue models connected Ibikos can give; the chosen model, if missing here, starts coming from them. */
+    private String models(Mesh m) {
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        for (ai.ibiko.llm.ModelSpec s : ai.ibiko.llm.ModelSpec.ALL) {
+            names.add(s.file);
+        }
+        java.util.Map<String, java.util.List<String>> who = m.whoHas(names, 5_000);
+        long now = System.currentTimeMillis();
+        StringBuilder s = new StringBuilder();
+        for (ai.ibiko.llm.ModelSpec spec : ai.ibiko.llm.ModelSpec.ALL) {
+            java.util.List<String> ids = who.get(spec.file);
+            if (ids == null || ids.isEmpty()) {
+                continue;
+            }
+            StringBuilder from = new StringBuilder();
+            for (String id : ids) {
+                ai.ibiko.mesh.NodeDirectory.Node n = m.nodes.get(id);
+                from.append(from.length() == 0 ? "" : ", ").append(n == null ? ai.ibiko.mesh.Connections.shown(id) : n.label());
+            }
+            s.append("\n- ").append(spec.family).append(' ').append(spec.size).append(" (").append(spec.sizeWords())
+                    .append("), from ").append(from);
+        }
+        if (s.length() == 0) {
+            return m.connections.all().isEmpty() ? "No Ibiko is connected to this one yet. Connect to one first."
+                    : "No connected Ibiko in reach has a model it can give.";
+        }
+        String out = "Connected Ibikos can give:" + s;
+        ai.ibiko.llm.LocalModel lm = a.model;
+        java.util.List<String> chosen = lm == null ? null : who.get(lm.spec.file);
+        if (lm != null && !lm.installed() && chosen != null && !chosen.isEmpty()) {
+            a.runOnUiThread(() -> ai.ibiko.llm.ModelHub.get(a).startDownload(a));
+            out += "\n\nGetting " + lm.spec.family + " " + lm.spec.size + " from them now over Wi-Fi Direct, with no data"
+                    + " used. It's checked (SHA-256) before it's used.";
+        } else {
+            out += "\n\nChoose one in Settings, Model, and it comes from them instead of the internet.";
+        }
+        return out;
     }
 
     private static String forgetPeer(Mesh m, String who) {

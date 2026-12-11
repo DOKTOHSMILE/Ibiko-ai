@@ -80,8 +80,8 @@ public final class Mesh {
         /** Starts the group and the tunnel; "name\npassphrase\naddress", or null. May block. */
         String offer();
 
-        /** The helping Ibiko answered: join its group. */
-        void ready(String body, String from);
+        /** The helping Ibiko answered: join its group (for internet, or only for files). */
+        void ready(String body, String from, String id, boolean forFiles);
     }
 
     /** Where answers to this phone's questions go. */
@@ -124,6 +124,11 @@ public final class Mesh {
     public volatile Web web;
     public volatile Knower knower;
     public volatile Tunnels tunnels;
+    /** The files this phone gives connected Ibikos; set by the app. */
+    public volatile Tunnel.Shelf shelf;
+    private volatile boolean tunnelForFiles;
+    private final Map<Long, Map<String, List<String>>> haveWaiting =
+            new java.util.concurrent.ConcurrentHashMap<Long, Map<String, List<String>>>();
     /** The Ibiko asked for a tunnel last, and until when its answer is taken. */
     private volatile String tunnelAsked = "";
     private volatile long tunnelUntil;
@@ -266,12 +271,29 @@ public final class Mesh {
             case TUNNEL:
                 tunnelFor(p, now);
                 return;
+            case HAVE:
+                haveFor(p, now);
+                return;
+            case HAS: {
+                Map<String, List<String>> w = haveWaiting.get(p.replyTo);
+                if (w != null && connections.has(p.sender())) {
+                    for (String name : p.body.split("\n")) {
+                        List<String> who = w.get(name.trim());
+                        if (who != null) {
+                            synchronized (who) {
+                                who.add(p.sender());
+                            }
+                        }
+                    }
+                }
+                return;
+            }
             case TUNNEL_READY: {
                 Tunnels t = tunnels;
                 if (t != null && p.sender().equals(tunnelAsked) && now <= tunnelUntil && connections.has(p.sender())
                         && !p.body.isEmpty()) {
                     tunnelAsked = "";
-                    t.ready(p.body, label(p));
+                    t.ready(p.body, label(p), p.sender(), tunnelForFiles);
                 }
                 return;
             }
@@ -480,19 +502,102 @@ public final class Mesh {
     /** Asks the connected Ibiko with internet in reach to lend it over Wi-Fi Direct; false when there is none. */
     public boolean askTunnel(long now) {
         NodeDirectory.Node n = internetPeer(now);
-        if (n == null) {
+        return n != null && askTunnel(n.id, false, now);
+    }
+
+    /** Asks one connected Ibiko for its Wi-Fi Direct group: for its internet, or only to fetch files from it. */
+    public boolean askTunnel(String id, boolean forFiles, long now) {
+        if (!connections.has(id)) {
             return false;
         }
-        tunnelAsked = n.id;
+        tunnelAsked = id;
+        tunnelForFiles = forFiles;
         tunnelUntil = now + 60_000;
-        send(new Packet(Packet.Kind.TUNNEL, random.nextLong(), 0, keys.publicKey(), n.id, name, now, now + 60_000, ""));
+        send(new Packet(Packet.Kind.TUNNEL, random.nextLong(), 0, keys.publicKey(), id, name, now, now + 60_000,
+                forFiles ? "files" : ""));
         return true;
+    }
+
+    /**
+     * Which connected Ibikos in reach can give each of these files: name to node ids, waited for up to {@code waitMs}.
+     * Blocks: never on the screen's thread.
+     */
+    public Map<String, List<String>> whoHas(List<String> names, long waitMs) {
+        Map<String, List<String>> out = new LinkedHashMap<String, List<String>>();
+        for (String n : names) {
+            out.put(n, new ArrayList<String>());
+        }
+        long now = System.currentTimeMillis();
+        List<NodeDirectory.Node> to = new ArrayList<NodeDirectory.Node>();
+        for (NodeDirectory.Node n : nodes.nearby(now)) {
+            if (connections.has(n.id)) {
+                to.add(n);
+            }
+        }
+        if (to.isEmpty() || names.isEmpty()) {
+            return out;
+        }
+        StringBuilder body = new StringBuilder();
+        for (String n : names) {
+            body.append(n).append('\n');
+        }
+        List<Long> ids = new ArrayList<Long>();
+        for (NodeDirectory.Node n : to) {
+            Packet p = new Packet(Packet.Kind.HAVE, random.nextLong(), 0, keys.publicKey(), n.id, name, now, now + waitMs,
+                    body.toString());
+            haveWaiting.put(p.id, out);
+            ids.add(p.id);
+            send(p);
+        }
+        long end = now + waitMs;
+        try {
+            while (System.currentTimeMillis() < end) {
+                boolean all = true;
+                for (List<String> who : out.values()) {
+                    synchronized (who) {
+                        all &= who.size() >= to.size();
+                    }
+                }
+                if (all) {
+                    break;
+                }
+                Thread.sleep(100);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            for (Long id : ids) {
+                haveWaiting.remove(id);
+            }
+        }
+        return out;
+    }
+
+    private void haveFor(Packet p, long now) {
+        Tunnel.Shelf s = shelf;
+        StringBuilder has = new StringBuilder();
+        if (s != null && connections.has(p.sender())) {
+            for (String n : p.body.split("\n")) {
+                String name = n.trim();
+                if (!name.isEmpty() && has.length() < 4000) {
+                    try {
+                        if (s.find(name) != null) {
+                            has.append(name).append('\n');
+                        }
+                    } catch (RuntimeException ignored) {
+                        // not given
+                    }
+                }
+            }
+        }
+        reply(Packet.Kind.HAS, p, has.toString(), now);
     }
 
     private void tunnelFor(final Packet p, long now) {
         final Tunnels t = tunnels;
         final Web w = web;
-        if (t == null || w == null || !w.online() || !connections.has(p.sender())) {
+        boolean files = "files".equals(p.body);
+        if (t == null || !connections.has(p.sender()) || !files && (w == null || !w.online())) {
             reply(Packet.Kind.TUNNEL_READY, p, "", now);
             return;
         }

@@ -45,6 +45,7 @@ Accepted forms on the first line: `§XX arguments`, `[[XX]] arguments`, `⟦XX�
 | `§IS` | IBIKOSTATUS | the Ibiko network's state: the radio, who is in reach, and what is waiting to send | none |
 | `§IC` | IBIKOCONNECT | connect this Ibiko to another one in reach (both pilots check the same code), or end a connection | `<ibiko> \| forget <ibiko>` |
 | `§IK` | IBIKOKNOW | fetch what connected Ibikos know about a subject, or share this Ibiko's confirmed facts with them | `<share \| fetch> <ibiko \| all>: <subject>` |
+| `§IG` | IBIKOGET | get a model from a connected Ibiko nearby instead of the internet, or list what they can give | `<ibiko \| nearby>: <what>` |
 
 Examples: `§SR weather in Lagos` · `§SW ibiko` · `§MF pdf` · `§SP x 9am daily: Good morning` · `§AC post on x: We're live`.
 
@@ -90,3 +91,4 @@ Where you are: the Ibiko app on the user's phone. Linux is Alpine, one shell. Th
 - §IS — they ask about the Ibiko network or this Ibiko's id: is it on, what is waiting. Write §IS.
 - §IC <ibiko> | forget <ibiko> — they want to connect to another Ibiko by its name, or end a connection. Write §IC Warri or §IC forget Warri.
 - §IK <share | fetch> <ibiko | all>: <subject> — they want to learn what connected Ibikos know about something, or share what this one knows. Write §IK fetch all: cassava farming or §IK share Warri: cassava farming.
+- §IG <ibiko | nearby>: <what> — they want a model from the phone next to them, or ask what other Ibikos can give. Write §IG nearby: model.
