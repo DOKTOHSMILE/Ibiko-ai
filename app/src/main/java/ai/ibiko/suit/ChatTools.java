@@ -188,6 +188,12 @@ public final class ChatTools {
             s.add(FunctionCode.SP); // posts scheduled once or repeating
             s.add(FunctionCode.AC); // a post or reply now, shown first
         }
+        if (on.contains(Tool.NETWORK)) {
+            s.add(FunctionCode.IN);
+            s.add(FunctionCode.IS);
+            s.add(FunctionCode.IC);
+            s.add(FunctionCode.IK);
+        }
         if (on.contains(Tool.SHELL)) {
             s.add(FunctionCode.PM);
             s.add(FunctionCode.AO);

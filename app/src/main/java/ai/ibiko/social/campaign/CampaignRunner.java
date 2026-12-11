@@ -314,7 +314,7 @@ public final class CampaignRunner extends BroadcastReceiver {
     static final long OFFLINE_WAIT_MS = 10 * 60_000L;
 
     /** True when the phone has a working internet connection (or it can't be told: then the post is tried). */
-    static boolean online(Context c) {
+    public static boolean online(Context c) {
         try {
             android.net.ConnectivityManager cm = c.getSystemService(android.net.ConnectivityManager.class);
             if (cm == null) {

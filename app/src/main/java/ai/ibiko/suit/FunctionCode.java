@@ -54,7 +54,11 @@ public enum FunctionCode {
     OS("SETTINGS", "open Settings", ""),
     IA("IBIKOASK", "ask another Ibiko, or every Ibiko in reach, a question over the Ibiko network", "<ibiko | nearby | all>: <question>"),
     IN("IBIKONEARBY", "list the Ibikos in reach, with what they offer", ""),
-    IS("IBIKOSTATUS", "the Ibiko network's state: the radio, who is in reach, and what is waiting to send", "");
+    IS("IBIKOSTATUS", "the Ibiko network's state: the radio, who is in reach, and what is waiting to send", ""),
+    IC("IBIKOCONNECT", "connect this Ibiko to another one in reach (both pilots check the same code), or end a connection",
+            "<ibiko> | forget <ibiko>"),
+    IK("IBIKOKNOW", "fetch what connected Ibikos know about a subject, or share this Ibiko's confirmed facts with them",
+            "<share | fetch> <ibiko | all>: <subject>");
 
     /**
      * The app's functions as a document any model (or person) can read: docs/APP_FUNCTIONS.md is this text, checked by a
@@ -194,7 +198,13 @@ public enum FunctionCode {
             case IN:
                 return "they ask which Ibikos are nearby or in reach. Write \u00A7IN.";
             case IS:
-                return "they ask about the Ibiko network: is it on, what is waiting. Write \u00A7IS.";
+                return "they ask about the Ibiko network or this Ibiko's id: is it on, what is waiting. Write \u00A7IS.";
+            case IC:
+                return "they want to connect to another Ibiko by its name, or end a connection. Write \u00A7IC Warri"
+                        + " or \u00A7IC forget Warri.";
+            case IK:
+                return "they want to learn what connected Ibikos know about something, or share what this one knows."
+                        + " Write \u00A7IK fetch all: cassava farming or \u00A7IK share Warri: cassava farming.";
             default:
                 return c.does;
         }

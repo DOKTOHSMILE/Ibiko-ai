@@ -43,6 +43,8 @@ Accepted forms on the first line: `§XX arguments`, `[[XX]] arguments`, `⟦XX�
 | `§IA` | IBIKOASK | ask another Ibiko, or every Ibiko in reach, a question over the Ibiko network | `<ibiko \| nearby \| all>: <question>` |
 | `§IN` | IBIKONEARBY | list the Ibikos in reach, with what they offer | none |
 | `§IS` | IBIKOSTATUS | the Ibiko network's state: the radio, who is in reach, and what is waiting to send | none |
+| `§IC` | IBIKOCONNECT | connect this Ibiko to another one in reach (both pilots check the same code), or end a connection | `<ibiko> \| forget <ibiko>` |
+| `§IK` | IBIKOKNOW | fetch what connected Ibikos know about a subject, or share this Ibiko's confirmed facts with them | `<share \| fetch> <ibiko \| all>: <subject>` |
 
 Examples: `§SR weather in Lagos` · `§SW ibiko` · `§MF pdf` · `§SP x 9am daily: Good morning` · `§AC post on x: We're live`.
 
@@ -85,4 +87,6 @@ Where you are: the Ibiko app on the user's phone. Linux is Alpine, one shell. Th
 - §OS — open Settings. Write §OS.
 - §IA <ibiko | nearby | all>: <question> — they want another Ibiko (a phone nearby, by its name) or every Ibiko in reach asked something. Write §IA nearby: what is the price of cement there today?
 - §IN — they ask which Ibikos are nearby or in reach. Write §IN.
-- §IS — they ask about the Ibiko network: is it on, what is waiting. Write §IS.
+- §IS — they ask about the Ibiko network or this Ibiko's id: is it on, what is waiting. Write §IS.
+- §IC <ibiko> | forget <ibiko> — they want to connect to another Ibiko by its name, or end a connection. Write §IC Warri or §IC forget Warri.
+- §IK <share | fetch> <ibiko | all>: <subject> — they want to learn what connected Ibikos know about something, or share what this one knows. Write §IK fetch all: cassava farming or §IK share Warri: cassava farming.

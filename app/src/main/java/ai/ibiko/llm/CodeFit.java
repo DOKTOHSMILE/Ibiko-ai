@@ -132,6 +132,8 @@ public final class CodeFit {
             case IBIKOASK: return code == ai.ibiko.suit.FunctionCode.IA;
             case IBIKONEARBY: return code == ai.ibiko.suit.FunctionCode.IN;
             case IBIKOSTATUS: return code == ai.ibiko.suit.FunctionCode.IS;
+            case IBIKOCONNECT: return code == ai.ibiko.suit.FunctionCode.IC;
+            case IBIKOKNOW: return code == ai.ibiko.suit.FunctionCode.IK;
             default: return false;
         }
     }
@@ -165,7 +167,9 @@ public final class CodeFit {
             case SEARCH: case TIME: case CALC: case TOOL: case THINKTOGETHER: case HANDOVER: case SWITCH: case SAY: case GREET:
             case CANNOT: case IBIKONEARBY: case IBIKOSTATUS:
                 return true;
-            case IBIKOASK:
+            case IBIKOCONNECT:
+                return MESH.matcher(t).matches() || p("connect|pair|link").matcher(t).matches();
+            case IBIKOASK: case IBIKOKNOW:
                 // the pilot's words go to other phones only when the pilot named them
                 return MESH.matcher(t).matches();
             case STAGE: case SCHEDULEPOST:

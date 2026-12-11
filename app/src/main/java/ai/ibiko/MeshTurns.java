@@ -29,6 +29,24 @@ final class MeshTurns {
             }
             return m.task(SYSTEM, "From " + askedBy + ":\n" + ai.ibiko.ibiko1.PromptReader.guard(question), 400, null);
         };
+        MeshService.knower = new Mesh.Knower() {
+            @Override
+            public java.util.List<String[]> find(String subject) {
+                return sharable(a.ibiko1().knowledge().confirmed(), subject);
+            }
+
+            @Override
+            public int learn(java.util.List<String[]> facts, String from) {
+                ai.ibiko.ibiko1.Knowledge k = a.ibiko1().knowledge();
+                int kept = 0;
+                for (String[] f : facts) {
+                    if (k.learnUnchecked(f[0], f[1])) {
+                        kept++;
+                    }
+                }
+                return kept;
+            }
+        };
         MeshService.resume(a);
     }
 
@@ -56,8 +74,43 @@ final class MeshTurns {
                         : m.nearby(now);
                 break;
             case IBIKOSTATUS:
-                said = starting ? "The Ibiko network is starting now over Bluetooth." : m.status(now);
+                said = starting ? "The Ibiko network is starting now over Bluetooth. This Ibiko's id is " + m.id() + "."
+                        : m.status(now);
                 break;
+            case IBIKOCONNECT: {
+                String arg = order.arg == null ? "" : order.arg.trim();
+                java.util.regex.Matcher forget = java.util.regex.Pattern.compile("(?i)(forget|disconnect|end|remove)\\s+(.+)").matcher(arg);
+                if (forget.matches()) {
+                    said = forgetPeer(m, forget.group(2).trim());
+                } else if (starting) {
+                    said = "The Ibiko network is starting. Ibikos in reach show within a minute: ask me to connect again then.";
+                } else {
+                    said = m.connect(arg, now);
+                }
+                break;
+            }
+            case IBIKOKNOW: {
+                String arg = order.arg == null ? "" : order.arg.trim();
+                boolean share = arg.toLowerCase(java.util.Locale.ROOT).startsWith("share");
+                String rest = arg.replaceFirst("(?i)^(share|fetch|get|ask)\\s*", "");
+                int colon = rest.indexOf(':');
+                String target = colon >= 0 && colon < 40 ? rest.substring(0, colon) : "all";
+                String subject = colon >= 0 && colon < 40 ? rest.substring(colon + 1) : rest;
+                final String asked = a.chats == null ? null : a.chats.conversation();
+                said = starting ? "The Ibiko network is starting. Ask me again in a minute, once connected Ibikos are in reach."
+                        : m.know(share, target, subject, now, new Mesh.Replies() {
+                    @Override
+                    public void answered(String ibiko, String text) {
+                        a.runOnUiThread(() -> tell(agent, asked, ibiko + ": " + text));
+                    }
+
+                    @Override
+                    public void none(String why) {
+                        a.runOnUiThread(() -> tell(agent, asked, why));
+                    }
+                });
+                break;
+            }
             case IBIKOASK:
             default: {
                 String arg = order.arg == null ? "" : order.arg.trim();
@@ -79,6 +132,53 @@ final class MeshTurns {
             }
         }
         a.play(LocalTurn.speakAs(agent, said), null);
+    }
+
+    private static String forgetPeer(Mesh m, String who) {
+        String w = who.toLowerCase(java.util.Locale.ROOT);
+        for (ai.ibiko.mesh.Connections.Peer p : m.connections.all()) {
+            if (p.id.startsWith(w.replace("ibk-", "").replace("-", "")) || p.name.toLowerCase(java.util.Locale.ROOT).equals(w)) {
+                m.disconnect(p.id);
+                return "This Ibiko is no longer connected to " + (p.name.isEmpty() ? ai.ibiko.mesh.Connections.shown(p.id) : p.name) + ".";
+            }
+        }
+        return "This Ibiko isn't connected to " + who + ".";
+    }
+
+    /** Personal words: a fact about the pilot or the people they told Ibiko about is never shared. */
+    static final java.util.regex.Pattern PERSONAL = java.util.regex.Pattern.compile(
+            "(?i).*\\b(i|me|my|mine|myself|we|us|our|ours|you|your|yours|wife|husband|son|daughter|mother|father|mum|"
+                    + "mom|dad|brother|sister|boss|password|pin|address|phone|number|email|account|bank|salary)\\b.*");
+
+    /** Confirmed facts on the subject that may leave the phone: words shared with it, nothing personal, at most 25. */
+    static java.util.List<String[]> sharable(java.util.List<ai.ibiko.ibiko1.Knowledge.Fact> facts, String subject) {
+        java.util.List<String[]> out = new java.util.ArrayList<String[]>();
+        java.util.Set<String> want = new java.util.HashSet<String>();
+        for (String w : subject.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+            if (w.length() >= 3) {
+                want.add(w);
+            }
+        }
+        for (ai.ibiko.ibiko1.Knowledge.Fact f : facts) {
+            if (!f.sure || !f.right || out.size() >= 25) {
+                continue;
+            }
+            String both = f.question + " " + f.answer;
+            if (PERSONAL.matcher(both).matches()) {
+                continue;
+            }
+            boolean about = false;
+            for (String w : both.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+                if (want.contains(w)) {
+                    about = true;
+                    break;
+                }
+            }
+            if (about) {
+                out.add(new String[] {f.question, f.answer});
+            }
+        }
+        return out;
     }
 
     /** Bluetooth was allowed or refused: the waiting order runs, or the pilot is told why it can't. */

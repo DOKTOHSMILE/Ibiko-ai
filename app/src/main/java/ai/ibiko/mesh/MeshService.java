@@ -21,6 +21,8 @@ public final class MeshService extends Service {
     static final String CHANNEL = "ibiko_mesh";
     static final int NOTE = 4471;
     static final String ACTION_STOP = "ai.ibiko.mesh.STOP";
+    static final String ACTION_ACCEPT = "ai.ibiko.mesh.ACCEPT", ACTION_DECLINE = "ai.ibiko.mesh.DECLINE";
+    static final String EXTRA_ID = "id";
     /** Whether the pilot left the network on: it starts again with the app. */
     public static final String PREF_ON = "mesh_on";
     /** The name other Ibikos see. */
@@ -35,6 +37,15 @@ public final class MeshService extends Service {
     private static volatile BleTransport ble;
     /** Fills in the brain that answers other Ibikos; the app sets it. */
     public static volatile Mesh.Answerer answerer;
+    /** This phone's own internet, offered to connected Ibikos; the app sets it. */
+    public static volatile Mesh.Web web;
+    /** This phone's confirmed knowledge; the app sets it. */
+    public static volatile Mesh.Knower knower;
+
+    /** The network if it was made this run, else null (never makes it: for callers off the screen). */
+    public static Mesh current() {
+        return mesh;
+    }
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long lastHello;
 
@@ -51,6 +62,8 @@ public final class MeshService extends Service {
                 });
                 Mesh m = new Mesh(MeshKeys.keystore(), new Outbox(new java.io.File(dir, "outbox.bin")), work);
                 m.name = app.getSharedPreferences("ibiko", MODE_PRIVATE).getString(PREF_NAME, "");
+                m.connections = new Connections(new java.io.File(dir, "connected.tsv"));
+                m.events = events(app);
                 mesh = m;
             } catch (java.security.GeneralSecurityException | java.io.IOException | RuntimeException e) {
                 return null;
@@ -58,7 +71,59 @@ public final class MeshService extends Service {
         }
         Mesh m = mesh;
         m.answerer = answerer;
+        m.web = web;
+        m.knower = knower;
         return m;
+    }
+
+    /** Connections and shared knowledge reach the pilot as notifications, whatever screen is open. */
+    private static Mesh.Events events(final Context app) {
+        return new Mesh.Events() {
+            @Override
+            public void connectAsked(String id, String name, String code) {
+                Intent accept = new Intent(app, MeshService.class).setAction(ACTION_ACCEPT).putExtra(EXTRA_ID, id);
+                Intent decline = new Intent(app, MeshService.class).setAction(ACTION_DECLINE).putExtra(EXTRA_ID, id);
+                int n = id.hashCode();
+                tell(app, n, name + " asks to connect", "Code " + code + ". Accept only if " + name
+                        + "'s phone shows the same code. Connected Ibikos share knowledge and internet.",
+                        new Notification.Action.Builder(null, "Accept", PendingIntent.getService(app, n, accept,
+                                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build(),
+                        new Notification.Action.Builder(null, "Decline", PendingIntent.getService(app, n + 1, decline,
+                                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+            }
+
+            @Override
+            public void connected(String name) {
+                tell(app, name.hashCode(), "Connected to " + name, "The two Ibikos can now share knowledge and internet.");
+            }
+
+            @Override
+            public void learned(String name, int kept) {
+                tell(app, ("k" + name).hashCode(), name + " shared knowledge", kept == 0 ? "Nothing new to this Ibiko."
+                        : kept + " new " + (kept == 1 ? "fact" : "facts") + ", kept as unconfirmed until you confirm them.");
+            }
+        };
+    }
+
+    private static void tell(Context c, int id, String title, String text, Notification.Action... actions) {
+        try {
+            channel(c);
+            Notification.Builder b = new Notification.Builder(c, CHANNEL)
+                    .setSmallIcon(ai.ibiko.R.drawable.ic_launcher_monochrome)
+                    .setContentTitle(title)
+                    .setContentText(text)
+                    .setStyle(new Notification.BigTextStyle().bigText(text))
+                    .setAutoCancel(true);
+            for (Notification.Action a : actions) {
+                b.addAction(a);
+            }
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            if (nm != null) {
+                nm.notify(NOTE + 1 + Math.abs(id % 1000), b.build());
+            }
+        } catch (RuntimeException ignored) {
+            // notifications off: the pilot sees it with "who's nearby?"
+        }
     }
 
     public static boolean allowed(Context c) {
@@ -94,6 +159,22 @@ public final class MeshService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && (ACTION_ACCEPT.equals(intent.getAction()) || ACTION_DECLINE.equals(intent.getAction()))) {
+            Mesh m = mesh;
+            String id = intent.getStringExtra(EXTRA_ID);
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null && id != null) {
+                nm.cancel(NOTE + 1 + Math.abs(id.hashCode() % 1000));
+            }
+            if (m != null && id != null) {
+                if (ACTION_ACCEPT.equals(intent.getAction())) {
+                    m.accept(id, System.currentTimeMillis());
+                } else {
+                    m.decline(id);
+                }
+            }
+            return running() ? START_STICKY : START_NOT_STICKY;
+        }
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             getSharedPreferences("ibiko", MODE_PRIVATE).edit().putBoolean(PREF_ON, false).apply();
             shutDown();
@@ -104,7 +185,7 @@ public final class MeshService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        channel();
+        channel(this);
         try {
             startForeground(NOTE, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
         } catch (RuntimeException e) {
@@ -133,6 +214,8 @@ public final class MeshService extends Service {
                 return;
             }
             m.answerer = answerer;
+            m.web = web;
+            m.knower = knower;
             long now = System.currentTimeMillis();
             if (now - lastHello >= HELLO_MS) {
                 lastHello = now;
@@ -178,12 +261,12 @@ public final class MeshService extends Service {
         return null;
     }
 
-    private void channel() {
+    private static void channel(Context c) {
         NotificationChannel ch = new NotificationChannel(CHANNEL, "Ibiko network", NotificationManager.IMPORTANCE_LOW);
         ch.setDescription("Shown while this Ibiko talks with other Ibikos over Bluetooth");
         ch.setShowBadge(false);
         ch.setSound(null, null);
-        NotificationManager nm = getSystemService(NotificationManager.class);
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm != null) {
             nm.createNotificationChannel(ch);
         }
