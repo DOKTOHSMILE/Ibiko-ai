@@ -31,8 +31,17 @@ public final class Store {
      * A large knowledge file shipped in the app (knowledge/<name>), unpacked once into {@code dir} so it can be read
      * in place by binary search; null when the app carries none. Call it off the main thread (tens of MB, once).
      */
+    /** Knowledge files that were damaged or could not be unpacked, with why: never mistaken for "not shipped". */
+    static final java.util.Map<String, String> PROBLEMS = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
+    /** What went wrong with the shipped knowledge files (file name, then why); empty when all of them read. */
+    public static java.util.Map<String, String> problems() {
+        return java.util.Collections.unmodifiableMap(PROBLEMS);
+    }
+
     public static synchronized File unpacked(File dir, String name) {
         File out = new File(dir, name), mark = new File(dir, name + ".version");
+        File tmp = new File(dir, name + ".part");
         try {
             if (out.isFile() && out.length() > 0 && mark.isFile()
                     && KNOWLEDGE_VERSION.equals(new String(java.nio.file.Files.readAllBytes(mark.toPath()), "UTF-8").trim())) {
@@ -45,7 +54,6 @@ public final class Store {
                 return out.isFile() ? out : null;
             }
             dir.mkdirs();
-            File tmp = new File(dir, name + ".part");
             if (coded != null) {
                 try (java.io.InputStream src = coded; java.io.OutputStream dst = new java.io.FileOutputStream(tmp)) {
                     TextCode.decode(src, dst);
@@ -63,8 +71,13 @@ public final class Store {
                 java.nio.file.Files.move(tmp.toPath(), out.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
             java.nio.file.Files.write(mark.toPath(), KNOWLEDGE_VERSION.getBytes("UTF-8"));
+            PROBLEMS.remove(name);
             return out;
-        } catch (java.io.IOException e) {
+        } catch (java.io.IOException | RuntimeException e) {
+            tmp.delete();
+            // the older copy still answers, but it is said that this one couldn't be unpacked (it is tried again next time)
+            PROBLEMS.put(name, (out.isFile() ? "couldn't be updated, the older copy is used: " : "couldn't be unpacked: ")
+                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
             return out.isFile() ? out : null;
         }
     }

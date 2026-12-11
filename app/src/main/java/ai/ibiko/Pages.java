@@ -117,10 +117,15 @@ final class Pages {
         return a.chats == null || a.runAgent == null || a.chats.onScreen(a.runAgent);
     }
 
+    /**
+     * Work is going on a page other than this one, so a message here waits for it. The exact opposite of
+     * {@link #thisChatBusy()}: a job with no chat of its own (an agent's) that writes to another page holds the message
+     * too, instead of being taken for this page's work.
+     */
     boolean runningElsewhere() {
-        if (!a.modelGoing() || a.runChat == null || a.chats == null || a.chats.current() == null) {
+        if (!a.modelGoing() || a.chats == null || a.chats.current() == null) {
             return false;
         }
-        return !a.runChat.equals(pageKey());
+        return !thisChatBusy();
     }
 }
