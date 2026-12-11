@@ -23,7 +23,7 @@ public class ChatBookTest {
         assertTrue(memory, memory.contains("front tyre was detached"));
         assertFalse(memory, memory.contains("the front tyre is off")); // another conversation stays out
         assertFalse(memory.contains("what did we do"));
-        assertEquals("ibiko", second.persona);
+        assertEquals("ibiko", second.mode);
         assertEquals(1, book.current().messages.size());
         book.use(book.sections().get(0).id);
         assertEquals("the front tyre is off", book.current().messages.get(0).body);
@@ -63,26 +63,26 @@ public class ChatBookTest {
     }
 
     @org.junit.Test
-    public void newChatIsCleanForAllThreePersonas() throws Exception {
+    public void newChatIsCleanForAllThreeModes() throws Exception {
         java.io.File f = java.nio.file.Files.createTempFile("chats", ".json").toFile();
         f.delete();
         ChatBook b = new ChatBook(f);
         for (String p : new String[]{"talk", "create", "ibiko"}) {
-            b.forPersona(p);
+            b.forMode(p);
             b.add("user", "text", "old talk with " + p, p);
         }
-        String oldCreate = b.forPersona("create").id;
+        String oldCreate = b.forMode("create").id;
         ChatBook.Section talk = b.freshForAll("talk");
         org.junit.Assert.assertTrue(talk.messages.isEmpty());
-        org.junit.Assert.assertTrue("Create starts clean too", b.forPersona("create").messages.isEmpty());
-        org.junit.Assert.assertTrue("and Ibiko", b.forPersona("ibiko").messages.isEmpty());
+        org.junit.Assert.assertTrue("Create starts clean too", b.forMode("create").messages.isEmpty());
+        org.junit.Assert.assertTrue("and Ibiko", b.forMode("ibiko").messages.isEmpty());
         org.junit.Assert.assertNotEquals(oldCreate, b.current().id.equals(oldCreate) ? "" : oldCreate + "x");
         b.add("user", "text", "new talk with ibiko", "ibiko");
         String newIbiko = b.current().id;
-        b.forPersona("talk");
-        org.junit.Assert.assertEquals("back and forth keeps the new chats", newIbiko, b.forPersona("ibiko").id);
+        b.forMode("talk");
+        org.junit.Assert.assertEquals("back and forth keeps the new chats", newIbiko, b.forMode("ibiko").id);
         ChatBook again = new ChatBook(f); // kept on the phone
-        org.junit.Assert.assertTrue("after a restart Create is still clean", again.forPersona("create").messages.isEmpty());
+        org.junit.Assert.assertTrue("after a restart Create is still clean", again.forMode("create").messages.isEmpty());
         boolean listed = false;
         for (ChatBook.Section s : again.sections()) {
             listed |= s.id.equals(oldCreate);
@@ -91,19 +91,19 @@ public class ChatBookTest {
     }
 
     @Test
-    public void eachConversationHasItsOwnCleanPersonaPages() throws Exception {
+    public void eachConversationHasItsOwnCleanModePages() throws Exception {
         File dir = java.nio.file.Files.createTempDirectory("chats").toFile();
         ChatBook book = new ChatBook(new File(dir, "chats.json"));
-        book.forPersona("create");
+        book.forMode("create");
         book.add("user", "text", "draw the first car", "create");
         String first = book.current().group;
-        book.forPersona("talk");
+        book.forMode("talk");
         book.add("user", "text", "plan the first car", "talk");
         org.junit.Assert.assertEquals(first, book.current().group);
         book.freshForAll("talk");
         org.junit.Assert.assertTrue(book.current().messages.isEmpty());
         org.junit.Assert.assertNotEquals(first, book.current().group);
-        book.forPersona("create");
+        book.forMode("create");
         org.junit.Assert.assertTrue(book.current().messages.isEmpty());
         org.junit.Assert.assertFalse(book.transcript(700).contains("draw the first car"));
         String drawn = null;
@@ -167,8 +167,8 @@ public class ChatBookTest {
     @org.junit.Test
     public void aBackgroundReplyLandsOnItsOwnPage() throws Exception {
         ChatBook b = new ChatBook(new File(java.nio.file.Files.createTempDirectory("book").toFile(), "chats.json"));
-        ChatBook.Section talk = b.forPersona("talk");
-        ChatBook.Section create = b.forPersona("create");
+        ChatBook.Section talk = b.forMode("talk");
+        ChatBook.Section create = b.forMode("create");
         b.replyToPage("talk", "Talk's answer");
         org.junit.Assert.assertEquals(create.id, b.current().id);
         org.junit.Assert.assertEquals("Talk's answer", talk.messages.get(talk.messages.size() - 1).body);
@@ -179,7 +179,7 @@ public class ChatBookTest {
     public void workWritesToThePageItWasAskedOnWhateverIsOnScreen() throws Exception {
         File dir = java.nio.file.Files.createTempDirectory("pages").toFile();
         ChatBook book = new ChatBook(new File(dir, "chats.json"));
-        ChatBook.Section ibikoA = book.forPersona("ibiko");
+        ChatBook.Section ibikoA = book.forMode("ibiko");
         book.add("user", "text", "Update the frontend", "ibiko");
         book.workOn("ibiko"); // Ibiko starts work on this page
         // the user opens another conversation and Talk's page there, while Ibiko keeps working

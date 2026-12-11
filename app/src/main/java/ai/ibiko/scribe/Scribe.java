@@ -42,8 +42,8 @@ public final class Scribe {
     }
 
     /** Opens a record for this instruction. No-op when {@link #worth} is false. */
-    public void begin(String persona, String instruction) {
-        begin(persona, instruction, null);
+    public void begin(String mode, String instruction) {
+        begin(mode, instruction, null);
     }
 
     /**
@@ -51,7 +51,7 @@ public final class Scribe {
      * project folder and one record file for that section, however many instructions it is given. Null: one for each
      * instruction, as before.
      */
-    public void begin(String persona, String instruction, String section) {
+    public void begin(String mode, String instruction, String section) {
         String key = section == null || section.trim().isEmpty() ? slug(clip(instruction, 160)) : "section-" + slug(section);
         // a short follow-up ("now add a delete button") in a chat that already has a project belongs to that project
         boolean known = section != null && new File(workspace, "memory/records/" + key + "/" + RECORD).isFile();
@@ -87,7 +87,7 @@ public final class Scribe {
         current.id = "job-" + now;
         current.instruction = redact(instruction);
         current.description = clip(current.instruction, 160);
-        current.kind = persona == null ? "ibiko" : persona;
+        current.kind = mode == null ? "ibiko" : mode;
         current.idempotencyKey = key;
         current.state = TaskState.QUEUED;
         current.createdAt = now;
@@ -97,7 +97,7 @@ public final class Scribe {
         tasks.save(current);
         projectDir = new File(workspace, "memory/records/" + key);
         projectDir.mkdirs();
-        write("PROJECT_MANIFEST.json", manifest(persona));
+        write("PROJECT_MANIFEST.json", manifest(mode));
         String planned = section("PROJECT_PLAN.md");
         if (planned.trim().isEmpty()) {
             write("PROJECT_PLAN.md", survey.plan(current.instruction));
@@ -321,7 +321,7 @@ public final class Scribe {
         }
     }
 
-    private String manifest(String persona) {
+    private String manifest(String mode) {
         return "{\n  \"id\": \"" + current.id + "\",\n  \"persona\": \"" + json(current.kind) + "\",\n  \"agent\": \"scribe\",\n"
                 + "  \"instruction\": \"" + json(clip(current.instruction, 500)) + "\",\n  \"state\": \"" + current.state + "\"\n}\n";
     }

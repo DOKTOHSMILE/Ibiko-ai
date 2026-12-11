@@ -44,7 +44,7 @@ final class ThinkTurns {
 
     /**
      * The three think tanks on one question ({@link ai.ibiko.agent.Council}): Talk's structure, Create's review, one more
-     * round if the review disagrees, Ibiko's practical steps, then one answer from the persona on screen. Each tank's view is
+     * round if the review disagrees, Ibiko's practical steps, then one answer from the mode on screen. Each tank's view is
      * a step a tap opens; the answer is remembered in the conversation like any other.
      */
     void thinkTogether(final String question, final String speaker) {
@@ -124,7 +124,7 @@ final class ThinkTurns {
      * background after the answer is shown; a contradicted claim posts a correction with its source. Nothing is added
      * when the answer holds up.
      */
-    void factCheck(final int id, final String persona, final String question, final String answer) {
+    void factCheck(final int id, final String mode, final String question, final String answer) {
         // G8 (formulas/Truth): every reply asked "true or false?" against what is known for certain, on the device
         if (answer != null && !answer.trim().isEmpty()) {
             a.hub.worker.execute(() -> {
@@ -136,9 +136,9 @@ final class ThinkTurns {
                             return; // a newer turn began meanwhile: the note isn't put under it
                         }
                         if (a.chatPane != null && !a.isFinishing()) {
-                            a.chatPane.assistant(persona, own);
+                            a.chatPane.assistant(mode, own);
                         } else {
-                            a.keepAnswer(persona, own);
+                            a.keepAnswer(mode, own);
                         }
                     });
                 }
@@ -176,9 +176,9 @@ final class ThinkTurns {
             }
             a.handler.post(() -> {
                 if (a.chatPane != null && !a.isFinishing()) {
-                    a.chatPane.assistant(persona, correction);
+                    a.chatPane.assistant(mode, correction);
                 } else {
-                    a.keepAnswer(persona, correction);
+                    a.keepAnswer(mode, correction);
                 }
             });
         });

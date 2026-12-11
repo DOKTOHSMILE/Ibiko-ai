@@ -19,7 +19,7 @@ import ai.ibiko.brain.MiniJson;
 
 /**
  * The phone's short episodic buffer: what happened (actions, scenes, touches,
- * persona switches, failures), never what the user said word for word.
+ * mode switches, failures), never what the user said word for word.
  * Long-term storage and consolidation are server jobs: once an episode is
  * uploaded it is kept here only briefly, and the buffer is capped.
  */

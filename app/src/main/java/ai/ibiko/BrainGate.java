@@ -180,7 +180,7 @@ final class BrainGate {
                     if (a.brainReads()) {
                         return false;
                     }
-                    String who = ai.ibiko.llm.PersonaPrompt.introduce(a.stage.agent(), t);
+                    String who = ai.ibiko.llm.ModePrompt.introduce(a.stage.agent(), t);
                     if (who == null) {
                         return false;
                     }
@@ -323,7 +323,7 @@ final class BrainGate {
         return a.brainGate;
     }
 
-    String toolsKey(String persona) {
+    String toolsKey(String mode) {
         // the chat is a group: one set of tools for the conversation, whoever answers
         String group = a.chats == null ? "" : a.chats.current().group;
         return "tools:" + group + ":group";
@@ -348,14 +348,14 @@ final class BrainGate {
                     how += ai.ibiko.social.SocialPlaybook.SHORT; // how to move through the social codes, in a few lines
                 }
             }
-            return ai.ibiko.llm.PersonaPrompt.lean(a.brain.userName(), today) + how + ai.ibiko.chat.ReplyButtons.HOW;
+            return ai.ibiko.llm.ModePrompt.lean(a.brain.userName(), today) + how + ai.ibiko.chat.ReplyButtons.HOW;
         }
-        return ai.ibiko.llm.PersonaPrompt.system(agent, a.brain.userName(), today, a.selfSheet()) + (acts ? suitCodes(agent) : "")
+        return ai.ibiko.llm.ModePrompt.system(agent, a.brain.userName(), today, a.selfSheet()) + (acts ? suitCodes(agent) : "")
                 + ai.ibiko.chat.ReplyButtons.HOW;
     }
 
-    String suitCodes(String persona) {
-        java.util.Set<ai.ibiko.suit.FunctionCode> allowed = a.chatTools(persona).allowedCodes();
+    String suitCodes(String mode) {
+        java.util.Set<ai.ibiko.suit.FunctionCode> allowed = a.chatTools(mode).allowedCodes();
         return ai.ibiko.suit.FunctionCode.instructions(a.connectorTools(), allowed)
                 + (allowed.contains(ai.ibiko.suit.FunctionCode.SI)
                 ? ai.ibiko.social.intel.SocialCapabilityRegistry.forBrain(a.socialIntel().providers()) + a.ENGAGE : "")
@@ -402,10 +402,10 @@ final class BrainGate {
             return;
         }
         if (!interpreted && !a.resending && a.stage != null && (a.groupChat() || a.prefs.getBoolean("handoff", true))) {
-            // a task meant for another persona goes to their page before it is shown anywhere: it is sent there, as if
+            // a task meant for another mode goes to their page before it is shown anywhere: it is sent there, as if
             // typed there, and the page that got it by mistake keeps nothing of it
             String mentioned = ai.ibiko.agent.Handoff.mentioned(text); // "@Create draw a cat": the one named answers
-            // a persona addressed by name answers. Otherwise, with a brain in the suit, whoever is in the conversation
+            // a mode addressed by name answers. Otherwise, with a brain in the suit, whoever is in the conversation
             // reads the message and passes it on by code when it is another's work (\u00A7HO); only with no brain do the
             // words themselves choose
             a.handedOver = false;
@@ -413,7 +413,7 @@ final class BrainGate {
             // all do the old wording routes still pick among the three
             String owner = "ibiko"; // the one assistant's own key inside the app; it is shown as Ibiko
             if (owner != null && !owner.equals(a.stage.agent())) {
-                a.selectPersona(owner);
+                a.selectMode(owner);
                 if (!a.groupChat()) {
                     a.note("Sent to " + a.labelOf(owner) + ": " + ai.ibiko.agent.Handoff.why(owner) + ".");
                 }

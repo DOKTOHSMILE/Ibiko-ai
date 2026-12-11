@@ -274,8 +274,8 @@ public final class VoiceTuning {
      * Default picks: a male voice for the male setting and a female voice for the female one. Gender
      * comes first, then the accent ({@link #rank} order): a male American voice
      * beats a Nigerian voice of unknown gender for the male setting. Only when the phone
-     * has no voice of a gender does a persona borrow another, and then
-     * {@link #pitchFor} shifts it toward the persona.
+     * has no voice of a gender does a mode borrow another, and then
+     * {@link #pitchFor} shifts it toward the mode.
      */
     public static String[] pick(List<Candidate> ranked) {
         if (ranked.isEmpty()) {
@@ -311,7 +311,7 @@ public final class VoiceTuning {
     }
 
     /**
-     * The pitch to speak with: the persona's own, shifted when the voice is
+     * The pitch to speak with: the mode's own, shifted when the voice is
      * of the other gender (a borrowed voice), so the male voice still sounds deeper
      * than the female one on a phone with only one kind of voice. The borrowed shift
      * runs a little shorter now (0.85 / 1.15) because a big jump toward a

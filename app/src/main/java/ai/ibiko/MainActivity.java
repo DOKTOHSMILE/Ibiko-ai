@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.TimeZone;
 
 /**
- * No screen UI. One persona on black; touch and hold to speak, double-tap to type. Anything that leaves the app is asked out loud first and runs only after a spoken yes.
+ * No screen UI. One mode on black; touch and hold to speak, double-tap to type. Anything that leaves the app is asked out loud first and runs only after a spoken yes.
  */
 public final class MainActivity extends AppCompatActivity implements StageListener, ListenCallback {
     /** The model menu under the title (ModelMenu.java). */
@@ -169,8 +169,8 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         }
 
         @Override
-        public void switchFace(String persona, boolean fromTap) {
-            MainActivity.this.switchFace(persona, fromTap);
+        public void switchFace(String mode, boolean fromTap) {
+            MainActivity.this.switchFace(mode, fromTap);
         }
 
         @Override
@@ -255,7 +255,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
                     }
                 }, 6000);
                 // a short note, not a chat reply: a download finishing in the background must not land inside
-                // whatever the persona is saying at that moment
+                // whatever the mode is saying at that moment
                 note(model.spec.weights + " is downloaded and starting. It answers offline too.");
                 loadModel(false);
                 break;
@@ -284,7 +284,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     final java.util.concurrent.ExecutorService buildThread = java.util.concurrent.Executors
             .newSingleThreadExecutor();
     volatile int askId;
-    /** Which page (persona) each job belongs to, and each page's latest job: a page's job runs on its own. */
+    /** Which page (mode) each job belongs to, and each page's latest job: a page's job runs on its own. */
     final java.util.Map<Integer, String> jobOf = new java.util.concurrent.ConcurrentHashMap<Integer, String>();
     final java.util.Map<String, Integer> latestOf = new java.util.concurrent.ConcurrentHashMap<String, Integer>();
     /** Jobs still writing a reply (to show "Still working" when their page is opened again). */
@@ -293,8 +293,8 @@ public final class MainActivity extends AppCompatActivity implements StageListen
 
     /** A new job for the page on screen. It replaces that page's earlier job, never another page's. */
     /**
-     * The page a job belongs to: this chat and the persona in it, so a reply finishing in another chat with the same
-     * persona is never taken for this one's (or dropped because of it).
+     * The page a job belongs to: this chat and the mode in it, so a reply finishing in another chat with the same
+     * mode is never taken for this one's (or dropped because of it).
      */
     String jobPage(String agent) {
         String chat = chats == null ? "" : chats.conversation();
@@ -521,9 +521,9 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         chatFit.fitChatPane();
     }
 
-    // --- persona tabs: handed over to main/PersonaTabs.java ---
-    /** What main/PersonaTabs.java needs from this screen: the views, the stage, the chats, and a few screen actions. */
-    final ai.ibiko.main.PersonaTabs.Host personaTabsHost = new ai.ibiko.main.PersonaTabs.Host() {
+    // --- mode tabs: handed over to main/ModeTabs.java ---
+    /** What main/ModeTabs.java needs from this screen: the views, the stage, the chats, and a few screen actions. */
+    final ai.ibiko.main.ModeTabs.Host modeTabsHost = new ai.ibiko.main.ModeTabs.Host() {
         @Override
         public android.content.Context context() {
             return MainActivity.this;
@@ -540,8 +540,8 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         }
 
         @Override
-        public void ensureFace(String persona) {
-            stage.ensureFace(persona, null);
+        public void ensureFace(String mode) {
+            stage.ensureFace(mode, null);
         }
 
         @Override
@@ -550,14 +550,14 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         }
 
         @Override
-        public boolean unread(String persona) {
-            return unreadPages.contains(persona);
+        public boolean unread(String mode) {
+            return unreadPages.contains(mode);
         }
 
         @Override
-        public void chatsForPersona(String persona) {
+        public void chatsForMode(String mode) {
             if (chats != null && !groupChat()) {
-                chats.forPersona(persona); // three pages: the persona's own page; the group stays in its one thread
+                chats.forMode(mode); // three pages: the mode's own page; the group stays in its one thread
             }
             refreshSend(); // Stop belongs to the page that is working; another page shows Send
             handler.post(releaseHeld); // a message that waited on this page goes out if nothing is running now
@@ -610,28 +610,28 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             MainActivity.this.play(next, done);
         }
     };
-    final ai.ibiko.main.PersonaTabs personaTabs = new ai.ibiko.main.PersonaTabs(personaTabsHost);
+    final ai.ibiko.main.ModeTabs modeTabs = new ai.ibiko.main.ModeTabs(modeTabsHost);
 
-    /** The persona pages of the open chat with a reply the pilot hasn't seen (a dot on their tab). */
+    /** The mode pages of the open chat with a reply the pilot hasn't seen (a dot on their tab). */
     final java.util.Set<String> unreadPages = new java.util.HashSet<String>();
 
     /** In {@link Pages}. */
-    void selectPersona(String persona) {
-        pageTurns.selectPersona(persona);
+    void selectMode(String mode) {
+        pageTurns.selectMode(mode);
     }
 
     /** In {@link Pages}. */
-    void selectPersona(String persona, boolean fromTap) {
-        pageTurns.selectPersona(persona, fromTap);
+    void selectMode(String mode, boolean fromTap) {
+        pageTurns.selectMode(mode, fromTap);
     }
 
     void offerTermux() {
-        personaTabs.offerTermux();
+        modeTabs.offerTermux();
     }
 
     /** In {@link Pages}. */
-    void showPersonaBar() {
-        pageTurns.showPersonaBar();
+    void showModeBar() {
+        pageTurns.showModeBar();
     }
 
     void bindChatHeader() {
@@ -677,11 +677,11 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     final java.util.ArrayDeque<String[]> heldChat = new java.util.ArrayDeque<String[]>();
     boolean replacing;
 
-    static String labelOf(String persona) {
+    static String labelOf(String mode) {
         return "Ibiko"; // one assistant, one name
     }
 
-    /** The persona whose page the current run belongs to. */
+    /** The mode whose page the current run belongs to. */
     String runAgent;
 
     /**
@@ -1190,10 +1190,10 @@ public final class MainActivity extends AppCompatActivity implements StageListen
 
             @Override
             public void onSection(ai.ibiko.chat.ChatBook.Section section) {
-                if (section == null || section.persona == null)
+                if (section == null || section.mode == null)
                     return;
                 unreadPages.clear(); // another chat: its own pages
-                selectPersona(section.persona);
+                selectMode(section.mode);
                 repaintThink(); // the pill shows Think as it is, whichever chat opened
                 examiner.clearTopic();
                 handler.postDelayed(MainActivity.this::sendWaiting, 300); // a message that waited here for the internet
@@ -1266,13 +1266,13 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             }
 
             @Override
-            public boolean onReadAloudToggle(String text, String persona) {
-                return readAloudHelper.toggleReading(text, persona);
+            public boolean onReadAloudToggle(String text, String mode) {
+                return readAloudHelper.toggleReading(text, mode);
             }
 
             @Override
-            public void onHandoff(String persona, String task) {
-                handOff(persona, task);
+            public void onHandoff(String mode, String task) {
+                handOff(mode, task);
             }
 
             @Override
@@ -1373,7 +1373,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             }, "ibiko-chat-spaces").start();
         }
         bindChatHeader();
-        showPersonaBar();
+        showModeBar();
         talk = new TalkBridge(this);
         listen = new ListenBridge(this);
         ambient = new AmbientPad();
@@ -1446,7 +1446,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         loader.setPriority(Thread.MIN_PRIORITY);
         loader.start();
         String storedName = prefs.getString("user_name", null);
-        if (Onboarding.isPersona(storedName)) {
+        if (Onboarding.isMode(storedName)) {
             prefs.edit().remove("user_name").remove("given_name").apply();
             storedName = null;
         }
@@ -1561,7 +1561,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         try {
             if (chats != null) {
                 ai.ibiko.chat.ChatBook.Section here = chats.current();
-                ai.ibiko.chat.ReplyJournal.started(getFilesDir(), here.id, here.persona, System.currentTimeMillis());
+                ai.ibiko.chat.ReplyJournal.started(getFilesDir(), here.id, here.mode, System.currentTimeMillis());
             }
         } catch (RuntimeException ignored) {
             // no spare copy this time
@@ -1591,7 +1591,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     }
 
     /** A finished answer written into the chat when this screen is already gone. The open screen is told to redraw. */
-    void keepAnswer(String persona, String text) {
+    void keepAnswer(String mode, String text) {
         if (chats == null || text == null) {
             return;
         }
@@ -1599,9 +1599,9 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         if (kept.isEmpty()) {
             return;
         }
-        chats.replyToPage(persona == null || persona.isEmpty() ? "ibiko" : persona, kept);
+        chats.replyToPage(mode == null || mode.isEmpty() ? "ibiko" : mode, kept);
         try {
-            ai.ibiko.llm.ReplyNotice.show(getApplicationContext(), persona, kept);
+            ai.ibiko.llm.ReplyNotice.show(getApplicationContext(), mode, kept);
         } catch (RuntimeException ignored) {
             // the reply is in the chat even if the notice could not be posted
         }
@@ -1746,7 +1746,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     /** The reply being written on each job, as a worker on the board. */
     final java.util.Map<Integer, String> replyWorkers = new java.util.concurrent.ConcurrentHashMap<Integer, String>();
 
-    static String cap(String persona) {
+    static String cap(String mode) {
         return "Ibiko"; // one assistant, one name
         // a.substring(1);
     }
@@ -1810,7 +1810,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     }
 
     // --- read-aloud: handed over to main/ReadAloud.java ---
-    /** What main/ReadAloud.java needs from this screen: the voice, the persona, the setting, and when reading stops. */
+    /** What main/ReadAloud.java needs from this screen: the voice, the mode, the setting, and when reading stops. */
     final ai.ibiko.main.ReadAloud.Host readAloudHost = new ai.ibiko.main.ReadAloud.Host() {
         @Override
         public ai.ibiko.voice.TalkBridge talk() {
@@ -1897,10 +1897,10 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         return gates.brainGate();
     }
 
-    /** The tools this chat page lets its brain use (per conversation and persona), from the tools button. */
-    ai.ibiko.suit.ChatTools chatTools(String persona) {
-        ai.ibiko.suit.ChatTools t = ai.ibiko.suit.ChatTools.read(persona,
-                prefs.getString(toolsKey(persona), null));
+    /** The tools this chat page lets its brain use (per conversation and mode), from the tools button. */
+    ai.ibiko.suit.ChatTools chatTools(String mode) {
+        ai.ibiko.suit.ChatTools t = ai.ibiko.suit.ChatTools.read(mode,
+                prefs.getString(toolsKey(mode), null));
         // Thinking level is one choice for every chat (new ones too), not a per-chat setting a new chat quietly drops.
         // An older install stored only on/off: on is Think 1.
         int level = prefs.contains(THINK_LEVEL) ? prefs.getInt(THINK_LEVEL, 0)
@@ -1934,8 +1934,8 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     }
 
     /** In {@link BrainGate}. */
-    String toolsKey(String persona) {
-        return gates.toolsKey(persona);
+    String toolsKey(String mode) {
+        return gates.toolsKey(mode);
     }
 
     /** In {@link BrainGate}. */
@@ -2171,7 +2171,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         }
 
         @Override
-        public String persona() {
+        public String mode() {
             return stage.agent();
         }
 
@@ -2181,8 +2181,8 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         }
 
         @Override
-        public void say(String persona, String text) {
-            play(LocalTurn.speakAs(persona, text), null);
+        public void say(String mode, String text) {
+            play(LocalTurn.speakAs(mode, text), null);
         }
 
         @Override
@@ -2392,13 +2392,13 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     /**
      * An agent at work on the phone's files: Ibiko with every tool (write, run, git), or Talk or Create only reading ({@code readOnly}). Each step shows in the chat; the stop button stops it between steps.
      */
-    void runAgent(final String task, final String persona, final boolean onlyReading) {
-        new AgentSession(this).run(task, persona, onlyReading);
+    void runAgent(final String task, final String mode, final boolean onlyReading) {
+        new AgentSession(this).run(task, mode, onlyReading);
     }
 
     /** In {@link AgentWork}. */
-    void markRunning(String persona, String task) {
-        agentWorkBook.markRunning(persona, task);
+    void markRunning(String mode, String task) {
+        agentWorkBook.markRunning(mode, task);
     }
 
     /** In {@link AgentWork}. */
@@ -2427,13 +2427,13 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     }
 
     /** In ThinkTurns. */
-    void factCheck(final int id, final String persona, final String question, final String answer) {
-        thinkTurns.factCheck(id, persona, question, answer);
+    void factCheck(final int id, final String mode, final String question, final String answer) {
+        thinkTurns.factCheck(id, mode, question, answer);
     }
 
     /** In {@link Handovers}. */
-    void handOff(String persona, String task) {
-        handovers.handOff(persona, task);
+    void handOff(String mode, String task) {
+        handovers.handOff(mode, task);
     }
 
     /** A clear-out of the working memory is under way (one at a time). */
@@ -2459,8 +2459,8 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             + " other chats' files are not here. projects/<name> is not a folder.";
 
     /** In {@link AgentWork}. */
-    void progressNote(int id, String persona, int round, String note) {
-        agentWorkBook.progressNote(id, persona, round, note);
+    void progressNote(int id, String mode, int round, String note) {
+        agentWorkBook.progressNote(id, mode, round, note);
     }
 
     /** In {@link AgentWork}. */
@@ -2469,13 +2469,13 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     }
 
     /** In {@link AgentWork}. */
-    String agentWork(String persona) {
-        return agentWorkBook.agentWork(persona);
+    String agentWork(String mode) {
+        return agentWorkBook.agentWork(mode);
     }
 
     /** In {@link AgentWork}. */
-    String workKey(String persona) {
-        return agentWorkBook.workKey(persona);
+    String workKey(String mode) {
+        return agentWorkBook.workKey(mode);
     }
 
     /** In {@link AgentWork}. */
@@ -2742,8 +2742,8 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     }
 
     /** In WritingTurns. */
-    void runWritingPlan(final String persona, final String task) {
-        writingTurns.runWritingPlan(persona, task);
+    void runWritingPlan(final String mode, final String task) {
+        writingTurns.runWritingPlan(mode, task);
     }
 
     /** In {@link SocialPosts}. */
@@ -3676,7 +3676,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             });
         }
         handler.postDelayed(() -> IbikoApp.startedWell(getApplicationContext()), 8000); // up and running: a good start
-        showPersonaBar(); // Settings may have turned the group chat on or off
+        showModeBar(); // Settings may have turned the group chat on or off
         connectivity.start();
         ai.ibiko.llm.ReplyNotice.clear(this);
         handler.postDelayed(this::sendWaiting, 1000);

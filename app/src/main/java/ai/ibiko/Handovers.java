@@ -43,7 +43,7 @@ final class Handovers {
     }
 
     /**
-     * The brain said this message is another persona's work (\u00A7HO, or Ibiko's hand-over tool): that persona takes
+     * The brain said this message is another mode's work (\u00A7HO, or Ibiko's hand-over tool): that mode takes
      * it and answers, in the same group thread. The pilot's message is not shown twice.
      */
     void handOver(String from, String question, String to) {
@@ -56,7 +56,7 @@ final class Handovers {
             return;
         }
         a.handedOver = true;
-        a.selectPersona(to);
+        a.selectMode(to);
         a.runChat = a.chats == null || a.chats.current() == null ? null : a.pageKey();
         a.runAgent = to;
         if (a.chats != null) {
@@ -70,7 +70,7 @@ final class Handovers {
     }
 
     /**
-     * The files on the phone (cloned repositories, Ibiko's projects) are the user's to ask about with any persona
+     * The files on the phone (cloned repositories, Ibiko's projects) are the user's to ask about with any mode
      * and any model, including ones that take no files (DeepSeek and others): the files reach the model as text
      * through the agent's tools. True when the message is about them and there are some.
      */
@@ -92,8 +92,8 @@ final class Handovers {
         return t.matches("(?s).*\\b[\\w-]+\\.(java|kt|py|js|ts|tsx|jsx|md|json|xml|gradle|c|cpp|h|go|rs|rb|php|swift|html|css|ya?ml)\\b.*");
     }
 
-    /** The hand-off button under a plan: that persona starts on the task at once, in this same group thread. */
-    void handOff(String persona, String task) {
+    /** The hand-off button under a plan: that mode starts on the task at once, in this same group thread. */
+    void handOff(String mode, String task) {
         if (a.chats == null || task == null || task.trim().isEmpty()) {
             return;
         }
@@ -102,6 +102,6 @@ final class Handovers {
             return;
         }
         a.handedOver = false;
-        handOver(a.stage.agent(), task, persona);
+        handOver(a.stage.agent(), task, mode);
     }
 }

@@ -64,8 +64,8 @@ public final class PlayStep {
         /** Keep the screen awake while the reply plays. */
         void keepAwake(boolean on);
 
-        /** After a walk that ended, once the voice is quiet: switch to the persona the reply named. */
-        void switchFace(String persona, boolean fromTap);
+        /** After a walk that ended, once the voice is quiet: switch to the mode the reply named. */
+        void switchFace(String mode, boolean fromTap);
 
         /** A live line from the stream that has already been read out is not read again on show. */
         boolean spokenLive(TurnLine line);
@@ -99,7 +99,7 @@ public final class PlayStep {
     private int index;
     /** Bumped by every new walk: a step carrying an older token does nothing. */
     private int playId;
-    /** What to do once the lines are all shown (a persona switch, a follow-up). */
+    /** What to do once the lines are all shown (a mode switch, a follow-up). */
     private Runnable afterPlay;
     /** Lines already read out while they were being written (not read again when shown). */
     private final Set<TurnLine> spokenLive = Collections.newSetFromMap(
@@ -135,7 +135,7 @@ public final class PlayStep {
         return index < lines.size();
     }
 
-    /** What to run once this walk finishes (a persona switch). */
+    /** What to run once this walk finishes (a mode switch). */
     public void setAfter(Runnable done) {
         afterPlay = done;
     }

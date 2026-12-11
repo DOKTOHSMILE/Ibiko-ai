@@ -80,7 +80,7 @@ public final class Onboarding {
         return one == null ? null : new Names(one, one);
     }
 
-    public static boolean isPersona(String name) {
+    public static boolean isMode(String name) {
         if (name == null) {
             return false;
         }

@@ -138,7 +138,7 @@ final class PhoneActs {
                 return;
             case SWITCH:
                 if (order.arg.matches("create|talk|ibiko")) {
-                    a.selectPersona(order.arg, "ibiko".equals(order.arg));
+                    a.selectMode(order.arg, "ibiko".equals(order.arg));
                 }
                 return;
             case HANDOVER:

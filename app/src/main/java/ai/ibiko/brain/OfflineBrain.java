@@ -120,7 +120,7 @@ public final class OfflineBrain {
         turn++;
         String speaker = "create".equals(onScreen) ? "create" : "talk";
         String text = normalize(raw);
-        String named = ai.ibiko.llm.PersonaPrompt.introduce(onScreen, raw);
+        String named = ai.ibiko.llm.ModePrompt.introduce(onScreen, raw);
         if (named != null) {
             return one(onScreen == null ? speaker : onScreen, named, "PACK");
         }
@@ -320,7 +320,7 @@ public final class OfflineBrain {
         return null;
     }
 
-    /** "Another voice", "speak slower", "deeper voice": tunes how a persona sounds. */
+    /** "Another voice", "speak slower", "deeper voice": tunes how a mode sounds. */
     private BrainAnswer revoice(String raw, String text, String speaker) {
         String cmd = null;
         String said = null;
@@ -741,7 +741,7 @@ public final class OfflineBrain {
         }
         List<String> options = "create".equals(speaker) ? best.create : best.talk;
         String line = options.get(turn % options.size());
-        if (userName != null && !Onboarding.isPersona(userName) && ("greet".equals(best.id) || "bye".equals(best.id))) {
+        if (userName != null && !Onboarding.isMode(userName) && ("greet".equals(best.id) || "bye".equals(best.id))) {
             line = line.replaceFirst("^(Hello|Hi|Goodbye|Good to see you|Sleep well|Until next time)", "$1, " + userName);
         }
         return one(speaker, line, "PACK");

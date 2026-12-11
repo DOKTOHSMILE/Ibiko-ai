@@ -223,9 +223,9 @@ public class ScreenshotTest {
                 "class Main {\n    void hello() {}\n}\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         new ai.ibiko.chat.WorkLog(c.get()).pullRequest("7", "Say hello", "https://github.com/me/app/pull/7", "me/app");
         new ai.ibiko.chat.WorkLog(c.get()).artifact("car.glb", "content://x/car.glb", "3D model \u00B7 GLB", "model/gltf-binary");
-        java.lang.reflect.Method persona = MainActivity.class.getDeclaredMethod("selectPersona", String.class);
-        persona.setAccessible(true);
-        persona.invoke(c.get(), "ibiko");
+        java.lang.reflect.Method mode = MainActivity.class.getDeclaredMethod("selectMode", String.class);
+        mode.setAccessible(true);
+        mode.invoke(c.get(), "ibiko");
         for (int i = 0; i < 20; i++) {
             Thread.sleep(100); // the diff is worked out off the main thread
             ShadowLooper.idleMainLooper(10, java.util.concurrent.TimeUnit.MILLISECONDS);
@@ -256,7 +256,7 @@ public class ScreenshotTest {
         // the mode pill shows in the header only while an agent job runs; otherwise it is in the Tools sheet
         org.junit.Assert.assertEquals(android.view.View.GONE, c.get().findViewById(ai.ibiko.R.id.ibikoMode).getVisibility());
         shoot(c.get(), "15_work_chips_night");
-        persona.invoke(c.get(), "create");
+        mode.invoke(c.get(), "create");
 
         java.lang.reflect.Method attach = MainActivity.class.getDeclaredMethod("showAttachMenu", android.view.View.class);
         attach.setAccessible(true);

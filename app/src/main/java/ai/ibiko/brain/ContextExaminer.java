@@ -8,7 +8,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Reads a whole sentence before anything acts on it, so the personas
+ * Reads a whole sentence before anything acts on it, so the modes
  * understand what was meant rather than reacting to single words:
  * <ul>
  *   <li>what kind of sentence it is (question, request, statement, greeting, thanks, a correction, never mind);</li>
@@ -45,7 +45,7 @@ public final class ContextExaminer {
         public String resolved;
         /** True when a reference or a correction changed what the sentence asks (then {@link #resolved} should be answered). */
         public boolean rewritten;
-        /** The core of the request without fillers or the persona's name. */
+        /** The core of the request without fillers or the mode's name. */
         public String core;
         /** Separate requests in one sentence, in order (one entry when there is just one). */
         public final List<String> parts = new ArrayList<String>();

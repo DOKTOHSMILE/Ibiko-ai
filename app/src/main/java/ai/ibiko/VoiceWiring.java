@@ -20,7 +20,7 @@ final class VoiceWiring {
                 ai.ibiko.voice.VoiceTuning.parse(a.prefs.getString("voice_female", null), true));
         a.talk.setWordListener(a.stage::speechWord);
         a.talk.setListener((female, speaking) -> {
-            a.ambient.setPersona(female);
+            a.ambient.setFemale(female);
             a.ambient.setLevel(speaking ? 1f : 0f);
         });
         // reading aloud shows in the notification panel, with Pause and Stop, so it can be controlled outside the app

@@ -21,11 +21,11 @@ public class SelfAndTagsTest {
         for (String must : new String[]{"Ibiko (version 0.26.0)", "Tecno Spark", "Ibiko is one assistant", "offline", "The user is Val", "taught you 3 facts"}) {
             assertTrue(must, s.contains(must));
         }
-        String ibiko = PersonaPrompt.system("ibiko", "Val", "Tuesday 27 October 2026", s);
+        String ibiko = ModePrompt.system("ibiko", "Val", "Tuesday 27 October 2026", s);
         assertTrue(ibiko.startsWith("You are Ibiko"));
         assertTrue("no other names in what it knows about itself", !s.contains("Create") && !s.contains("Talk") && !s.contains("switch:"));
         assertTrue(ibiko.contains("Ibiko (version 0.26.0)"));
-        assertTrue(PersonaPrompt.system("create", null, null, s).startsWith("You are Ibiko"));
+        assertTrue(ModePrompt.system("create", null, null, s).startsWith("You are Ibiko"));
     }
 
     @Test

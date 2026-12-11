@@ -14,7 +14,7 @@ final class ChatChrome {
 
         android.view.View ibiko = a.findViewById(R.id.tabIbiko);
         if (ibiko != null)
-            ibiko.setOnClickListener(v -> a.selectPersona("ibiko", true));
+            ibiko.setOnClickListener(v -> a.selectMode("ibiko", true));
 
         android.view.View menu = a.findViewById(R.id.btnMenu);
         if (menu != null)
@@ -105,7 +105,7 @@ final class ChatChrome {
             a.chats.fresh(StageView.TALK);
         }
         a.setThink(0, false); // the chat the app opens on is a new section, so thinking starts at Ordinary
-        a.selectPersona(StageView.TALK);
+        a.selectMode(StageView.TALK);
         a.bindComposer();
         a.refreshSend();
         a.crash.bind();

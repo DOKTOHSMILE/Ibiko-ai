@@ -44,7 +44,7 @@ public final class DeepThink {
 
     /**
      * The answer after {@code depth} rounds (1 to 3), or null when the brain gave nothing or {@code stopped} said so.
-     * {@code system} is the brain's own instructions (persona, the suit's codes); each pass adds its own role.
+     * {@code system} is the brain's own instructions (mode, the suit's codes); each pass adds its own role.
      */
     public static String think(Brain brain, String system, String question, int depth, Steps steps, BooleanSupplier stopped) {
         int d = Math.max(1, Math.min(3, depth));

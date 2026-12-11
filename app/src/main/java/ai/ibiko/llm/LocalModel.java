@@ -758,7 +758,7 @@ public final class LocalModel {
     }
 
     /**
-     * Answers as a persona: its system prompt, the recent conversation and the new question; the reply streams to
+     * Answers as a mode: its system prompt, the recent conversation and the new question; the reply streams to
      * {@code sink} as it is written. Returns the whole reply, or null when the model isn't ready or failed.
      */
     public String reply(String system, String question, int maxTokens, NativeLlm.Sink sink) {
@@ -836,7 +836,7 @@ public final class LocalModel {
         final int room = PromptFit.localReplyTokens(localWindow(), maxTokens, false);
         asked = fit(asked, PromptFit.localPromptChars(localWindow(), room, system == null ? 0 : system.length()));
         ai.ibiko.learn.LearningLog l = learning;
-        // an everyday message goes the speed test's way: the persona, the chat, the question. A judgement still
+        // an everyday message goes the speed test's way: the mode, the chat, the question. A judgement still
         // recalls how a similar choice was decided, even when the message is short: that is the case the words alone get wrong.
         String learned = l == null || (quick(question, maxTokens) && !judgement) ? "" : l.examplesFor(question, 1, 700);
         if (!learned.isEmpty()) {
@@ -1443,7 +1443,7 @@ public final class LocalModel {
     }
 
     /**
-     * Reads instructions into the phone model's memory ahead of time (after loading, or when the persona changes), so
+     * Reads instructions into the phone model's memory ahead of time (after loading, or when the mode changes), so
      * the first question doesn't wait for a thousand tokens of instructions to be read. Nothing when an API answers or
      * the model isn't loaded.
      */
@@ -1485,7 +1485,7 @@ public final class LocalModel {
     }
 
     /**
-     * An exchange the model didn't write (the offline brain answered, or a persona asked something), kept in the
+     * An exchange the model didn't write (the offline brain answered, or a mode asked something), kept in the
      * conversation so later questions are read in its light.
      */
     public synchronized void note(String question, String answer) {

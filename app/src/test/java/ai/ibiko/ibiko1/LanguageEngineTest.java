@@ -21,10 +21,10 @@ import org.robolectric.annotation.Config;
 public class LanguageEngineTest {
     private static final class Chat implements Ibiko1.Host {
         final List<String> said = Collections.synchronizedList(new ArrayList<String>());
-        @Override public String persona() { return "talk"; }
+        @Override public String mode() { return "talk"; }
         @Override public void step(String step) { }
         @Override public void stepsDone() { }
-        @Override public void say(String persona, String text) { said.add(text); }
+        @Override public void say(String mode, String text) { said.add(text); }
         @Override public void askRating(String question, String answer) { }
         @Override public void noRating(String text) { }
         @Override public boolean ratingWaiting() { return false; }

@@ -311,7 +311,7 @@ public final class BrainOrder {
         if (low.length() < 16 || low.contains("my name") || low.startsWith("what time")
                 || low.startsWith("what's the time") || low.startsWith("how are you")
                 || low.startsWith("how's it")
-                || ai.ibiko.llm.PersonaPrompt.introduce("create", said) != null) {
+                || ai.ibiko.llm.ModePrompt.introduce("create", said) != null) {
             return false;
         }
         return low.contains("?") || low.startsWith("what ") || low.startsWith("why ")

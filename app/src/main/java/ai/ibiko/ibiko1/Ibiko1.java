@@ -32,7 +32,7 @@ public final class Ibiko1 {
     /** What Ibiko v1 needs from the screen it answers on. */
     public interface Host {
         /** The mode answering ("talk"). */
-        String persona();
+        String mode();
 
         /** A step shown while it thinks, and the end of the steps. */
         void step(String step);
@@ -40,7 +40,7 @@ public final class Ibiko1 {
         void stepsDone();
 
         /** Its answer in the chat. */
-        void say(String persona, String text);
+        void say(String mode, String text);
 
         /** Check and cancel under {@code answer}; none under a set reply; and the state of the buttons. */
         void askRating(String question, String answer);
@@ -986,8 +986,8 @@ public final class Ibiko1 {
         learner().read(text, Learner.Source.SOCIAL, System.currentTimeMillis());
     }
 
-    private static String cap(String persona) {
-        return persona == null || persona.isEmpty() ? "Ibiko" : Character.toUpperCase(persona.charAt(0)) + persona.substring(1);
+    private static String cap(String mode) {
+        return mode == null || mode.isEmpty() ? "Ibiko" : Character.toUpperCase(mode.charAt(0)) + mode.substring(1);
     }
 
     /**
@@ -1007,7 +1007,7 @@ public final class Ibiko1 {
         thinkingSince = System.currentTimeMillis(); // Stop shows until it answers, or is stopped
         understood = null; // worked out again for this message
         final String message = typosFixed(asQuestion(person().fillIn(typed))); // "the country I live in": the country they said // "capital of france", typed as a search: "What is the capital of france?"
-        final String who = host.persona();
+        final String who = host.mode();
         ai.ibiko.ibiko1.neural.IbikoTokenizer tokens = ai.ibiko.ibiko1.neural.IbikoTokenizer.shared();
         if (tokens != null && message != null) {
             messageTokens = tokens.count(message);
@@ -3817,7 +3817,7 @@ public final class Ibiko1 {
             return true;
         }
         final String teacher = host.teacherName();
-        learningTalk = new LearningTalk(learningBrain(), text -> host.onScreen(() -> host.say(host.persona(), text)));
+        learningTalk = new LearningTalk(learningBrain(), text -> host.onScreen(() -> host.say(host.mode(), text)));
         how = How.OTHER;
         think(Arrays.asList("Reading your message: a learning conversation with " + teacher, "Picking what I don't know yet"), () -> {
             saysPlain(who, "Starting a learning conversation with " + teacher + ": I'll ask " + count + (count == 1 ? " question" : " questions")
@@ -5421,7 +5421,7 @@ public final class Ibiko1 {
             // no Android log (a plain JVM): the reply still says it
         }
         try {
-            saysPlain(host.persona(), "Something inside me failed while I was reading that (" + e.getClass().getSimpleName()
+            saysPlain(host.mode(), "Something inside me failed while I was reading that (" + e.getClass().getSimpleName()
                     + "), so I couldn't answer it. Please try again, or ask it another way.");
         } catch (RuntimeException | LinkageError ignored) {
             // nothing more it can do

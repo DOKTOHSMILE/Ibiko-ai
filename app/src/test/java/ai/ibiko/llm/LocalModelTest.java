@@ -15,11 +15,11 @@ import java.util.List;
 
 import org.junit.Test;
 
-/** The on-device model's Java side: speaking in sentences, the persona prompt, a verified resumable download, the CPU check. */
+/** The on-device model's Java side: speaking in sentences, the mode prompt, a verified resumable download, the CPU check. */
 public class LocalModelTest {
     @Test
-    public void personasSpeakInTheirOwnManner() {
-        String talk = PersonaPrompt.system(false, "Val"), create = PersonaPrompt.system(true, null);
+    public void modesSpeakInTheirOwnManner() {
+        String talk = ModePrompt.system(false, "Val"), create = ModePrompt.system(true, null);
         assertTrue(talk.startsWith("You are Ibiko") && talk.contains("Val") && talk.endsWith("/no_think"));
         assertTrue(create.startsWith("You are Ibiko") && !create.contains("user's name"));
         assertTrue(talk.contains("no lists, markdown") && talk.contains("Never claim to have done"));

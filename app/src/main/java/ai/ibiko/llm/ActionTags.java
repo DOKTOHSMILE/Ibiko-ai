@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 /**
  * Takes the brain's action tags out of what it writes, as it streams: "[[switch:talk]]" is acted on and never
  * spoken. A tag split across pieces is held back until it is whole; text that only looked like the start of a tag
- * is let through. Only the known personas are accepted. Pure Java.
+ * is let through. Only the known modes are accepted. Pure Java.
  */
 public final class ActionTags {
     private static final Pattern TAG = Pattern.compile("\\[\\[\\s*switch\\s*:\\s*(create|talk|ibiko)\\s*\\]\\]", Pattern.CASE_INSENSITIVE);
@@ -41,7 +41,7 @@ public final class ActionTags {
         return s.startsWith("[[") ? "" : s;
     }
 
-    /** The persona the brain asked to bring forward, or null. */
+    /** The mode the brain asked to bring forward, or null. */
     public String switchTo() {
         return switchTo;
     }

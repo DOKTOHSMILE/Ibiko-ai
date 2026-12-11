@@ -16,13 +16,13 @@ final class ToolsMenu {
      * at the foot of its card, so a tap never does two things. A line at the top says how many are on.
      */
     void showToolsSheet() {
-        final String persona = a.stage.agent();
-        final ai.ibiko.suit.ChatTools tools = a.chatTools(persona);
+        final String mode = a.stage.agent();
+        final ai.ibiko.suit.ChatTools tools = a.chatTools(mode);
         final android.widget.LinearLayout box = new android.widget.LinearLayout(a);
         box.setOrientation(android.widget.LinearLayout.VERTICAL);
         box.setPadding(a.dp(14), 0, a.dp(14), a.dp(20));
         final android.app.Dialog[] sheet = new android.app.Dialog[1];
-        final java.util.List<ai.ibiko.suit.ChatTools.Tool> all = ai.ibiko.suit.ChatTools.offered(persona);
+        final java.util.List<ai.ibiko.suit.ChatTools.Tool> all = ai.ibiko.suit.ChatTools.offered(mode);
         final android.widget.TextView summary = new android.widget.TextView(a);
         summary.setTextSize(13f);
         summary.setTextColor(a.getColor(R.color.text_secondary));
@@ -38,22 +38,22 @@ final class ToolsMenu {
         box.addView(summary);
         // how the agents work on real jobs (Auto, Accept edits, Plan): one row, opening the same choice as the header pill
         ai.ibiko.agent.IbikoMode m = ai.ibiko.agent.IbikoMode.of(a.prefs);
-        android.widget.LinearLayout mode = new android.widget.LinearLayout(a);
-        mode.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        mode.setMinimumHeight(a.dp(56));
-        mode.setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8));
+        android.widget.LinearLayout modeRow = new android.widget.LinearLayout(a);
+        modeRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        modeRow.setMinimumHeight(a.dp(56));
+        modeRow.setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8));
         android.graphics.drawable.GradientDrawable mbg = new android.graphics.drawable.GradientDrawable();
         mbg.setCornerRadius(a.dp(16));
         mbg.setColor(a.getColor(R.color.card));
         mbg.setStroke(a.dp(1), a.getColor(R.color.line));
-        mode.setBackground(mbg);
+        modeRow.setBackground(mbg);
         android.widget.ImageView mi = new android.widget.ImageView(a);
         mi.setImageResource(m == ai.ibiko.agent.IbikoMode.AUTO ? R.drawable.ic_mode_auto : m == ai.ibiko.agent.IbikoMode.PLAN
                 ? R.drawable.ic_mode_plan : R.drawable.ic_mode_edits);
         mi.setColorFilter(a.getColor(R.color.accent));
         android.widget.LinearLayout.LayoutParams mip = new android.widget.LinearLayout.LayoutParams(a.dp(IconSize.INLINE), a.dp(IconSize.INLINE));
         mip.rightMargin = a.dp(12);
-        mode.addView(mi, mip);
+        modeRow.addView(mi, mip);
         android.widget.LinearLayout mw = new android.widget.LinearLayout(a);
         mw.setOrientation(android.widget.LinearLayout.VERTICAL);
         android.widget.TextView mt = new android.widget.TextView(a);
@@ -68,16 +68,16 @@ final class ToolsMenu {
         ms.setMaxLines(2);
         ms.setTextColor(a.getColor(R.color.text_secondary));
         mw.addView(ms);
-        mode.addView(mw, new android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        modeRow.addView(mw, new android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         android.widget.TextView change = new android.widget.TextView(a);
         change.setText("Change  \u203A");
         change.setTextSize(12.5f);
         change.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         change.setTextColor(a.getColor(R.color.accent));
-        mode.addView(change);
-        mode.setContentDescription("Agent mode: " + m.label + ". Tap to change.");
+        modeRow.addView(change);
+        modeRow.setContentDescription("Agent mode: " + m.label + ". Tap to change.");
         final android.app.Dialog[] modeSheet = new android.app.Dialog[1];
-        mode.setOnClickListener(v -> {
+        modeRow.setOnClickListener(v -> {
             if (modeSheet[0] != null) {
                 modeSheet[0].dismiss();
             }
@@ -86,7 +86,7 @@ final class ToolsMenu {
         android.widget.LinearLayout.LayoutParams mlp = new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
         mlp.setMargins(a.dp(5), 0, a.dp(5), a.dp(10));
-        box.addView(mode, mlp);
+        box.addView(modeRow, mlp);
         final int columns = 2;
         android.widget.LinearLayout line = null;
         for (int i = 0; i < all.size(); i++) {
@@ -98,7 +98,7 @@ final class ToolsMenu {
             }
             android.widget.LinearLayout.LayoutParams cp = new android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1f);
             cp.setMargins(a.dp(5), a.dp(5), a.dp(5), a.dp(5));
-            line.addView(cell(all.get(i), persona, tools, sheet, count), cp);
+            line.addView(cell(all.get(i), mode, tools, sheet, count), cp);
         }
         if (all.size() % columns != 0 && line != null) {
             android.widget.LinearLayout.LayoutParams gap = new android.widget.LinearLayout.LayoutParams(0, 1, 1f);
@@ -135,7 +135,7 @@ final class ToolsMenu {
     }
 
     /** One tool's card: its icon in a round badge, the toggle, its name, what it does, and "Set up" when it has settings. */
-    private android.view.View cell(final ai.ibiko.suit.ChatTools.Tool t, final String persona, final ai.ibiko.suit.ChatTools tools,
+    private android.view.View cell(final ai.ibiko.suit.ChatTools.Tool t, final String mode, final ai.ibiko.suit.ChatTools tools,
             final android.app.Dialog[] sheet, final Runnable count) {
         final android.widget.LinearLayout card = new android.widget.LinearLayout(a);
         card.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -180,7 +180,7 @@ final class ToolsMenu {
         about.setText(t == ai.ibiko.suit.ChatTools.Tool.GITHUB && !tools.repos().isEmpty() ? String.join(", ", tools.repos()) : t.about);
         about.setPadding(0, a.dp(3), 0, 0);
         card.addView(about, new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        final Runnable inner = toolSettings(t, persona, tools, about, sheet);
+        final Runnable inner = toolSettings(t, mode, tools, about, sheet);
         if (inner != null) {
             android.widget.TextView setUp = new android.widget.TextView(a);
             setUp.setText("Set up  \u203A");
@@ -228,7 +228,7 @@ final class ToolsMenu {
             }
             boolean on = !tools.isOn(t);
             tools.set(t, on);
-            android.content.SharedPreferences.Editor e = a.prefs.edit().putString(a.toolsKey(persona), tools.write());
+            android.content.SharedPreferences.Editor e = a.prefs.edit().putString(a.toolsKey(mode), tools.write());
             if (t == ai.ibiko.suit.ChatTools.Tool.DEEP) {
                 e.putInt(MainActivity.THINK_LEVEL, tools.think()); // the same choice as the Think button
                 e.putBoolean(MainActivity.THINK_ON, tools.think() == 1);
@@ -237,7 +237,7 @@ final class ToolsMenu {
             paint.run();
             count.run();
             if (on && t == ai.ibiko.suit.ChatTools.Tool.GITHUB && tools.repos().isEmpty()) {
-                chooseRepos(persona, tools, about);
+                chooseRepos(mode, tools, about);
             }
         };
         card.setOnClickListener(v -> flip.run());
@@ -263,11 +263,11 @@ final class ToolsMenu {
     }
 
     /** What a tool's name opens: its own settings, or null when it has none. */
-    Runnable toolSettings(final ai.ibiko.suit.ChatTools.Tool t, final String persona, final ai.ibiko.suit.ChatTools tools,
+    Runnable toolSettings(final ai.ibiko.suit.ChatTools.Tool t, final String mode, final ai.ibiko.suit.ChatTools tools,
             final android.widget.TextView about, final android.app.Dialog[] sheet) {
         switch (t) {
             case GITHUB:
-                return () -> chooseRepos(persona, tools, about); // the repositories this chat works on
+                return () -> chooseRepos(mode, tools, about); // the repositories this chat works on
             case CONNECTORS:
                 return () -> a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.ConnectorsActivity.class));
             case WEB:
@@ -311,7 +311,7 @@ final class ToolsMenu {
     boolean reposLoading;
 
     /** The account's repositories, to choose the ones this chat works on (several at once). */
-    void chooseRepos(final String persona, final ai.ibiko.suit.ChatTools tools, final android.widget.TextView about) {
+    void chooseRepos(final String mode, final ai.ibiko.suit.ChatTools tools, final android.widget.TextView about) {
         if (reposLoading) {
             return; // already loading: the waiting dialog is up
         }
@@ -382,7 +382,7 @@ final class ToolsMenu {
                             }
                             tools.setRepos(chosen);
                             tools.set(ai.ibiko.suit.ChatTools.Tool.GITHUB, !chosen.isEmpty()); // none picked is none, not every repository
-                            a.prefs.edit().putString(a.toolsKey(persona), tools.write()).apply();
+                            a.prefs.edit().putString(a.toolsKey(mode), tools.write()).apply();
                             about.setText(chosen.isEmpty() ? ai.ibiko.suit.ChatTools.Tool.GITHUB.about
                                     : String.join(", ", chosen));
                         })

@@ -8,7 +8,7 @@ public final class SocialFlow {
 
     /** What the screen does for one social order. */
     public interface Host {
-        /** The persona speaking. */
+        /** The mode speaking. */
         String agent();
 
         void say(String line);

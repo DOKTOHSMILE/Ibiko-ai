@@ -9,10 +9,10 @@ import java.util.Set;
 
 /**
  * The tools one chat page lets its brain use, chosen by the pilot from the tools button beside the microphone. Each
- * persona has its own list (Talk talks, looks things up and writes; Create makes pictures and 3D; Ibiko codes on GitHub
+ * mode has its own list (Talk talks, looks things up and writes; Create makes pictures and 3D; Ibiko codes on GitHub
  * and the device), and each page keeps its own choice, with the GitHub repositories Ibiko may work on. The brain is
  * told only the codes of the tools that are on ({@link #allowedCodes}), so a tool that is off cannot be used. The
- * suit's own controls (new chat, switch persona, retry, settings, time, calculator) are always there. Pure Java.
+ * suit's own controls (new chat, switch mode, retry, settings, time, calculator) are always there. Pure Java.
  */
 public final class ChatTools {
     /** A tool a chat can switch on or off. */
@@ -50,28 +50,28 @@ public final class ChatTools {
      * The tools on offer, in the order the sheet shows them. The chat is a group: Talk, Create and Ibiko are all in it, so
      * every tool is there whoever answers.
      */
-    public static List<Tool> offered(String persona) {
+    public static List<Tool> offered(String mode) {
         return new ArrayList<Tool>(java.util.Arrays.asList(Tool.values()));
     }
 
-    private final String persona;
+    private final String mode;
     private final Set<Tool> on = EnumSet.noneOf(Tool.class);
     private final Set<String> repos = new LinkedHashSet<String>();
     /** 0 ordinary, 1 Think 1 (plan, check, revise), 2 Think 2 (several models, one answer). Wisdom is not a level:*/
     /** Ibiko v1 applies knowledge in every level through {@link ai.ibiko.ibiko1.formulas.Wisdom}. */
     private int think;
 
-    private ChatTools(String persona) {
-        this.persona = persona;
+    private ChatTools(String mode) {
+        this.mode = mode;
     }
 
     /**
-     * A page's tools as they start: everything its persona offers is on, except deep thinking and the Ibiko network
+     * A page's tools as they start: everything its mode offers is on, except deep thinking and the Ibiko network
      * (switched on by the pilot: it sends words to other phones, and its codes would crowd a small model's prompt).
      */
-    public static ChatTools defaults(String persona) {
-        ChatTools c = new ChatTools(persona);
-        for (Tool t : offered(persona)) {
+    public static ChatTools defaults(String mode) {
+        ChatTools c = new ChatTools(mode);
+        for (Tool t : offered(mode)) {
             if (t != Tool.DEEP && t != Tool.NETWORK) {
                 c.on.add(t);
             }
@@ -86,7 +86,7 @@ public final class ChatTools {
         return t == Tool.WORKERS || on.contains(t);
     }
 
-    /** Switches a tool the persona offers; one it doesn't offer stays off. */
+    /** Switches a tool the mode offers; one it doesn't offer stays off. */
     public void set(Tool t, boolean enabled) {
         if (t == Tool.WORKERS && !enabled) {
             return; // workers stay on for every task
@@ -99,7 +99,7 @@ public final class ChatTools {
             }
             return;
         }
-        if (enabled && offered(persona).contains(t)) {
+        if (enabled && offered(mode).contains(t)) {
             on.add(t);
         } else {
             on.remove(t);
@@ -168,7 +168,7 @@ public final class ChatTools {
     /** Sets the thinking level. Think 1 is also the Deep thinking tool; the other level turns that tool off. */
     public void think(int level) {
         think = level >= 2 ? 2 : level == 1 ? 1 : 0; // an old Wisdom 3.0 (3) is read as Think 2
-        if (think == 1 && offered(persona).contains(Tool.DEEP)) {
+        if (think == 1 && offered(mode).contains(Tool.DEEP)) {
             on.add(Tool.DEEP);
         } else {
             on.remove(Tool.DEEP);
@@ -234,12 +234,12 @@ public final class ChatTools {
         return "on:" + String.join(",", names) + ";repos:" + String.join(",", repos) + (think == 0 ? "" : ";think:" + think);
     }
 
-    /** Reads {@link #write}; a missing or broken line gives the persona's defaults. */
-    public static ChatTools read(String persona, String line) {
+    /** Reads {@link #write}; a missing or broken line gives the mode's defaults. */
+    public static ChatTools read(String mode, String line) {
         if (line == null || !line.startsWith("on:")) {
-            return defaults(persona);
+            return defaults(mode);
         }
-        ChatTools c = new ChatTools(persona);
+        ChatTools c = new ChatTools(mode);
         for (String part : line.split(";")) {
             if (part.startsWith("on:")) {
                 for (String n : part.substring(3).split(",")) {

@@ -29,10 +29,10 @@ public class FreshFactsTest {
         assertTrue(ref, ref.startsWith("President of Nigeria: The president") && ref.contains("Bola Tinubu") && !ref.contains("\n"));
         assertNull(FreshFacts.extract("{\"batchcomplete\":true}"));
         assertNull(FreshFacts.extract("not json"));
-        String c = PersonaPrompt.context(Arrays.asList("the president of nigeria is Bola Tinubu"), ref);
+        String c = ModePrompt.context(Arrays.asList("the president of nigeria is Bola Tinubu"), ref);
         assertTrue(c.startsWith("Facts the user taught you") && c.contains("- the president of nigeria is Bola Tinubu") && c.contains("Reference fetched today"));
-        assertNull(PersonaPrompt.context(null, null));
-        String sys = PersonaPrompt.system(false, "Val", "Tuesday 27 October 2026");
+        assertNull(ModePrompt.context(null, null));
+        String sys = ModePrompt.system(false, "Val", "Tuesday 27 October 2026");
         assertTrue(sys.contains("Today is Tuesday 27 October 2026.") && sys.contains("never argue") && sys.endsWith("/no_think"));
     }
 

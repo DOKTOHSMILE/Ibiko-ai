@@ -3,7 +3,7 @@ package ai.ibiko.agent;
 import java.util.Locale;
 
 /**
- * Which persona a task belongs to, when it isn't the one on screen: code to write, fix, build or run, repositories
+ * Which mode a task belongs to, when it isn't the one on screen: code to write, fix, build or run, repositories
  * to clone or push, things to run on the phone are Ibiko's work. Talk or Create then offer to hand it over (a button
  * that opens a new chat under Ibiko with the task). Questions about code ("what is an API?") stay where they are:
  * only a task, a verb that asks for work on something code-like, is handed over. Pure Java.
@@ -27,7 +27,7 @@ public final class Handoff {
             return false; // a question about it, for whoever is on screen
         }
         if (t.matches("(?s).*\\b(pdf|word document|spreadsheet|excel)\\b.*") && !t.matches("(?s).*\\b(parser|reader|library)\\b.*")) {
-            return false; // a document to make: any persona does that
+            return false; // a document to make: any mode does that
         }
         if (t.matches("(?s)^(?:(?:hey |ok |okay )?ibiko[,:]?\\s+)?(?:please\\s+|just\\s+|now\\s+)?(pull|clone|run|execute|install|build|compile|deploy|push|commit|merge)"
                 + " (it|that|this|them|these|those)\\b.*")) {
@@ -72,7 +72,7 @@ public final class Handoff {
         return null;
     }
 
-    /** "@Create …", "Talk, …": the persona the message names first, or null. */
+    /** "@Create …", "Talk, …": the mode the message names first, or null. */
     public static String mentioned(String text) {
         String t = text == null ? "" : text.trim().toLowerCase(Locale.US);
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:^|\\s)@(ibiko)\\b|^(?:hey |hi |ok |okay )?(ibiko)\\b(?!\\s+(?:is|was|said|says|and|or|did|does|has)\\b)").matcher(t);
@@ -106,9 +106,9 @@ public final class Handoff {
         return "talk";
     }
 
-    /** Why a message went to that persona, in a few words. */
-    public static String why(String persona) {
-        switch (persona == null ? "" : persona) {
+    /** Why a message went to that mode, in a few words. */
+    public static String why(String mode) {
+        switch (mode == null ? "" : mode) {
             case "ibiko":
                 return "code is Ibiko's work";
             case "create":

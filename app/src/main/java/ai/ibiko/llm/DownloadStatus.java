@@ -104,7 +104,7 @@ public final class DownloadStatus {
         }
     }
 
-    /** What the persona says when asked how far it is. */
+    /** What the mode says when asked how far it is. */
     public synchronized String spoken() {
         switch (phase) {
             case CONNECTING:

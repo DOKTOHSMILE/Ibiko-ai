@@ -34,7 +34,7 @@ import ai.ibiko.voice.ListenBridge;
 import ai.ibiko.voice.ListenCallback;
 import ai.ibiko.voice.TalkBridge;
 
-/** Long agent work: the running mark, carrying on after a restart, the partial-reply backup, workload rounds and the saved work per persona. Moved out of MainActivity. */
+/** Long agent work: the running mark, carrying on after a restart, the partial-reply backup, workload rounds and the saved work per mode. Moved out of MainActivity. */
 final class AgentWork {
     private final MainActivity a;
 
@@ -43,18 +43,18 @@ final class AgentWork {
     }
 
     /**
-     * The work under way, kept in the settings while it runs: its persona, chat and task (null clears it). A start
+     * The work under way, kept in the settings while it runs: its mode, chat and task (null clears it). A start
      * that finds it means the app was closed or crashed mid-work ({@link #offerToCarryOn}).
      */
-    void markRunning(String persona, String task) {
+    void markRunning(String mode, String task) {
         if (a.prefs == null) {
             return;
         }
-        if (persona == null) {
+        if (mode == null) {
             a.prefs.edit().remove("running_persona").remove("running_task").remove("running_chat").apply();
             return;
         }
-        a.prefs.edit().putString("running_persona", persona).putString("running_task", task)
+        a.prefs.edit().putString("running_persona", mode).putString("running_task", task)
                 .putString("running_chat", a.chats == null ? "" : a.chats.current().id).apply();
     }
 
@@ -71,19 +71,19 @@ final class AgentWork {
             String back = a.chats.current().id;
             if (partialChat != null && a.chats.use(partialChat)) {
                 a.chats.add("assistant", "text", partial.trim() + "\n\n(Cut off when Ibiko closed. Say \u201cretry\u201d to ask again.)",
-                        a.chats.current().persona);
+                        a.chats.current().mode);
                 a.chats.use(back);
             } else {
                 // its chat is gone: put back in the chat that is open rather than lost
                 a.chats.add("assistant", "text", partial.trim() + "\n\n(Cut off when Ibiko closed, in a chat that is no longer here.)",
-                        a.chats.current().persona);
+                        a.chats.current().mode);
             }
             a.prefs.edit().remove("partial_reply").remove("partial_chat").apply(); // only once it is back
 
         }
-        final String persona = a.prefs.getString("running_persona", null), task = a.prefs.getString("running_task", null),
+        final String mode = a.prefs.getString("running_persona", null), task = a.prefs.getString("running_task", null),
                 chat = a.prefs.getString("running_chat", null);
-        if (persona == null || task == null) {
+        if (mode == null || task == null) {
             return;
         }
         markRunning(null, null);
@@ -98,9 +98,9 @@ final class AgentWork {
                     if (chat != null && a.chats.use(chat)) {
                         a.chatPane.show();
                     }
-                    a.selectPersona(persona);
+                    a.selectMode(mode);
                     a.noteUser("continue");
-                    a.runAgent("continue", persona, !"ibiko".equals(persona));
+                    a.runAgent("continue", mode, !"ibiko".equals(mode));
                 })
                 .setNegativeButton("Not now", null)
                 .show();
@@ -143,7 +143,7 @@ final class AgentWork {
             return;
         }
         a.compacting = true;
-        final String persona = a.stage.agent();
+        final String mode = a.stage.agent();
         a.hub.worker.execute(() -> { // on the model's worker: its lock is never waited on by the screen
             final String said = a.model.historyText();
             if (said.split("\n").length < 4) {
@@ -166,7 +166,7 @@ final class AgentWork {
                     g.set(0.1f); // the memory is nearly empty again; the next reply measures it
                 }
                 if (a.chatPane != null) {
-                    a.chatPane.assistant(persona, "My working memory was " + Math.round(load * 100) + "% full, so I "
+                    a.chatPane.assistant(mode, "My working memory was " + Math.round(load * 100) + "% full, so I "
                             + (kept ? "summed up our conversation and cleared the rest" : "cleared it")
                             + " to stay quick. The chat itself is all still here.");
                 }
@@ -178,7 +178,7 @@ final class AgentWork {
      * A round of long work ended: its progress note goes into the chat now, as a message of its own, so the user
      * sees what is happening without waiting for the end; the work goes on underneath.
      */
-    void progressNote(int id, String persona, int round, String note) {
+    void progressNote(int id, String mode, int round, String note) {
         if (!a.alive(id) || a.chatPane == null || note == null || note.trim().isEmpty()) {
             return;
         }
@@ -190,7 +190,7 @@ final class AgentWork {
             a.chatPane.activityStep(shown);
             return;
         }
-        a.chatPane.assistant(persona, shown);
+        a.chatPane.assistant(mode, shown);
     }
 
     /** "continue", "go on", "give me the result", "what did you find": the last task goes on, not a new one. */
@@ -202,11 +202,11 @@ final class AgentWork {
     }
 
     /**
-     * The agent's work so far for this persona in this chat (its tool calls and results), kept on the phone to carry
+     * The agent's work so far for this mode in this chat (its tool calls and results), kept on the phone to carry
      * on from. Kept per chat: "continue" in a new chat never picks up another chat's job.
      */
-    String agentWork(String persona) {
-        java.io.File f = agentFile(workKey(persona));
+    String agentWork(String mode) {
+        java.io.File f = agentFile(workKey(mode));
         try {
             return f.isFile() ? new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8) : "";
         } catch (java.io.IOException e) {
@@ -214,9 +214,9 @@ final class AgentWork {
         }
     }
 
-    /** "ibiko-c12": the persona's work in the chat open now. */
-    String workKey(String persona) {
-        return persona + "-" + (a.chats == null ? "" : a.chats.current().id);
+    /** "ibiko-c12": the mode's work in the chat open now. */
+    String workKey(String mode) {
+        return mode + "-" + (a.chats == null ? "" : a.chats.current().id);
     }
 
     java.io.File agentFile(String key) {

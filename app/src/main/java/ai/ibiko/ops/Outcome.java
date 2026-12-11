@@ -14,7 +14,7 @@ public final class Outcome {
     /** Speak this as the reply, without cancelling other work. */
     public boolean speak;
     /** "talk", "create", or "ibiko" when the user named one. */
-    public String persona = "";
+    public String mode = "";
     /** document, image, video, audio, or file. Empty when no picker is needed. */
     public String picker = "";
     /** Save a note from the chosen file. Not model training. */

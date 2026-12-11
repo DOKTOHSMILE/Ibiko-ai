@@ -3,7 +3,7 @@ package ai.ibiko.llm;
 /**
  * The bridge to llama.cpp (app/src/main/cpp). The library is loaded on first use; when it can't be
  * (a phone without 64-bit ARM, or a build without the native part) {@link #available()} says so and
- * the personas carry on with the offline brain.
+ * the modes carry on with the offline brain.
  */
 public final class NativeLlm {
     /** Receives the reply as it is written, whole characters only; return false to stop. */

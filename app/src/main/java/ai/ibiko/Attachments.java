@@ -137,20 +137,20 @@ final class Attachments {
         if (a.chats == null || a.attachments == null) {
             return;
         }
-        String persona = a.chats.current().persona;
+        String mode = a.chats.current().mode;
         for (ai.ibiko.chat.ui.ComposerAttachments.Item it : a.attachments.items()) {
             if ("image".equals(it.kind)) {
-                a.chats.add("user", "image", it.path, persona);
+                a.chats.add("user", "image", it.path, mode);
             } else if ("video".equals(it.kind) || "audio".equals(it.kind)) {
-                a.chats.add("user", it.kind, it.path == null ? it.name : it.path, persona);
+                a.chats.add("user", it.kind, it.path == null ? it.name : it.path, mode);
             } else {
                 String kind = "doc".equals(it.kind) ? ai.ibiko.chat.ui.ComposerAttachments.pages(it)
                         : "text".equals(it.kind) ? "Text" : "File";
-                a.chats.add("user", "file", it.name + "\n" + kind, persona);
+                a.chats.add("user", "file", it.name + "\n" + kind, mode);
             }
         }
         if (words != null && !words.trim().isEmpty()) {
-            a.chats.add("user", "text", words.trim(), persona);
+            a.chats.add("user", "text", words.trim(), mode);
         }
         if (a.chatPane != null) {
             a.chatPane.show();

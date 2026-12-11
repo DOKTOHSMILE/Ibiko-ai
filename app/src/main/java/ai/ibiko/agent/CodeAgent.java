@@ -20,7 +20,7 @@ public final class CodeAgent {
     /** The default number of steps ({@link #steps} sets it; the app passes Tuning.AGENT_STEPS). */
     public static final int MAX_STEPS = 40;
     private int maxSteps = MAX_STEPS;
-    private String persona = "Ibiko";
+    private String mode = "Ibiko";
     private boolean readOnly;
     static final int RESULT_CHARS = 6000, FILE_CHARS = 24_000;
 
@@ -244,8 +244,8 @@ public final class CodeAgent {
      * Who works, and whether only to read: Talk or Create reading the cloned files get list, read, search, fetch and
      * the connectors, but no writing, commands or pushes (that is Ibiko's work).
      */
-    public CodeAgent as(String persona, boolean readOnly) {
-        this.persona = persona == null || persona.isEmpty() ? "Ibiko" : persona;
+    public CodeAgent as(String mode, boolean readOnly) {
+        this.mode = mode == null || mode.isEmpty() ? "Ibiko" : mode;
         this.readOnly = readOnly;
         systemPrefix = null;
         return this;
@@ -342,7 +342,7 @@ public final class CodeAgent {
         final long parentDeadline = deadline;
         return Squad.run(parts, (number, part) -> {
             final Squad.Part mine = plan.get(number - 1);
-            final String who = hands ? name() + " hand " + number : mine.role != null ? mine.role.name() : persona + " worker " + number;
+            final String who = hands ? name() + " hand " + number : mine.role != null ? mine.role.name() : mode + " worker " + number;
             String row = AgentBoard.start(hands ? who : who + (mine.role != null ? " \u00B7 " + mine.role.title : ""), part);
             CodeAgent w = new CodeAgent(workspace, quiet, host, connectorTools, budgetChars).useGit(git)
                     .steps(Math.max(12, maxSteps)).as(who, lookOnly).compact(compact).checkEdits(checkEdits);
@@ -392,7 +392,7 @@ public final class CodeAgent {
     private boolean timedOut;
 
     private String name() {
-        return role != null ? role.name() : persona;
+        return role != null ? role.name() : mode;
     }
 
     private boolean squad = true, handoverOn;
@@ -533,12 +533,12 @@ public final class CodeAgent {
 
     private String buildSystem() {
         return (role != null ? role.brief() + "\n" : depth == 0 && squad && !readOnly && !planning ? Org.lead() : "")
-                + (planning ? "You are " + persona + ", Ibiko's coding agent, working like Claude Code on the user's device. "
+                + (planning ? "You are " + mode + ", Ibiko's coding agent, working like Claude Code on the user's device. "
                 + IbikoMode.PLAN_RULES + "\n" : "") + (planning ? "" : (readOnly
-                ? "You are " + persona + ", reading the files on the user's device (the workspace: cloned repositories and"
+                ? "You are " + mode + ", reading the files on the user's device (the workspace: cloned repositories and"
                         + " projects) to answer them. Any model can do this: the files come to you as text through the tools."
                         + " You only read here; changing files, running commands and pushing are Ibiko's work."
-                : "You are " + persona + ", Ibiko's coding agent, working like Claude Code on the user's device. You have a project"
+                : "You are " + mode + ", Ibiko's coding agent, working like Claude Code on the user's device. You have a project"
                         + " folder (the workspace). Work in steps: plan briefly, look before you change things, make the change,"
                         + " then check it."))
                 + (blueprint != null ? "\n" + Blueprint.RULES : "")

@@ -23,7 +23,7 @@ public final class Motions {
             // exercises and stunts (they loop until another pose is asked for)
             "pushups", "jumping jacks", "squats", "lunges", "plank", "stretch", "situps", "boxing", "kick",
             "cartwheel", "backflip", "spin", "jump", "roll", "lie",
-            // the body talks with its hands while the persona explains
+            // the body talks with its hands while the mode explains
             "talk"};
     /** Extra pose channels after the bone angles: sideways travel and lift (body units). */
     public static final int TRAVEL = BONES * 3, LIFT = BONES * 3 + 1, CHANNELS = BONES * 3 + 2;

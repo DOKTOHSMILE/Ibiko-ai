@@ -73,10 +73,10 @@ public class ClaimCheckTest {
     public void codingTalkUsesIbikoAndTheModelFlagFollowsTheRuntime() {
         AssistantCore core = AssistantCore.offline(OpsPipelineTest.dir());
         Outcome bug = core.hear("fix this bug in the parser", 1);
-        assertEquals("ibiko", bug.persona);
+        assertEquals("ibiko", bug.mode);
         assertEquals(BrainCoordinator.Kind.ANSWER, core.lastDecision().kind);
         Outcome build = core.hear("build a motorcycle", 1);
-        assertEquals("", build.persona == null ? "" : build.persona);
+        assertEquals("", build.mode == null ? "" : build.mode);
         assertEquals(BrainCoordinator.Kind.EXECUTE_ACTION, core.lastDecision().kind);
         Outcome debate = core.hear("debate whether to ship it", 1);
         assertEquals(BrainCoordinator.Kind.DEBATE, core.lastDecision().kind);
@@ -121,10 +121,10 @@ public class ClaimCheckTest {
         assertFalse(bare.consider("what is a triangle", 1).handled);
 
         AssistantCore roles = AssistantCore.offline(OpsPipelineTest.dir());
-        assertEquals("talk", roles.hear("what could go wrong with this design", 1).persona);
-        assertEquals("create", roles.hear("I'm worried about the launch", 1).persona);
+        assertEquals("talk", roles.hear("what could go wrong with this design", 1).mode);
+        assertEquals("create", roles.hear("I'm worried about the launch", 1).mode);
         Outcome plain = roles.hear("what is a triangle", 1);
-        assertEquals("", plain.persona == null ? "" : plain.persona);
+        assertEquals("", plain.mode == null ? "" : plain.mode);
 
         String cited = ai.ibiko.ops.mind.CitedReference.collect("what is the capital of France",
                 url -> url.contains("wikidata") ? DATA : WIKI, 5_000);

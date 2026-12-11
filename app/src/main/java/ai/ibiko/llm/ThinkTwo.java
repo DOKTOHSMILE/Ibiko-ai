@@ -108,7 +108,7 @@ public final class ThinkTwo {
 
     /**
      * The round. {@code subject} is what to think about (for "continue", the plan under way, not the word). {@code
-     * judgeSystem} is the persona the answer is written in (it may include the app's function codes). Null when no
+     * judgeSystem} is the mode the answer is written in (it may include the app's function codes). Null when no
      * model answered, so the caller asks once in the usual way.
      */
     public static String run(Ask ask, List<Thinker> thinkers, String subject, String context, String judgeSystem,

@@ -155,7 +155,7 @@ public final class Ibiko1Model {
         }
 
         @Override
-        public String persona() {
+        public String mode() {
             return "ibiko";
         }
 
@@ -174,7 +174,7 @@ public final class Ibiko1Model {
         }
 
         @Override
-        public void say(String persona, String text) {
+        public void say(String mode, String text) {
             Run r = run;
             if (r != null) {
                 synchronized (r) {

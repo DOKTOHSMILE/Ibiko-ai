@@ -48,7 +48,7 @@ public class OfflineBrainTest {
     }
 
     @Test
-    public void personaPhrasing() {
+    public void modePhrasing() {
         String create = brain.respond("who are you", "create").spoken();
         assertTrue(create.startsWith("I'm Ibiko"));
         assertTrue(say("who are you").startsWith("I'm Ibiko"));

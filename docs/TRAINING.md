@@ -106,7 +106,7 @@ then one short sentence that never claims the function already ran. It covers se
 for arithmetic), photos (§PH) versus pictures to make (§IM), files (§MF), posts, shares and schedules that wait for the
 user's yes (§AC, §SP, then §YS or §CX), shell commands the user approves (§SH), connector tools (§TL), agent work (§WK),
 long writing (§WP), careful decisions (§TT) and the app's controls (new chat, settings, retry, unzip, plan and auto
-mode…). Questions about things get plain answers with no code. Persona codes (§SW, §HO) are left out: there is one
+mode…). Questions about things get plain answers with no code. Mode codes (§SW, §HO) are left out: there is one
 assistant. `AppActionsSetTest` checks every reply with the app's own parser (`FunctionCode.parse`):
 `IBIKO_ACTIONS_SET=out.jsonl IBIKO_ACTIONS_EXPECTED=expected.txt ./gradlew :app:testDebugUnitTest --tests '*AppActionsSetTest*'`.
 In `build_final_set.py`, pass it as `+ibiko-app-actions.jsonl` so its deliberate repeats are kept.

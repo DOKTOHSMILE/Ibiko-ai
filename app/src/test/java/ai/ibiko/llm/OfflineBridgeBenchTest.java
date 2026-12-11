@@ -7,7 +7,7 @@ import java.io.File;
 import org.junit.Test;
 
 /**
- * The bridge to the phone's model, measured on the desktop build: how long a long prompt (a persona's instructions and
+ * The bridge to the phone's model, measured on the desktop build: how long a long prompt (a mode's instructions and
  * a chat) takes to read, how fast the reply is written, and how much quicker the next reply starts when the
  * instructions were already read (warmed). Runs with IBIKO_NATIVE_LIB and IBIKO_MODEL.
  */
@@ -20,7 +20,7 @@ public class OfflineBridgeBenchTest {
         }
         assertTrue(NativeLlm.loadFrom(lib));
         File f = new File(gguf);
-        StringBuilder sys = new StringBuilder(PersonaPrompt.system("talk", "Smile", "Tuesday 3 November 2026", ""));
+        StringBuilder sys = new StringBuilder(ModePrompt.system("talk", "Smile", "Tuesday 3 November 2026", ""));
         for (int i = 0; i < 12; i++) {
             sys.append(" Note ").append(i).append(": the user runs a small shop in Lagos selling phones and accessories,"
                     + " and asks about prices, suppliers, stock, customers and how to grow the business online.");
@@ -33,7 +33,7 @@ public class OfflineBridgeBenchTest {
         long w0 = System.currentTimeMillis();
         boolean warmed = NativeLlm.warmIfPossible(h, system);
         long warm = System.currentTimeMillis() - w0;
-        // as in the app: a short routing call with its own instructions, then the persona's answer, question after question
+        // as in the app: a short routing call with its own instructions, then the mode's answer, question after question
         String router = BrainOrder.prompt("") + " /no_think";
         String[][] calls = {{router, "How should I price a used iPhone 12 in Lagos?"}, {system, "How should I price a used iPhone 12 in Lagos?"},
                 {router, "And a Tecno Camon 20?"}, {system, "And a Tecno Camon 20?"}};

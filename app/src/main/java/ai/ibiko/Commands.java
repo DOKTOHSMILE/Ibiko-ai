@@ -83,7 +83,7 @@ final class Commands {
                 a.startNewChatSafely();
                 break;
             case SWITCH_IBIKO:
-                a.selectPersona("ibiko", true);
+                a.selectMode("ibiko", true);
                 break;
             case STOP:
                 a.stopGeneration();

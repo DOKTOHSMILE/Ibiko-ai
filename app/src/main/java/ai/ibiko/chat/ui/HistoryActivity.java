@@ -89,7 +89,7 @@ public final class HistoryActivity extends AppCompatActivity {
                         book.archive(s.id, !s.archived);
                         fill();
                     } else {
-                        book.delete(s.id); // the whole conversation, every persona page in it
+                        book.delete(s.id); // the whole conversation, every mode page in it
                         setResult(RESULT_OK);
                         fill();
                     }
@@ -120,6 +120,6 @@ public final class HistoryActivity extends AppCompatActivity {
                 return t.length() > 72 ? t.substring(0, 72) + "…" : t;
             }
         }
-        return s.persona == null ? "" : s.persona;
+        return s.mode == null ? "" : s.mode;
     }
 }

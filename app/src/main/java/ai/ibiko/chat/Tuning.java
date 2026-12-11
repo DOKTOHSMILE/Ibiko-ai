@@ -42,7 +42,7 @@ public final class Tuning {
     public static final Knob BIG_TOKENS = new Knob("adv_big_tokens", "Long reply length, tokens",
             "For real work: writing, research, analysis. 3,000 fits about 2,200 words before it is cut.", 3000, 256, 32000);
     public static final Knob AGENT_STEPS = new Knob("adv_agent_steps", "Agent steps per task",
-            "How many tool steps Ibiko (or a persona reading files) may take before reporting back.", 30, 3, 100);
+            "How many tool steps Ibiko (or a mode reading files) may take before reporting back.", 30, 3, 100);
     public static final Knob AGENT_TOKENS = new Knob("adv_agent_tokens", "Agent step length, tokens",
             "How much the model may write in one step (a whole file or a full report needs more).", 4000, 256, 32000);
     public static final Knob PASTE_CHARS = new Knob("adv_paste_chars", "Paste becomes a file at, characters",
@@ -74,7 +74,7 @@ public final class Tuning {
 
     /**
      * The name the app answers to and the one it works for. It is text rather than a number, so it has no range: the
-     * default is empty and the helper below falls back to "you". It is what every persona line reads, so the answer
+     * default is empty and the helper below falls back to "you". It is what every mode line reads, so the answer
      * changes everywhere at once.
      */
     public static final String NAME_KEY = "adv_name";

@@ -11,7 +11,7 @@ public class NotesRecordTest {
         java.io.File f = java.nio.file.Files.createTempFile("chats", ".json").toFile();
         f.delete();
         ChatBook b = new ChatBook(f);
-        b.forPersona("talk");
+        b.forMode("talk");
         b.add("user", "text", "My shop is in Yaba and I sell phones.", "talk");
         b.reply("talk", "Noted: a phone shop in Yaba. That's a busy market with good foot traffic.");
         for (int i = 0; i < 30; i++) {
