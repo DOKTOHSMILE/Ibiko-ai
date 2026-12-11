@@ -49,6 +49,7 @@ final class ComposerRow {
             return;
         }
         if (a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            a.micAskedByHold = false;
             a.requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, a.MIC);
             return;
         }

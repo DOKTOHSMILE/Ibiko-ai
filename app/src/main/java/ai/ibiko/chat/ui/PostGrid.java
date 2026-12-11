@@ -199,6 +199,12 @@ final class PostGrid {
             box.addView(Ui.text(a, it.result.replaceFirst("^waiting:\\s*", ""), 13, Ui.SUB, false), Ui.wide(a, 8));
         }
         final Dialog[] sheet = new Dialog[1];
+        if (CampaignRunner.isVideo(c, it)) {
+            // a video post is made into its video when it posts: this makes it now, to watch before it goes
+            final TextView play = Ui.button(a, "\u25B6  Preview video", true);
+            play.setOnClickListener(v -> previewVideo(a, c, it, play));
+            box.addView(play, Ui.wide(a, 12));
+        }
         LinearLayout acts = new LinearLayout(a);
         if (!it.url.isEmpty()) {
             TextView go = Ui.button(a, "Open the post", false);
@@ -239,5 +245,32 @@ final class PostGrid {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
         lp.setMarginStart(row.getChildCount() > 0 ? Ui.dp(a, 8) : 0);
         return lp;
+    }
+
+    /** Makes the post's video (kept, so posting reuses it) and plays it. */
+    static void previewVideo(final android.app.Activity a, final Campaign c, final Campaign.Item it, final TextView button) {
+        button.setEnabled(false);
+        button.setText("Making the video\u2026 (up to a minute)");
+        final android.content.Context app = a.getApplicationContext();
+        new Thread(() -> {
+            File f;
+            try {
+                f = CampaignRunner.videoOf(app, c, it);
+            } catch (RuntimeException e) {
+                f = null;
+            }
+            final File video = f;
+            a.runOnUiThread(() -> {
+                button.setEnabled(true);
+                button.setText("\u25B6  Preview video");
+                if (video == null || !video.isFile()) {
+                    android.widget.Toast.makeText(a, "The video couldn't be made. Its picture posts instead.",
+                            android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                a.startActivity(new Intent(a, MediaPlayActivity.class).putExtra(MediaPlayActivity.EXTRA_PATH, video.getPath())
+                        .putExtra(MediaPlayActivity.EXTRA_VIDEO, true));
+            });
+        }, "ibiko-video-preview").start();
     }
 }

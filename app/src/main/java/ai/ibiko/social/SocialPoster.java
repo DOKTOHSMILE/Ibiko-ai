@@ -372,13 +372,16 @@ public final class SocialPoster {
             }
         }
         if ("done".equals(st)) {
-            lim.record(a.id, SocialLimits.Kind.POST, System.currentTimeMillis());
+            lim.record(a.id, kind, System.currentTimeMillis()); // a reply counts as a comment, not a post
             SocialWeb.keepLimits(c);
             ai.ibiko.act.ActionLog.add(c.getFilesDir(), "post", p.shown + " · " + a.label, "approved", "posted", text);
             return new Result(true, "Posted on " + p.shown + " from your account (" + a.label + ").");
         }
         if ("clicked".equals(st) || "checking".equals(st)) {
-            // Post was pressed but the network never showed it went: it may have; it is not said that it did
+            // Post was pressed but the network never showed it went: it may have; it is not said that it did.
+            // It counts against the day's cap all the same, since it most likely went out
+            lim.record(a.id, kind, System.currentTimeMillis());
+            SocialWeb.keepLimits(c);
             ai.ibiko.act.ActionLog.add(c.getFilesDir(), "post", p.shown + " · " + a.label, "approved", "unconfirmed", text);
             return new Result(true, "I pressed Post on " + p.shown + ", but the page didn't confirm it went out. Check your profile;"
                     + " I won't post it again, so it isn't doubled.");

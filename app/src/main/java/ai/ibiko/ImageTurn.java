@@ -31,10 +31,21 @@ final class ImageTurn {
             ai.ibiko.main.KeepAlive.status(a, job, "Making a cartoon video", what, -1);
         }
         a.hub.worker.execute(() -> {
-            Made m = film ? film(what, out) : draw(what, sources, design, out);
+            Made made;
+            try {
+                made = film ? film(what, out) : draw(what, sources, design, out);
+            } catch (RuntimeException e) {
+                made = new Made(); // said, never left hanging: the "done" notice and the reply still come
+                made.error = "I couldn't make it (" + e.getClass().getSimpleName() + "). Try again?";
+            }
+            final Made m = made;
             a.handler.post(() -> {
                 ai.ibiko.main.KeepAlive.done(a, job);
                 if (a.isDestroyed()) {
+                    // the screen went: the picture is still kept in the chat it was asked in
+                    if (m.file != null && a.chats != null) {
+                        a.chats.add("assistant", film ? "video" : "image", m.file.getAbsolutePath(), agent);
+                    }
                     return;
                 }
                 String path = m.file == null ? null : m.file.getAbsolutePath();

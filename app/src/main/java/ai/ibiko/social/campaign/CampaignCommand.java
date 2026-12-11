@@ -158,9 +158,13 @@ public final class CampaignCommand {
         boolean useImages = useSent(picturesFlag, said, !images.isEmpty());
         switch (what) {
             case "new": {
+                Campaign was = latest(app);
                 String made = create(app, MiniJson.obj(m.get("brief")), brands, useImages ? images : new ArrayList<String>(), said, earlier);
                 Map<String, Object> ad = MiniJson.obj(m.get("ads"));
                 Campaign fresh = latest(app);
+                if (fresh != null && was != null && fresh.id.equals(was.id)) {
+                    fresh = null; // no new campaign was made: the ads and music aren't put on an older one
+                }
                 if (fresh != null && MiniJson.num(ad.get("budget"), 0) > 0) {
                     made = join(made, ads(app, fresh, ad, brain)); // "run it for 50,000": the paid ads planned with it
                 }

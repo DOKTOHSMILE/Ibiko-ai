@@ -43,6 +43,9 @@ final class SocialCampaigns {
         @Override
         public void run() {
             a.handler.removeCallbacks(this);
+            if (a.isFinishing() || a.isDestroyed()) {
+                return; // the screen is gone: no more rounds from it (a new screen starts its own)
+            }
             a.handler.postDelayed(this, WORK_MS);
             workNow();
         }

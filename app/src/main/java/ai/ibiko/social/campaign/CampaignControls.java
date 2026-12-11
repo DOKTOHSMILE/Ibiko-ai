@@ -75,6 +75,11 @@ public final class CampaignControls {
         for (Campaign.Item it : c.items) {
             if (it.state == Campaign.State.PLANNED) {
                 it.at = Math.max(now + 5 * 60_000L, it.at + by);
+                // the campaign's posting hours still hold: a time moved outside them goes at the next opening
+                java.util.TimeZone zone = java.util.TimeZone.getDefault();
+                if (!CampaignPlanner.inWindow(it.at, zone, c.postFrom, c.postTo)) {
+                    it.at = CampaignPlanner.nextOpen(it.at, zone, c.postFrom);
+                }
                 n++;
             }
         }

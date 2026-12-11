@@ -1143,8 +1143,8 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         // The chat is laid out inside the status and navigation bars. It does not draw under them.
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false);
 
-        ai.ibiko.social.SocialWeb.onRead = text -> new Thread(() -> ibiko1().readSocial(text),
-                "ibiko-read").start();
+        readSocial = text -> new Thread(() -> ibiko1().readSocial(text), "ibiko-read").start();
+        ai.ibiko.social.SocialWeb.onRead = readSocial;
         stage = new StageView(this);
         stage.setListener(this);
         podView = new ai.ibiko.render.PodView(this);
@@ -3447,7 +3447,12 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         }
         if (results.length > 0
                 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            toggleDictation(); // the tap that asked for the permission: dictation into the box, as the mic button does
+            if (micAskedByHold) {
+                micAskedByHold = false;
+                note("Microphone allowed. Hold to talk again."); // the hold ended while the question was up
+            } else {
+                toggleDictation(); // the tap that asked for the permission: dictation into the box, as the mic button does
+            }
         } else {
             note("The microphone needs the permission. You can still type.");
         }
@@ -3702,6 +3707,12 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         }
     };
 
+    /** The microphone permission was asked for by hold-to-talk, not the composer's mic button. */
+    boolean micAskedByHold;
+
+    /** This screen's reader of social pages, set on {@link ai.ibiko.social.SocialWeb#onRead} while it lives. */
+    private java.util.function.Consumer<String> readSocial;
+
     @Override
     protected void onDestroy() {
         ai.ibiko.main.LiveWork.hide(this);
@@ -3729,7 +3740,12 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         if (talk != null) {
             talk.shutdown();
         }
-        listen.stop();
+        if (listen != null) {
+            listen.stop(); // fields set late in onCreate may not be there when it ended early
+        }
+        if (ai.ibiko.social.SocialWeb.onRead == readSocial) {
+            ai.ibiko.social.SocialWeb.onRead = null; // the static callback would keep this closed screen alive
+        }
         // Home, or the system dropping the screen, must not cancel a job that is still going. Close (the notification)
         // sets closed_by_pilot, and that does stop it.
         boolean keep = workInHand() && prefs != null && !prefs.getBoolean("closed_by_pilot", false);
@@ -3742,10 +3758,16 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             if (model != null) {
                 model.cancel();
             }
-            sync.shutdown();
-            connectivity.stop();
+            if (sync != null) {
+                sync.shutdown();
+            }
+            if (connectivity != null) {
+                connectivity.stop();
+            }
         }
-        hub.removeListener(onDownload);
+        if (hub != null) {
+            hub.removeListener(onDownload);
+        }
         super.onDestroy();
     }
 }
