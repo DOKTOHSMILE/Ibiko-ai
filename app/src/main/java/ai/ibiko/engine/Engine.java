@@ -27,7 +27,7 @@ public final class Engine implements Supervisor.Listener {
     public final Episodes episodes;
     private final BodyPort port;
     private final Map<String, List<String>> favourites = new LinkedHashMap<String, List<String>>();
-    private String persona = "obi";
+    private String persona = "talk";
     private float[] shownMood = {0f, 0f, 0f};
 
     public Engine(BodyPort port, File dir, BooleanSupplier consent) {

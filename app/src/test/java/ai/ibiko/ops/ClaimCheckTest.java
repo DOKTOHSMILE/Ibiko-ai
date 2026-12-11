@@ -121,9 +121,8 @@ public class ClaimCheckTest {
         assertFalse(bare.consider("what is a triangle", 1).handled);
 
         AssistantCore roles = AssistantCore.offline(OpsPipelineTest.dir());
-        assertEquals("obi", roles.hear("what could go wrong with this design", 1).persona);
-        assertEquals("ivie", roles.hear("I'm worried about the launch", 1).persona);
-        assertEquals("ivie", roles.hear("Ivie, what could go wrong with this design", 1).persona);
+        assertEquals("talk", roles.hear("what could go wrong with this design", 1).persona);
+        assertEquals("create", roles.hear("I'm worried about the launch", 1).persona);
         Outcome plain = roles.hear("what is a triangle", 1);
         assertEquals("", plain.persona == null ? "" : plain.persona);
 

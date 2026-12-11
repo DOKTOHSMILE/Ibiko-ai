@@ -20,7 +20,7 @@ public class OfflineBrainTest {
     }
 
     private String say(String q) {
-        return brain.respond(q, "obi").spoken();
+        return brain.respond(q, "talk").spoken();
     }
 
     @Test
@@ -34,7 +34,7 @@ public class OfflineBrainTest {
 
     @Test
     public void basics() {
-        BrainAnswer hi = brain.respond("Hello", "obi");
+        BrainAnswer hi = brain.respond("Hello", "talk");
         assertTrue(hi.answered);
         assertEquals("PACK", hi.source);
         assertEquals("That's 84.", say("what is 12 times 7?"));
@@ -49,14 +49,14 @@ public class OfflineBrainTest {
 
     @Test
     public void personaPhrasing() {
-        String ivie = brain.respond("who are you", "ivie").spoken();
-        assertTrue(ivie.startsWith("I'm Ibiko"));
+        String create = brain.respond("who are you", "create").spoken();
+        assertTrue(create.startsWith("I'm Ibiko"));
         assertTrue(say("who are you").startsWith("I'm Ibiko"));
     }
 
     @Test
     public void unknownAsksForInternet() {
-        BrainAnswer a = brain.respond("what was the closing price of gold yesterday", "obi");
+        BrainAnswer a = brain.respond("what was the closing price of gold yesterday", "talk");
         assertFalse(a.answered);
         assertTrue(a.needsOnline);
         assertTrue(a.spoken().startsWith("I'm unable to connect to my database"));
@@ -64,7 +64,7 @@ public class OfflineBrainTest {
 
     @Test
     public void aShortRequestIsNotBouncedBack() {
-        BrainAnswer a = brain.respond("the blue one goes sideways", "ivie");
+        BrainAnswer a = brain.respond("the blue one goes sideways", "create");
         assertFalse(a.listenAfter);
         assertFalse(a.spoken().toLowerCase().contains("what do you mean"));
         assertFalse(a.spoken().toLowerCase().contains("not sure i follow"));
@@ -74,9 +74,9 @@ public class OfflineBrainTest {
     public void learnsAndRecallsAcrossRestart() throws Exception {
         assertTrue(say("remember that my brother's name is Tobi").contains("Tobi"));
         OfflineBrain again = TestPack.brain(dir);
-        assertEquals("My brother's name is Tobi.", again.respond("what is my brother's name?", "obi").spoken());
-        again.respond("no, it's Tobenna", "obi");
-        assertEquals("My brother's name is Tobenna.", again.respond("what is my brother's name", "obi").spoken());
+        assertEquals("My brother's name is Tobi.", again.respond("what is my brother's name?", "talk").spoken());
+        again.respond("no, it's Tobenna", "talk");
+        assertEquals("My brother's name is Tobenna.", again.respond("what is my brother's name", "talk").spoken());
     }
 
     @Test
@@ -93,8 +93,8 @@ public class OfflineBrainTest {
 
     @Test
     public void sadnessGetsCare() {
-        BrainAnswer a = brain.respond("my grandmother passed away", "obi");
-        assertEquals("ivie", a.lines.get(1).agent);
+        BrainAnswer a = brain.respond("my grandmother passed away", "talk");
+        assertEquals("one voice: the same one answers", "talk", a.lines.get(1).agent);
         assertTrue(a.spoken().contains("sorry"));
     }
 }

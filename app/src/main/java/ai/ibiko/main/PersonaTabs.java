@@ -1,13 +1,13 @@
 package ai.ibiko.main;
 
 /**
- * The three persona tabs in the chat header — Ivie, Obi and Ibiko — and what happens when one is chosen.
+ * The three persona tabs in the chat header — Create, Talk and Ibiko — and what happens when one is chosen.
  *
  * <p>
- * Selecting a persona puts it on stage (its face, its instructions), writes the choice into the drawer prefs, re-points the drawer of earlier chats at that persona's conversations, opens the pane, and repaints the header: a hint under the title, the mark on the empty chat, the tab that is chosen showing its name as well as its icon. Ivie's 3D canvas is only shown when she has something on it, and Ibiko's mode only when Ibiko is chosen.
+ * Selecting a persona puts it on stage (its face, its instructions), writes the choice into the drawer prefs, re-points the drawer of earlier chats at that persona's conversations, opens the pane, and repaints the header: a hint under the title, the mark on the empty chat, the tab that is chosen showing its name as well as its icon. The 3D canvas is only shown when it has something on it, and Ibiko's mode only when Ibiko is chosen.
  *
  * <p>
- * Tapping Ibiko also says once where his commands run (Ibiko's one Linux), and any change of persona warms the model so the new instructions are read ahead instead of at the first question.
+ * Tapping Ibiko also says once where its commands run (Ibiko's one Linux), and any change of persona warms the model so the new instructions are read ahead instead of at the first question.
  *
  * <p>
  * The screen side lives in {@link ai.ibiko.MainActivity}: it implements {@link Host} and hands over the views, the stage, the chats, the prefs, and the few screen actions this class needs.
@@ -28,7 +28,7 @@ public final class PersonaTabs {
         /** Put this persona's face on the stage. */
         void ensureFace(String persona);
 
-        /** Whether the stage is showing an object (Ivie's canvas is only shown when she has something on it). */
+        /** Whether the stage is showing an object (the canvas is only shown when it has something on it). */
         boolean objectShown();
 
         /** Re-point the drawer of earlier chats at this persona's conversations. */
@@ -49,8 +49,8 @@ public final class PersonaTabs {
         /** The brain now in use, named for the header. */
         String brainLabel();
 
-        /** Show or hide the 3D canvas (Ivie's stage). */
-        void showIvieCanvas(boolean on);
+        /** Show or hide the 3D canvas (Create's stage). */
+        void showObjectCanvas(boolean on);
 
         /** Show or hide Ibiko's mode row. */
         void showIbikoMode(boolean visible);
@@ -88,7 +88,7 @@ public final class PersonaTabs {
             prefs.edit().putString("face", persona).apply();
         host.ensureFace(persona);
         update(persona);
-        host.showIvieCanvas("ivie".equals(persona) && host.objectShown()); // the 3D canvas is Ivie's
+        host.showObjectCanvas("create".equals(persona) && host.objectShown()); // the 3D canvas is Create's
         host.chatsForPersona(persona);
         host.showChatPane();
         android.widget.EditText field = host.find(ai.ibiko.R.id.et_message);
@@ -133,13 +133,11 @@ public final class PersonaTabs {
 
     /** Light the chosen tab and rest the other two. */
     public void update(String persona) {
-        set(host.find(ai.ibiko.R.id.tabIvie), "ivie".equalsIgnoreCase(persona), host.unread("ivie"));
-        set(host.find(ai.ibiko.R.id.tabObi), "obi".equalsIgnoreCase(persona), host.unread("obi"));
         set(host.find(ai.ibiko.R.id.tabIbiko), "ibiko".equalsIgnoreCase(persona), host.unread("ibiko"));
     }
 
     /**
-     * One page of the chat: its icon and name always (Obi, Ivie, Ibiko are three pages of one conversation), the open
+     * One page of the chat: its icon and name always (Talk, Create, Ibiko are three pages of one conversation), the open
      * one lit, and a dot in the accent colour on a page with something new.
      */
     private void set(android.widget.TextView tab, boolean selected, boolean unread) {

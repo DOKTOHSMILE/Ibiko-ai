@@ -12,7 +12,7 @@ import ai.ibiko.brain.MiniJson;
 
 /**
  * What Ibiko's work has produced, kept on the phone for the chips above the message box: the pull requests Ibiko
- * opened (number, title, address, repository) and the artifacts made (Ivie's exported models, files saved for the
+ * opened (number, title, address, repository) and the artifacts made (Create's exported models, files saved for the
  * user), newest first, at most 50 of each.
  */
 public final class WorkLog {

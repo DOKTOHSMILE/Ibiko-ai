@@ -11,14 +11,14 @@ public class NotesRecordTest {
         java.io.File f = java.nio.file.Files.createTempFile("chats", ".json").toFile();
         f.delete();
         ChatBook b = new ChatBook(f);
-        b.forPersona("obi");
-        b.add("user", "text", "My shop is in Yaba and I sell phones.", "obi");
-        b.reply("obi", "Noted: a phone shop in Yaba. That's a busy market with good foot traffic.");
+        b.forPersona("talk");
+        b.add("user", "text", "My shop is in Yaba and I sell phones.", "talk");
+        b.reply("talk", "Noted: a phone shop in Yaba. That's a busy market with good foot traffic.");
         for (int i = 0; i < 30; i++) {
-            b.add("user", "text", "Question number " + i + " about pricing and stock for the week ahead, in detail.", "obi");
-            b.reply("obi", "Answer " + i + ": keep two weeks of stock and price ten percent under the market. More words follow here.");
+            b.add("user", "text", "Question number " + i + " about pricing and stock for the week ahead, in detail.", "talk");
+            b.reply("talk", "Answer " + i + ": keep two weeks of stock and price ten percent under the market. More words follow here.");
         }
-        b.add("user", "text", "Where is my shop again?", "obi");
+        b.add("user", "text", "Where is my shop again?", "talk");
         String t = b.transcript(1500, 300);
         if (System.getenv("SHOW_NOTES") != null) {
             System.out.println("=====\n" + t + "\n=====");
@@ -31,7 +31,7 @@ public class NotesRecordTest {
         assertTrue(older, older.contains("Yaba") && !older.contains("Question number 28"));
         // a short chat needs no notes
         ChatBook small = new ChatBook(null);
-        small.add("user", "text", "Hello", "obi");
+        small.add("user", "text", "Hello", "talk");
         assertFalse(small.transcript(1500, 300).contains("Notes from earlier"));
         assertTrue(small.olderNotes(7, 1200).isEmpty());
     }

@@ -299,13 +299,11 @@ public class LaunchTest {
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         c.get().findViewById(ai.ibiko.R.id.tabIbiko).performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-        for (int id : new int[]{ai.ibiko.R.id.tabIvie, ai.ibiko.R.id.tabObi, ai.ibiko.R.id.tabIbiko}) {
+        for (int id : new int[]{ai.ibiko.R.id.tabIbiko}) {
             android.widget.TextView tab = c.get().findViewById(id);
             assertNotNull(tab.getCompoundDrawablesRelative()[0]); // graphics, chat, tools
         }
         org.junit.Assert.assertEquals("Ibiko", ((android.widget.TextView) c.get().findViewById(ai.ibiko.R.id.tabIbiko)).getText().toString());
-        // three named pages of one chat: the ones not open keep their names too (0.99.8)
-        org.junit.Assert.assertEquals("Obi", ((android.widget.TextView) c.get().findViewById(ai.ibiko.R.id.tabObi)).getText().toString());
         org.junit.Assert.assertTrue(((android.widget.TextView) c.get().findViewById(ai.ibiko.R.id.tabIbiko)).isSelected());
         // the model under the title opens a switch: the offline models on the phone, every model, the API providers
         c.get().findViewById(ai.ibiko.R.id.tv_header_sub).performClick();
@@ -499,8 +497,7 @@ public class LaunchTest {
         c.get().findViewById(ai.ibiko.R.id.btn_send).performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         org.junit.Assert.assertFalse("words change no setting", prefs.getBoolean("auto_accept", false));
-        brainSays(c, "\u00A7SW obi");
-        org.junit.Assert.assertEquals("Obi", ((android.widget.TextView) c.get().findViewById(ai.ibiko.R.id.tabObi)).getText().toString());
+        brainSays(c, "\u00A7SW talk");
         brainSays(c, "\u00A7AO");
         // the model's code alone changes nothing: turning every approval off takes the user's tap
         org.junit.Assert.assertFalse("asked, not switched", prefs.getBoolean("auto_accept", false));
@@ -573,19 +570,16 @@ public class LaunchTest {
     }
 
     @Test
-    public void theAppAndEveryNewChatOpenEmptyOnObi() throws Exception {
+    public void theAppAndEveryNewChatOpenEmptyOnTalk() throws Exception {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         java.lang.reflect.Field cf = MainActivity.class.getDeclaredField("chats");
         cf.setAccessible(true);
         ai.ibiko.chat.ChatBook chats = (ai.ibiko.chat.ChatBook) cf.get(c.get());
-        // Obi first in the switch, chosen, on an empty chat
-        android.view.ViewGroup tabs = c.get().findViewById(ai.ibiko.R.id.personaTabs);
-        org.junit.Assert.assertEquals(ai.ibiko.R.id.tabObi, tabs.getChildAt(0).getId());
-        org.junit.Assert.assertEquals("Obi", ((android.widget.TextView) c.get().findViewById(ai.ibiko.R.id.tabObi)).getText().toString());
-        org.junit.Assert.assertEquals("obi", chats.current().persona);
+        // an empty chat, in the everyday mode
+        org.junit.Assert.assertEquals("talk", chats.current().persona);
         org.junit.Assert.assertTrue(chats.current().messages.isEmpty());
-        // work going on in Ibiko's chat, then New chat: it starts clean, on Obi, nothing carried over
+        // work going on in Ibiko's chat, then New chat: it starts clean, on Talk, nothing carried over
         c.get().findViewById(ai.ibiko.R.id.tabIbiko).performClick();
         chats.add("user", "text", "Audit my repo", "ibiko");
         java.lang.reflect.Field pf = MainActivity.class.getDeclaredField("chatPane");
@@ -595,7 +589,7 @@ public class LaunchTest {
         int before = chats.sections().size();
         c.get().findViewById(ai.ibiko.R.id.btnNewChat).performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-        org.junit.Assert.assertEquals("obi", chats.current().persona);
+        org.junit.Assert.assertEquals("talk", chats.current().persona);
         org.junit.Assert.assertTrue(chats.current().messages.isEmpty());
         java.util.ArrayList<android.view.View> found = new java.util.ArrayList<android.view.View>();
         c.get().getWindow().getDecorView().findViewsWithText(found, "Cloned me/app", android.view.View.FIND_VIEWS_WITH_TEXT);
@@ -644,7 +638,7 @@ public class LaunchTest {
         ai.ibiko.chat.ChatBook chats = (ai.ibiko.chat.ChatBook) cf.get(c.get());
         chats.add("user", "text", "My sister is called Ada", chats.current().persona);
         String first = chats.current().id;
-        chats.fresh(ai.ibiko.stage.StageView.OBI);
+        chats.fresh(ai.ibiko.stage.StageView.TALK);
         chats.add("user", "text", "Plan dinner", chats.current().persona);
         java.lang.reflect.Field pf = MainActivity.class.getDeclaredField("chatPane");
         pf.setAccessible(true);
@@ -878,7 +872,7 @@ public class LaunchTest {
     }
 
     @Test
-    public void obiHandsIbikosWorkToHimInANewChatAndTheRingOpensTheWorkload() throws Exception {
+    public void talkHandsIbikosWorkToHimInANewChatAndTheRingOpensTheWorkload() throws Exception {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         java.lang.reflect.Field cf = MainActivity.class.getDeclaredField("chats");
@@ -888,15 +882,15 @@ public class LaunchTest {
         pf.setAccessible(true);
         ai.ibiko.stage.ChatPane pane = (ai.ibiko.stage.ChatPane) pf.get(c.get());
         // a hand-off card, as a plan made with Ibiko's kind of work leaves one (ThinkTurns)
-        chats.add("assistant", "handoff", "ibiko\nFix the login crash in my Android app", "obi");
+        chats.add("assistant", "handoff", "ibiko\nFix the login crash in my Android app", "talk");
         pane.show();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         android.view.View button = described(pane, "Start on this task here");
         assertNotNull("the hand-off button", button);
-        String obiChat = chats.current().id;
+        String talkChat = chats.current().id;
         button.performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-        org.junit.Assert.assertEquals("the same group thread, no new chat", obiChat, chats.current().id);
+        org.junit.Assert.assertEquals("the same group thread, no new chat", talkChat, chats.current().id);
 
         // the ring: a tap opens the workload sheet
         c.get().findViewById(ai.ibiko.R.id.workload).performClick();
@@ -941,8 +935,8 @@ public class LaunchTest {
         java.lang.reflect.Field pf = MainActivity.class.getDeclaredField("chatPane");
         pf.setAccessible(true);
         ai.ibiko.stage.ChatPane pane = (ai.ibiko.stage.ChatPane) pf.get(c.get());
-        book.add("user", "text", "What is the capital of Kenya?", "obi");
-        pane.assistant("obi", "The capital of Kenya is Nairobi.");
+        book.add("user", "text", "What is the capital of Kenya?", "talk");
+        pane.assistant("talk", "The capital of Kenya is Nairobi.");
         android.view.View root = c.get().getWindow().getDecorView();
         assertNotNull(described(root, "Bad response")); // the footer's thumbs, in one quiet colour
         described(root, "Good response").performClick();
@@ -990,13 +984,12 @@ public class LaunchTest {
         c.pause().stop().destroy();
     }
 
-    /** Obi, Ivie and Ibiko are three named pages of one chat; Ibiko v1 thinks in steps; night learning is set from the picker. */
+    /** The Ibiko page is named; Ibiko v1 thinks in steps; night learning is set from the picker. */
     @Test(timeout = 120000)
     public void pagesThinkingAndNightLearning() throws Exception {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).create().start().resume();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-        android.widget.TextView ivie = c.get().findViewById(R.id.tabIvie), ibiko = c.get().findViewById(R.id.tabIbiko);
-        org.junit.Assert.assertEquals("every page is named, open or not", "Ivie", ivie.getText().toString());
+        android.widget.TextView ibiko = c.get().findViewById(R.id.tabIbiko);
         org.junit.Assert.assertEquals("Ibiko", ibiko.getText().toString());
         // a swipe from left to right in the middle of the chat opens the drawer; it never changes the page
         android.view.View deco = c.get().getWindow().getDecorView();
@@ -1043,7 +1036,7 @@ public class LaunchTest {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).create().start().resume();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         c.get().getSharedPreferences("ibiko", 0).edit().putString("brain_pick", "ibiko").apply();
-        String w = ai.ibiko.agent.AgentBoard.start("Obi \u00B7 reply", "What is a quasar?", "Claude Opus 5.5");
+        String w = ai.ibiko.agent.AgentBoard.start("Talk \u00B7 reply", "What is a quasar?", "Claude Opus 5.5");
         ai.ibiko.agent.AgentBoard.step(w, "Reading en.wikipedia.org");
         c.get().findViewById(R.id.workload).performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
@@ -1091,7 +1084,7 @@ public class LaunchTest {
         pf.setAccessible(true);
         ai.ibiko.stage.ChatPane pane = (ai.ibiko.stage.ChatPane) pf.get(c.get());
         String answer = "Microsoft was founded by Bill Gates and Paul Allen in 1975.";
-        pane.assistant("obi", "Here's what I found: " + answer + "\n\nIs this accurate?");
+        pane.assistant("talk", "Here's what I found: " + answer + "\n\nIs this accurate?");
         pane.askRating("Who founded Microsoft?", answer);
         android.view.View root = c.get().getWindow().getDecorView();
         assertNotNull(described(root, "Bad response"));
@@ -1192,7 +1185,7 @@ public class LaunchTest {
         return null;
     }
 
-    /** A job on Obi's page keeps running when a message is sent on Ivie's; Stop on Ivie stops only Ivie's. */
+    /** A job on Talk's page keeps running when a message is sent on Create's; Stop on Create stops only Create's. */
     @Test
     public void eachPageRunsItsOwnJob() throws Exception {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
@@ -1203,20 +1196,20 @@ public class LaunchTest {
         next.setAccessible(true);
         alive.setAccessible(true);
         stop.setAccessible(true);
-        c.get().findViewById(ai.ibiko.R.id.tabObi).performClick();
-        int obiJob = (Integer) next.invoke(c.get());
-        c.get().findViewById(ai.ibiko.R.id.tabIvie).performClick();
-        int ivieJob = (Integer) next.invoke(c.get());
+        c.get().selectPersona("talk");
+        int talkJob = (Integer) next.invoke(c.get());
+        c.get().selectPersona("create");
+        int createJob = (Integer) next.invoke(c.get());
         // one assistant, one page: whatever an old caller names, a newer message replaces the job before it
-        org.junit.Assert.assertFalse("one page: the newer message's job replaces the earlier one", (Boolean) alive.invoke(c.get(), obiJob));
-        org.junit.Assert.assertTrue((Boolean) alive.invoke(c.get(), ivieJob));
+        org.junit.Assert.assertFalse("one page: the newer message's job replaces the earlier one", (Boolean) alive.invoke(c.get(), talkJob));
+        org.junit.Assert.assertTrue((Boolean) alive.invoke(c.get(), createJob));
         stop.invoke(c.get());
-        org.junit.Assert.assertFalse((Boolean) alive.invoke(c.get(), ivieJob));
+        org.junit.Assert.assertFalse((Boolean) alive.invoke(c.get(), createJob));
         if (true) {
             c.pause().stop().destroy();
             return; // the rest checked two pages running side by side, which no longer exist
         }
-        org.junit.Assert.assertTrue("Stop on Ivie leaves Obi's job running", (Boolean) alive.invoke(c.get(), obiJob));
+        org.junit.Assert.assertTrue("Stop on Create leaves Talk's job running", (Boolean) alive.invoke(c.get(), talkJob));
         c.pause().stop().destroy();
     }
 
@@ -1360,8 +1353,8 @@ public class LaunchTest {
         org.junit.Assert.assertEquals("Deep", String.valueOf(think.getStateDescription()));
         c.get().setThink(2);
         org.junit.Assert.assertEquals("Council", String.valueOf(think.getText()));
-        org.junit.Assert.assertTrue(c.get().chatTools("obi").round());
-        org.junit.Assert.assertFalse(c.get().chatTools("obi").deep());
+        org.junit.Assert.assertTrue(c.get().chatTools("talk").round());
+        org.junit.Assert.assertFalse(c.get().chatTools("talk").deep());
         c.get().setThink(0);
         org.junit.Assert.assertEquals("Swift", String.valueOf(think.getText()));
         org.junit.Assert.assertFalse(think.isSelected());
@@ -1376,7 +1369,7 @@ public class LaunchTest {
         c.get().setThink(1);
         org.junit.Assert.assertTrue(think.isSelected());
         org.junit.Assert.assertEquals("Think 1 holds in this chat", "Deep", String.valueOf(think.getText()));
-        org.junit.Assert.assertTrue(c.get().chatTools("obi").deep());
+        org.junit.Assert.assertTrue(c.get().chatTools("talk").deep());
         java.lang.reflect.Method fresh = MainActivity.class.getDeclaredMethod("startNewChatSafely");
         fresh.setAccessible(true);
         fresh.invoke(c.get());
@@ -1384,7 +1377,7 @@ public class LaunchTest {
         org.junit.Assert.assertEquals("a new chat starts on Ordinary", "Swift", String.valueOf(think.getText()));
         org.junit.Assert.assertFalse(think.isSelected());
         c.get().setThink(2);
-        org.junit.Assert.assertTrue(c.get().chatTools("obi").round());
+        org.junit.Assert.assertTrue(c.get().chatTools("talk").round());
         c.pause().stop().destroy();
 
         ActivityController<MainActivity> again = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();

@@ -6,9 +6,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * What each persona's voice is: pitch, speed, and how a voice is
- * chosen for it. The two settings are the two people the app
- * speaks as: Obi, the deeper male voice, and Ivie, the lighter
+ * What each of Ibiko's two voices is: pitch, speed, and how a voice
+ * is chosen for it. The two settings are the two voices Ibiko
+ * speaks in: the deeper male voice, and the lighter
  * female voice. {@link TalkBridge} uses them when it speaks and
  * reuses them for a spoken thought (lower, softer, slower).
  */
@@ -66,8 +66,8 @@ public final class VoiceTuning {
 
     /**
      * Ibiko's voice, when the robot voice is on: 10 % brighter
-     * than Obi's own pitch and 5 % slower than his pace. The lift
-     * reads as the bright little robot next to Obi's baritone and
+     * than the male voice's own pitch and 5 % slower than its pace. The lift
+     * reads as the bright little robot next to the male baritone and
      * stays under the 1.25 that the system voice answered with
      * when it went sharp and whiny; hurried syllables are what
      * make a voice sound like a machine, so the pace eases off
@@ -77,8 +77,8 @@ public final class VoiceTuning {
     public static final float ROBOT_BRIGHT = 1.10f, ROBOT_QUICK = 0.95f;
 
     /**
-     * The pitch each persona speaks at. Defaults: Obi 0.80, the
-     * deeper voice of the two; Ivie 0.97, the lighter one. Both
+     * The pitch each voice speaks at. Defaults: male 0.80, the
+     * deeper voice of the two; female 0.97, the lighter one. Both
      * sit inside {@link #warm} so neither gets sharp or buzzy.
      */
     public float pitch = 1f;
@@ -86,7 +86,7 @@ public final class VoiceTuning {
     /** The speed of the voice: 1 is the engine's normal speed. */
     public float rate = 1f;
 
-    /** The voice this persona speaks with, or null to let the app pick one. */
+    /** The voice this setting speaks with, or null to let the app pick one. */
     public String voice;
 
     /** Same pitch, lower and slower, for a thought: not for long, not out loud. */
@@ -96,7 +96,7 @@ public final class VoiceTuning {
 
     /**
      * A new tuning with the same starting pitch and speed: two
-     * steps to set up each persona in {@link TalkBridge}.
+     * steps to set up each voice in {@link TalkBridge}.
      */
     public VoiceTuning() {
     }
@@ -109,14 +109,14 @@ public final class VoiceTuning {
     }
 
     /**
-     * The starting pitch and speed: Obi 0.80, the deeper voice,
-     * and Ivie 0.97, the lighter one — a natural pair, neither
+     * The starting pitch and speed: male 0.80, the deeper voice,
+     * and female 0.97, the lighter one — a natural pair, neither
      * sharp nor too low, so both sound like people talking.
      */
-    public static VoiceTuning defaults(boolean ivie) {
+    public static VoiceTuning defaults(boolean female) {
         VoiceTuning t = new VoiceTuning();
-        t.pitch = ivie ? 0.97f : 0.80f;
-        t.rate = ivie ? 1.00f : 0.98f;
+        t.pitch = female ? 0.97f : 0.80f;
+        t.rate = female ? 1.00f : 0.98f;
         return t;
     }
 
@@ -160,7 +160,7 @@ public final class VoiceTuning {
      * command changed this tuning. A voice can also be set by
      * passing a name in {@code voice}.
      */
-    public boolean apply(String command, boolean ivie, List<Candidate> ranked, String otherVoice) {
+    public boolean apply(String command, boolean female, List<Candidate> ranked, String otherVoice) {
         if (command == null) {
             return false;
         }
@@ -194,7 +194,7 @@ public final class VoiceTuning {
                 return true; // TalkBridge reads a short line when this comes back
             case "VOICE_RESET":
             case "RESET":
-                VoiceTuning d = defaults(ivie);
+                VoiceTuning d = defaults(female);
                 pitch = d.pitch;
                 rate = d.rate;
                 return true;
@@ -202,7 +202,7 @@ public final class VoiceTuning {
             case "ANOTHER_VOICE":
             case "NEXT_VOICE":
             case "CHANGE_VOICE": {
-                // one more voice this persona can use, never the other persona's
+                // one more voice this setting can use, never the other setting's
                 if (ranked == null || ranked.isEmpty()) {
                     return false;
                 }
@@ -271,9 +271,9 @@ public final class VoiceTuning {
     }
 
     /**
-     * Default picks: a male voice for Obi and a female voice for Ivie. Gender
+     * Default picks: a male voice for the male setting and a female voice for the female one. Gender
      * comes first, then the accent ({@link #rank} order): a male American voice
-     * beats a Nigerian voice of unknown gender for Obi. Only when the phone
+     * beats a Nigerian voice of unknown gender for the male setting. Only when the phone
      * has no voice of a gender does a persona borrow another, and then
      * {@link #pitchFor} shifts it toward the persona.
      */
@@ -281,14 +281,14 @@ public final class VoiceTuning {
         if (ranked.isEmpty()) {
             return new String[]{null, null};
         }
-        String obi = first(ranked, "male", null);
-        if (obi == null) obi = first(ranked, "", null);
-        if (obi == null) obi = ranked.get(0).name;
-        String ivie = first(ranked, "female", obi);
-        if (ivie == null) ivie = first(ranked, "", obi);
-        if (ivie == null) ivie = first(ranked, "male", obi);
-        if (ivie == null) ivie = obi;
-        return new String[]{obi, ivie};
+        String male = first(ranked, "male", null);
+        if (male == null) male = first(ranked, "", null);
+        if (male == null) male = ranked.get(0).name;
+        String female = first(ranked, "female", male);
+        if (female == null) female = first(ranked, "", male);
+        if (female == null) female = first(ranked, "male", male);
+        if (female == null) female = male;
+        return new String[]{male, female};
     }
 
     private static String first(List<Candidate> ranked, String gender, String not) {
@@ -312,8 +312,8 @@ public final class VoiceTuning {
 
     /**
      * The pitch to speak with: the persona's own, shifted when the voice is
-     * of the other gender (a borrowed voice), so Obi still sounds deeper
-     * than Ivie on a phone with only one kind of voice. The borrowed shift
+     * of the other gender (a borrowed voice), so the male voice still sounds deeper
+     * than the female one on a phone with only one kind of voice. The borrowed shift
      * runs a little shorter now (0.85 / 1.15) because a big jump toward a
      * wrong-gender voice is where a system voice starts to sound synthetic:
      * the character stays, the harsh edge doesn't.
@@ -324,11 +324,11 @@ public final class VoiceTuning {
      * the voice but nothing reaches the engine in the thin, whiny zone
      * above about 1.08 or the buzzy one below 0.78.
      */
-    public float pitchFor(boolean ivie, String voiceGender) {
-        if (!ivie && "female".equals(voiceGender)) {
+    public float pitchFor(boolean female, String voiceGender) {
+        if (!female && "female".equals(voiceGender)) {
             return clamp(pitch * 0.85f, 0.55f, 1.6f);
         }
-        if (ivie && "male".equals(voiceGender)) {
+        if (female && "male".equals(voiceGender)) {
             return clamp(pitch * 1.15f, 0.55f, 1.6f);
         }
         return pitch;
@@ -393,8 +393,8 @@ public final class VoiceTuning {
         return String.format(Locale.US, "%s;%.2f;%.2f", voice == null ? "" : voice, pitch, rate);
     }
 
-    public static VoiceTuning parse(String s, boolean ivie) {
-        VoiceTuning t = defaults(ivie);
+    public static VoiceTuning parse(String s, boolean female) {
+        VoiceTuning t = defaults(female);
         if (s == null) {
             return t;
         }
@@ -407,7 +407,7 @@ public final class VoiceTuning {
             t.pitch = clamp(Float.parseFloat(p[1]), 0.7f, 1.3f);
             t.rate = clamp(Float.parseFloat(p[2]), 0.6f, 1.4f);
         } catch (NumberFormatException bad) {
-            return defaults(ivie);
+            return defaults(female);
         }
         return t;
     }

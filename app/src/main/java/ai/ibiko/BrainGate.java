@@ -117,7 +117,7 @@ final class BrainGate {
 
     /**
      * Every message's way through Ibiko (the one gateway): first the "message" stage (controls, the model's own
-     * commands, posts, files, social searches, reading the meaning), then the "brain" stage (Ivie's canvas, the
+     * commands, posts, files, social searches, reading the meaning), then the "brain" stage (Create's canvas, the
      * agents, the council, the model). Each route is asked in this order and the first that takes it handles it;
      * which one is recorded ({@link ai.ibiko.gate.BrainGateway#recent}).
      */
@@ -172,7 +172,7 @@ final class BrainGate {
                     if (!(a.carriesOn(said) && !a.agentWork(a.stage.agent()).isEmpty() && a.model != null && a.model.ready())) {
                         return false;
                     }
-                    // Ibiko (or Obi or Ivie reading files) carries on with the same work, everything already read kept
+                    // Ibiko (or Talk or Create reading files) carries on with the same work, everything already read kept
                     a.runAgent(said, a.stage.agent(), !"ibiko".equals(a.stage.agent()));
                     return true;
                 })
@@ -187,7 +187,7 @@ final class BrainGate {
                     a.play(LocalTurn.speakAs(a.stage.agent(), who), null);
                     return true;
                 })
-                // Ivie's canvas by wording only when no brain is in the suit; a brain gives \u00A7BD and \u00A7DR.
+                // Create's canvas by wording only when no brain is in the suit; a brain gives \u00A7BD and \u00A7DR.
                 // Reading the workspace files is the brain's code too (\u00A7RF), never a file name in the message
                 .route("attachment", t -> {
                     if (!ai.ibiko.chat.Attachments.has(t) || !a.modelOn()) {
@@ -298,7 +298,7 @@ final class BrainGate {
                     if (!a.prefs.getBoolean("think_together", false) || !ai.ibiko.agent.Council.wanted(t, true) || ai.ibiko.llm.TaskSize.mayNeedAction(t)) {
                         return false;
                     }
-                    a.thinkTogether(t, a.stage.agent()); // a weighty question: Obi, Ivie and Ibiko work on it, one answer
+                    a.thinkTogether(t, a.stage.agent()); // a weighty question: Talk, Create and Ibiko work on it, one answer
                     return true;
                 })
                 .route("full answer", t -> {
@@ -404,7 +404,7 @@ final class BrainGate {
         if (!interpreted && !a.resending && a.stage != null && (a.groupChat() || a.prefs.getBoolean("handoff", true))) {
             // a task meant for another persona goes to their page before it is shown anywhere: it is sent there, as if
             // typed there, and the page that got it by mistake keeps nothing of it
-            String mentioned = ai.ibiko.agent.Handoff.mentioned(text); // "@Ivie draw a cat": the one named answers
+            String mentioned = ai.ibiko.agent.Handoff.mentioned(text); // "@Create draw a cat": the one named answers
             // a persona addressed by name answers. Otherwise, with a brain in the suit, whoever is in the conversation
             // reads the message and passes it on by code when it is another's work (\u00A7HO); only with no brain do the
             // words themselves choose

@@ -13,7 +13,7 @@ import ai.ibiko.brain.MiniJson;
 
 /**
  * Chat sections on this phone. A section is one conversation, with its own clean page for each persona
- * (Obi, Ivie, Ibiko). Those pages do not see another section's messages. A note the user asked to remember
+ * (Talk, Create, Ibiko). Those pages do not see another section's messages. A note the user asked to remember
  * is the only thing shared. This is not a cloud memory and not a graph database.
  */
 public final class ChatBook {
@@ -68,7 +68,7 @@ public final class ChatBook {
         public boolean named, titled;
         /** The project this chat belongs to (its name), or null. */
         public String project;
-        /** Pages for Obi, Ivie and Ibiko that belong to the same conversation share this. */
+        /** Pages for Talk, Create and Ibiko that belong to the same conversation share this. */
         public String group;
         public final List<Message> messages = new ArrayList<Message>();
 
@@ -133,7 +133,7 @@ public final class ChatBook {
         this.file = file;
         load();
         if (sections.isEmpty()) {
-            open("Chat", "ivie");
+            open("Chat", "talk");
         }
     }
 
@@ -159,7 +159,7 @@ public final class ChatBook {
         Section s = new Section(id, title == null || title.isEmpty() ? "Chat" : title, personaOf(persona));
         s.group = group == null || group.isEmpty() ? "g" + id.substring(1) : group;
         // opened with a real name (a campaign's chat, a project's): kept; "New chat" gets one made from what it's about
-        s.named = !s.title.matches("(?i)^(chat|new chat|obi|ivie|ibiko|ibiko code)$");
+        s.named = !s.title.matches("(?i)^(chat|new chat|ibiko|ibiko code)$");
         sections.add(s);
         currentId = s.id;
         save();
@@ -185,7 +185,7 @@ public final class ChatBook {
     }
 
     /**
-     * "New chat": a new conversation. {@code persona} gets an empty page now. Ivie and Ibiko get an empty page
+     * "New chat": a new conversation. {@code persona} gets an empty page now. Create and Ibiko get an empty page
      * of this same conversation when they are first opened, not an older chat of theirs.
      */
     /** An empty chat made before the last "New chat": not reused, so the new conversation starts on its own page. */
@@ -247,7 +247,7 @@ public final class ChatBook {
                 return s;
             }
         }
-        String title = cur.title != null && !cur.title.matches("(?i)^(chat|new chat|obi|ivie|ibiko|ibiko code)$")
+        String title = cur.title != null && !cur.title.matches("(?i)^(chat|new chat|ibiko|ibiko code)$")
                 ? cur.title : "Chat";
         Section page = openIn(title, p, group);
         page.named = cur.named; // another page of the same conversation: named as the conversation is
@@ -255,10 +255,10 @@ public final class ChatBook {
         return page;
     }
 
-    /** The persona pages of a conversation that have messages, in page order (Obi, Ivie, Ibiko). */
+    /** The persona pages of a conversation that have messages, in page order (Talk, Create, Ibiko). */
     public synchronized List<String> pagesOf(String group) {
         List<String> out = new ArrayList<String>();
-        for (String p : new String[] { "obi", "ivie", "ibiko" }) {
+        for (String p : new String[] { "talk", "create", "ibiko" }) {
             for (Section s : sections) {
                 if (!s.archived && p.equals(s.persona) && group != null && group.equals(s.group) && !s.messages.isEmpty()) {
                     out.add(p);
@@ -413,7 +413,7 @@ public final class ChatBook {
         // the user writes on the page on screen; an answer, a step or a file goes to the page its work was asked on
         Section s = "user".equals(role) ? current() : pageFor(persona);
         if ("user".equals(role) && (s.title == null || s.title.equals("Chat") || s.title.equals("New chat")
-                || s.title.equals("Obi") || s.title.equals("Ivie") || s.title.equals("Ibiko code") || s.title.equals("Chat"))
+                || s.title.equals("Ibiko code") || s.title.equals("Chat"))
                 && s.messages.isEmpty()) {
             String t = unslashed(body.trim().replace('\n', ' '));
             s.title = t.length() > 48 ? t.substring(0, 48) : t;
@@ -1253,7 +1253,7 @@ public final class ChatBook {
 
     private static int groupScore(Section s) {
         int score = s.messages.isEmpty() ? 0 : 2;
-        if (s.title != null && !s.title.matches("(?i)^(chat|new chat|obi|ivie|ibiko|ibiko code)$")) {
+        if (s.title != null && !s.title.matches("(?i)^(chat|new chat|ibiko|ibiko code)$")) {
             score += 1;
         }
         return score;
@@ -1311,7 +1311,7 @@ public final class ChatBook {
         if (file != null) {
             file.delete();
         }
-        open("Chat", "ivie");
+        open("Chat", "talk");
     }
 
     public synchronized void reload() {
@@ -1325,15 +1325,15 @@ public final class ChatBook {
         next = 1;
         load();
         if (sections.isEmpty()) {
-            open("Chat", "ivie");
+            open("Chat", "talk");
         }
     }
 
     private static String personaOf(String persona) {
-        if ("obi".equals(persona) || "ibiko".equals(persona)) {
+        if ("create".equals(persona) || "ibiko".equals(persona)) {
             return persona;
         }
-        return "ivie";
+        return "talk"; // everything else, older saved modes included, is the everyday chat
     }
 
     private void load() {
@@ -1373,7 +1373,7 @@ public final class ChatBook {
                     }
                     Map<?, ?> m = (Map<?, ?>) item;
                     Section s = new Section(MiniJson.str(m.get("id"), "c" + next),
-                            unslashed(MiniJson.str(m.get("title"), "Chat")), personaOf(MiniJson.str(m.get("persona"), "ivie")));
+                            unslashed(MiniJson.str(m.get("title"), "Chat")), personaOf(MiniJson.str(m.get("persona"), "talk")));
                     s.pinned = Boolean.TRUE.equals(m.get("pinned"));
                     s.named = Boolean.TRUE.equals(m.get("named"));
                     s.titled = Boolean.TRUE.equals(m.get("titled"));

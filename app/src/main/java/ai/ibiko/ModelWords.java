@@ -45,15 +45,15 @@ final class ModelWords {
         a.confirmModelDownload = false;
         a.confirmModelRemove = false;
         String thing = "(your |the |a |my )?(brain|language model|llm|ai model|offline model|model)";
-        boolean ivie = a.stage.isIvie();
+        String agent = a.stage.agent();
         if (said.matches(
                 "^(please )?(download|install|get|add|set up)( me)? " + thing + "( please)?$")
                 || said.matches("^(upgrade your brain|make yourself smarter|get smarter)$")) {
             if (a.model.state() == ai.ibiko.llm.LocalModel.State.UNSUPPORTED) {
-                a.play(LocalTurn.speakAs(ivie,
+                a.play(LocalTurn.speakAs(agent,
                         "The model can't run on this device: " + a.model.problem() + "."), null);
             } else if (a.model.installed()) {
-                a.play(LocalTurn.speakAs(ivie,
+                a.play(LocalTurn.speakAs(agent,
                         a.model.localReady() ? "The model is already installed and running."
                                 : "It's already installed. Starting it now."),
                         null);
@@ -61,7 +61,7 @@ final class ModelWords {
                     a.loadModel(true);
                 }
             } else if (a.model.state() == ai.ibiko.llm.LocalModel.State.DOWNLOADING) {
-                a.play(LocalTurn.speakAs(ivie,
+                a.play(LocalTurn.speakAs(agent,
                         "It's downloading now. I'll tell you when it's ready."), null);
             } else {
                 // a button, not a spoken yes: the setup screen has the download and its progress
@@ -74,7 +74,7 @@ final class ModelWords {
         }
         if (said.matches("^(continue|resume|restart|carry on with) (the |my )?download$")) {
             if (a.model.installed()) {
-                a.play(LocalTurn.speakAs(ivie, "It's already downloaded."), null);
+                a.play(LocalTurn.speakAs(agent, "It's already downloaded."), null);
             } else {
                 a.startModelDownload();
             }
@@ -96,7 +96,7 @@ final class ModelWords {
                 a.downloadStrip.model("Downloading the model", a.model.installed() ? 100 : st.percent(),
                         st.phase() == ai.ibiko.llm.DownloadStatus.Phase.DOWNLOADING, st.detail(), true);
             }
-            a.play(LocalTurn.speakAs(ivie,
+            a.play(LocalTurn.speakAs(agent,
                     a.model.installed() ? "The model is already downloaded." : st.spoken()),
                     null);
             return true;
@@ -107,13 +107,13 @@ final class ModelWords {
             if (a.downloadStrip != null) {
                 a.downloadStrip.model("", 0, false, "", false);
             }
-            a.play(LocalTurn.speakAs(ivie,
+            a.play(LocalTurn.speakAs(agent,
                     "Hidden. It keeps downloading; ask me how far it is any time."), null);
             return true;
         }
         if (said.matches(
                 "^(how('s| is) (the |my )?download( going)?|how far (is|along is) (the |my )?download|(what('s| is) the )?download (progress|status)|is (the |my )?download (done|finished|complete))$")) {
-            a.play(LocalTurn.speakAs(ivie,
+            a.play(LocalTurn.speakAs(agent,
                     a.model.installed() ? "The download is finished. The model is installed."
                             : a.hub.status.spoken()),
                     null);
@@ -121,17 +121,17 @@ final class ModelWords {
         }
         if (said.matches("^(delete|remove|uninstall) " + thing + "$")) {
             if (!a.model.installed()) {
-                a.play(LocalTurn.speakAs(ivie, "The model isn't installed."), null);
+                a.play(LocalTurn.speakAs(agent, "The model isn't installed."), null);
             } else {
                 a.confirmModelRemove = true;
-                a.play(LocalTurn.speakAs(ivie, "Remove the model and free "
+                a.play(LocalTurn.speakAs(agent, "Remove the model and free "
                         + a.model.spec.sizeWords() + "? Say yes or no."), null);
             }
             return true;
         }
         if (said.matches("^(turn off|disable|stop using|switch off) " + thing + "$")) {
             a.prefs.edit().putBoolean("llm_on", false).apply();
-            a.play(LocalTurn.speakAs(ivie, "Okay. I'll answer from my offline notes only."), null);
+            a.play(LocalTurn.speakAs(agent, "Okay. I'll answer from my offline notes only."), null);
             return true;
         }
         if (said.matches("^(turn on|enable|use|switch on|start) " + thing + "( again)?$")) {
@@ -140,7 +140,7 @@ final class ModelWords {
                 a.loadModel(true);
             } else {
                 a.play(LocalTurn
-                        .speakAs(ivie,
+                        .speakAs(agent,
                                 a.model.localReady() || a.model.remoteOn() ? "My model is on."
                                         : "It isn't installed yet. Download it from AI providers in the menu."),
                         null);
@@ -172,7 +172,7 @@ final class ModelWords {
                 default:
                     line = "Not installed yet: download it from AI providers in the menu.";
             }
-            a.play(LocalTurn.speakAs(ivie, line), null);
+            a.play(LocalTurn.speakAs(agent, line), null);
             return true;
         }
         return false;

@@ -1,10 +1,10 @@
 package ai.ibiko.main;
 
 /**
- * Ivie's 3D canvas: the card above her chat, and the full-screen mode that covers the screen with the
+ * Create's 3D canvas: the card above the chat, and the full-screen mode that covers the screen with the
  * message box floating over the scene. Built on first use. The activity still decides when to show it.
  */
-public final class IvieCanvas {
+public final class ObjectCanvas {
 
     /** The screen this canvas is drawn on. */
     public interface Host {
@@ -28,7 +28,7 @@ public final class IvieCanvas {
     private int composerAt = -1;
     private android.view.ViewGroup.LayoutParams composerParams;
 
-    public IvieCanvas(Host host) {
+    public ObjectCanvas(Host host) {
         this.host = host;
     }
 
@@ -38,11 +38,11 @@ public final class IvieCanvas {
     }
 
     /**
-     * The card above Ivie's chat where what she draws turns, and can be dragged and pinched.
-     * Shown on her tab while there is something to see, hidden on the others.
+     * The card above the chat where a drawn object turns, and can be dragged and pinched.
+     * Shown while there is something to see, hidden on the others.
      */
     public void show(boolean on) {
-        android.widget.FrameLayout canvas = host.find(ai.ibiko.R.id.ivieCanvas);
+        android.widget.FrameLayout canvas = host.find(ai.ibiko.R.id.objectCanvas);
         ai.ibiko.stage.StageView stage = host.stage();
         if (canvas == null || stage == null) {
             return;
@@ -89,7 +89,7 @@ public final class IvieCanvas {
      * its surface.
      */
     public void fullScreen(boolean on) {
-        android.widget.FrameLayout canvas = host.find(ai.ibiko.R.id.ivieCanvas);
+        android.widget.FrameLayout canvas = host.find(ai.ibiko.R.id.objectCanvas);
         android.view.View chat = host.find(ai.ibiko.R.id.chatPaneHost);
         android.view.View composer = host.find(ai.ibiko.R.id.composerBar);
         android.widget.LinearLayout root = host.find(ai.ibiko.R.id.chatScreenRoot);

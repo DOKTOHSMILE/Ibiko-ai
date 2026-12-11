@@ -5,8 +5,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * The three think tanks working on one question together (the engineering plan's bounded deliberation, extended to
- * Ibiko): Obi analyses its structure, Ivie reviews that for people and what is missing, Ibiko works out how to do it
- * in practice; one more round only when Ivie disagrees on something material; then one answer for the user, with a
+ * Ibiko): Talk analyses its structure, Create reviews that for people and what is missing, Ibiko works out how to do it
+ * in practice; one more round only when Create disagrees on something material; then one answer for the user, with a
  * short line saying what each checked. Simple questions don't come here ({@link #wanted}). Any model: the phone's or
  * an API. Pure Java.
  */
@@ -23,13 +23,13 @@ public final class Council {
 
     /** What came of it: the answer, each tank's view, and whether a second round was needed. */
     public static final class Result {
-        public final String answer, obi, ivie, ibiko;
+        public final String answer, talk, create, ibiko;
         public final boolean secondRound;
 
-        Result(String answer, String obi, String ivie, String ibiko, boolean secondRound) {
+        Result(String answer, String talk, String create, String ibiko, boolean secondRound) {
             this.answer = answer;
-            this.obi = obi;
-            this.ivie = ivie;
+            this.talk = talk;
+            this.create = create;
             this.ibiko = ibiko;
             this.secondRound = secondRound;
         }
@@ -66,11 +66,11 @@ public final class Council {
         return WEIGHTY.matcher(q).find() && words >= 6;
     }
 
-    static final String OBI = "You are Ibiko's planner, one of three passes (the planner plans, the checker checks it against the real"
+    static final String TALK = "You are Ibiko's planner, one of three passes (the planner plans, the checker checks it against the real"
             + " world and its UI/UX, the builder works out how to build it). Your part: the plan. In plain short lines: the goal, the plan as numbered"
             + " steps, the key assumptions and risks, and how sure you are (low, medium or high). Be concrete; no greeting;"
             + " under 180 words. Don't write the final answer: the council merges it. /no_think";
-    static final String IVIE = "You are Ibiko's checker, one of three passes (the planner plans, you check it, the builder builds). Your part:"
+    static final String CREATE = "You are Ibiko's checker, one of three passes (the planner plans, you check it, the builder builds). Your part:"
             + " match the plan against how the real world behaves: how people will actually use it or react, habits,"
             + " money, time and local conditions that get in the way, and, for anything people see or touch, the UI/UX (what"
             + " the screens or the experience should be like). Say what to change. Under 160 words. End with one line:"
@@ -108,22 +108,22 @@ public final class Council {
         if (stopped.getAsBoolean()) {
             return null;
         }
-        String obi = clean(brain.ask(OBI, base));
-        if (obi.isEmpty() || stopped.getAsBoolean()) {
+        String talk = clean(brain.ask(TALK, base));
+        if (talk.isEmpty() || stopped.getAsBoolean()) {
             return null;
         }
-        steps.step("Made the plan", "Plan", obi);
-        String ivie = clean(brain.ask(IVIE, base + "\n\nThe plan:\n" + obi));
+        steps.step("Made the plan", "Plan", talk);
+        String create = clean(brain.ask(CREATE, base + "\n\nThe plan:\n" + talk));
         if (stopped.getAsBoolean()) {
             return null;
         }
-        steps.step(disagrees(ivie) ? "Checked it against the real world: one point disagrees"
-                : "Checked it against the real world and its UI/UX", "Check", ivie);
+        steps.step(disagrees(create) ? "Checked it against the real world: one point disagrees"
+                : "Checked it against the real world and its UI/UX", "Check", create);
         boolean second = false;
-        if (disagrees(ivie)) {
-            String recheck = clean(brain.ask(RECHECK, base + "\n\nYour plan:\n" + obi + "\n\nThe check disagrees: " + point(ivie)));
+        if (disagrees(create)) {
+            String recheck = clean(brain.ask(RECHECK, base + "\n\nYour plan:\n" + talk + "\n\nThe check disagrees: " + point(create)));
             if (!recheck.isEmpty()) {
-                obi = obi + "\n\nAfter the check's point: " + recheck;
+                talk = talk + "\n\nAfter the check's point: " + recheck;
                 second = true;
                 steps.step("Revised the plan on the check's point", "Plan", recheck);
             }
@@ -131,21 +131,21 @@ public final class Council {
         if (stopped.getAsBoolean()) {
             return null;
         }
-        String ibiko = clean(brain.ask(IBIKO, base + "\n\nThe plan:\n" + obi + "\n\nThe check:\n" + ivie));
+        String ibiko = clean(brain.ask(IBIKO, base + "\n\nThe plan:\n" + talk + "\n\nThe check:\n" + create));
         if (stopped.getAsBoolean()) {
             return null;
         }
         if (!ibiko.isEmpty()) {
             steps.step("Worked out how to build it", "Build", ibiko);
         }
-        String notes = base + "\n\nThe plan:\n" + obi + "\n\nThe check (real world, UI/UX):\n" + ivie
+        String notes = base + "\n\nThe plan:\n" + talk + "\n\nThe check (real world, UI/UX):\n" + create
                 + (ibiko.isEmpty() ? "" : "\n\nHow to build it:\n" + ibiko);
-        // a small model may copy a template line ("Obi checked …; Ivie considered …") word for word: dropped
+        // a small model may copy a template line ("Talk checked …; Create considered …") word for word: dropped
         String answer = clean(brain.ask(synth(speaker), notes)).replaceAll("(?m)^.*(checked|considered|worked out) \u2026.*$\\n?", "").trim();
         if (answer.isEmpty() || stopped.getAsBoolean()) {
             return null;
         }
-        return new Result(answer, obi, ivie, ibiko, second);
+        return new Result(answer, talk, create, ibiko, second);
     }
 
     static boolean disagrees(String review) {

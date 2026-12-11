@@ -21,7 +21,7 @@ public class WhyFlowTest {
     private static final class Chat implements Ibiko1.Host {
         final List<String> said = Collections.synchronizedList(new ArrayList<String>());
         final List<String> steps = Collections.synchronizedList(new ArrayList<String>());
-        @Override public String persona() { return "obi"; }
+        @Override public String persona() { return "talk"; }
         @Override public void step(String step) { steps.add(step); }
         @Override public void stepsDone() { }
         @Override public void say(String persona, String text) { said.add(text); }
@@ -441,8 +441,8 @@ public class WhyFlowTest {
             Store.reset();
             Chat chat = new Chat();
             Ibiko1 brain = new Ibiko1(chat, Files.createTempDirectory("ibiko1").toFile());
-            String puzzle = ask(brain, chat, "Ada is taller than Obi. Obi is taller than Emeka. Who is the tallest?");
-            assertEquals("Ada is the tallest: Ada is taller than Obi, and Obi is taller than Emeka.", puzzle);
+            String puzzle = ask(brain, chat, "Ada is taller than Tunde. Tunde is taller than Emeka. Who is the tallest?");
+            assertEquals("Ada is the tallest: Ada is taller than Tunde, and Tunde is taller than Emeka.", puzzle);
             String later = ask(brain, chat, "And who is the shortest?");
             assertTrue("the comparisons kept for the conversation: " + later, later.startsWith("Emeka is the shortest"));
             String check = ask(brain, chat, "Is Emeka taller than Ada?");
@@ -459,7 +459,7 @@ public class WhyFlowTest {
             String typed = ask(brain, chat, "whats the capital of ghana");
             assertTrue("a question typed the way people chat: " + typed, typed.contains("Accra"));
             String world = ask(brain, chat, "Who is the tallest man in the world?");
-            assertTrue("a question of its own: not from the puzzle: " + world, !world.contains("Ada") && !world.contains("Obi"));
+            assertTrue("a question of its own: not from the puzzle: " + world, !world.contains("Ada") && !world.contains("Tunde"));
         } finally {
             Plug.asset = was;
         }

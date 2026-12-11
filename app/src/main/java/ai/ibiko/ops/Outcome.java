@@ -13,7 +13,7 @@ public final class Outcome {
     public String taskId = "";
     /** Speak this as the reply, without cancelling other work. */
     public boolean speak;
-    /** "obi", "ivie", or "ibiko" when the user named one. */
+    /** "talk", "create", or "ibiko" when the user named one. */
     public String persona = "";
     /** document, image, video, audio, or file. Empty when no picker is needed. */
     public String picker = "";

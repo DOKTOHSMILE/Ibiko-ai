@@ -118,7 +118,7 @@ public final class OfflineBrain {
 
     private BrainAnswer respondInner(String raw, String onScreen) {
         turn++;
-        String speaker = "ivie".equals(onScreen) ? "ivie" : "obi";
+        String speaker = "create".equals(onScreen) ? "create" : "talk";
         String text = normalize(raw);
         String named = ai.ibiko.llm.PersonaPrompt.introduce(onScreen, raw);
         if (named != null) {
@@ -352,12 +352,10 @@ public final class OfflineBrain {
         if (cmd == null) {
             return null;
         }
-        String lower = raw == null ? "" : raw.toLowerCase(Locale.US);
-        boolean forIvie = lower.contains("ivie") ? !lower.contains("obi") || "ivie".equals(speaker)
-                : !lower.contains("obi") && "ivie".equals(speaker);
-        BrainAnswer a = one(forIvie ? "ivie" : "obi", said, "SET");
+        boolean forCreate = "create".equals(speaker);
+        BrainAnswer a = one(forCreate ? "create" : "talk", said, "SET");
         a.command = cmd;
-        a.forIvie = forIvie;
+        a.forCreate = forCreate;
         return a;
     }
 
@@ -639,23 +637,18 @@ public final class OfflineBrain {
                 || text.contains("feel low") || text.contains("not okay")) {
             KnowledgePack.Wisdom w = wisdomFor("sad");
             List<TurnLine> lines = new ArrayList<TurnLine>();
-            lines.add(new TurnLine("ivie", "THINK", null));
-            lines.add(new TurnLine("ivie", "SAY", "I'm so sorry. You don't have to carry this alone. Take your time; I'm here."));
+            lines.add(new TurnLine("talk", "THINK", null));
+            lines.add(new TurnLine("talk", "SAY", "I'm so sorry. You don't have to carry this alone. Take your time; I'm here."));
             if (w != null) {
-                lines.add(new TurnLine("ivie", "SAY", w.text + (w.source.length() > 0 ? " " + w.source + "." : "")));
+                lines.add(new TurnLine("talk", "SAY", w.text + (w.source.length() > 0 ? " " + w.source + "." : "")));
             }
-            lines.add(new TurnLine("obi", "SAY", "No rush, and nothing to solve right now. We stay with you."));
+            lines.add(new TurnLine("talk", "SAY", "No rush, and nothing to solve right now."));
             return new BrainAnswer(lines, true, false, "CARE");
         }
-        if (text.matches("^(thanks|thank you|thank you so much|that worked|it worked|it works|solved|we did it|great job|well done)( obi| ivie| both| guys)?$")) {
+        if (text.matches("^(thanks|thank you|thank you so much|that worked|it worked|it works|solved|we did it|great job|well done)( ibiko| guys)?$")) {
             List<TurnLine> lines = new ArrayList<TurnLine>();
-            if (turn % 2 == 0) {
-                lines.add(new TurnLine("obi", "SAY", "Thank you for your patience. It held."));
-                lines.add(new TurnLine("ivie", "SAY", "And it was only checked three times. A personal best."));
-            } else {
-                lines.add(new TurnLine("ivie", "SAY", "Thank you. That was a good one to solve together."));
-                lines.add(new TurnLine("obi", "SAY", "Agreed. I'll write it down before it becomes a legend."));
-            }
+            lines.add(new TurnLine("talk", "SAY", turn % 2 == 0 ? "Thank you for your patience. It held."
+                    : "Thank you. That was a good one to solve together."));
             return new BrainAnswer(lines, true, false, "CARE");
         }
         return null;
@@ -722,7 +715,7 @@ public final class OfflineBrain {
     private BrainAnswer checkIn(String text, String speaker) {
         if (text.matches("^(i'm|i am|im) (good|fine|okay|ok|well|great|alright|all right|not bad)( thanks| thank you)?$")
                 || text.matches("^(good|fine|okay|ok|great|not bad|pretty good|doing (good|well|fine))( thanks| thank you)?$")) {
-            return one(speaker, "obi".equals(speaker)
+            return one(speaker, "talk".equals(speaker)
                     ? "Good. What should we take on?"
                     : "I'm glad. What would you like to talk about?", "PACK");
         }
@@ -746,7 +739,7 @@ public final class OfflineBrain {
         if (best == null) {
             return null;
         }
-        List<String> options = "ivie".equals(speaker) ? best.ivie : best.obi;
+        List<String> options = "create".equals(speaker) ? best.create : best.talk;
         String line = options.get(turn % options.size());
         if (userName != null && !Onboarding.isPersona(userName) && ("greet".equals(best.id) || "bye".equals(best.id))) {
             line = line.replaceFirst("^(Hello|Hi|Goodbye|Good to see you|Sleep well|Until next time)", "$1, " + userName);
@@ -969,7 +962,7 @@ public final class OfflineBrain {
         }
         String line = w.text + (w.source.length() > 0 ? " " + w.source + "." : "");
         if ("fear".equals(tag)) {
-            return pair("Let's slow it down. " + line, "One step at a time. Tell me the first thing that worries you.", "ivie", "WISDOM");
+            return pair("Let's slow it down. " + line, "One step at a time. Tell me the first thing that worries you.", speaker, "WISDOM");
         }
         return one(speaker, line, "WISDOM");
     }
@@ -985,9 +978,9 @@ public final class OfflineBrain {
         boolean complex = words(text) > 12 || anyWord(text, "should", "plan", "compare", "which", "why", "strategy");
         if (complex) {
             List<TurnLine> lines = new ArrayList<TurnLine>();
-            lines.add(new TurnLine("obi", "THINK", thoughts ? "Let me think this through. I don't have enough in my notes for this one." : null));
-            lines.add(new TurnLine("obi", "SAY", line));
-            lines.add(new TurnLine("ivie", "SAY", "I've saved your question. If you know the answer, tell me and I'll learn it."));
+            lines.add(new TurnLine("talk", "THINK", thoughts ? "Let me think this through. I don't have enough in my notes for this one." : null));
+            lines.add(new TurnLine("talk", "SAY", line));
+            lines.add(new TurnLine("talk", "SAY", "I've saved your question. If you know the answer, tell me and I'll learn it."));
             return new BrainAnswer(lines, false, true, "OFFLINE");
         }
         List<TurnLine> lines = new ArrayList<TurnLine>();
@@ -1090,15 +1083,14 @@ public final class OfflineBrain {
     }
 
     private BrainAnswer pair(String first, String second, String firstSpeaker, String source) {
-        String other = "ivie".equals(firstSpeaker) ? "obi" : "ivie";
         List<TurnLine> lines = new ArrayList<TurnLine>();
         lines.add(new TurnLine(firstSpeaker, "SAY", first));
-        lines.add(new TurnLine(other, "SAY", second));
+        lines.add(new TurnLine(firstSpeaker, "SAY", second));
         return new BrainAnswer(lines, true, false, source);
     }
 
-    private String pick(String speaker, String obi, String ivie) {
-        return "ivie".equals(speaker) ? ivie : obi;
+    private String pick(String speaker, String talk, String create) {
+        return "create".equals(speaker) ? create : talk;
     }
 
     private String fmt(String pattern, Date d) {
@@ -1113,7 +1105,7 @@ public final class OfflineBrain {
         }
         String t = raw.toLowerCase(Locale.US).replace('’', '\'').replace('\u0000', ' ');
         t = t.replaceAll("\\s+", " ").trim();
-        t = t.replaceAll("^(hey |ok |okay |so )?(obi|ivie|eva|ibiko)[, ]+", "");
+        t = t.replaceAll("^(hey |ok |okay |so )?ibiko[, ]+", "");
         t = t.replaceAll("[.!]+$", "").trim();
         return t;
     }
@@ -1124,7 +1116,7 @@ public final class OfflineBrain {
             return "";
         }
         String t = raw.replace('’', '\'').replace('\u0000', ' ').replaceAll("\\s+", " ").trim();
-        t = t.replaceAll("(?i)^(hey |ok |okay |so )?(obi|ivie|eva|ibiko)[, ]+", "");
+        t = t.replaceAll("(?i)^(hey |ok |okay |so )?ibiko[, ]+", "");
         return t.replaceAll("[.!]+$", "").trim();
     }
 

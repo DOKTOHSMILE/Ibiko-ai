@@ -190,6 +190,10 @@
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
         <activity
+            android:name=".chat.ui.SettingsNetworkActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Ibiko" />
+        <activity
             android:name=".chat.ui.SettingsAboutActivity"
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />

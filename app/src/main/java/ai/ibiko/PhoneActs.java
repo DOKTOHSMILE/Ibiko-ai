@@ -137,7 +137,7 @@ final class PhoneActs {
                 a.startNewChatSafely();
                 return;
             case SWITCH:
-                if (order.arg.matches("ivie|obi|ibiko")) {
+                if (order.arg.matches("create|talk|ibiko")) {
                     a.selectPersona(order.arg, "ibiko".equals(order.arg));
                 }
                 return;

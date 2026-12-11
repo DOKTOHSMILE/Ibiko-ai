@@ -174,7 +174,7 @@ public final class ObjectRequestInterpreter {
 
     static String clean(String said) {
         return said == null ? "" : said.toLowerCase(Locale.US).replace('’', '\'').replaceAll("[?!.,]+", " ")
-                .replaceAll("^(hey )?(obi|ivie|eva)\\s+", "").replaceAll("\\s+", " ").trim();
+                .replaceAll("\\s+", " ").trim();
     }
 
     /**

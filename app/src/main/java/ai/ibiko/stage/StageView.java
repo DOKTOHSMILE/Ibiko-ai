@@ -29,7 +29,7 @@ import ai.ibiko.render.pod.PodMotion;
  * run, it draws a simple pod itself.
  */
 public final class StageView extends View implements Choreographer.FrameCallback, ai.ibiko.engine.BodyPort {
-    public static final String IVIE = "ivie", OBI = "obi", IBIKO = "ibiko";
+    public static final String CREATE = "create", TALK = "talk", IBIKO = "ibiko";
 
     private StageMode mode = StageMode.CONTENT;
     private final PodMotion motion = new PodMotion();
@@ -72,7 +72,7 @@ public final class StageView extends View implements Choreographer.FrameCallback
     private boolean voiceProgress;
 
     private StageListener listener;
-    private String speaker = IVIE;
+    private String speaker = TALK;
     private String subtitle = "";
     private StaticLayout subLayout;
     private int subWidth;
@@ -129,12 +129,12 @@ public final class StageView extends View implements Choreographer.FrameCallback
         this.listener = listener;
     }
 
-    /** Whether Ivie is the voice speaking now. */
-    public boolean isIvie() {
-        return IVIE.equals(speaker);
+    /** Whether Create is the voice speaking now. */
+    public boolean isCreate() {
+        return CREATE.equals(speaker);
     }
 
-    /** The persona whose voice speaks now: "ivie", "obi" or "ibiko". */
+    /** The persona whose voice speaks now: "create", "talk" or "ibiko". */
     public String agent() {
         return speaker;
     }
@@ -473,17 +473,17 @@ public final class StageView extends View implements Choreographer.FrameCallback
     public void wake() {
     }
 
-    /** The voice speaking next ("ivie", "obi" or "ibiko"): the pod's light takes their colour; {@code onReady} runs. */
+    /** The voice speaking next ("create", "talk" or "ibiko"): the pod's light takes their colour; {@code onReady} runs. */
     public void ensureFace(String agent, Runnable onReady) {
-        speaker = IBIKO.equals(agent) || OBI.equals(agent) ? agent : IVIE;
+        speaker = IBIKO.equals(agent) || CREATE.equals(agent) ? agent : TALK;
         motion.speaker(speaker);
         if (onReady != null) {
             onReady.run();
         }
     }
 
-    public void ensureFace(boolean wantIvie, Runnable onReady) {
-        ensureFace(wantIvie ? IVIE : OBI, onReady);
+    public void ensureFace(boolean wantCreate, Runnable onReady) {
+        ensureFace(wantCreate ? CREATE : TALK, onReady);
     }
 
     // ------------------------------------------------------------ frame

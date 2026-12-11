@@ -26,8 +26,8 @@ public final class BrainAnswer {
     public String command;
     /** Extra value for a command, e.g. the server address for SERVER_SET. */
     public String commandValue;
-    /** Which persona a voice setting is for (Ivie when true). */
-    public boolean forIvie;
+    /** Which persona a voice setting is for (Create when true). */
+    public boolean forCreate;
 
     BrainAnswer(List<TurnLine> lines, boolean answered, boolean needsOnline, String source) {
         this.lines = Collections.unmodifiableList(lines);

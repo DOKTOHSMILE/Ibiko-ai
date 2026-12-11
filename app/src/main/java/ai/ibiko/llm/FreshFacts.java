@@ -17,7 +17,7 @@ public final class FreshFacts {
 
     /** Whether a question is about the world, so a reference can help. */
     public static boolean worthLooking(String question) {
-        String q = question.toLowerCase(Locale.US).trim().replaceFirst("^@?(obi|ivie|ibiko)[,:]?\\s+", "");
+        String q = question.toLowerCase(Locale.US).trim().replaceFirst("^@?ibiko[,:]?\\s+", "");
         if (q.matches(".*\\b(my|me|mine|i|i'm|im|you|your|yours|we|our|us)\\b.*") && !q.matches(".*\\b(who|what) (is|are|was) the\\b.*")) {
             return false;
         }

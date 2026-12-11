@@ -23,25 +23,25 @@ public class SelfAndTagsTest {
         }
         String ibiko = PersonaPrompt.system("ibiko", "Val", "Tuesday 27 October 2026", s);
         assertTrue(ibiko.startsWith("You are Ibiko"));
-        assertTrue("no other names in what it knows about itself", !s.contains("Ivie") && !s.contains("Obi") && !s.contains("switch:"));
+        assertTrue("no other names in what it knows about itself", !s.contains("Create") && !s.contains("Talk") && !s.contains("switch:"));
         assertTrue(ibiko.contains("Ibiko (version 0.26.0)"));
-        assertTrue(PersonaPrompt.system("ivie", null, null, s).startsWith("You are Ibiko"));
+        assertTrue(PersonaPrompt.system("create", null, null, s).startsWith("You are Ibiko"));
     }
 
     @Test
     public void tagsAreActedOnNotSpoken() {
         ActionTags t = new ActionTags();
         StringBuilder said = new StringBuilder();
-        for (String piece : new String[]{"Of course, here", " is Obi. [", "[swi", "tch:o", "bi]]", ""}) {
+        for (String piece : new String[]{"Of course, here", " is Talk. [", "[swi", "tch:t", "alk]]", ""}) {
             said.append(t.add(piece));
         }
         said.append(t.flush());
-        assertEquals("Of course, here is Obi. ", said.toString());
-        assertEquals("obi", t.switchTo());
+        assertEquals("Of course, here is Talk. ", said.toString());
+        assertEquals("talk", t.switchTo());
         ActionTags u = new ActionTags();
         assertEquals("a [b] c", u.add("a [b] c"));
         assertNull(u.switchTo());
-        assertEquals("Hello.", ActionTags.strip("Hello. [[switch:ivie]]"));
+        assertEquals("Hello.", ActionTags.strip("Hello. [[switch:create]]"));
         assertEquals("Hello.", ActionTags.strip("Hello. [[switch:somebody]]"));
     }
 }

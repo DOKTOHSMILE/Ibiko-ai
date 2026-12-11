@@ -13,9 +13,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Reasoning about order from what the person says: "Ada is taller than Obi. Obi is taller than Emeka. Who is the
+ * Reasoning about order from what the person says: "Ada is taller than Tunde. Tunde is taller than Emeka. Who is the
  * tallest?" Each comparison is read as one thing above another on a scale (height, age, size, speed…); "shorter" is the
- * same scale read the other way. The answer follows the chain, and says it ("Ada is taller than Obi, and Obi is taller
+ * same scale read the other way. The answer follows the chain, and says it ("Ada is taller than Tunde, and Tunde is taller
  * than Emeka"); when the statements contradict each other it says so, and when they don't decide it, it says what's
  * missing instead of guessing. Pure Java.
  *
@@ -111,7 +111,7 @@ public final class Order {
                     out.add(sc[1].equals("1") ? new Fact(sc[0], a, b, s) : new Fact(sc[0], b, a, s));
                 }
             }
-            // "Ada is older than Obi but younger than Bisi": the second comparison is Ada's too
+            // "Ada is older than Tunde but younger than Bisi": the second comparison is Ada's too
             Matcher e = subject == null ? null : ALSO.matcher(s);
             while (e != null && e.find()) {
                 String b = name(e.group(4));

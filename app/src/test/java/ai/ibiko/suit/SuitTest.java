@@ -159,7 +159,7 @@ public class SuitTest {
         ai.ibiko.llm.BrainOrder o = ai.ibiko.llm.BrainOrder.leading("\u00A7HO ibiko\nThat is Ibiko's work.");
         org.junit.Assert.assertEquals(ai.ibiko.llm.BrainOrder.Kind.HANDOVER, o.kind);
         org.junit.Assert.assertEquals("ibiko", o.arg);
-        org.junit.Assert.assertEquals("ivie", ai.ibiko.llm.BrainOrder.leading("[[HO]] Ivie.").arg);
+        org.junit.Assert.assertEquals("create", ai.ibiko.llm.BrainOrder.leading("[[HO]] Create.").arg);
         org.junit.Assert.assertEquals(ai.ibiko.llm.BrainOrder.Kind.WRITEPLAN, ai.ibiko.llm.BrainOrder.leading("\u00A7WP").kind);
         org.junit.Assert.assertEquals(ai.ibiko.llm.BrainOrder.Kind.THINKTOGETHER, ai.ibiko.llm.BrainOrder.leading("\u00A7TT").kind);
         org.junit.Assert.assertEquals(ai.ibiko.llm.BrainOrder.Kind.CONFIRM, ai.ibiko.llm.BrainOrder.leading("\u00A7YS\nPosting it.").kind);

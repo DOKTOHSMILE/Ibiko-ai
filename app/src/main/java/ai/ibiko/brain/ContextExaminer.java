@@ -12,7 +12,7 @@ import java.util.Set;
  * understand what was meant rather than reacting to single words:
  * <ul>
  *   <li>what kind of sentence it is (question, request, statement, greeting, thanks, a correction, never mind);</li>
- *   <li>who it is for ("Ivie, …", "… Obi", "both of you …");</li>
+ *   <li>who it is for ("Ibiko, …");</li>
  *   <li>whether the request is negated ("don't open Telegram" must not open it);</li>
  *   <li>the core request without fillers ("could you please tell me what X is" → "what is x");</li>
  *   <li>what "it", "that", "this" or "them" refer to (the topic of the last turn);</li>
@@ -37,7 +37,7 @@ public final class ContextExaminer {
     public static final class Reading {
         public final String raw;
         public Kind kind = Kind.STATEMENT;
-        /** "obi", "ivie", "both", or null when not said. */
+        /** "ibiko", or null when not said. */
         public String addressee;
         /** The whole request is negated ("don't …", "do not …", "never …"). */
         public boolean negated;
@@ -89,7 +89,7 @@ public final class ContextExaminer {
         String t = expand(r.raw.toLowerCase(Locale.US).trim());
         boolean questionMark = t.endsWith("?");
         t = t.replaceAll("[\"“”]", "").replaceAll("[.!?]+$", "").replaceAll("\\s+", " ").trim();
-        // who it is for: a name at the start or end ("ivie, …", "…, obi"), "both of you", "you two"
+        // who it is for: Ibiko named at the start or end
         String[] voc = vocative(t);
         r.addressee = voc[0];
         t = voc[1];
@@ -175,28 +175,20 @@ public final class ContextExaminer {
         return t.replace("cannot", "can not").replace("can not", "cannot");
     }
 
-    private static final Set<String> NAMES = new HashSet<String>(Arrays.asList("obi", "ivie", "evie", "ivy"));
-
-    /** {addressee or null, the sentence without the vocative}. */
+    /** {addressee or null, the sentence without the vocative}: Ibiko named at the start or the end. */
     static String[] vocative(String t) {
         String who = null;
         String s = t;
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(hey |hi |ok |okay )?(obi|ivie|evie|ivy)\\b[,:]?\\s*(.*)$").matcher(s);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(hey |hi |ok |okay )?(ibiko)\\b[,:]?\\s*(.*)$").matcher(s);
         if (m.matches() && !m.group(3).isEmpty()) {
             who = m.group(2);
             s = m.group(3);
         } else {
-            m = java.util.regex.Pattern.compile("^(.*?)[,]?\\s+(obi|ivie|evie|ivy)$").matcher(s);
+            m = java.util.regex.Pattern.compile("^(.*?)[,]?\\s+(ibiko)$").matcher(s);
             if (m.matches() && !m.group(1).isEmpty() && !m.group(1).matches(".*\\b(ask|tell|call|is|was|like|switch to|to|and|with)$")) {
                 who = m.group(2);
                 s = m.group(1);
             }
-        }
-        if (who == null && s.matches("^(both of you|you both|you two|both)\\b.*")) {
-            who = "both";
-        }
-        if (who != null && !"both".equals(who)) {
-            who = "obi".equals(who) ? "obi" : "ivie";
         }
         return new String[]{who, s.trim()};
     }
@@ -388,7 +380,7 @@ public final class ContextExaminer {
             "word", "give", "say", "let", "us", "we", "our", "so", "very", "really", "just", "now", "then", "am", "have",
             "has", "had", "know", "think", "like", "want", "need", "get", "make", "go", "his", "her", "him", "she", "he",
             "their", "they", "its", "by", "from", "as", "if", "but", "up", "out", "again", "also", "too", "much", "many",
-            "obi", "ivie", "both", "hi", "hello", "hey", "thanks", "thank", "okay", "ok", "all", "any", "one", "something"));
+            "ibiko", "hi", "hello", "hey", "thanks", "thank", "okay", "ok", "all", "any", "one", "something"));
 
     /** A few content words naming what the sentence is about ("the river bank", "black holes"), or null. */
     static String topicOf(String core) {
@@ -403,7 +395,7 @@ public final class ContextExaminer {
         }
         List<String> content = new ArrayList<String>();
         for (String w : core.split(" ")) {
-            if (w.length() > 2 && !STOP.contains(w) && !REQUEST_VERBS.contains(w) && !NAMES.contains(w)) {
+            if (w.length() > 2 && !STOP.contains(w) && !REQUEST_VERBS.contains(w) && !"ibiko".equals(w)) {
                 content.add(w);
             }
         }

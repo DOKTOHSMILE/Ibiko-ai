@@ -4,7 +4,7 @@ import java.util.Locale;
 
 /**
  * Which persona a task belongs to, when it isn't the one on screen: code to write, fix, build or run, repositories
- * to clone or push, things to run on the phone are Ibiko's work. Obi or Ivie then offer to hand it to him (a button
+ * to clone or push, things to run on the phone are Ibiko's work. Talk or Create then offer to hand it over (a button
  * that opens a new chat under Ibiko with the task). Questions about code ("what is an API?") stay where they are:
  * only a task, a verb that asks for work on something code-like, is handed over. Pure Java.
  */
@@ -40,20 +40,20 @@ public final class Handoff {
     }
 
     private static final String MAKE = "(write|create|make|generate|compose|draft|prepare|produce|compile|draw|design|craft|come up with)";
-    private static final String IVIE = "(story|stories|short story|novel|chapter|script|screenplay|skit|poem|poetry|lyrics|song|tale|fable"
+    private static final String CREATE = "(story|stories|short story|novel|chapter|script|screenplay|skit|poem|poetry|lyrics|song|tale|fable"
             + "|dialogue|scene|drawing|picture|image|illustration|logo|sketch|3d|character|comic|storyboard|plot)";
-    private static final String OBI = "(report|reports|analysis|business plan|proposal|summary|research|brief|briefing|memo|essay|article"
+    private static final String TALK = "(report|reports|analysis|business plan|proposal|summary|research|brief|briefing|memo|essay|article"
             + "|presentation|white ?paper|case study|market study|feasibility study|executive summary)";
 
     /**
-     * Whose work a message is: "ibiko" for code, "ivie" for stories, scripts, poems and drawings, "obi" for reports,
+     * Whose work a message is: "ibiko" for code, "create" for stories, scripts, poems and drawings, "talk" for reports,
      * analyses and proposals; null when anyone can answer it (a question, a chat, a social post).
      */
     public static String owner(String text) {
         String low = text == null ? "" : text.toLowerCase(Locale.US);
         if (low.matches("(?s).*\\b(script|scripts)\\b.*\\b(skit|play|film|movie|video|ad|advert|commercial|scene|episode|show"
                 + "|youtube|tiktok|reel|podcast|drama|story)\\b.*") || low.matches("(?s).*\\b(screenplay|stage play)\\b.*")) {
-            return "ivie"; // a script to perform, not code
+            return "create"; // a script to perform, not code
         }
         if (forIbiko(text)) {
             return "ibiko";
@@ -63,19 +63,19 @@ public final class Handoff {
                 || t.matches("(?s).*\\b(facebook|twitter|instagram|reddit|telegram|linkedin|tweet|post on|post to|caption)\\b.*")) {
             return null; // a question, or a social post: whoever is on screen
         }
-        if (t.matches("(?s).*\\b" + MAKE + "\\b.*\\b" + IVIE + "\\b.*")) {
-            return "ivie";
+        if (t.matches("(?s).*\\b" + MAKE + "\\b.*\\b" + CREATE + "\\b.*")) {
+            return "create";
         }
-        if (t.matches("(?s).*\\b" + MAKE + "\\b.*\\b" + OBI + "\\b.*")) {
-            return "obi";
+        if (t.matches("(?s).*\\b" + MAKE + "\\b.*\\b" + TALK + "\\b.*")) {
+            return "talk";
         }
         return null;
     }
 
-    /** "@Ivie …", "Obi, …": the persona the message names first, or null. */
+    /** "@Create …", "Talk, …": the persona the message names first, or null. */
     public static String mentioned(String text) {
         String t = text == null ? "" : text.trim().toLowerCase(Locale.US);
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:^|\\s)@(obi|ivie|ibiko)\\b|^(?:hey |hi |ok |okay )?(obi|ivie|ibiko)\\b(?!\\s+(?:is|was|said|says|and|or|did|does|has)\\b)").matcher(t);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:^|\\s)@(ibiko)\\b|^(?:hey |hi |ok |okay )?(ibiko)\\b(?!\\s+(?:is|was|said|says|and|or|did|does|has)\\b)").matcher(t);
         if (m.find()) {
             return m.group(1) != null ? m.group(1) : m.group(2);
         }
@@ -83,9 +83,9 @@ public final class Handoff {
     }
 
     /**
-     * Who answers in the group chat, with no buttons to pick: the one named ("@Ivie", "Obi, …"), else the one whose
+     * Who answers in the group chat, with no buttons to pick: the one named ("@Create", "Talk, …"), else the one whose
      * work it is (code, a story, a report), else whoever is already on it when the message only carries on ("continue",
-     * "yes", "retry", a short answer to their question), else Obi, who takes everything else.
+     * "yes", "retry", a short answer to their question), else Talk, who takes everything else.
      */
     public static String groupRoute(String text, String current) {
         String named = mentioned(text);
@@ -103,7 +103,7 @@ public final class Handoff {
         if (carriesOn && current != null && !current.isEmpty()) {
             return current;
         }
-        return "obi";
+        return "talk";
     }
 
     /** Why a message went to that persona, in a few words. */
@@ -111,9 +111,9 @@ public final class Handoff {
         switch (persona == null ? "" : persona) {
             case "ibiko":
                 return "code is Ibiko's work";
-            case "ivie":
+            case "create":
                 return "stories, scripts and drawings";
-            case "obi":
+            case "talk":
                 return "reports and analyses";
             default:
                 return "";

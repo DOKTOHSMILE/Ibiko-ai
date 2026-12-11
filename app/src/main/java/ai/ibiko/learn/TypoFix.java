@@ -63,7 +63,7 @@ public final class TypoFix {
             "wahala", "abeg", "dey", "wey", "sha", "oya", "biko", "abi", "abeg", "jare", "jor", "shey", "sabi", "pikin",
             "oga", "madam", "wetin", "nawa", "chai", "haba", "ehen", "una", "dem", "dis", "dat", "wan", "fit", "go", "na",
             "o", "ooo", "sef", "kuku", "gist", "japa", "naija", "danfo", "okada", "kobo", "naira", "jollof", "suya", "garri",
-            "ibiko", "obi", "ivie", "lagos", "abuja", "yoruba", "igbo", "hausa", "pidgin",
+            "ibiko", "talk", "create", "lagos", "abuja", "yoruba", "igbo", "hausa", "pidgin",
             "app", "apps", "repo", "repos", "github", "gitlab", "login", "logout", "signup", "username", "email", "emails",
             "wifi", "online", "offline", "inbox", "selfie", "emoji", "emojis", "hashtag", "website", "webpage", "blog",
             "android", "iphone", "ios", "laptop", "smartphone", "chatbot", "chatgpt", "claude", "gemini", "qwen", "llama",

@@ -28,7 +28,7 @@ public class MessagePartsTest {
         File dir = java.nio.file.Files.createTempDirectory("hist").toFile();
         File file = new File(dir, "chats.json");
         ChatBook book = new ChatBook(file);
-        ChatBook.Section extra = book.open("Notes", "obi");
+        ChatBook.Section extra = book.open("Notes", "talk");
         book.pin(extra.id, true);
         book.rename(extra.id, "Pinned notes");
         ChatBook again = new ChatBook(file);

@@ -13,7 +13,7 @@ public class WorkersAndUsageTest {
     @Test
     public void aWorkerSaysWhoWhatOnWhichBrainAndHowItEnded() {
         AgentBoard.clear();
-        String w = AgentBoard.start("Obi · reply", "Summarise <attachment name=\"Pasted text\">a long paste</attachment> please", "Claude Opus 5.5");
+        String w = AgentBoard.start("Talk · reply", "Summarise <attachment name=\"Pasted text\">a long paste</attachment> please", "Claude Opus 5.5");
         AgentBoard.step(w, "Reading the page");
         AgentBoard.Entry e = AgentBoard.now().get(0);
         assertEquals("Claude Opus 5.5", e.brain);

@@ -35,9 +35,9 @@ public class MeaningTest {
         assertEquals("continue", Meaning.Command.CONTINUE.canonical);
         assertEquals("delete the model", Meaning.Command.REMOVE_MODEL.canonical);
         // the commands Ibiko carries out with its own actions (its buttons'), not as a message
-        assertEquals(Meaning.Command.SWITCH_OBI, Meaning.read("COMMAND: switch_obi"));
+        assertEquals(Meaning.Command.SWITCH_IBIKO, Meaning.read("COMMAND: switch_ibiko"));
         assertEquals(Meaning.Command.CLEAR_WORKSPACE, Meaning.read("COMMAND: clear_workspace"));
-        for (Meaning.Command c : new Meaning.Command[]{Meaning.Command.NEW_CHAT, Meaning.Command.SWITCH_IVIE, Meaning.Command.SWITCH_OBI,
+        for (Meaning.Command c : new Meaning.Command[]{Meaning.Command.NEW_CHAT,
                 Meaning.Command.SWITCH_IBIKO, Meaning.Command.STOP, Meaning.Command.AUTO_ON, Meaning.Command.AUTO_OFF,
                 Meaning.Command.CLEAR_WORKSPACE, Meaning.Command.OPEN_SETTINGS}) {
             assertTrue(c.name(), c.direct());

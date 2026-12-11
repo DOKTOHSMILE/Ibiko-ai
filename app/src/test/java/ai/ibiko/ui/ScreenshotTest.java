@@ -39,8 +39,8 @@ public class ScreenshotTest {
         if (book != null) {
             book.add("user", "text", "Write a Java function that reverses a string", "ibiko");
             book.reply("ibiko", "Here's a simple one:\n\n```java\nstatic String reverse(String s) {\n    return new StringBuilder(s).reverse().toString();\n}\n```\n\nIt works for any string, including an empty one.");
-            book.add("user", "text", "What's the capital of Nigeria?", "ivie");
-            book.reply("ivie", "Abuja. It became the capital in 1991, taking over from Lagos.");
+            book.add("user", "text", "What's the capital of Nigeria?", "create");
+            book.reply("create", "Abuja. It became the capital in 1991, taking over from Lagos.");
             java.lang.reflect.Field paneF = MainActivity.class.getDeclaredField("chatPane");
             paneF.setAccessible(true);
             Object pane = paneF.get(a);
@@ -186,7 +186,7 @@ public class ScreenshotTest {
         shoot(c.get(), "19_live_code_night");
         pane.activityEnd();
         pane.setLive(null);
-        pane.assistant("obi", "Lagos has about 16 million people in its metropolitan area.");
+        pane.assistant("talk", "Lagos has about 16 million people in its metropolitan area.");
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         shoot(c.get(), "11_worked_night");
 
@@ -256,7 +256,7 @@ public class ScreenshotTest {
         // the mode pill shows in the header only while an agent job runs; otherwise it is in the Tools sheet
         org.junit.Assert.assertEquals(android.view.View.GONE, c.get().findViewById(ai.ibiko.R.id.ibikoMode).getVisibility());
         shoot(c.get(), "15_work_chips_night");
-        persona.invoke(c.get(), "ivie");
+        persona.invoke(c.get(), "create");
 
         java.lang.reflect.Method attach = MainActivity.class.getDeclaredMethod("showAttachMenu", android.view.View.class);
         attach.setAccessible(true);
@@ -372,7 +372,7 @@ public class ScreenshotTest {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         MainActivity a = c.get();
-        java.lang.reflect.Method canvasM = MainActivity.class.getDeclaredMethod("showIvieCanvas", boolean.class);
+        java.lang.reflect.Method canvasM = MainActivity.class.getDeclaredMethod("showObjectCanvas", boolean.class);
         canvasM.setAccessible(true);
         canvasM.invoke(a, true);
         java.lang.reflect.Method full = MainActivity.class.getDeclaredMethod("designFullScreen", boolean.class);
@@ -386,7 +386,7 @@ public class ScreenshotTest {
         stop.invoke(st.get(a));
         ShadowLooper.idleMainLooper();
         android.view.View composer = a.findViewById(ai.ibiko.R.id.composerBar);
-        android.view.ViewGroup canvas = a.findViewById(ai.ibiko.R.id.ivieCanvas);
+        android.view.ViewGroup canvas = a.findViewById(ai.ibiko.R.id.objectCanvas);
         assertTrue("the message box is inside the 3D space", composer.getParent() == canvas);
         assertTrue("no title bar", a.findViewById(ai.ibiko.R.id.chatHeader).getVisibility() != android.view.View.VISIBLE);
         assertTrue("no chat", a.findViewById(ai.ibiko.R.id.chatPaneHost).getVisibility() != android.view.View.VISIBLE);

@@ -80,7 +80,7 @@ public class SettingsActivity extends AppCompatActivity {
     static final Class<?>[] SCREENS = {SettingsProfileActivity.class, SettingsChatActivity.class,
             SettingsLearningActivity.class, SettingsWorkActivity.class, SettingsModelsActivity.class, SettingsWebActivity.class,
             SettingsActionsActivity.class, SettingsCodingActivity.class, SettingsAppearanceActivity.class, SettingsDataActivity.class,
-            SettingsAboutActivity.class};
+            SettingsNetworkActivity.class, SettingsAboutActivity.class};
 
     /** Opens one section's own screen ("Chat"), or the list when the title is unknown. */
     public static Intent intentFor(android.content.Context c, String title) {
@@ -130,6 +130,7 @@ public class SettingsActivity extends AppCompatActivity {
             {"Coding", "Commands, long jobs, running in the background"},
             {"Appearance", "System, light or dark"},
             {"Data and privacy", "Memory, learning, export and deleting chats"},
+            {"Ibiko network", "Ibikos in reach, connections, LoRa radio, the map"},
             {"About", "The version of Ibiko"},
     };
 
@@ -146,6 +147,7 @@ public class SettingsActivity extends AppCompatActivity {
             case "Coding": return ai.ibiko.R.drawable.ic_set_coding;
             case "Appearance": return ai.ibiko.R.drawable.ic_set_appearance;
             case "Data and privacy": return ai.ibiko.R.drawable.ic_set_privacy;
+            case "Ibiko network": return ai.ibiko.R.drawable.ic_set_network;
             default: return ai.ibiko.R.drawable.ic_set_about;
         }
     }

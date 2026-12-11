@@ -15,16 +15,16 @@ final class VoiceWiring {
 
     void wire() {
         a.talk.setTuning(false,
-                ai.ibiko.voice.VoiceTuning.parse(a.prefs.getString("voice_obi", null), false));
+                ai.ibiko.voice.VoiceTuning.parse(a.prefs.getString("voice_male", null), false));
         a.talk.setTuning(true,
-                ai.ibiko.voice.VoiceTuning.parse(a.prefs.getString("voice_ivie", null), true));
+                ai.ibiko.voice.VoiceTuning.parse(a.prefs.getString("voice_female", null), true));
         a.talk.setWordListener(a.stage::speechWord);
-        a.talk.setListener((ivie, speaking) -> {
-            a.ambient.setPersona(ivie);
+        a.talk.setListener((female, speaking) -> {
+            a.ambient.setPersona(female);
             a.ambient.setLevel(speaking ? 1f : 0f);
         });
         // reading aloud shows in the notification panel, with Pause and Stop, so it can be controlled outside the app
-        a.talk.setStateListener((reading, paused, text, ivie) -> {
+        a.talk.setStateListener((reading, paused, text, female) -> {
             String who = "Ibiko";
             ai.ibiko.voice.ReadAloudNotice.show(a, reading && !a.isDestroyed(), paused, text, who, MainActivity.class);
         });
@@ -59,7 +59,7 @@ final class VoiceWiring {
                 android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
                 android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
         ((android.widget.FrameLayout) a.findViewById(android.R.id.content)).addView(playerBar, pp);
-        a.talk.addStateListener((reading, paused, text, ivie) -> {
+        a.talk.addStateListener((reading, paused, text, female) -> {
             placePlayer();
             playerBar.state(reading, paused, a.readAloudHelper.reading());
         });

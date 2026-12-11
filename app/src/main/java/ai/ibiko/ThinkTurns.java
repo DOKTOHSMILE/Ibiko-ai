@@ -43,8 +43,8 @@ final class ThinkTurns {
     }
 
     /**
-     * The three think tanks on one question ({@link ai.ibiko.agent.Council}): Obi's structure, Ivie's review, one more
-     * round if she disagrees, Ibiko's practical steps, then one answer from the persona on screen. Each tank's view is
+     * The three think tanks on one question ({@link ai.ibiko.agent.Council}): Talk's structure, Create's review, one more
+     * round if the review disagrees, Ibiko's practical steps, then one answer from the persona on screen. Each tank's view is
      * a step a tap opens; the answer is remembered in the conversation like any other.
      */
     void thinkTogether(final String question, final String speaker) {
@@ -106,9 +106,9 @@ final class ThinkTurns {
                 a.model.note(question, done.answer);
                 a.play(LocalTurn.speakAs(speaker, done.answer), null);
                 if (ai.ibiko.agent.Council.building(question) && !"ibiko".equals(speaker) && a.chats != null && a.chatPane != null) {
-                    // something to build: Ibiko is offered the agreed plan to carry out, in a chat of his own
-                    String plan = question + "\n\nThe council's plan (planned, then checked):\n" + done.obi
-                            + "\n\nIvie's real-world and UI/UX notes:\n" + done.ivie
+                    // something to build: Ibiko is offered the agreed plan to carry out, in a chat of its own
+                    String plan = question + "\n\nThe council's plan (planned, then checked):\n" + done.talk
+                            + "\n\nCreate's real-world and UI/UX notes:\n" + done.create
                             + (done.ibiko.isEmpty() ? "" : "\n\nHow you said you'd build it:\n" + done.ibiko);
                     a.chatPane.postDelayed(() -> {
                         a.chats.add("assistant", "handoff", "ibiko\n" + plan, speaker);

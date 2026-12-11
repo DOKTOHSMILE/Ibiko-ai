@@ -6,7 +6,7 @@ import ai.ibiko.stage.StageMode;
  * How the pod shows what Ibiko is really doing; it has no face. Idle: a slow hover, a slow turn, a gentle pulse.
  * Listening (only while the microphone is open): the rim pulses. Thinking: light runs round the rings and rises
  * faster. Speaking: the emitter beats with the words as the voice reaches them (each word's syllables). Offline:
- * dimmed, still there. The light takes the colour of whoever is speaking (Obi cyan, Ivie violet, Ibiko green).
+ * dimmed, still there. The light takes the colour of whoever is speaking (Talk cyan, Create violet, Ibiko green).
  * Pure Java; the renderer reads the fields.
  */
 public final class PodMotion {
@@ -54,7 +54,7 @@ public final class PodMotion {
 
     /** Who is speaking: the light takes their colour. */
     public void speaker(String agent) {
-        float[] c = "ivie".equals(agent) ? new float[]{0.78f, 0.6f, 1f} : "ibiko".equals(agent) ? new float[]{0.5f, 1f, 0.72f}
+        float[] c = "create".equals(agent) ? new float[]{0.78f, 0.6f, 1f} : "ibiko".equals(agent) ? new float[]{0.5f, 1f, 0.72f}
                 : new float[]{0.55f, 0.92f, 1f};
         System.arraycopy(c, 0, tintWant, 0, 3);
     }

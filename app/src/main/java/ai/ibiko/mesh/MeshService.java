@@ -255,6 +255,18 @@ public final class MeshService extends Service {
         }
     }
 
+    /** Turns the network off (the pilot's switch): the radios stop and it stays off until turned on. */
+    public static void stop(Context c) {
+        c.getSharedPreferences("ibiko", MODE_PRIVATE).edit().putBoolean(PREF_ON, false).apply();
+        if (running()) {
+            try {
+                c.startService(new Intent(c, MeshService.class).setAction(ACTION_STOP));
+            } catch (RuntimeException ignored) {
+                // not allowed from the background now: it stays off from the next start
+            }
+        }
+    }
+
     /** Starts it with the app when the pilot left it on and the permissions are still there. */
     public static void resume(Context c) {
         if (c.getSharedPreferences("ibiko", MODE_PRIVATE).getBoolean(PREF_ON, false) && allowed(c) && !running()) {

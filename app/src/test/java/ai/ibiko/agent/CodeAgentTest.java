@@ -350,7 +350,7 @@ public class CodeAgentTest {
         assertTrue(made.isFile());
         assertEquals('P', (char) Files.readAllBytes(made.toPath())[0]); // a zip (PK…): a real .docx
         assertTrue(a.changed().contains("out/report.docx"));
-        assertFalse(new CodeAgent(ws, brain, phone, "", 20_000).as("Obi", true).system().contains("make_file")); // reading only
+        assertFalse(new CodeAgent(ws, brain, phone, "", 20_000).as("Talk", true).system().contains("make_file")); // reading only
     }
 
     @Test
@@ -419,7 +419,7 @@ public class CodeAgentTest {
         Script stubborn = new Script("<result>I can read code.</result>", "<result>I can read code.</result>", "<result>I can read code.</result>");
         assertEquals("I can read code.", new CodeAgent(ws, stubborn, new Phone(), "", 20_000).compact(true).run("Can you read code?", ""));
         assertEquals("Hi", CodeAgent.unlabel("**Ibiko**: Hi"));
-        assertEquals("Obi said yes", CodeAgent.unlabel("Obi said yes")); // only a leading label
+        assertEquals("Talk said yes", CodeAgent.unlabel("Talk said yes")); // only a leading label
     }
 
     @Test
@@ -445,16 +445,16 @@ public class CodeAgentTest {
     }
 
     @Test
-    public void obiOrIvieOnlyReadAndTheStepLimitIsTheUsers() throws Exception {
+    public void talkOrCreateOnlyReadAndTheStepLimitIsTheUsers() throws Exception {
         File ws = Files.createTempDirectory("ibiko").toFile();
         File repo = new File(ws, "app");
         repo.mkdirs();
         Files.write(new File(repo, "Main.java").toPath(), "class Main {}\n".getBytes(StandardCharsets.UTF_8));
         Script brain = new Script("<tool name=\"read_file\" path=\"app/Main.java\"/>",
                 "<tool name=\"write_file\" path=\"app/Main.java\">gone</tool>", "Main.java declares an empty class Main.");
-        CodeAgent obi = new CodeAgent(ws, brain, new Phone(), "", 20_000).as("Obi", true);
-        assertTrue(obi.system().startsWith("You are Obi, reading the files"));
-        assertFalse(obi.system().contains("Local sandbox")); // reading only: no sandbox, no git
+        CodeAgent talk = new CodeAgent(ws, brain, new Phone(), "", 20_000).as("Talk", true);
+        assertTrue(talk.system().startsWith("You are Talk, reading the files"));
+        assertFalse(talk.system().contains("Local sandbox")); // reading only: no sandbox, no git
         CodeAgent ibiko = new CodeAgent(ws, brain, new Phone(), "", 20_000)
                 .useGit(new ai.ibiko.connect.GitHubGit(new ai.ibiko.connect.GitHubGitTest.FakeHub(), "tok"));
         assertTrue(ibiko.system().contains("Local sandbox") && ibiko.system().contains("sandbox/<short-name>"));
@@ -463,8 +463,8 @@ public class CodeAgentTest {
         String small = ibiko.compact(true).system(); // a small model's memory: the walkthroughs go, the tools stay
         assertFalse(small.contains("Local sandbox") || small.contains("Git, step by step"));
         assertTrue(small.contains("action=\"push\"") && small.length() < full.length() - 1000);
-        assertFalse(obi.system().contains("write_file") || obi.system().contains("name=\"run\""));
-        assertEquals("Main.java declares an empty class Main.", obi.run("What is in the cloned app's Main.java?", ""));
+        assertFalse(talk.system().contains("write_file") || talk.system().contains("name=\"run\""));
+        assertEquals("Main.java declares an empty class Main.", talk.run("What is in the cloned app's Main.java?", ""));
         assertTrue(brain.seen.get(1), brain.seen.get(1).contains("1\tclass Main {}"));
         assertTrue(brain.seen.get(2), brain.seen.get(2).contains("Only reading here"));
         assertEquals("class Main {}\n", new String(Files.readAllBytes(new File(repo, "Main.java").toPath()), StandardCharsets.UTF_8));
@@ -575,8 +575,8 @@ public class CodeAgentTest {
         assertEquals("a && b", CodeAgent.parse("<tool name=\"run\" command=\"a && b\"/>").a("command"));
         // the prompt itself says a chain like a && b is fine: one tool call, whatever it contains
         assertTrue(sys, sys.contains("a chain like a && b is fine"));
-        // reading only: Obi never gets a run tool at all
-        assertFalse(new CodeAgent(ws, new Script(), new Phone(), "", 20_000).as("Obi", true).system().contains("name=\"run\""));
+        // reading only: Talk never gets a run tool at all
+        assertFalse(new CodeAgent(ws, new Script(), new Phone(), "", 20_000).as("Talk", true).system().contains("name=\"run\""));
     }
 
     @Test

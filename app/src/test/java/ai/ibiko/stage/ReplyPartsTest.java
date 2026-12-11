@@ -51,7 +51,7 @@ public class ReplyPartsTest {
     public void aLongChatDrawsOnlyItsLatestMessages() {
         List<ai.ibiko.chat.ChatBook.Message> m = new ArrayList<ai.ibiko.chat.ChatBook.Message>();
         for (int i = 0; i < 100; i++) {
-            m.add(new ai.ibiko.chat.ChatBook.Message(i % 3 == 0 ? "user" : "assistant", "text", "m" + i, "obi", null));
+            m.add(new ai.ibiko.chat.ChatBook.Message(i % 3 == 0 ? "user" : "assistant", "text", "m" + i, "talk", null));
         }
         assertEquals("a short chat is drawn whole", 0, ChatPane.firstShown(m.subList(0, 20), ChatPane.WINDOW));
         int from = ChatPane.firstShown(m, ChatPane.WINDOW);

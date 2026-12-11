@@ -60,7 +60,7 @@ public class VoiceTest {
 
     @Test
     public void sharpPitchIsCompressedButLoweredPitchIsNot() {
-        // at or below neutral the pitch passes through untouched, so Obi stays deep
+        // at or below neutral the pitch passes through untouched, so Talk stays deep
         assertEquals(0.80f, VoiceTuning.warm(VoiceTuning.defaults(false).pitch), 0.0001f);
         assertEquals(0.97f, VoiceTuning.warm(VoiceTuning.defaults(true).pitch), 0.0001f);
         assertEquals(1.00f, VoiceTuning.warm(1.00f), 0.0001f);
@@ -89,12 +89,12 @@ public class VoiceTest {
     @Test
     public void brainRoutesVoiceCommands() throws Exception {
         OfflineBrain b = TestPack.brain(TestPack.tempDir());
-        BrainAnswer a = b.respond("Ivie, try a different voice", "obi");
+        BrainAnswer a = b.respond("try a different voice", "create");
         assertEquals("VOICE_NEXT", a.command);
-        assertTrue(a.forIvie);
-        assertEquals("VOICE_SLOWER", b.respond("speak slower", "obi").command);
-        assertEquals("VOICE_LOWER", b.respond("deeper voice", "obi").command);
-        assertEquals(null, b.respond("the economy is slower this year", "obi").command);
+        assertTrue(a.forCreate);
+        assertEquals("VOICE_SLOWER", b.respond("speak slower", "talk").command);
+        assertEquals("VOICE_LOWER", b.respond("deeper voice", "talk").command);
+        assertEquals(null, b.respond("the economy is slower this year", "talk").command);
     }
 
     @Test
@@ -122,11 +122,11 @@ public class VoiceTest {
                 "en-gb-x-rjs-local", picks[0]);
         assertEquals("en-gb-x-gba-local", picks[1]);
         assertEquals(null, VoiceTuning.missing(r));
-        // "another voice" keeps Obi male
-        VoiceTuning obi = VoiceTuning.defaults(false);
-        obi.voice = "en-gb-x-rjs-local";
-        obi.apply("VOICE_NEXT", false, r, "en-gb-x-gba-local");
-        assertEquals("en-us-x-iom-local", obi.voice);
+        // "another voice" keeps Talk male
+        VoiceTuning talk = VoiceTuning.defaults(false);
+        talk.voice = "en-gb-x-rjs-local";
+        talk.apply("VOICE_NEXT", false, r, "en-gb-x-gba-local");
+        assertEquals("en-us-x-iom-local", talk.voice);
     }
 
     @Test
@@ -137,19 +137,19 @@ public class VoiceTest {
         assertEquals("male", VoiceTuning.missing(onlyFemale));
         String[] picks = VoiceTuning.pick(onlyFemale);
         assertNotEquals(picks[0], picks[1]);
-        VoiceTuning obi = VoiceTuning.defaults(false), ivie = VoiceTuning.defaults(true);
-        assertTrue(obi.pitchFor(false, "female") < obi.pitch);
-        assertTrue(obi.pitchFor(false, "female") < ivie.pitchFor(true, "female") * 0.8f);
-        assertEquals(ivie.pitch, ivie.pitchFor(true, "female"), 0f);
-        assertTrue(ivie.pitchFor(true, "male") > ivie.pitch);
+        VoiceTuning talk = VoiceTuning.defaults(false), create = VoiceTuning.defaults(true);
+        assertTrue(talk.pitchFor(false, "female") < talk.pitch);
+        assertTrue(talk.pitchFor(false, "female") < create.pitchFor(true, "female") * 0.8f);
+        assertEquals(create.pitch, create.pitchFor(true, "female"), 0f);
+        assertTrue(create.pitchFor(true, "male") > create.pitch);
     }
 
     @Test
     public void testAndInstallVoiceCommands() throws Exception {
         OfflineBrain b = TestPack.brain(TestPack.tempDir());
-        assertEquals("VOICE_TEST", b.respond("test your voices", "obi").command);
-        assertEquals("VOICE_TEST", b.respond("voice test", "ivie").command);
-        assertEquals("VOICE_INSTALL", b.respond("install voices", "obi").command);
-        assertEquals("VOICE_INSTALL", b.respond("download male voices", "obi").command);
+        assertEquals("VOICE_TEST", b.respond("test your voices", "talk").command);
+        assertEquals("VOICE_TEST", b.respond("voice test", "create").command);
+        assertEquals("VOICE_INSTALL", b.respond("install voices", "talk").command);
+        assertEquals("VOICE_INSTALL", b.respond("download male voices", "talk").command);
     }
 }

@@ -24,7 +24,7 @@ public class ThinkingFlowTest {
         boolean online = true;
         final List<String> said = Collections.synchronizedList(new ArrayList<String>());
         final List<String> steps = Collections.synchronizedList(new ArrayList<String>());
-        @Override public String persona() { return "obi"; }
+        @Override public String persona() { return "talk"; }
         @Override public void step(String step) { steps.add(step); }
         @Override public void stepsDone() { }
         @Override public void say(String persona, String text) { said.add(text); }

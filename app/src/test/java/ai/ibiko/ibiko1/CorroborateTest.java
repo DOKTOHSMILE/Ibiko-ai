@@ -29,7 +29,7 @@ public class CorroborateTest {
     public void independentAccountsConfirmIt() {
         List<Post> posts = new ArrayList<Post>(Arrays.asList(
                 new Post("Reddit", "ada", "Argentina won the 2022 World Cup and Messi finally got his trophy."),
-                new Post("Reddit", "obi", "What a final! Argentina are 2022 World Cup champions after penalties against France."),
+                new Post("Reddit", "chidi", "What a final! Argentina are 2022 World Cup champions after penalties against France."),
                 new Post("X", "ngozi", "Still can't believe Argentina won the World Cup in 2022, best final ever"),
                 new Post("Reddit", "tunde", "Argentina winning the 2022 World Cup in Qatar was emotional for Messi fans.")));
         Corroborate.Verdict v = Corroborate.weigh(Q, A, posts);

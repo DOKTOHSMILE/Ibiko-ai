@@ -147,7 +147,7 @@ final class Creation {
             a.stage.showGenerated(o.picture);
         }
         if (o.picture != null || o.model != null || a.stage.objectShown()) {
-            a.showIvieCanvas(true);
+            a.showObjectCanvas(true);
         }
         List<TurnLine> lines = new ArrayList<TurnLine>();
         for (String l : o.lines) {

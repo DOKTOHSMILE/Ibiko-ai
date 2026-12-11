@@ -34,7 +34,7 @@ import ai.ibiko.voice.ListenBridge;
 import ai.ibiko.voice.ListenCallback;
 import ai.ibiko.voice.TalkBridge;
 
-/** A question to the model on the device: the prompt, steering folded in, the streamed answer, and the agents of a discussion. Moved out of MainActivity. */
+/** A question to the model on the device: the prompt, steering folded in, the streamed answer. Moved out of MainActivity. */
 final class LocalAsk {
     private final MainActivity act;
 
@@ -102,7 +102,7 @@ final class LocalAsk {
             final int length, final boolean acts) {
         final int id = act.nextAsk();
         act.writing.add(id);
-        final boolean ivie = act.stage.isIvie();
+        final boolean create = act.stage.isCreate();
         final String agent = act.stage.agent();
         final String contextKey = conversationKey();
         final String askedIn = act.chats == null ? null : act.chats.conversation(); // where the reply goes back to
@@ -125,7 +125,7 @@ final class LocalAsk {
         final boolean online = act.prefs.getBoolean("fresh_facts", true) && act.connectivity != null
                 && act.connectivity.isOnline();
         act.armThink("Thinking\u2026", "Thinking\u2026");
-        final String situation = act.situation(ivie);
+        final String situation = act.situation(create);
         final String mindQuestion = question != null && question.trim().split("\\s+").length >= 3 ? question : "";
         ai.ibiko.main.LiveWork.began(act);
         final Runnable replyWork = () -> {
@@ -250,7 +250,7 @@ final class LocalAsk {
             }
             final String context = gathered;
             final ai.ibiko.llm.ActionTags tags = new ai.ibiko.llm.ActionTags();
-            final boolean ivieVoice = "ivie".equals(agent);
+            final boolean createVoice = "create".equals(agent);
             // interpreted: the English isn't shown or spoken as it comes; the translation is, when it is done
             final ai.ibiko.chat.LiveReply live = new ai.ibiko.chat.LiveReply(act.handler,
                     lang == null && act.speakReply() && act.talk != null,
@@ -269,7 +269,7 @@ final class LocalAsk {
                                 }
                             }
                             if (!sentence.trim().startsWith("[button")) {
-                                act.talk.queue(ivieVoice, sentence); // the buttons line is for tapping, not for hearing
+                                act.talk.queue(createVoice, sentence); // the buttons line is for tapping, not for hearing
                             }
                         }
 
@@ -621,34 +621,5 @@ final class LocalAsk {
             }
         });
         return true;
-    }
-
-    ai.ibiko.turn.DualAgentCoordinator.Agent agentFor(final String persona, final boolean online) {
-        return (question, heard) -> {
-            BrainAnswer a;
-            synchronized (act.brain) {
-                a = act.brain.respond(question, persona);
-            }
-            List<String> say = new ArrayList<String>();
-            if (a.needsOnline && online) {
-                List<TurnLine> d = act.desk.ask(question, persona);
-                if (d != null) {
-                    for (TurnLine l : d) {
-                        if ("SAY".equals(l.cue) && l.agent.equals(persona)) {
-                            say.add(l.text);
-                        }
-                    }
-                    if (!say.isEmpty()) {
-                        return new ai.ibiko.turn.DualAgentCoordinator.Reply(say, true);
-                    }
-                }
-            }
-            for (TurnLine l : a.lines) {
-                if ("SAY".equals(l.cue)) {
-                    say.add(l.text);
-                }
-            }
-            return new ai.ibiko.turn.DualAgentCoordinator.Reply(say, a.answered && !a.needsOnline);
-        };
     }
 }

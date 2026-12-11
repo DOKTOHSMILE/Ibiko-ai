@@ -14,14 +14,14 @@ public final class KnowledgePack {
     public static final class Intent {
         public final String id;
         public final List<String> patterns;
-        public final List<String> obi;
-        public final List<String> ivie;
+        public final List<String> talk;
+        public final List<String> create;
 
-        Intent(String id, List<String> patterns, List<String> obi, List<String> ivie) {
+        Intent(String id, List<String> patterns, List<String> talk, List<String> create) {
             this.id = id;
             this.patterns = patterns;
-            this.obi = obi;
-            this.ivie = ivie;
+            this.talk = talk;
+            this.create = create;
         }
     }
 
@@ -150,13 +150,13 @@ public final class KnowledgePack {
         for (Object o : MiniJson.list(root.get("intents"))) {
             Map<String, Object> m = MiniJson.obj(o);
             List<String> patterns = lower(MiniJson.strings(m.get("patterns")));
-            List<String> obi = MiniJson.strings(m.get("obi"));
-            List<String> ivie = MiniJson.strings(m.get("ivie"));
-            if (patterns.isEmpty() || (obi.isEmpty() && ivie.isEmpty())) {
+            List<String> talk = MiniJson.strings(m.get("talk"));
+            List<String> create = MiniJson.strings(m.get("create"));
+            if (patterns.isEmpty() || (talk.isEmpty() && create.isEmpty())) {
                 continue;
             }
             intents.add(new Intent(MiniJson.str(m.get("id"), ""), patterns,
-                    obi.isEmpty() ? ivie : obi, ivie.isEmpty() ? obi : ivie));
+                    talk.isEmpty() ? create : talk, create.isEmpty() ? talk : create));
         }
         List<Fact> facts = new ArrayList<Fact>();
         for (Object o : MiniJson.list(root.get("facts"))) {

@@ -191,9 +191,9 @@
 
         <include layout="@layout/layout_system_banner" />
 
-        <!-- Ivie only: the 3D canvas for what she draws and builds (hidden until there is something to show) -->
+        <!-- Create only: the 3D canvas for what she draws and builds (hidden until there is something to show) -->
         <FrameLayout
-            android:id="@+id/ivieCanvas"
+            android:id="@+id/objectCanvas"
             android:layout_width="match_parent"
             android:layout_height="300dp"
             android:layout_marginStart="16dp"

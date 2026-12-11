@@ -35,7 +35,7 @@ public class VoiceTuningTest {
 
     @Test
     public void warmKeepsADeliberateVoiceDeep() {
-        // at or below neutral the pitch passes through (bar the floor), so Obi stays deep
+        // at or below neutral the pitch passes through (bar the floor), so Talk stays deep
         assertEquals(0.80f, VoiceTuning.warm(0.80f), 1e-4f);
         assertEquals(0.85f, VoiceTuning.warm(0.85f), 1e-4f);
         // anything in the buzzy bottom is lifted to the floor
@@ -46,12 +46,12 @@ public class VoiceTuningTest {
 
     @Test
     public void defaultsAreCalmAndGendered() {
-        VoiceTuning obi = VoiceTuning.defaults(false);
-        VoiceTuning ivie = VoiceTuning.defaults(true);
-        assertTrue("Obi must be the deeper voice", obi.pitch < ivie.pitch);
+        VoiceTuning talk = VoiceTuning.defaults(false);
+        VoiceTuning create = VoiceTuning.defaults(true);
+        assertTrue("Talk must be the deeper voice", talk.pitch < create.pitch);
         assertTrue("both defaults must sit in the calm middle",
-                VoiceTuning.warm(obi.pitch) <= 1f && VoiceTuning.warm(ivie.pitch) <= SHARPEST);
-        for (VoiceTuning t : new VoiceTuning[]{obi, ivie}) {
+                VoiceTuning.warm(talk.pitch) <= 1f && VoiceTuning.warm(create.pitch) <= SHARPEST);
+        for (VoiceTuning t : new VoiceTuning[]{talk, create}) {
             float warm = VoiceTuning.warm(t.pitchFor(false, "male"));
             assertTrue("default pitch past the sharp ceiling: " + warm, warm <= SHARPEST);
             assertTrue("default pitch below the buzzy floor: " + warm, warm >= 0.78f - 1e-4f);
@@ -60,14 +60,14 @@ public class VoiceTuningTest {
 
     @Test
     public void genderShiftStaysInsideTheCalmMiddle() {
-        VoiceTuning obi = VoiceTuning.defaults(false);
-        VoiceTuning ivie = VoiceTuning.defaults(true);
-        // a male voice used for Ivie is lifted, a female voice for Obi is dropped — both warmed after
+        VoiceTuning talk = VoiceTuning.defaults(false);
+        VoiceTuning create = VoiceTuning.defaults(true);
+        // a male voice used for Create is lifted, a female voice for Talk is dropped — both warmed after
         for (boolean persona : new boolean[]{false, true}) {
             for (String gender : new String[]{"male", "female", ""}) {
-                VoiceTuning t = persona ? ivie : obi;
+                VoiceTuning t = persona ? create : talk;
                 float w = VoiceTuning.warm(t.pitchFor(persona, gender));
-                assertTrue("pitch for ivie=" + persona + " gender=" + gender + " is " + w,
+                assertTrue("pitch for create=" + persona + " gender=" + gender + " is " + w,
                         w >= 0.78f - 1e-4f && w <= SHARPEST + 1e-4f);
             }
         }
@@ -111,28 +111,28 @@ public class VoiceTuningTest {
     }
 
     /**
-     * The Ibiko (robot) lift: brighter than Obi's own pitch but never into the thin, whiny
+     * The Ibiko (robot) lift: brighter than Talk's own pitch but never into the thin, whiny
      * zone, and a touch slower rather than hurried — hurrying is what makes a voice sound
      * like a machine. TalkBridge applies both on top of the persona's pitch and rate.
      */
     @Test
     public void robotVoiceIsBrighterButNotSharpOrHurried() {
-        assertTrue("Ibiko must be brighter than Obi's own pitch", VoiceTuning.ROBOT_BRIGHT > 1f);
+        assertTrue("Ibiko must be brighter than Talk's own pitch", VoiceTuning.ROBOT_BRIGHT > 1f);
         assertTrue("Ibiko must be calmer than his pace, not hurried", VoiceTuning.ROBOT_QUICK < 1f);
 
-        for (boolean ivie : new boolean[]{false, true}) {
+        for (boolean create : new boolean[]{false, true}) {
             for (String gender : new String[]{"male", "female", ""}) {
-                VoiceTuning t = VoiceTuning.defaults(ivie);
-                float lit = VoiceTuning.warm(t.pitchFor(ivie, gender) * VoiceTuning.ROBOT_BRIGHT);
+                VoiceTuning t = VoiceTuning.defaults(create);
+                float lit = VoiceTuning.warm(t.pitchFor(create, gender) * VoiceTuning.ROBOT_BRIGHT);
                 assertTrue("robot-lit pitch above the sharp ceiling: " + lit, lit <= SHARPEST + 1e-4f);
                 assertTrue("robot-lit pitch below the buzzy floor: " + lit, lit >= 0.78f - 1e-4f);
             }
         }
 
-        // Obi lit up is still the deeper of the two personas' default voices
-        float obiLit = VoiceTuning.warm(VoiceTuning.defaults(false).pitch * VoiceTuning.ROBOT_BRIGHT);
-        float iviePlain = VoiceTuning.warm(VoiceTuning.defaults(true).pitch);
-        assertTrue("Ibiko's lit voice must stay deeper than Ivie's", obiLit < iviePlain);
+        // Talk lit up is still the deeper of the two personas' default voices
+        float talkLit = VoiceTuning.warm(VoiceTuning.defaults(false).pitch * VoiceTuning.ROBOT_BRIGHT);
+        float createPlain = VoiceTuning.warm(VoiceTuning.defaults(true).pitch);
+        assertTrue("Ibiko's lit voice must stay deeper than Create's", talkLit < createPlain);
 
         // a slower pace must not fall out of the usable band either
         float ibikoRate = VoiceTuning.defaults(false).rate * VoiceTuning.ROBOT_QUICK;

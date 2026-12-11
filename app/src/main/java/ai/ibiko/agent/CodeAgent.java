@@ -241,7 +241,7 @@ public final class CodeAgent {
     }
 
     /**
-     * Who works, and whether only to read: Obi or Ivie reading the cloned files get list, read, search, fetch and
+     * Who works, and whether only to read: Talk or Create reading the cloned files get list, read, search, fetch and
      * the connectors, but no writing, commands or pushes (that is Ibiko's work).
      */
     public CodeAgent as(String persona, boolean readOnly) {
@@ -404,13 +404,13 @@ public final class CodeAgent {
         return this;
     }
 
-    /** In the group chat: a message that is not this agent's work can be passed to Obi or Ivie. */
+    /** In the group chat: a message that is not this agent's work can be passed to Talk or Create. */
     public CodeAgent handover(boolean on) {
         handoverOn = on;
         return this;
     }
 
-    /** "obi" or "ivie" when the agent passed the message on instead of answering; else null. */
+    /** "talk" or "create" when the agent passed the message on instead of answering; else null. */
     public String handedTo() {
         return handover;
     }
@@ -582,7 +582,7 @@ public final class CodeAgent {
                 + " on the phone once read. Look it up instead of guessing an API, and when an error names something you"
                 + " don't know)\n"
                 + (!squad || depth >= 2 ? "" : depth == 1 ? Squad.HANDS : Squad.TOOL)
-                + (worker || !handoverOn ? "" : "<tool name=\"handover\" to=\"obi|ivie\"/> (only when the message is not yours at all:"
+                + (worker || !handoverOn ? "" : "<tool name=\"handover\" to=\"talk|create\"/> (only when the message is not yours at all:"
                         + " ordinary talk, a question about the world, research or a report; a story, a script, a drawing or a"
                         + " design. It is answered as a reply instead. Code, commands, files, repositories and Linux are yours.)\n")
                 + (git == null || readOnly ? "" : compact ? GitPlaybook.SHORT : GitPlaybook.RULES)
@@ -890,7 +890,7 @@ public final class CodeAgent {
 
     /** "ibiko: The next step is…" → "The next step is…": the chat's name labels, copied by a small model. */
     public static String unlabel(String text) {
-        return text == null ? null : text.replaceFirst("^\\s*(?i:\\**(ibiko|obi|ivie|assistant)\\**)\\s*:\\s*", "");
+        return text == null ? null : text.replaceFirst("^\\s*(?i:\\**(ibiko|assistant)\\**)\\s*:\\s*", "");
     }
 
     private String work(String task, String earlier) {
@@ -1004,7 +1004,7 @@ public final class CodeAgent {
             }
             if (call != null && "handover".equals(call.name) && !worker && handoverOn) {
                 String to = first(call.attrs, "to", "persona", "name").trim().toLowerCase(Locale.US);
-                if (to.matches("obi|ivie")) {
+                if (to.matches("talk|create")) {
                     handover = to; // not this agent's work: the other one answers it, and nothing is said here
                     return "";
                 }

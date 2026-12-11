@@ -13,10 +13,10 @@ public class ChatToolsTest {
     @Test
     public void eachPersonaOffersItsOwnTools() {
         // the chat is a group: every tool is on offer whoever answers
-        for (String who : new String[] { "obi", "ivie", "ibiko" }) {
+        for (String who : new String[] { "talk", "create", "ibiko" }) {
             assertEquals(Arrays.asList(ChatTools.Tool.values()), ChatTools.offered(who));
         }
-        assertTrue(ChatTools.defaults("obi").workers());
+        assertTrue(ChatTools.defaults("talk").workers());
     }
 
     @Test
@@ -49,7 +49,7 @@ public class ChatToolsTest {
         assertTrue(back.deep());
         assertEquals(1, back.think());
         assertTrue(back.brief().contains("doktohsmile/dvine-ai-backend"));
-        assertTrue("a broken line gives the defaults", ChatTools.read("obi", "garbage").isOn(ChatTools.Tool.WEB));
+        assertTrue("a broken line gives the defaults", ChatTools.read("talk", "garbage").isOn(ChatTools.Tool.WEB));
         t.think(2);
         assertFalse(t.deep());
         assertTrue(t.round());
@@ -62,7 +62,7 @@ public class ChatToolsTest {
         assertEquals("turning the card off does not clear Think 2", 2, round.think());
         round.set(ChatTools.Tool.DEEP, true);
         assertEquals(1, round.think());
-        assertEquals("Swift", ChatTools.defaults("obi").thinkLabel());
+        assertEquals("Swift", ChatTools.defaults("talk").thinkLabel());
         t.think(3);
         assertFalse("Wisdom is ibiko1's own reasoning, not a fourth level", t.deep());
         assertTrue("an old Wisdom 3.0 setting is read as Think 2", t.round());

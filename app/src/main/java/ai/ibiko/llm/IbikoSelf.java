@@ -18,8 +18,8 @@ public final class IbikoSelf {
         public String device = "this device";
         public int taughtFacts;
         public String userName;
-        /** "ivie", "obi" or "ibiko": who is speaking now. */
-        public String speaking = "ivie";
+        /** "create", "talk" or "ibiko": who is speaking now. */
+        public String speaking = "create";
     }
 
     public static String sheet(Facts f) {

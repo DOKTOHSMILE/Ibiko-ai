@@ -204,7 +204,7 @@ public class NeuralTest {
     /** A question worded unlike the pasted text still finds the sentence that answers it. */
     @Test
     public void aPassageAnswersAQuestionWordedAnotherWay() {
-        Passage p = Passage.of("Chika Obi founded Greenleaf Farms in Enugu in 2015. The company grows cassava and yams on "
+        Passage p = Passage.of("Chika Tunde founded Greenleaf Farms in Enugu in 2015. The company grows cassava and yams on "
                 + "two hundred hectares. Last year the farm earned four million naira from exports to Ghana. Heavy rain "
                 + "flooded the northern fields in August, and the harvest fell by a third. Chika plans to buy tractors "
                 + "and hire twenty more workers next spring.", 0);
@@ -355,10 +355,10 @@ public class NeuralTest {
                 ai.ibiko.ibiko1.words.MeaningIndex.of(ai.ibiko.PlainAsset.of("knowledge/lexicon.tsv"))); // the shared one
         File dir = java.nio.file.Files.createTempDirectory("brain").toFile();
         Knowledge k = new Knowledge(new File(dir, "knowledge.txt"));
-        k.confirm("Who founded Greenleaf Farms?", "Chika Obi founded Greenleaf Farms in 2015.");
+        k.confirm("Who founded Greenleaf Farms?", "Chika Tunde founded Greenleaf Farms in 2015.");
         Knowledge.Fact f = k.recall("Who started Greenleaf Farms?");
         assertNotNull("a reworded question finds the confirmed answer", f);
-        assertTrue(f.answer.contains("Chika Obi"));
+        assertTrue(f.answer.contains("Chika Tunde"));
         k.confirm("What is the capital of Kenya?", "Nairobi.");
         Knowledge.Fact other = k.recall("What is the capital of Uganda?");
         assertTrue("never the answer about another country", other == null || !other.answer.contains("Nairobi"));

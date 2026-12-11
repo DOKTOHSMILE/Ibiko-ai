@@ -24,7 +24,7 @@ public class OfflineCouncilTest {
         assertTrue(m.load(4));
         long t0 = System.currentTimeMillis();
         ai.ibiko.agent.Council.Result r = ai.ibiko.agent.Council.run((sys, p) -> m.task(sys, p, 600, null),
-                "Should I quit my job to start a phone repair business in Lagos?", "", "obi",
+                "Should I quit my job to start a phone repair business in Lagos?", "", "talk",
                 (line, who, said) -> System.out.println("COUNCIL " + who + " (" + line + "):\n" + said + "\n"), () -> false);
         System.out.println("COUNCIL answer after " + (System.currentTimeMillis() - t0) / 1000 + " s:\n" + (r == null ? "null" : r.answer));
         assertTrue(r != null && r.answer.length() > 40);

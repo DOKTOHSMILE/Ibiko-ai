@@ -277,7 +277,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     LearningJournal journal;
     Connectivity connectivity;
     SyncWorker sync;
-    /** M7: questions the phone can't answer go to the server's Obi/Ivie desk when online. */
+    /** M7: questions the phone can't answer go to the server's desk when online. */
     ai.ibiko.net.DeskClient desk;
     final java.util.concurrent.ExecutorService deskThread = java.util.concurrent.Executors
             .newSingleThreadExecutor();
@@ -403,12 +403,12 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     /** ANRE: the particles build researched, editable 3D objects. */
     ai.ibiko.create.CreationDirector creation;
 
-    /** The GL scene under the stage; both go into Ivie's 3D canvas when she shows something. */
+    /** The GL scene under the stage; both go into the 3D canvas when something is shown. */
     ai.ibiko.render.PodView podView;
 
-    /** Ivie's 3D canvas and its full-screen mode ({@link ai.ibiko.main.IvieCanvas}). */
-    final ai.ibiko.main.IvieCanvas ivieCanvas = new ai.ibiko.main.IvieCanvas(
-            new ai.ibiko.main.IvieCanvas.Host() {
+    /** Create's 3D canvas and its full-screen mode ({@link ai.ibiko.main.ObjectCanvas}). */
+    final ai.ibiko.main.ObjectCanvas objectCanvas = new ai.ibiko.main.ObjectCanvas(
+            new ai.ibiko.main.ObjectCanvas.Host() {
                 @Override
                 public <T extends android.view.View> T find(int id) {
                     return findViewById(id);
@@ -440,20 +440,18 @@ public final class MainActivity extends AppCompatActivity implements StageListen
                 }
             });
 
-    void showIvieCanvas(boolean on) {
-        ivieCanvas.show(on);
+    void showObjectCanvas(boolean on) {
+        objectCanvas.show(on);
     }
 
     void designFullScreen(boolean on) {
-        ivieCanvas.fullScreen(on);
+        objectCanvas.fullScreen(on);
     }
 
     ai.ibiko.net.WebClient web;
     SharedPreferences prefs;
 
     List<TurnLine> paused;
-    /** Dual-AI: the discussion in progress (cancelled by any new input). */
-    ai.ibiko.turn.DualAgentCoordinator discussion;
     ai.ibiko.stage.ChatPane chatPane;
     ai.ibiko.chat.ChatBook chats;
     /** The last thing drawn or formed, while it is on show: context for the model. */
@@ -593,8 +591,8 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         }
 
         @Override
-        public void showIvieCanvas(boolean on) {
-            MainActivity.this.showIvieCanvas(on);
+        public void showObjectCanvas(boolean on) {
+            MainActivity.this.showObjectCanvas(on);
         }
 
         @Override
@@ -687,7 +685,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     String runAgent;
 
     /**
-     * The chat is a group: one thread for Obi, Ivie and Ibiko, like a group of people. Everyone's messages are in the one conversation and the words choose who answers. It is the only kind of chat (the three separate pages are gone).
+     * The chat is a group: one thread for Talk, Create and Ibiko, like a group of people. Everyone's messages are in the one conversation and the words choose who answers. It is the only kind of chat (the three separate pages are gone).
      */
     boolean groupChat() {
         return true;
@@ -916,7 +914,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
 
                 @Override
                 public boolean blocked() {
-                    return ivieCanvas.isFull();
+                    return objectCanvas.isFull();
                 }
 
                 @Override
@@ -1010,7 +1008,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
      */
     @Override
     public void onBackPressed() {
-        if (ivieCanvas.isFull()) {
+        if (objectCanvas.isFull()) {
             designFullScreen(false); // Back leaves full screen first
             return;
         }
@@ -1206,7 +1204,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             @Override
             public void onReadAloud(String text) {
                 if (talk != null && text != null && !text.isEmpty() && stage != null) {
-                    talk.speak("ivie".equals(stage.agent()), text, null);
+                    talk.speak("create".equals(stage.agent()), text, null);
                 }
             }
 
@@ -1376,13 +1374,12 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         }
         bindChatHeader();
         showPersonaBar();
-        ai.ibiko.turn.Names.restore(prefs.getString("name_aliases", null));
         talk = new TalkBridge(this);
         listen = new ListenBridge(this);
         ambient = new AmbientPad();
         ambient.setEnabled(false); // the low pad under the voice: off unless asked for
         stage.setSubtitles(prefs.getBoolean("subtitles", true));
-        stage.ensureFace(StageView.OBI, null); // Obi greets on opening
+        stage.ensureFace(StageView.TALK, null); // Talk greets on opening
         new VoiceWiring(this).wire(); // the voice's tuning, listeners, notification and the floating player
         android.content.IntentFilter readControls = new android.content.IntentFilter();
         readControls.addAction(ai.ibiko.voice.ReadAloudNotice.PAUSE);
@@ -2393,7 +2390,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     }
 
     /**
-     * An agent at work on the phone's files: Ibiko with every tool (write, run, git), or Obi or Ivie only reading ({@code readOnly}). Each step shows in the chat; the stop button stops it between steps.
+     * An agent at work on the phone's files: Ibiko with every tool (write, run, git), or Talk or Create only reading ({@code readOnly}). Each step shows in the chat; the stop button stops it between steps.
      */
     void runAgent(final String task, final String persona, final boolean onlyReading) {
         new AgentSession(this).run(task, persona, onlyReading);
@@ -3010,8 +3007,8 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     }
 
     /** In {@link Steering}. */
-    String situation(boolean ivie) {
-        return steering.situation(ivie);
+    String situation(boolean create) {
+        return steering.situation(create);
     }
 
     /** In {@link Steering}. */
@@ -3136,16 +3133,6 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     /** In {@link Creation}. */
     boolean create(final String text) {
         return creationTurns.create(text);
-    }
-
-    /** In {@link Handovers}. */
-    void discuss(final ai.ibiko.turn.DualAgentCoordinator.Request r) {
-        handovers.discuss(r);
-    }
-
-    /** In {@link LocalAsk}. */
-    ai.ibiko.turn.DualAgentCoordinator.Agent agentFor(final String persona, final boolean online) {
-        return localAsk.agentFor(persona, online);
     }
 
     void saveName(String name) {

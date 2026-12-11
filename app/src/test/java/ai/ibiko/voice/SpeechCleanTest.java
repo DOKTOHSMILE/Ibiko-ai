@@ -14,7 +14,7 @@ public class SpeechCleanTest {
         assertEquals("Click Save to Settings.", SentenceStream.clean("Click [Save] -> Settings."));
         assertEquals("Step one", SentenceStream.clean("## Step one"));
         assertEquals("a b", SentenceStream.clean("a | b"));
-        assertEquals("It's Obi's turn.", SentenceStream.clean("It's Obi's turn.")); // apostrophes in words stay
+        assertEquals("It's Tunde's turn.", SentenceStream.clean("It's Tunde's turn.")); // apostrophes in words stay
         assertEquals("", SentenceStream.clean("***"));
     }
 }
