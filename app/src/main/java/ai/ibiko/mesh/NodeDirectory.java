@@ -18,13 +18,21 @@ public final class NodeDirectory {
         public final String about;
         public final long heard;
         public final int hops;
+        /** Its public key, checked against its id by every packet's signature. */
+        public final byte[] key;
 
-        Node(String id, String name, String about, long heard, int hops) {
+        Node(String id, String name, String about, long heard, int hops, byte[] key) {
+            this.key = key;
             this.id = id;
             this.name = name;
             this.about = about;
             this.heard = heard;
             this.hops = hops;
+        }
+
+        /** Whether it said it has internet. */
+        public boolean online() {
+            return about.contains("internet: yes");
         }
 
         public String label() {
@@ -38,7 +46,12 @@ public final class NodeDirectory {
     public synchronized void heard(Packet p, long now) {
         Node was = nodes.get(p.sender());
         String about = p.kind == Packet.Kind.HELLO ? p.body : was == null ? "" : was.about;
-        nodes.put(p.sender(), new Node(p.sender(), p.name, about, now, p.hops));
+        nodes.put(p.sender(), new Node(p.sender(), p.name, about, now, p.hops, p.from));
+    }
+
+    /** An Ibiko heard at any time, by id, or null. */
+    public synchronized Node get(String id) {
+        return nodes.get(id);
     }
 
     /** The Ibikos in reach, last heard first. */

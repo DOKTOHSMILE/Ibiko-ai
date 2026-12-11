@@ -141,7 +141,7 @@ public final class IbikoApp extends Application {
                 return null;
             }
         });
-        ai.ibiko.ibiko1.Plug.web = new ai.ibiko.ibiko1.Plug.Web() {
+        final ai.ibiko.ibiko1.Plug.Web ownWeb = new ai.ibiko.ibiko1.Plug.Web() {
             @Override
             public String get(String url) {
                 ai.ibiko.net.WebGet.Page p = ai.ibiko.net.WebGet.page(url, 12_000, 400_000);
@@ -151,6 +151,26 @@ public final class IbikoApp extends Application {
             @Override
             public String search(String question) {
                 return new ai.ibiko.connect.ConnectorStore(app).research(question, 2, 8000);
+            }
+        };
+        final java.util.function.BooleanSupplier online = () -> ai.ibiko.social.campaign.CampaignRunner.online(app);
+        // offline, Ibiko v1's searches go through a connected Ibiko that has internet
+        ai.ibiko.ibiko1.Plug.web = new ai.ibiko.mesh.MeshWeb(ownWeb, online);
+        // and this phone's internet serves connected Ibikos that have none
+        ai.ibiko.mesh.MeshService.web = new ai.ibiko.mesh.Mesh.Web() {
+            @Override
+            public boolean online() {
+                return online.getAsBoolean();
+            }
+
+            @Override
+            public String search(String question) {
+                return ownWeb.search(question);
+            }
+
+            @Override
+            public String get(String address) {
+                return ownWeb.get(address);
             }
         };
         // social media as a cross-check: public Reddit (no account needed) and the networks signed in on this phone

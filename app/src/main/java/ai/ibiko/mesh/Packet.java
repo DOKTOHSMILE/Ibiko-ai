@@ -28,7 +28,19 @@ public final class Packet {
         /** A question for the recipient's brain. */
         ASK,
         /** The answer to an {@link #ASK}, with {@link #replyTo} its id. */
-        ANSWER
+        ANSWER,
+        /** "Connect with me": the pilot asked to connect to the recipient. */
+        CONNECT,
+        /** "Connected": the recipient's pilot agreed. */
+        CONNECTED,
+        /** For a connected Ibiko with internet: "search\n<question>" or "get\n<address>". */
+        WEB,
+        /** What the web gave, for a {@link #WEB}. */
+        WEB_RESULT,
+        /** "What do you know about": a subject, for a connected Ibiko. */
+        KNOW,
+        /** Confirmed facts, one "question\tanswer" a line: the reply to a {@link #KNOW}, or shared unasked. */
+        KNOW_RESULT
     }
 
     public final Kind kind;

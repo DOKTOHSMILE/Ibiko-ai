@@ -41,6 +41,40 @@ public final class Mesh {
         String answer(String question, String askedBy);
     }
 
+    /** The longest web page or search result passed between Ibikos. */
+    static final int MOST_WEB_CHARS = 12_000;
+    /** The most facts sent in one packet. */
+    static final int MOST_FACTS = 25;
+
+    /** What the pilot is told about connections and shared knowledge, off the chat (a notification). */
+    public interface Events {
+        /** Another Ibiko asks to connect; the pilot accepts if their phone shows the same code. */
+        void connectAsked(String id, String name, String code);
+
+        void connected(String name);
+
+        /** A connected Ibiko shared facts unasked; {@code kept} were new. */
+        void learned(String name, int kept);
+    }
+
+    /** This phone's own internet, used for connected Ibikos that have none. */
+    public interface Web {
+        boolean online();
+
+        String search(String question);
+
+        String get(String address);
+    }
+
+    /** This phone's confirmed knowledge: facts on a subject to share, and facts from a connected Ibiko to keep. */
+    public interface Knower {
+        /** Up to a few {question, answer} pairs the pilot confirmed, never about the pilot. */
+        List<String[]> find(String subject);
+
+        /** Keeps facts as unconfirmed (offered with "accurate?" until the pilot confirms); returns how many were new. */
+        int learn(List<String[]> facts, String from);
+    }
+
     /** Where answers to this phone's questions go. */
     public interface Replies {
         void answered(String ibiko, String text);
@@ -76,6 +110,16 @@ public final class Mesh {
     public volatile String offers = "";
     public volatile Link link;
     public volatile Answerer answerer;
+    public volatile Connections connections = new Connections(null);
+    public volatile Events events;
+    public volatile Web web;
+    public volatile Knower knower;
+    /** Ibikos that asked to connect, waiting for the pilot: id to key. */
+    private final Map<String, byte[]> invites = new LinkedHashMap<String, byte[]>();
+    /** Ibikos this phone asked to connect: id to when the asking ends. */
+    private final Map<String, Long> asking = new LinkedHashMap<String, Long>();
+    private final Map<Long, java.util.concurrent.CompletableFuture<String>> webWaiting =
+            new java.util.concurrent.ConcurrentHashMap<Long, java.util.concurrent.CompletableFuture<String>>();
     private volatile int answered, asked, passedOn;
 
     public Mesh(MeshKeys.Signer keys, Outbox outbox, java.util.concurrent.ExecutorService work) {
@@ -130,8 +174,10 @@ public final class Mesh {
 
     /** Says this Ibiko is here, with its name and what it offers. */
     public void hello(long now) {
+        Web w = web;
+        String about = (offers.isEmpty() ? "" : offers + "; ") + "internet: " + (w != null && w.online() ? "yes" : "no");
         send(new Packet(Packet.Kind.HELLO, random.nextLong(), 0, keys.publicKey(), Packet.EVERYONE, name, now,
-                now + 60_000, offers));
+                now + 60_000, about));
     }
 
     /** Bytes from a radio. */
@@ -182,8 +228,377 @@ public final class Mesh {
                 }
                 return;
             }
+            case CONNECT:
+                connectAsked(p, now);
+                return;
+            case CONNECTED:
+                connectedBy(p, now);
+                return;
+            case WEB:
+                webFor(p, now);
+                return;
+            case WEB_RESULT: {
+                java.util.concurrent.CompletableFuture<String> f = webWaiting.get(p.replyTo);
+                if (f != null && connections.has(p.sender())) {
+                    f.complete(p.body.isEmpty() ? null : p.body.replace("\u00A7", ""));
+                }
+                return;
+            }
+            case KNOW:
+                knowFor(p, now);
+                return;
+            case KNOW_RESULT:
+                knowledgeFrom(p);
+                return;
             case HELLO:
             default:
+        }
+    }
+
+    private String label(Packet p) {
+        return p.name.isEmpty() ? "Ibiko " + p.sender().substring(0, 6) : p.name;
+    }
+
+    // ---- connections: an id the other Ibiko proves with its key, and both pilots agreeing --------------------------
+
+    /** This Ibiko's id as the pilot reads it. */
+    public String id() {
+        return Connections.shown(me);
+    }
+
+    /** The pilot asked to connect to an Ibiko in reach (or accepted one that asked). */
+    public String connect(String target, long now) {
+        NodeDirectory.Node n = nodes.find(target, now);
+        if (n == null) {
+            return "I can't find an Ibiko called " + (target == null ? "" : target.trim()) + " in reach."
+                    + (nodes.nearby(now).isEmpty() ? " No other Ibiko is in reach now." : " In reach: " + names(now) + ".");
+        }
+        String code = Connections.code(keys.publicKey(), n.key);
+        if (connections.has(n.id)) {
+            return "This Ibiko is already connected to " + n.label() + " (" + Connections.shown(n.id) + ").";
+        }
+        boolean invited;
+        synchronized (invites) {
+            invited = invites.containsKey(n.id);
+            if (!invited) {
+                asking.put(n.id, now + LIFE_MS);
+            }
+        }
+        if (invited) {
+            return accept(n.id, now);
+        }
+        send(new Packet(Packet.Kind.CONNECT, random.nextLong(), 0, keys.publicKey(), n.id, name, now, now + LIFE_MS, ""));
+        return "Asked " + n.label() + " (" + Connections.shown(n.id) + ") to connect. Code " + code + ": when their"
+                + " phone shows the same code, they accept, and the two Ibikos are connected.";
+    }
+
+    /** The pilot accepted an Ibiko that asked to connect. */
+    public String accept(String id, long now) {
+        byte[] key;
+        synchronized (invites) {
+            key = invites.remove(id);
+            if (key == null && asking.containsKey(id)) {
+                return "Waiting for the other Ibiko to accept.";
+            }
+        }
+        if (key == null) {
+            return "That Ibiko's request to connect has ended. Ask it to connect again.";
+        }
+        String who = nodeName(id);
+        connections.add(key, who, now);
+        send(new Packet(Packet.Kind.CONNECTED, random.nextLong(), 0, keys.publicKey(), id, name, now, now + LIFE_MS, ""));
+        Events e = events;
+        if (e != null) {
+            e.connected(who.isEmpty() ? Connections.shown(id) : who);
+        }
+        return "Connected to " + (who.isEmpty() ? "that Ibiko" : who) + " (" + Connections.shown(id) + ").";
+    }
+
+    public void decline(String id) {
+        synchronized (invites) {
+            invites.remove(id);
+        }
+    }
+
+    /** Ends a connection; the other Ibiko can no longer use this one's internet or knowledge. */
+    public boolean disconnect(String id) {
+        return connections.remove(id);
+    }
+
+    private String nodeName(String id) {
+        NodeDirectory.Node n = nodes.get(id);
+        return n == null ? "" : n.name;
+    }
+
+    private void connectAsked(Packet p, long now) {
+        String id = p.sender();
+        boolean both;
+        synchronized (invites) {
+            Long until = asking.get(id);
+            both = until != null && now <= until;
+            if (!both && !connections.has(id)) {
+                invites.put(id, p.from.clone());
+            }
+        }
+        if (both || connections.has(id)) {
+            // both pilots asked, or the other phone lost the connection (reinstalled with the same key): it holds
+            synchronized (invites) {
+                asking.remove(id);
+            }
+            connections.add(p.from, p.name, now);
+            send(new Packet(Packet.Kind.CONNECTED, random.nextLong(), 0, keys.publicKey(), id, name, now, now + LIFE_MS, ""));
+            Events e = events;
+            if (e != null && both) {
+                e.connected(label(p));
+            }
+            return;
+        }
+        Events e = events;
+        if (e != null) {
+            e.connectAsked(id, label(p), Connections.code(keys.publicKey(), p.from));
+        }
+    }
+
+    private void connectedBy(Packet p, long now) {
+        String id = p.sender();
+        boolean asked;
+        synchronized (invites) {
+            Long until = asking.remove(id);
+            asked = until != null && now <= until;
+        }
+        if (!asked) {
+            return; // nobody here asked: an unasked "connected" connects nothing
+        }
+        connections.add(p.from, p.name, now);
+        Events e = events;
+        if (e != null) {
+            e.connected(label(p));
+        }
+    }
+
+    // ---- internet through a connected Ibiko ------------------------------------------------------------------------
+
+    /** A connected Ibiko in reach that said it has internet, or null. */
+    public NodeDirectory.Node internetPeer(long now) {
+        for (NodeDirectory.Node n : nodes.nearby(now)) {
+            if (n.online() && connections.has(n.id)) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A web search ("search") or page ("get") through a connected Ibiko with internet; null when none is in reach or it
+     * didn't answer in time. Blocks: never on the screen's thread.
+     */
+    public String throughPeer(String what, String text, long waitMs) {
+        long now = System.currentTimeMillis();
+        NodeDirectory.Node n = internetPeer(now);
+        if (n == null || text == null || text.trim().isEmpty()) {
+            return null;
+        }
+        Packet p = new Packet(Packet.Kind.WEB, random.nextLong(), 0, keys.publicKey(), n.id, name, now, now + waitMs,
+                what + "\n" + text.trim());
+        java.util.concurrent.CompletableFuture<String> f = new java.util.concurrent.CompletableFuture<String>();
+        webWaiting.put(p.id, f);
+        try {
+            send(p);
+            return f.get(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) {
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } finally {
+            webWaiting.remove(p.id);
+        }
+    }
+
+    private void webFor(final Packet p, long now) {
+        final Web w = web;
+        if (!connections.has(p.sender()) || w == null || !w.online()) {
+            reply(Packet.Kind.WEB_RESULT, p, "", now); // only connected Ibikos use this phone's internet
+            return;
+        }
+        int nl = p.body.indexOf('\n');
+        final String what = nl < 0 ? "" : p.body.substring(0, nl);
+        final String text = nl < 0 ? "" : p.body.substring(nl + 1);
+        if (queued.incrementAndGet() > MOST_QUEUED) {
+            queued.decrementAndGet();
+            reply(Packet.Kind.WEB_RESULT, p, "", now);
+            return;
+        }
+        run(() -> {
+            String out = null;
+            try {
+                if ("search".equals(what)) {
+                    out = w.search(text);
+                } else if ("get".equals(what) && text.matches("(?i)https://\\S+")) {
+                    out = w.get(text); // pages over https only: nothing on this phone's own network is reached
+                }
+            } catch (RuntimeException ignored) {
+                // an empty result
+            } finally {
+                queued.decrementAndGet();
+            }
+            String o = out == null ? "" : out.replace("\u00A7", "");
+            reply(Packet.Kind.WEB_RESULT, p, o.length() > MOST_WEB_CHARS ? o.substring(0, MOST_WEB_CHARS) : o,
+                    System.currentTimeMillis());
+        });
+    }
+
+    // ---- knowledge between connected Ibikos ------------------------------------------------------------------------
+
+    /**
+     * Fetches what connected Ibikos know about a subject, or shares this phone's confirmed facts on it with them.
+     * {@code target} is an Ibiko's name or id, or "all" for every connected Ibiko in reach.
+     */
+    public String know(boolean share, String target, String subject, long now, Replies replies) {
+        String s = plain(subject);
+        if (s.isEmpty()) {
+            return share ? "What should I share?" : "What should I ask them about?";
+        }
+        List<NodeDirectory.Node> to = new ArrayList<NodeDirectory.Node>();
+        String t = target == null ? "" : target.trim();
+        if (t.isEmpty() || t.matches("(?i)nearby|all|any|everyone|everybody|ibikos?")) {
+            for (NodeDirectory.Node n : nodes.nearby(now)) {
+                if (connections.has(n.id)) {
+                    to.add(n);
+                }
+            }
+            if (to.isEmpty()) {
+                return "No connected Ibiko is in reach. Connect to one first: say \"connect to\" and its name.";
+            }
+        } else {
+            NodeDirectory.Node n = nodes.find(t, now);
+            if (n == null) {
+                return "I can't find an Ibiko called " + t + " in reach.";
+            }
+            if (!connections.has(n.id)) {
+                return n.label() + " isn't connected to this Ibiko yet. Knowledge goes only between connected Ibikos:"
+                        + " say \"connect to " + n.label() + "\" first.";
+            }
+            to.add(n);
+        }
+        StringBuilder who = new StringBuilder();
+        for (NodeDirectory.Node n : to) {
+            who.append(who.length() == 0 ? "" : ", ").append(n.label());
+        }
+        if (share) {
+            Knower k = knower;
+            List<String[]> facts = k == null ? new ArrayList<String[]>() : k.find(s);
+            if (facts.isEmpty()) {
+                return "I have nothing you confirmed about " + s + " to share.";
+            }
+            String body = facts(facts);
+            for (NodeDirectory.Node n : to) {
+                send(new Packet(Packet.Kind.KNOW_RESULT, random.nextLong(), 0, keys.publicKey(), n.id, name, now,
+                        now + LIFE_MS, body));
+            }
+            return "Shared " + facts.size() + (facts.size() == 1 ? " fact" : " facts") + " about " + s + " with " + who + ".";
+        }
+        for (NodeDirectory.Node n : to) {
+            Packet p = new Packet(Packet.Kind.KNOW, random.nextLong(), 0, keys.publicKey(), n.id, name, now, now + LIFE_MS, s);
+            synchronized (waiting) {
+                waiting.put(p.id, new Waiting(replies, now + WAIT_MS, true));
+            }
+            send(p);
+        }
+        return "Asked " + who + " what they know about " + s + ".";
+    }
+
+    static String facts(List<String[]> facts) {
+        StringBuilder b = new StringBuilder();
+        int n = 0;
+        for (String[] f : facts) {
+            if (f.length < 2 || n++ >= MOST_FACTS) {
+                break;
+            }
+            b.append(line(f[0])).append('\t').append(line(f[1])).append('\n');
+        }
+        return b.toString();
+    }
+
+    private static String line(String s) {
+        return plain(s).replace('\t', ' ').replace('\n', ' ');
+    }
+
+    static List<String[]> facts(String body) {
+        List<String[]> out = new ArrayList<String[]>();
+        for (String l : plain(body.length() > 60_000 ? body.substring(0, 60_000) : body).split("\n")) {
+            String[] f = l.split("\t", 2);
+            if (f.length == 2 && !f[0].trim().isEmpty() && !f[1].trim().isEmpty() && out.size() < MOST_FACTS) {
+                out.add(new String[] {f[0].trim(), f[1].trim()});
+            }
+        }
+        return out;
+    }
+
+    private void knowFor(final Packet p, long now) {
+        final Knower k = knower;
+        if (!connections.has(p.sender()) || k == null) {
+            reply(Packet.Kind.KNOW_RESULT, p, "", now);
+            return;
+        }
+        run(() -> {
+            String body;
+            try {
+                body = facts(k.find(plain(p.body)));
+            } catch (RuntimeException e) {
+                body = "";
+            }
+            reply(Packet.Kind.KNOW_RESULT, p, body, System.currentTimeMillis());
+        });
+    }
+
+    private void knowledgeFrom(Packet p) {
+        if (!connections.has(p.sender())) {
+            return; // knowledge is taken only from connected Ibikos
+        }
+        List<String[]> facts = facts(p.body);
+        Knower k = knower;
+        int kept = 0;
+        if (k != null && !facts.isEmpty()) {
+            try {
+                kept = k.learn(facts, label(p));
+            } catch (RuntimeException ignored) {
+                // nothing kept
+            }
+        }
+        Waiting w = null;
+        if (p.replyTo != 0) {
+            synchronized (waiting) {
+                w = waiting.remove(p.replyTo);
+                if (w != null) {
+                    w.answers++;
+                }
+            }
+        }
+        if (w != null) {
+            if (facts.isEmpty()) {
+                w.to.answered(label(p), "Nothing confirmed about that.");
+            } else {
+                StringBuilder s = new StringBuilder(facts.size() + (facts.size() == 1 ? " fact" : " facts") + ", "
+                        + kept + " new to me. I keep them as unconfirmed, and ask \"accurate?\" when I use one:");
+                for (String[] f : facts) {
+                    s.append("\n- ").append(f[0]).append(": ").append(f[1]);
+                }
+                w.to.answered(label(p), s.toString());
+            }
+        } else if (p.replyTo == 0) {
+            Events e = events;
+            if (e != null && !facts.isEmpty()) {
+                e.learned(label(p), kept);
+            }
+        }
+    }
+
+    private void run(Runnable job) {
+        if (work == null) {
+            job.run();
+        } else {
+            work.execute(job);
         }
     }
 
@@ -211,15 +626,15 @@ public final class Mesh {
             answered++;
             reply(p, said.isEmpty() ? "This Ibiko couldn't answer that." : said, System.currentTimeMillis());
         };
-        if (work == null) {
-            job.run();
-        } else {
-            work.execute(job);
-        }
+        run(job);
     }
 
     private void reply(Packet asked, String text, long now) {
-        send(new Packet(Packet.Kind.ANSWER, random.nextLong(), asked.id, keys.publicKey(), asked.sender(), name, now,
+        reply(Packet.Kind.ANSWER, asked, text, now);
+    }
+
+    private void reply(Packet.Kind kind, Packet asked, String text, long now) {
+        send(new Packet(kind, random.nextLong(), asked.id, keys.publicKey(), asked.sender(), name, now,
                 now + LIFE_MS, text));
     }
 
@@ -273,9 +688,10 @@ public final class Mesh {
         }
         StringBuilder s = new StringBuilder(in.size() == 1 ? "1 Ibiko in reach:" : in.size() + " Ibikos in reach:");
         for (NodeDirectory.Node n : in) {
-            s.append("\n- ").append(n.label());
+            s.append("\n- ").append(n.label()).append(" (").append(Connections.shown(n.id)).append(", ")
+                    .append(connections.has(n.id) ? "connected \u2713" : "not connected").append(')');
             if (!n.about.isEmpty()) {
-                s.append(" (").append(plain(n.about)).append(')');
+                s.append(", ").append(plain(n.about));
             }
             s.append(n.hops == 0 ? ", next to this phone" : ", " + (n.hops + 1) + " hops away")
                     .append(", heard ").append(Math.max(0, (now - n.heard) / 1000)).append("s ago");
@@ -290,7 +706,13 @@ public final class Mesh {
         synchronized (waiting) {
             open = waiting.size();
         }
-        return "This Ibiko: " + (name.isEmpty() ? "Ibiko " + me.substring(0, 6) : name) + " (" + me.substring(0, 6) + ")."
+        StringBuilder linked = new StringBuilder();
+        for (Connections.Peer p : connections.all()) {
+            linked.append(linked.length() == 0 ? "" : ", ").append(p.name.isEmpty() ? Connections.shown(p.id) : p.name);
+        }
+        return "This Ibiko: " + (name.isEmpty() ? "Ibiko " + me.substring(0, 6) : name) + ", id " + id() + "."
+                + "\nConnected Ibikos: " + (linked.length() == 0 ? "none" : linked) + "."
+                + "\nInternet through a connected Ibiko: " + (internetPeer(now) == null ? "none in reach" : internetPeer(now).label()) + "."
                 + "\nBluetooth: " + (l == null ? "off" : l.state()) + "."
                 + "\nIn reach: " + nodes.nearby(now).size() + "."
                 + "\nWaiting to send: " + outbox.size() + "; questions waiting for answers: " + open + "."
