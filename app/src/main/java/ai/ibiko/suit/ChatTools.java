@@ -197,6 +197,8 @@ public final class ChatTools {
             s.add(FunctionCode.IC);
             s.add(FunctionCode.IK);
             s.add(FunctionCode.IG);
+            s.add(FunctionCode.IB);
+            s.add(FunctionCode.IT);
         }
         if (on.contains(Tool.SHELL)) {
             s.add(FunctionCode.PM);

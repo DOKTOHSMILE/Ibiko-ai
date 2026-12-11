@@ -27,8 +27,18 @@ final class MeshTurns {
             if (m == null || !m.ready()) {
                 return null;
             }
-            return m.task(SYSTEM, "From " + askedBy + ":\n" + ai.ibiko.ibiko1.PromptReader.guard(question), 400, null);
+            return m.taskHere(SYSTEM, "From " + askedBy + ":\n" + ai.ibiko.ibiko1.PromptReader.guard(question), 400);
         };
+        // connected Ibikos may think with this phone's own model (never its API): Think 2, workers, a hot phone's turn
+        MeshService.thinker = (system, prompt) -> {
+            ai.ibiko.llm.LocalModel m = a.model;
+            return m == null ? null : m.taskHere(system, ai.ibiko.ibiko1.PromptReader.guard(prompt), 700);
+        };
+        MeshService.offers = () -> {
+            ai.ibiko.llm.LocalModel m = a.model;
+            return "brain: " + (m != null && m.ready() && !m.remoteOn() ? m.spec.family + " " + m.spec.size : "none");
+        };
+        ai.ibiko.llm.LocalModel.peer = ai.ibiko.mesh.PeerBrain::answer;
         MeshService.knower = new Mesh.Knower() {
             @Override
             public java.util.List<String[]> find(String subject) {
@@ -91,6 +101,60 @@ final class MeshTurns {
                     said = "The Ibiko network is starting. Ibikos in reach show within a minute: ask me to connect again then.";
                 } else {
                     said = m.connect(arg, now);
+                }
+                break;
+            }
+            case IBIKOBRAIN: {
+                String arg = order.arg == null ? "" : order.arg.trim().toLowerCase(java.util.Locale.ROOT);
+                if (arg.matches("off|stop|none|mine|this phone|me")) {
+                    ai.ibiko.mesh.PeerBrain.chosen = "";
+                    said = "This phone's own model answers again. Another Ibiko's model still steps in while this one rests.";
+                } else if (arg.isEmpty() || arg.matches("strongest|best|any|split|all|nearby")) {
+                    java.util.List<ai.ibiko.mesh.NodeDirectory.Node> b = m.brains(now);
+                    ai.ibiko.mesh.PeerBrain.chosen = "strongest";
+                    said = b.isEmpty() ? "No connected Ibiko in reach offers its model now. I'll use the strongest one when one comes."
+                            : "The strongest connected Ibiko's model answers here now (" + b.size() + " in reach). Think 2 uses all"
+                            + " of them as thinkers. Say \"use my own brain\" to go back.";
+                } else {
+                    ai.ibiko.mesh.NodeDirectory.Node n = m.nodes.find(arg, now);
+                    if (n == null || !m.connections.has(n.id) || ai.ibiko.mesh.Mesh.brainOf(n).isEmpty()) {
+                        said = "There's no connected Ibiko called " + arg + " in reach offering its model.";
+                    } else {
+                        ai.ibiko.mesh.PeerBrain.chosen = n.id;
+                        said = n.label() + "'s model (" + ai.ibiko.mesh.Mesh.brainOf(n) + ") answers here now.";
+                    }
+                }
+                break;
+            }
+            case IBIKOTASK: {
+                String arg = order.arg == null ? "" : order.arg.trim();
+                int colon = arg.indexOf(':');
+                String target = colon > 0 && colon < 40 ? arg.substring(0, colon).trim() : "any";
+                final String task = (colon > 0 && colon < 40 ? arg.substring(colon + 1) : arg).trim();
+                java.util.List<ai.ibiko.mesh.NodeDirectory.Node> b = m.brains(now);
+                ai.ibiko.mesh.NodeDirectory.Node n = null;
+                if (target.matches("(?i)any|nearby|all|strongest|ibikos?")) {
+                    n = b.isEmpty() ? null : b.get(0);
+                } else {
+                    ai.ibiko.mesh.NodeDirectory.Node f = m.nodes.find(target, now);
+                    n = f != null && b.contains(f) ? f : null;
+                }
+                if (task.isEmpty()) {
+                    said = "What should the other Ibiko do?";
+                } else if (n == null) {
+                    said = "No connected Ibiko in reach offers its model for a task now.";
+                } else {
+                    final ai.ibiko.mesh.MeshWorker w = new ai.ibiko.mesh.MeshWorker(n.id, n.label());
+                    final String asked = a.chats == null ? null : a.chats.conversation();
+                    final String code = ai.ibiko.agent.AgentBoard.start("Ibiko worker", task, "on " + n.label());
+                    new Thread(() -> {
+                        String r = w.work(1, task);
+                        ai.ibiko.agent.AgentBoard.end(code, !r.startsWith("(")
+                                ? ai.ibiko.agent.AgentBoard.Outcome.DONE : ai.ibiko.agent.AgentBoard.Outcome.STOPPED);
+                        a.runOnUiThread(() -> tell(agent, asked, w.name() + " did the task:\n" + r));
+                    }, "ibiko-mesh-task").start();
+                    said = "Handed to " + n.label() + " (its own model, words only: nothing runs on that phone). The"
+                            + " report will show here.";
                 }
                 break;
             }

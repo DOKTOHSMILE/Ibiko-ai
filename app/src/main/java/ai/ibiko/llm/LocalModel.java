@@ -444,6 +444,64 @@ public final class LocalModel {
         }
     }
 
+    /**
+     * Another Ibiko's model, for a turn this phone's model can't take (resting) or the pilot gave to a peer: {name,
+     * answer}, or null when no peer should or can. Set by the Ibiko network.
+     */
+    public interface Peer {
+        String[] answer(String system, List<String[]> turns, String resting);
+    }
+
+    public static volatile Peer peer;
+    /** Set while this phone's model thinks for another Ibiko: that turn never goes on to a third. */
+    private static final ThreadLocal<Boolean> HERE_ONLY = new ThreadLocal<Boolean>();
+
+    /** A task on this phone's own model only, for another Ibiko: never the pilot's API, never passed on to a peer. */
+    public String taskHere(String system, String prompt, int maxTokens) {
+        if (remoteOn() || !ready()) {
+            return null;
+        }
+        HERE_ONLY.set(Boolean.TRUE);
+        try {
+            return task(system, prompt, maxTokens, null);
+        } finally {
+            HERE_ONLY.remove();
+        }
+    }
+
+    /** Why the phone's model is resting now (too hot, battery low), or null when it may run. */
+    private String resting() {
+        java.util.function.Supplier<DeviceGuard.Decision> g = guard;
+        DeviceGuard.Decision d = g == null ? null : g.get();
+        return d != null && d.paused() ? d.why() : null;
+    }
+
+    /** A peer's answer for this turn, or null; the pilot is told whose model answered. */
+    private String fromPeer(String system, List<String[]> turns, String question, NativeLlm.Sink sink) {
+        Peer p = peer;
+        if (p == null || Boolean.TRUE.equals(HERE_ONLY.get())) {
+            return null;
+        }
+        String why = resting();
+        String[] got;
+        try {
+            got = p.answer(system, turns, why);
+        } catch (RuntimeException e) {
+            return null;
+        }
+        if (got == null || got[1] == null || got[1].trim().isEmpty()) {
+            return null;
+        }
+        switchNote = got[0] + " answered" + (why == null ? "." : ", while this phone rests (" + why + ").");
+        if (question != null) {
+            remember(question, got[1]);
+        }
+        if (sink != null) {
+            sink.onText(got[1]);
+        }
+        return got[1].trim();
+    }
+
     /** Whether the phone is cool and charged enough for its model to start a turn; when not, {@link #problem} says why. */
     private boolean deviceMayRun() {
         java.util.function.Supplier<DeviceGuard.Decision> g = guard;
@@ -762,6 +820,14 @@ public final class LocalModel {
         if (apiUnreachable() && !answerOffline()) {
             return null;
         }
+        {
+            List<String[]> peerTurns = new ArrayList<String[]>(history);
+            peerTurns.add(new String[]{"user", asked});
+            String byPeer = fromPeer(system, peerTurns, question, sink); // a hot phone hands the turn on
+            if (byPeer != null) {
+                return byPeer;
+            }
+        }
         if (!deviceMayRun() || !ensureFitted(system, asked)) {
             dropOfflineNote(); // nothing answered: the next reply isn't labelled as the phone's
             return null;
@@ -902,6 +968,14 @@ public final class LocalModel {
         }
         if (apiUnreachable() && !answerOffline()) {
             return null;
+        }
+        {
+            List<String[]> peerTurns = new ArrayList<String[]>();
+            peerTurns.add(new String[]{"user", prompt});
+            String byPeer = fromPeer(system, peerTurns, null, sink);
+            if (byPeer != null) {
+                return byPeer;
+            }
         }
         if (!deviceMayRun() || !ensureFitted(system, prompt)) {
             dropOfflineNote(); // nothing answered: the next reply isn't labelled as the phone's

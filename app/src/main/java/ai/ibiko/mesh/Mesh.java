@@ -84,6 +84,11 @@ public final class Mesh {
         void ready(String body, String from, String id, boolean forFiles);
     }
 
+    /** This phone's own model, thinking for a connected Ibiko: words back, or null when it can't now. */
+    public interface Thinker {
+        String think(String system, String prompt);
+    }
+
     /** Where answers to this phone's questions go. */
     public interface Replies {
         void answered(String ibiko, String text);
@@ -124,6 +129,10 @@ public final class Mesh {
     public volatile Web web;
     public volatile Knower knower;
     public volatile Tunnels tunnels;
+    public volatile Thinker thinker;
+    private final Map<Long, java.util.concurrent.CompletableFuture<String>> thinking =
+            new java.util.concurrent.ConcurrentHashMap<Long, java.util.concurrent.CompletableFuture<String>>();
+    static final int MOST_THOUGHT_CHARS = 12_000;
     /** The files this phone gives connected Ibikos; set by the app. */
     public volatile Tunnel.Shelf shelf;
     private volatile boolean tunnelForFiles;
@@ -274,6 +283,16 @@ public final class Mesh {
             case HAVE:
                 haveFor(p, now);
                 return;
+            case THINK:
+                thinkFor(p, now);
+                return;
+            case THOUGHT: {
+                java.util.concurrent.CompletableFuture<String> f = thinking.get(p.replyTo);
+                if (f != null && connections.has(p.sender())) {
+                    f.complete(p.body.isEmpty() ? null : p.body.replace("\u00A7", ""));
+                }
+                return;
+            }
             case HAS: {
                 Map<String, List<String>> w = haveWaiting.get(p.replyTo);
                 if (w != null && connections.has(p.sender())) {
@@ -609,6 +628,89 @@ public final class Mesh {
                 body = null;
             }
             reply(Packet.Kind.TUNNEL_READY, p, body == null ? "" : body, System.currentTimeMillis());
+        });
+    }
+
+    // ---- brains on other Ibikos -----------------------------------------------------------------------------------
+
+    /** The model a node said it runs ("brain: Qwen3 1.7B"), or "" when it offers none. */
+    public static String brainOf(NodeDirectory.Node n) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("brain: ([^;]+)").matcher(n.about);
+        String b = m.find() ? m.group(1).trim() : "";
+        return b.equalsIgnoreCase("none") ? "" : b;
+    }
+
+    /** Connected Ibikos in reach whose own model can think for this one. */
+    public List<NodeDirectory.Node> brains(long now) {
+        List<NodeDirectory.Node> out = new ArrayList<NodeDirectory.Node>();
+        for (NodeDirectory.Node n : nodes.nearby(now)) {
+            if (connections.has(n.id) && !brainOf(n).isEmpty()) {
+                out.add(n);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * A connected Ibiko's own model, asked to think: its words, or null when it didn't answer in time. Blocks: never on
+     * the screen's thread.
+     */
+    public String think(String peerId, String system, String prompt, long waitMs) {
+        if (!connections.has(peerId)) {
+            return null;
+        }
+        String s = system == null ? "" : system;
+        String q = prompt == null ? "" : prompt;
+        if (s.length() > 8_000) {
+            s = s.substring(0, 8_000);
+        }
+        if (q.length() > 24_000) {
+            q = q.substring(q.length() - 24_000); // the latest of a long prompt
+        }
+        long now = System.currentTimeMillis();
+        Packet p = new Packet(Packet.Kind.THINK, random.nextLong(), 0, keys.publicKey(), peerId, name, now, now + waitMs,
+                s + "\u0001" + q);
+        java.util.concurrent.CompletableFuture<String> f = new java.util.concurrent.CompletableFuture<String>();
+        thinking.put(p.id, f);
+        try {
+            send(p);
+            String got = f.get(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+            return got == null || got.trim().isEmpty() ? null : got.trim();
+        } catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) {
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } finally {
+            thinking.remove(p.id);
+        }
+    }
+
+    private void thinkFor(final Packet p, long now) {
+        final Thinker t = thinker;
+        int cut = p.body.indexOf('\u0001');
+        if (t == null || cut < 0 || !connections.has(p.sender())) {
+            reply(Packet.Kind.THOUGHT, p, "", now);
+            return;
+        }
+        if (queued.incrementAndGet() > MOST_QUEUED) {
+            queued.decrementAndGet();
+            reply(Packet.Kind.THOUGHT, p, "", now);
+            return;
+        }
+        final String system = p.body.substring(0, cut), prompt = p.body.substring(cut + 1);
+        run(() -> {
+            String out = null;
+            try {
+                out = t.think(system, prompt);
+            } catch (RuntimeException ignored) {
+                // nothing thought
+            } finally {
+                queued.decrementAndGet();
+            }
+            String o = out == null ? "" : out.replace("\u00A7", "").trim();
+            reply(Packet.Kind.THOUGHT, p, o.length() > MOST_THOUGHT_CHARS ? o.substring(0, MOST_THOUGHT_CHARS) : o,
+                    System.currentTimeMillis());
         });
     }
 
