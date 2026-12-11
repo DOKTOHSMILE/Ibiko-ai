@@ -132,6 +132,8 @@ final class FileTurns {
         }
         final ai.ibiko.ops.vision.FileIntake.Report done = report;
         final String shown = name;
+        // the picture, PDF page or video frame is read here, off the main thread: a big file froze the screen
+        final android.graphics.Bitmap pic = done.showImage ? preview(uri, done.kind) : null;
         a.handler.post(() -> {
             if (!a.alive(token)) {
                 return;
@@ -139,7 +141,7 @@ final class FileTurns {
             if (learn && done.note != null && a.journal != null) {
                 a.journal.add(LearningJournal.TAUGHT_FACT, shown, done.note);
             }
-            if (done.showImage && !a.showSelected(uri, done.kind, shown)) {
+            if (done.showImage && !show(pic, shown)) {
                 a.play(LocalTurn.speakAs(a.stage.agent(), done.speech + " The picture didn't open."),
                         null);
                 return;
@@ -149,6 +151,27 @@ final class FileTurns {
     }
 
     boolean showSelected(android.net.Uri uri, String kind, String name) {
+        return show(preview(uri, kind), name);
+    }
+
+    /** Shows a read preview on the stage; false when there is none. Main thread. */
+    boolean show(android.graphics.Bitmap bitmap, String name) {
+        if (bitmap == null) {
+            return false;
+        }
+        try {
+            a.stage.showPhotograph(ai.ibiko.render.field.Raster.image(bitmap,
+                    ai.ibiko.render.field.ParticleDisplay.SKIN_POINTS, 1.6f), name);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    /** The first look at a file (a picture, a PDF's first page, a video's first frame); null when it can't be read. */
+    android.graphics.Bitmap preview(android.net.Uri uri, String kind) {
         try {
             android.graphics.Bitmap bitmap = null;
             if ("image".equals(kind)) {
@@ -197,15 +220,9 @@ final class FileTurns {
                     retriever.release();
                 }
             }
-            if (bitmap != null) {
-                a.stage.showPhotograph(ai.ibiko.render.field.Raster.image(bitmap,
-                        ai.ibiko.render.field.ParticleDisplay.SKIN_POINTS, 1.6f), name);
-                bitmap.recycle();
-                return true;
-            }
+            return bitmap;
         } catch (Exception ignored) {
-            return false;
+            return null;
         }
-        return false;
     }
 }

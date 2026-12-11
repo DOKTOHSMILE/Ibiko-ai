@@ -36,7 +36,8 @@ public final class IbikoApp extends Application {
         // report can be read (MainActivity marks a start as good once it has run a few seconds)
         android.content.SharedPreferences starts = getSharedPreferences("ibiko", MODE_PRIVATE);
         int failed = starts.getInt(START_FAILS, 0);
-        starts.edit().putInt(START_FAILS, failed + 1).commit();
+        // counted when the chat screen opens (launching), not here: a process started only for a campaign alarm
+        // isn't a failed launch
         safeStart = failed >= 2;
         // where the dictionary is: the brain's coded files are read with it, so it opens itself the first time it is needed
         ai.ibiko.learn.WordBook.at(new java.io.File(getFilesDir(), "brain/knowledge/lexicon.tsv"));
@@ -79,6 +80,12 @@ public final class IbikoApp extends Application {
 
     /** The last starts crashed: this one skips the loading behind the splash (it loads when first needed instead). */
     public static volatile boolean safeStart;
+
+    /** The chat screen is opening: counted as a launch until {@link #startedWell} says it went well. */
+    public static void launching(android.content.Context c) {
+        android.content.SharedPreferences p = c.getSharedPreferences("ibiko", MODE_PRIVATE);
+        p.edit().putInt(START_FAILS, p.getInt(START_FAILS, 0) + 1).commit(); // kept even if this start crashes
+    }
 
     /** The app has been up a few seconds: this start was good. */
     public static void startedWell(android.content.Context c) {

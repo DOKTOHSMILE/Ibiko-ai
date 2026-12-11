@@ -379,7 +379,8 @@ public final class ProviderStore {
     }
 
     /** Saves what the user typed; a changed setting clears "connected" until the next test. */
-    public void save(Providers p, String address, String model, String key, String backup, String ca) {
+    /** False when a typed key couldn't be sealed by the Keystore (it isn't kept in the clear, so it wasn't kept). */
+    public boolean save(Providers p, String address, String model, String key, String backup, String ca) {
         boolean changed = !RemoteBrain.normalise(address).equals(RemoteBrain.normalise(address(p))) || !model.trim().equals(model(p))
                 || !key.trim().equals(key(p)) || !ca.trim().equals(certificate(p));
         if (!model.trim().isEmpty() && !model.trim().equals(model(p))) {
@@ -387,16 +388,21 @@ public final class ProviderStore {
             all.add(model.trim());
             keepModels(p, all);
         }
+        String sealedKey = seal(key.trim()), sealedBackup = seal(backup.trim());
+        boolean kept = (key.trim().isEmpty() || !sealedKey.isEmpty()) && (backup.trim().isEmpty() || !sealedBackup.isEmpty());
         SharedPreferences.Editor e = prefs.edit()
                 .putString(p.name() + ".address", RemoteBrain.normalise(address))
-                .putString(p.name() + ".model", model.trim())
-                .putString(p.name() + ".key", seal(key.trim()))
-                .putString(p.name() + ".backup", seal(backup.trim()))
+                .putString(p.name() + ".model", model.trim());
+        if (kept) {
+            e.putString(p.name() + ".key", sealedKey).putString(p.name() + ".backup", sealedBackup);
+        }
+        e
                 .putString(p.name() + ".ca", ca.trim());
         if (changed) {
             e.putBoolean(p.name() + ".ok", false);
         }
         e.apply();
+        return kept;
     }
 
     public void setConnected(Providers p, boolean ok) {

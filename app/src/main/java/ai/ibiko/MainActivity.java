@@ -1099,6 +1099,9 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         applyTheme(getSharedPreferences("ibiko", MODE_PRIVATE).getString("theme", "system"));
+        if (savedInstanceState == null) {
+            IbikoApp.launching(this);
+        }
         super.onCreate(savedInstanceState);
         if (!"robolectric".equals(android.os.Build.FINGERPRINT)
                 && !ai.ibiko.main.AppFiles.ready(getFilesDir())) {
@@ -1618,7 +1621,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             }
             b.append(plainHeld(h[0])).append('\u0001').append(plainHeld(h[1]));
         }
-        prefs.edit().putString("held_q", b.toString()).commit();
+        prefs.edit().putString("held_q", b.toString()).apply(); // written off the main thread; Android finishes pending writes before the app is stopped
     }
 
     /** Reads those messages back. Does nothing when this screen already has some. */

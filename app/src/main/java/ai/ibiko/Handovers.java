@@ -47,6 +47,9 @@ final class Handovers {
      * it and answers, in the same group thread. The pilot's message is not shown twice.
      */
     void handOver(String from, String question, String to) {
+        if (question == null) {
+            return; // nothing to hand over or answer
+        }
         if (to == null || !to.matches("ivie|obi|ibiko") || a.handedOver || question == null) {
             // already passed once, or to itself: it answers as it is, with no codes, so the message is never dropped
             a.askLocal(question, null, false, ai.ibiko.chat.Tuning.CHAT_TOKENS.get(a.prefs));
@@ -113,9 +116,21 @@ final class Handovers {
         a.discussion = c;
         final int id = a.nextAsk();
         a.deskThread.execute(() -> {
-            final List<TurnLine> out = c.discuss(r.question, first, r.mode, null);
+            List<TurnLine> said;
+            try {
+                said = c.discuss(r.question, first, r.mode, null);
+            } catch (RuntimeException e) {
+                said = null; // ends below instead of staying on "Preparing both sides"
+            }
+            final List<TurnLine> out = said;
             a.handler.post(() -> {
                 if (!a.alive(id) || a.discussion != c) {
+                    return;
+                }
+                if (out == null && !a.isFinishing()) {
+                    a.endThink();
+                    a.discussion = null;
+                    a.play(ai.ibiko.turn.LocalTurn.speakAs(a.stage.agent(), "The two sides couldn't be prepared this time. Ask again."), null);
                     return;
                 }
                 if (a.isFinishing() || a.chatPane == null) {

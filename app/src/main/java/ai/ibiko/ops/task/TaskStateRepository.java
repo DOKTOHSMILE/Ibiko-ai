@@ -21,9 +21,10 @@ public final class TaskStateRepository {
         }
     }
 
-    public synchronized void save(TaskRecord task) {
+    /** True when the task is on storage; false when it couldn't be written (it is then not described as kept). */
+    public synchronized boolean save(TaskRecord task) {
         if (task == null || task.id == null || dir == null) {
-            return;
+            return false;
         }
         File f = new File(dir, safe(task.id) + ".task");
         byte[] bytes = encode(task).getBytes(StandardCharsets.UTF_8);
@@ -32,14 +33,15 @@ public final class TaskStateRepository {
             out.write(bytes);
             out.getFD().sync();
         } catch (IOException e) {
-            return;
-        }
-        if (f.exists() && !f.delete()) {
             tmp.delete();
-            return;
+            return false;
         }
-        if (!tmp.renameTo(f)) {
+        try {
+            ai.ibiko.learn.SafeFile.replace(tmp, f); // the old record stays until the new one is whole
+            return true;
+        } catch (IOException e) {
             tmp.delete();
+            return false;
         }
     }
 

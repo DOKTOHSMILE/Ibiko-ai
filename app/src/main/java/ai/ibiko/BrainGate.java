@@ -199,21 +199,8 @@ final class BrainGate {
                     return true;
                 })
                 // a long piece planned first (\u00A7WP) and work passed to the one it belongs to (\u00A7HO) are the brain's codes
-                .route("Ibiko's coding agent", t -> {
-                    if (!"ibiko".equals(a.stage.agent()) || !a.modelOn() || a.brainReads()) {
-                        return false; // with a brain, Ibiko reads the message first and starts the agents by code (\u00A7WK)
-                    }
-                    ai.ibiko.llm.BrainOrder known = null; // Ibiko's own brain reads the words: no wording shortcut
-                    boolean shortcut = known != null && (known.kind == ai.ibiko.llm.BrainOrder.Kind.UNZIP
-                            || known.kind == ai.ibiko.llm.BrainOrder.Kind.FINDZIP || known.kind == ai.ibiko.llm.BrainOrder.Kind.TIME
-                            || known.kind == ai.ibiko.llm.BrainOrder.Kind.NAME || known.kind == ai.ibiko.llm.BrainOrder.Kind.SOCIAL
-                            || known.kind == ai.ibiko.llm.BrainOrder.Kind.IMAGE);
-                    if (shortcut) {
-                        return false;
-                    }
-                    a.runIbiko(t); // Ibiko codes: the agent works on it, step by step
-                    return true;
-                })
+                // no "coding agent" route by wording: with a brain on, Ibiko reads the message first and starts the agents
+                // by code (\u00A7WK); without one there is no model for the agent to work with
                 .route("correct the brain", t -> {
                     // the brain acted from what it learned and the user says that was wrong: it forgets that lesson
                     // and the model is asked properly (it teaches the box afresh)

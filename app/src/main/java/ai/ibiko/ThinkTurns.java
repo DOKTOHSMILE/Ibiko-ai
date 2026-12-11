@@ -132,6 +132,9 @@ final class ThinkTurns {
                 final String own = a.ibiko1().reviewReply(question, answer);
                 if (own != null && a.alive(id)) {
                     a.handler.post(() -> {
+                        if (!a.alive(id)) {
+                            return; // a newer turn began meanwhile: the note isn't put under it
+                        }
                         if (a.chatPane != null && !a.isFinishing()) {
                             a.chatPane.assistant(persona, own);
                         } else {
@@ -196,7 +199,8 @@ final class ThinkTurns {
         }
         if (a.model != null && a.model.ready() && a.prefs.getBoolean("llm_on", true)) {
             // a model is here: it searches, reads the pages and writes the answer with its sources
-            a.askLocal(question, null, true, a.model.remoteOn() ? ai.ibiko.chat.Tuning.BIG_TOKENS.get(a.prefs) : 300);
+            a.askLocal(question, null, true, a.model.remoteOn() ? ai.ibiko.chat.Tuning.BIG_TOKENS.get(a.prefs)
+                    : ai.ibiko.chat.Tuning.CHAT_TOKENS.get(a.prefs)); // room to write the answer with its sources
             return;
         }
         a.stopPlay();

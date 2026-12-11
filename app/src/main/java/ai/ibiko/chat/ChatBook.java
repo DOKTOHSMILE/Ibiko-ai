@@ -201,8 +201,15 @@ public final class ChatBook {
     }
 
     public synchronized Section freshForAll(String persona) {
-        freshFrom = next;
-        return fresh(persona);
+        freshFrom = 0; // this page may reuse its own empty chat
+        Section s = fresh(persona);
+        try {
+            freshFrom = Integer.parseInt(s.id.replaceFirst("^c", "")); // the other pages: nothing older than this one
+        } catch (NumberFormatException e) {
+            freshFrom = next;
+        }
+        save();
+        return s;
     }
 
     public synchronized boolean use(String id) {

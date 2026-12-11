@@ -283,16 +283,4 @@ public final class AssistantCore {
             orchestrator.memory().learn("3d-edit", "take out", "detach");
         }
     }
-
-    public SshCredentialStore.Seal testSeal() {
-        return new SshCredentialStore.Seal() {
-            public boolean strong() { return true; }
-            public byte[] seal(byte[] plain) {
-                byte[] out = new byte[plain.length];
-                for (int i = 0; i < plain.length; i++) out[i] = (byte) (plain[i] ^ 0x5A);
-                return out;
-            }
-            public byte[] open(byte[] sealed) { return seal(sealed); }
-        };
-    }
 }

@@ -41,7 +41,7 @@ public final class CampaignRoom {
 
     /** An intent that opens the campaign's conversation on the chat screen. */
     public static android.content.Intent intent(android.content.Context c, String campaignId) {
-        return new android.content.Intent(c, MainActivity.class).putExtra(EXTRA, campaignId)
+        return new android.content.Intent(c, MainActivity.class).putExtra(EXTRA, campaignId).putExtra(KEY, key(c))
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
     }
 
@@ -75,7 +75,24 @@ public final class CampaignRoom {
     }
 
     /** The chat screen was opened for a campaign ({@link #intent}): its conversation is shown. */
+    /** Set on Ibiko's own intents: another app starting the chat screen can't open a campaign or fill the box. */
+    static final String KEY = "ibiko_key";
+
+    static synchronized String key(android.content.Context c) {
+        android.content.SharedPreferences p = c.getSharedPreferences("ibiko", android.content.Context.MODE_PRIVATE);
+        String k = p.getString("intent_key", null);
+        if (k == null) {
+            k = java.util.UUID.randomUUID().toString();
+            p.edit().putString("intent_key", k).apply();
+        }
+        return k;
+    }
+
     void fromIntent(android.content.Intent i) {
+        if (i != null && (i.hasExtra(COMPOSE) || i.hasExtra(EXTRA)) && !key(a).equals(i.getStringExtra(KEY))) {
+            i.removeExtra(COMPOSE); // not from Ibiko: its campaign and words are ignored
+            i.removeExtra(EXTRA);
+        }
         String words = i == null ? null : i.getStringExtra(COMPOSE);
         if (words != null) {
             i.removeExtra(COMPOSE);
