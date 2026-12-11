@@ -39,6 +39,9 @@ public final class LearningJob extends JobService {
     // ------------------------------------------------------------ the pilot's plan
 
     public static LearningSchedule.Plan plan(Context c) {
+        if (c == null) {
+            return LearningSchedule.Plan.defaults(); // no Android context (a test, or the engine on its own)
+        }
         String line = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null);
         return line == null ? LearningSchedule.Plan.defaults() : LearningSchedule.Plan.read(line);
     }

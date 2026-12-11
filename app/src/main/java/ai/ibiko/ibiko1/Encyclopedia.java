@@ -163,6 +163,9 @@ public final class Encyclopedia {
                 return n;
             }
             shift += 7;
+            if (shift > 28) {
+                return n; // a damaged file: an int never takes more than five bytes
+            }
         }
         return n;
     }
@@ -236,7 +239,7 @@ public final class Encyclopedia {
         vocabulary();
         StringBuilder s = new StringBuilder(length * 3);
         int[] p = {from};
-        int end = from + length;
+        int end = Math.min(b.length, from + length); // a damaged length never reads past the shard
         while (p[0] < end) {
             int code = varint(b, p);
             int v = code >>> 3, kase = (code >>> 1) & 3;
@@ -244,6 +247,9 @@ public final class Encyclopedia {
             String t;
             if (v == 0) {
                 int n = varint(b, p);
+                if (n < 0 || n > end - p[0]) {
+                    break; // a damaged spelling: what was read so far is kept
+                }
                 t = new String(b, p[0], n, StandardCharsets.UTF_8);
                 p[0] += n;
             } else if (v - 1 < at.length - 1) {

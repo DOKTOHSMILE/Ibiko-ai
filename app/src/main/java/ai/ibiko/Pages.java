@@ -61,7 +61,7 @@ final class Pages {
         if (a.stage == null || next == null || next.equals(a.stage.agent())) {
             return;
         }
-        Integer job = a.latestOf.get(a.stage.agent());
+        Integer job = a.latestOf.get(a.jobPage());
         if (job != null && a.writing.contains(job)) {
             if (a.chatPane != null) {
                 a.chatPane.setLive(null);
@@ -72,7 +72,7 @@ final class Pages {
 
     /** Opening a page whose job is still writing: it says so (its reply lands here when it is done). */
     void enterPage(String page) {
-        Integer job = a.latestOf.get(page);
+        Integer job = a.latestOf.get(a.jobPage(page));
         if (job != null && a.writing.contains(job)) {
             a.armThink("Still working\u2026", "Still working\u2026");
         }

@@ -554,6 +554,45 @@ public final class ChatBook {
         }
     }
 
+    /** The conversation the open chat belongs to (its group of persona pages). */
+    public synchronized String conversation() {
+        Section cur = current();
+        return cur == null ? "" : cur.group != null ? cur.group : cur.id;
+    }
+
+    /**
+     * A reply for one persona's page of conversation {@code group}, even when another conversation is open now (a job
+     * that finished after the owner moved on). False when that conversation is gone.
+     */
+    public synchronized boolean replyToConversation(String group, String persona, String text, String firstId) {
+        if (group == null || group.equals(conversation())) {
+            replyToPage(persona, text, firstId);
+            return true;
+        }
+        String p = personaOf(persona);
+        Section page = null, any = null;
+        for (int i = sections.size() - 1; i >= 0; i--) {
+            Section s = sections.get(i);
+            if (s.archived || !group.equals(s.group != null ? s.group : s.id)) {
+                continue;
+            }
+            any = any == null ? s : any;
+            if (page == null && p.equals(s.persona)) {
+                page = s;
+            }
+        }
+        if (page == null) {
+            page = any; // the persona has no page there yet: the conversation's latest page keeps it
+        }
+        if (page == null) {
+            return false;
+        }
+        if (addReply(page, p, text, firstId)) {
+            save();
+        }
+        return true;
+    }
+
     /** Adds a reply's blocks to {@code page}. The first block keeps {@code firstId} when one was reserved for its voice. */
     private boolean addReply(Section page, String persona, String text, String firstId) {
         boolean wrote = false;
