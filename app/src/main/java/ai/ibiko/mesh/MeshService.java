@@ -267,6 +267,23 @@ public final class MeshService extends Service {
         }
     }
 
+    /** The pilot's answer to an Ibiko asking to connect, from the Network screen; its notification goes too. */
+    public static String answerInvite(Context c, String id, boolean accept) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm != null) {
+            nm.cancel(NOTE + 1 + Math.abs(id.hashCode() % 1000));
+        }
+        Mesh m = mesh;
+        if (m == null) {
+            return "The Ibiko network is off.";
+        }
+        if (accept) {
+            return m.accept(id, System.currentTimeMillis());
+        }
+        m.decline(id);
+        return "Declined.";
+    }
+
     /** Starts it with the app when the pilot left it on and the permissions are still there. */
     public static void resume(Context c) {
         if (c.getSharedPreferences("ibiko", MODE_PRIVATE).getBoolean(PREF_ON, false) && allowed(c) && !running()) {

@@ -16,14 +16,15 @@ import java.util.List;
 /**
  * Settings › Ibiko network: the phone-to-phone network on one screen. The switch and this Ibiko's name, the Ibikos
  * in reach with Connect, the connected ones with Disconnect, the LoRa board and watching switches, the map and the
- * status. What is in reach is read again every few seconds while the screen is open.
+ * status, requests to connect with Accept and Decline, and backups sent to or received from another Ibiko. What is
+ * in reach is read again every few seconds while the screen is open. Opened from Settings and from the menu.
  */
-public class SettingsNetworkActivity extends SettingsActivity {
+public class SettingsNetworkActivity extends SettingsDataActivity {
     static final int ASK_BLUETOOTH = 41;
     static final long REFRESH_MS = 4000;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private LinearLayout inReach, connected;
+    private LinearLayout inReach, connected, requests;
     private TextView status, map;
     private android.widget.Switch onSwitch;
     private final Runnable tick = new Runnable() {
@@ -65,6 +66,11 @@ public class SettingsNetworkActivity extends SettingsActivity {
         });
         net.addView(name, Ui.wide(this, 8));
 
+        LinearLayout asking = group("Requests", "Ibikos asking to connect");
+        requests = new LinearLayout(this);
+        requests.setOrientation(LinearLayout.VERTICAL);
+        asking.addView(requests);
+
         LinearLayout reach = group("In reach", "Ibikos this phone can hear now");
         inReach = new LinearLayout(this);
         inReach.setOrientation(LinearLayout.VERTICAL);
@@ -82,6 +88,12 @@ public class SettingsNetworkActivity extends SettingsActivity {
         radios.addView(toggle("Watch this phone", "Every 15 minutes, tell connected Ibikos the battery and heat; raise an"
                 + " alert when the battery is low or the phone runs hot.", MeshService.PREF_WATCH, false,
                 v -> MeshService.watching(this, v)));
+
+        LinearLayout backups = group("Backups between phones", "To and from your other phone, sealed with a password");
+        backups.addView(action("Send a backup to another Ibiko", "To a connected Ibiko in reach: chats, memory and"
+                + " settings, without models.", this::sendToIbiko));
+        backups.addView(action("Receive a backup", "From your other phone, after it sent one. Replaces this phone's data.",
+                this::receiveFromIbiko), Ui.wide(this, 6));
 
         LinearLayout where = group("Map and status", "Who reaches whom, and what is waiting");
         map = mono();
@@ -183,6 +195,14 @@ public class SettingsNetworkActivity extends SettingsActivity {
         Mesh m = MeshService.current();
         inReach.removeAllViews();
         connected.removeAllViews();
+        requests.removeAllViews();
+        List<Mesh.Invite> invites = running && m != null ? m.invites() : new java.util.ArrayList<Mesh.Invite>();
+        if (invites.isEmpty()) {
+            requests.addView(Ui.text(this, "No Ibiko is asking to connect.", 14, Ui.SUB, false));
+        }
+        for (final Mesh.Invite i : invites) {
+            requests.addView(invite(i));
+        }
         if (!running || m == null) {
             inReach.addView(Ui.text(this, prefs.getBoolean(MeshService.PREF_ON, false) ? "Starting…"
                     : "The network is off. Turn it on to see the Ibikos in reach.", 14, Ui.SUB, false));
@@ -219,6 +239,37 @@ public class SettingsNetworkActivity extends SettingsActivity {
         }
         map.setText(running && m != null ? m.map(now) : "");
         status.setText(running && m != null ? m.status(now) : m == null ? "" : "This Ibiko's id: " + m.id() + ".");
+    }
+
+    /** One request: who asks and the code; Accept only when the other phone shows the same code. */
+    private LinearLayout invite(final Mesh.Invite i) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        box.addView(Ui.text(this, i.name + " asks to connect", 16, Ui.TEXT, false));
+        TextView code = Ui.text(this, "Code " + i.code, 22, Ui.ACCENT, true);
+        box.addView(code, Ui.wide(this, 4));
+        box.addView(Ui.text(this, "Accept only if " + i.name + "'s phone shows the same code.", 13, Ui.SUB, false),
+                Ui.wide(this, 2));
+        LinearLayout buttons = new LinearLayout(this);
+        TextView yes = Ui.button(this, "Accept", true), no = Ui.button(this, "Decline", false);
+        yes.setContentDescription("Accept " + i.name);
+        no.setContentDescription("Decline " + i.name);
+        yes.setOnClickListener(v -> {
+            toast(MeshService.answerInvite(this, i.id, true));
+            refresh();
+        });
+        no.setOnClickListener(v -> {
+            toast(MeshService.answerInvite(this, i.id, false));
+            refresh();
+        });
+        buttons.addView(yes);
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        gap.leftMargin = Ui.dp(this, 10);
+        buttons.addView(no, gap);
+        box.addView(buttons, Ui.wide(this, 8));
+        return box;
     }
 
     private void connect(Mesh m, String id) {
