@@ -114,7 +114,14 @@ public final class Complete {
         while (guest.endsWith("/") && guest.length() > 1) {
             guest = guest.substring(0, guest.length() - 1);
         }
-        return new File(rootfs, guest.startsWith("/") ? guest.substring(1) : guest);
+        File dir = new File(rootfs, guest.startsWith("/") ? guest.substring(1) : guest);
+        try {
+            // ".." (or a link) can't lead the listing out of the Linux root
+            String root = rootfs.getCanonicalPath(), at = dir.getCanonicalPath();
+            return at.equals(root) || at.startsWith(root + File.separator) ? dir : null;
+        } catch (java.io.IOException e) {
+            return null;
+        }
     }
 
     private static void files(File dir, String prefix, List<String> out) {

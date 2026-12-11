@@ -1290,6 +1290,9 @@ public final class ChatBook {
                 }
             }
             Object list = root.get("sections");
+            if (list != null && !(list instanceof List)) {
+                throw new IllegalStateException("sections unreadable"); // kept aside below, never written over
+            }
             if (list instanceof List) {
                 for (Object item : (List<?>) list) {
                     if (!(item instanceof Map)) {

@@ -15,5 +15,7 @@ public class RedirectCookieTest {
         assertFalse("a shortener's target", WebGet.sameSite("x.com", "example.org"));
         assertFalse("a look-alike", WebGet.sameSite("x.com", "evilx.com"));
         assertFalse(WebGet.sameSite("www.facebook.com", "com"));
+        assertFalse("a parent site", WebGet.sameSite("mail.example.com", "example.com"));
+        assertTrue(WebGet.sameSite("m.facebook.com", "www.facebook.com"));
     }
 }

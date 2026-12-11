@@ -201,7 +201,8 @@ public final class CloneFolder {
         for (String f : flags) {
             b.append(' ').append(f);
         }
-        b.append(' ').append(url).append(' ').append(dest);
+        // the address goes back into a shell script: quoted, so "repo;rm -rf ~" is one odd address, not a second command
+        b.append(' ').append(Guest.quote(url)).append(' ').append(dest);
         return b.toString();
     }
 

@@ -125,9 +125,13 @@ public final class ClipVoice {
         final boolean[] ok = new boolean[1];
         final TextToSpeech[] holder = new TextToSpeech[1];
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        final java.util.concurrent.atomic.AtomicBoolean gaveUp = new java.util.concurrent.atomic.AtomicBoolean();
         main.post(() -> holder[0] = new TextToSpeech(c.getApplicationContext(), status -> {
             ok[0] = status == TextToSpeech.SUCCESS;
             ready.countDown();
+            if (gaveUp.get() && holder[0] != null) {
+                holder[0].shutdown(); // started after the wait was over: nobody else shuts it down
+            }
         }));
         try {
             if (!ready.await(15, TimeUnit.SECONDS) || !ok[0] || holder[0] == null) {
@@ -171,6 +175,7 @@ public final class ClipVoice {
             Thread.currentThread().interrupt();
             return null;
         } finally {
+            gaveUp.set(true);
             TextToSpeech tts = holder[0];
             if (tts != null) {
                 main.post(tts::shutdown);

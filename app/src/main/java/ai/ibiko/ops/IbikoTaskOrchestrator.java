@@ -408,7 +408,13 @@ public final class IbikoTaskOrchestrator {
         }
         SshCommandExecutor.Command cmd = sshCommands.plan(text, logPath);
         if (cmd.argv == null) {
-            return Outcome.say(cmd.refusal == null ? "I didn't run a remote command." : cmd.refusal, false);
+            // nothing ran: the task ends here, not left marked running
+            task.state = TaskState.FAILED;
+            task.lastError = cmd.refusal == null ? "no remote command" : cmd.refusal;
+            tasks.checkpoints().save(task, "refused", now);
+            Outcome o = Outcome.say(cmd.refusal == null ? "I didn't run a remote command." : cmd.refusal, false);
+            o.taskId = task.id;
+            return o;
         }
         if (cmd.destructive) {
             pendingRemote = cmd;
@@ -685,7 +691,11 @@ public final class IbikoTaskOrchestrator {
 
     private static boolean looksSsh(String text) {
         String n = text.toLowerCase(Locale.US);
-        return n.contains("server") || n.contains("ssh") || (n.contains("log") && !n.contains("catalog"));
+        // whole words only: "blog", "login", "dialog", "catalog" or "log in" no longer open the saved SSH account
+        boolean ssh = n.matches("(?s).*\\bssh\\b.*");
+        boolean server = n.matches("(?s).*\\b(servers?|vps)\\b.*");
+        boolean logs = n.matches("(?s).*\\b(logs|log file|error log|server log)\\b.*");
+        return ssh || server || logs;
     }
 
     private static boolean looksRemoteFetch(String text) {

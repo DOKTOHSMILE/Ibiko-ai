@@ -2,7 +2,6 @@ package ai.ibiko.ibiko1;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -30,8 +29,9 @@ public final class Person {
         if (file != null && file.isFile()) {
             try (FileInputStream in = new FileInputStream(file)) {
                 p.load(in);
-            } catch (IOException ignored) {
-                // a damaged file: start again
+            } catch (IOException | IllegalArgumentException damaged) {
+                // a damaged file: start again, with the old one kept aside so the next save doesn't lose it
+                ai.ibiko.learn.SafeFile.keepAside(file);
             }
         }
     }
@@ -51,9 +51,9 @@ public final class Person {
         }
         try {
             file.getParentFile().mkdirs();
-            try (FileOutputStream out = new FileOutputStream(file)) {
-                p.store(out, "What the person told Ibiko about themselves");
-            }
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            p.store(out, "What the person told Ibiko about themselves");
+            ai.ibiko.learn.SafeFile.write(file, out.toByteArray()); // whole or not at all: never a cut-off file
         } catch (IOException ignored) {
             // kept for this run at least
         }

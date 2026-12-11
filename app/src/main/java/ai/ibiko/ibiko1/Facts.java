@@ -699,7 +699,12 @@ public final class Facts {
         } catch (IOException e) {
             changes++;
             all.clear();
+            ai.ibiko.learn.SafeFile.keepAside(file); // the next save writes what is left: the old file is kept first
         }
+    }
+
+    static String oneLine(String s) {
+        return s == null ? "" : s.replaceAll("[\\t\\r\\n]+", " ");
     }
 
     private void save() {
@@ -709,8 +714,9 @@ public final class Facts {
         StringBuilder b = new StringBuilder();
         for (Row r : all) {
             Grammar.Triple t = r.fact;
-            b.append(t.subject.replace('\t', ' ')).append('\t').append(t.relation).append('\t').append(t.object.replace('\t', ' '))
-                    .append('\t').append(t.surface).append('\t').append(r.n).append('\t').append(r.confirmed).append('\n');
+            // a tab or a line break inside a fact would split its row: each field is kept on one line
+            b.append(oneLine(t.subject)).append('\t').append(oneLine(String.valueOf(t.relation))).append('\t').append(oneLine(t.object))
+                    .append('\t').append(oneLine(t.surface)).append('\t').append(r.n).append('\t').append(r.confirmed).append('\n');
         }
         try {
             if (file.getParentFile() != null) {

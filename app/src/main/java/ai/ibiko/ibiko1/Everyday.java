@@ -346,19 +346,27 @@ public final class Everyday {
                     + "(?:from (?:now|today)|after today)$").matcher(low);
         }
         if (in.matches()) {
-            int n = Integer.parseInt(in.group(1));
-            String u = in.group(2);
-            LocalDate d = u.startsWith("day") ? today.plusDays(n) : u.startsWith("week") ? today.plusWeeks(n)
-                    : u.startsWith("month") ? today.plusMonths(n) : today.plusYears(n);
-            return n + " " + u + " from today is " + dateText(d) + ".";
+            try {
+                int n = Integer.parseInt(in.group(1));
+                String u = in.group(2);
+                LocalDate d = u.startsWith("day") ? today.plusDays(n) : u.startsWith("week") ? today.plusWeeks(n)
+                        : u.startsWith("month") ? today.plusMonths(n) : today.plusYears(n);
+                return n + " " + u + " from today is " + dateText(d) + ".";
+            } catch (NumberFormatException | java.time.DateTimeException | ArithmeticException tooFar) {
+                return "That's too far ahead for a calendar date.";
+            }
         }
         Matcher ago = Pattern.compile("^(?:what (?:was )?the date |what date was it |what day was it )?(\\d+) (day|days|week|weeks|month|months|year|years) ago$").matcher(low);
         if (ago.matches()) {
-            int n = Integer.parseInt(ago.group(1));
-            String u = ago.group(2);
-            LocalDate d = u.startsWith("day") ? today.minusDays(n) : u.startsWith("week") ? today.minusWeeks(n)
-                    : u.startsWith("month") ? today.minusMonths(n) : today.minusYears(n);
-            return n + " " + u + " ago was " + dateText(d) + ".";
+            try {
+                int n = Integer.parseInt(ago.group(1));
+                String u = ago.group(2);
+                LocalDate d = u.startsWith("day") ? today.minusDays(n) : u.startsWith("week") ? today.minusWeeks(n)
+                        : u.startsWith("month") ? today.minusMonths(n) : today.minusYears(n);
+                return n + " " + u + " ago was " + dateText(d) + ".";
+            } catch (NumberFormatException | java.time.DateTimeException | ArithmeticException tooFar) {
+                return "That's too far back for a calendar date.";
+            }
         }
         if (low.matches("^(what day( of the week)? (was|is|will be|falls on|did)|which day( of the week)? (was|is|will be)|"
                 + "what day did .* fall on|what day of the week).*")) {

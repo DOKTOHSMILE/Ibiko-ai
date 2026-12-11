@@ -38,6 +38,13 @@ public final class SteerInbox {
         return b.toString();
     }
 
+    /** Puts back notes a reply couldn't take (the model answered nothing): they go first, before newer ones. */
+    public synchronized void putBack(String text) {
+        if (text != null && !text.trim().isEmpty()) {
+            notes.addFirst(text.trim());
+        }
+    }
+
     public synchronized boolean pending() {
         return !notes.isEmpty();
     }

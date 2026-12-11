@@ -124,13 +124,17 @@ public final class WebGet {
      * Any https page for reading: a big page is cut at {@code maxBytes} rather than dropped, redirects are followed,
      * and a failure says why ("404", "the site didn't answer"). Blocking; call off the main thread.
      */
-    /** Whether a redirect stays on the site the cookies belong to (the same host, or one under it). */
+    /**
+     * Whether a redirect stays on the site the cookies belong to: the same host, one under it, or the bare site of a
+     * www./m./mobile. host. Never another parent ({@code mail.example.com} cookies don't go to {@code example.com}).
+     */
     static boolean sameSite(String host, String to) {
         if (host == null || to == null) {
             return false;
         }
         String h = host.toLowerCase(java.util.Locale.ROOT), t = to.toLowerCase(java.util.Locale.ROOT);
-        return t.equals(h) || t.endsWith("." + h) || h.endsWith("." + t) && t.contains(".");
+        String base = h.replaceFirst("^(www|m|mobile)\\.(?=[^.]+\\.[^.]+)", "");
+        return t.equals(h) || t.endsWith("." + h) || t.equals(base) || t.endsWith("." + base);
     }
 
     public static Page page(String url, int timeoutMs, int maxBytes) {

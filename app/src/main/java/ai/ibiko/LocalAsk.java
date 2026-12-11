@@ -60,10 +60,12 @@ final class LocalAsk {
                             + "\nThe user sent this while you worked. Read it and continue the same"
                             + " answer. Do not start over and do not stop.\n\nYour answer so far:\n"
                             + act.tail(raw, 4000), length, sink);
-            if (continued != null && !continued.trim().isEmpty()) {
-                raw = (raw == null || raw.trim().isEmpty() ? "" : raw.trim() + "\n\n")
-                        + continued.trim();
+            if (continued == null || continued.trim().isEmpty()) {
+                act.steer.putBack(more); // not read: it stays for the next turn rather than being lost
+                break;
             }
+            raw = (raw == null || raw.trim().isEmpty() ? "" : raw.trim() + "\n\n")
+                    + continued.trim();
         }
         return raw;
     }
@@ -475,15 +477,23 @@ final class LocalAsk {
                     ai.ibiko.main.LiveWork.refresh(act);
                     return;
                 }
-                if (!act.inFront && order == null && !body.isEmpty()) {
+                if (!act.inFront && (order != null || !body.isEmpty())) {
                     // finished while Ibiko is in the background: kept in its chat at once (nothing typed out to an
-                    // empty screen, nothing lost if Android closes the screen), and a notification says it's there
+                    // empty screen, nothing lost if Android closes the screen), and a notification says it's there.
+                    // An order in it is not carried out unseen: it waits for the owner to ask again
                     act.endThink();
                     act.setStreamOpen(false);
                     if (act.chatPane != null) {
                         act.chatPane.setLive(null);
                     }
-                    String kept = ai.ibiko.gate.ClaimGuard.check(body, false);
+                    String said = body;
+                    if (order != null) {
+                        said = (said.isEmpty() ? "" : said + "\n\n") + "(Ready to "
+                                + order.kind.name().toLowerCase(java.util.Locale.US)
+                                + (order.arg.isEmpty() ? "" : " \u201c" + order.arg + "\u201d")
+                                + ". Ask again here to carry it out.)";
+                    }
+                    String kept = ai.ibiko.gate.ClaimGuard.check(said, false);
                     act.keepVoice(kept);
                     if (act.chats != null) {
                         act.chats.replyToPage(agent, kept, act.stampVoice());
@@ -534,10 +544,11 @@ final class LocalAsk {
                         said = "My connection is down for a moment, so I'm answering from this device. Tap Retry for the"
                                 + " full answer once it's back.";
                         final String again = question;
+                        final String page = act.pageKey(); // the chat that asked: another chat opened meanwhile isn't answered
                         act.apiDownUntil = System.currentTimeMillis() + 120_000L; // Ibiko v1 doesn't ask it again meanwhile
                         act.handler.postDelayed(() -> {
-                            if (!act.isFinishing()) {
-                                act.runChat = act.pageKey(); // its answer belongs to this chat
+                            if (!act.isFinishing() && page != null && page.equals(act.pageKey())) {
+                                act.runChat = page; // its answer belongs to this chat
                                 act.ibiko1().endpoint().chat(again);
                             }
                         }, 1200);

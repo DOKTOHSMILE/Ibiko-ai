@@ -260,14 +260,19 @@ public final class Methods {
                     continue;
                 }
                 Way w = new Way(p[0], steps);
-                w.seen = Integer.parseInt(p[2]);
-                w.right = Integer.parseInt(p[3]);
-                w.wrong = Integer.parseInt(p[4]);
-                w.last = Long.parseLong(p[5]);
+                try {
+                    w.seen = Integer.parseInt(p[2]);
+                    w.right = Integer.parseInt(p[3]);
+                    w.wrong = Integer.parseInt(p[4]);
+                    w.last = Long.parseLong(p[5]);
+                } catch (NumberFormatException bad) {
+                    continue; // one damaged row is left out; the rest of the file is kept
+                }
                 ways.add(w);
             }
         } catch (IOException | RuntimeException e) {
-            // an unreadable file: it starts again from what it sees next
+            // an unreadable file: it starts again from what it sees next, and the old file is kept aside
+            ai.ibiko.learn.SafeFile.keepAside(file);
         }
     }
 

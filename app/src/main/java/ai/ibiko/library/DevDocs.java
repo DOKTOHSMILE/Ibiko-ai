@@ -160,7 +160,6 @@ public final class DevDocs {
 
     /** Downloads a set and indexes it (blocking: call off the main thread); the number of pages kept. */
     public int download(Set set, Progress progress) throws IOException {
-        remove(set.slug); // a half-done earlier try is started again
         Map<String, String> titles = titles(set.slug);
         HttpURLConnection c = (HttpURLConnection) new URL(FILES + set.slug + "/db.json").openConnection();
         c.setConnectTimeout(20_000);
@@ -195,6 +194,9 @@ public final class DevDocs {
                  }
              };
              BufferedReader in = new BufferedReader(new InputStreamReader(counted, StandardCharsets.UTF_8), 1 << 16)) {
+            // the set already installed goes inside the same transaction: a failed download rolls back to it
+            d.delete("pages", "slug = ?", new String[]{set.slug});
+            d.delete("sets", "slug = ?", new String[]{set.slug});
             ContentValues v = new ContentValues();
             DocsStream.each(in, (path, html) -> {
                 String body = DocsStream.text(html);

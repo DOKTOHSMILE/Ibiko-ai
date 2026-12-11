@@ -52,7 +52,7 @@ public final class PostWindow {
     }
 
     /** The steps shown while posting. */
-    public static final String[] STEPS = {"Opening", "Words in", "Picture", "Posted"};
+    public static final String[] STEPS = {"Opening", "Picture", "Words in", "Posted"};
 
     /** How many of {@link #STEPS} are done at a stage of the page. */
     public static int done(String stage) {
@@ -60,14 +60,16 @@ public final class PostWindow {
         switch (s) {
             case "done":
                 return 4;
-            case "imgready": case "clicked": case "checking": case "disabled": case "nobutton":
+            case "clicked": case "checking": case "disabled": case "nobutton":
                 return 3;
-            case "typing":
-                return 1;
+            case "imgopen": case "imgwait": case "imgset": case "imgload": case "imgcheck":
+                return 1; // the picture going in (or gone missing): the words come after it
+            case "imgready": case "typing":
+                return 2;
             case "": case "waiting": case "opening": case "offline": case "signedout": case "nowebview":
                 return 0;
             default:
-                return 2; // the words are in; the picture (or the tags) next
+                return 3; // the picture and the words are in; tags or Post next
         }
     }
 }

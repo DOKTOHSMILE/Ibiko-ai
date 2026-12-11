@@ -68,13 +68,18 @@ final class AgentWork {
         }
         String partial = a.prefs.getString("partial_reply", null), partialChat = a.prefs.getString("partial_chat", null);
         if (partial != null && !partial.trim().isEmpty()) {
-            a.prefs.edit().remove("partial_reply").remove("partial_chat").apply();
             String back = a.chats.current().id;
             if (partialChat != null && a.chats.use(partialChat)) {
                 a.chats.add("assistant", "text", partial.trim() + "\n\n(Cut off when Ibiko closed. Say \u201cretry\u201d to ask again.)",
                         a.chats.current().persona);
                 a.chats.use(back);
+            } else {
+                // its chat is gone: put back in the chat that is open rather than lost
+                a.chats.add("assistant", "text", partial.trim() + "\n\n(Cut off when Ibiko closed, in a chat that is no longer here.)",
+                        a.chats.current().persona);
             }
+            a.prefs.edit().remove("partial_reply").remove("partial_chat").apply(); // only once it is back
+
         }
         final String persona = a.prefs.getString("running_persona", null), task = a.prefs.getString("running_task", null),
                 chat = a.prefs.getString("running_chat", null);

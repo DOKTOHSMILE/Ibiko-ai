@@ -82,6 +82,9 @@ public final class PostShareActivity extends Activity {
             final String text = it == null ? null : CampaignRunner.outgoing(camp, withNetwork(it, to));
             if (it != null && it.handoff && to.equals(it.network)) {
                 CampaignRunner.shared(app, campId, itemId, false); // tapped: not offered again as missed
+            } else if (it != null && to.equals(it.network) && it.state == Campaign.State.FAILED) {
+                // a post Ibiko couldn't put out, shared by hand: looked for on the profile, then marked posted
+                ai.ibiko.social.campaign.HandCheck.sharedByHand(app, campId, itemId);
             }
             runOnUiThread(() -> {
                 if (text == null) {

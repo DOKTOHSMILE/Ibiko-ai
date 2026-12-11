@@ -80,7 +80,8 @@ public final class ModelDownloadService extends Service {
                         break;
                     }
                 }
-                r = hub.model.download(ModelDownloader.https(source), (done, total) -> {
+                try {
+                    r = hub.model.download(ModelDownloader.https(source), (done, total) -> {
                     hub.status.update(done, System.currentTimeMillis());
                     long now = System.currentTimeMillis();
                     if (now - lastNote >= 1000) {
@@ -89,7 +90,12 @@ public final class ModelDownloadService extends Service {
                         hub.changed();
                     }
                     return !hub.cancel;
-                });
+                    });
+                } catch (RuntimeException e) {
+                    // a crash in one try is a failed try: the wake lock and "running" are still let go below
+                    ModelDownloader.lastError = e.getClass().getSimpleName();
+                    r = ModelDownloader.Result.FAILED;
+                }
                 if (r != ModelDownloader.Result.FAILED || hub.cancel) {
                     break;
                 }

@@ -97,12 +97,15 @@ public final class HtmlViewActivity extends AppCompatActivity {
 
     /**
      * A plain GET over https to a library CDN: a page can use Chart.js or Tailwind, but nothing it holds can be sent
-     * anywhere else (a form, a fetch, an image address carrying the page's text to another server).
+     * anywhere else (a form, a fetch, an image address carrying the page's text to another server). Only the fonts and Tailwind
+     * stylesheet takes a query, and an address is short, so a page can't carry much of what it holds to a CDN's logs.
      */
     public static boolean libraryRequest(android.webkit.WebResourceRequest r) {
         android.net.Uri u = r.getUrl();
         return "GET".equalsIgnoreCase(r.getMethod()) && "https".equals(u.getScheme()) && u.getHost() != null
-                && LIBRARIES.contains(u.getHost().toLowerCase(java.util.Locale.US));
+                && LIBRARIES.contains(u.getHost().toLowerCase(java.util.Locale.US))
+                && String.valueOf(u).length() <= 300
+                && (u.getEncodedQuery() == null || u.getHost().toLowerCase(java.util.Locale.US).matches("fonts\\.googleapis\\.com|cdn\\.tailwindcss\\.com"));
     }
 
     private static String page(String html) {

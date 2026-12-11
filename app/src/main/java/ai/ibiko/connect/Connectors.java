@@ -190,7 +190,8 @@ public final class Connectors {
             }
             case "github.file": {
                 java.util.regex.Matcher f = java.util.regex.Pattern.compile("^([\\w.-]+/[\\w.-]+)/(.+)$").matcher(arg.replaceAll("^https?://github.com/", ""));
-                if (!f.matches()) {
+                if (!f.matches() || f.group(1).contains("..") || !f.group(2).matches("[^?#%\\\\]+")
+                        || ("/" + f.group(2) + "/").contains("/../") || ("/" + f.group(2) + "/").contains("/./")) {
                     return "Say which file, as owner/repo/path.";
                 }
                 Map<String, String> raw = new LinkedHashMap<String, String>(h);

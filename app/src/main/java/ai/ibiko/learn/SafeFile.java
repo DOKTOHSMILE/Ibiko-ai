@@ -38,4 +38,20 @@ public final class SafeFile {
     public static void write(File f, String text) throws IOException {
         write(f, text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
+
+    /**
+     * A file that couldn't be read is copied aside to {@code name.unreadable} (kept for a look, never written over by
+     * the next save of what is left). Quiet when it can't be.
+     */
+    public static void keepAside(File f) {
+        if (f == null || !f.isFile()) {
+            return;
+        }
+        try {
+            java.nio.file.Files.copy(f.toPath(), new File(f.getPath() + ".unreadable").toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException ignored) {
+            // nothing more can be done
+        }
+    }
 }
