@@ -60,7 +60,10 @@ public enum FunctionCode {
     IK("IBIKOKNOW", "fetch what connected Ibikos know about a subject, or share this Ibiko's confirmed facts with them",
             "<share | fetch> <ibiko | all>: <subject>"),
     IG("IBIKOGET", "get a model from a connected Ibiko nearby instead of the internet, or list what they can give",
-            "<ibiko | nearby>: <what>");
+            "<ibiko | nearby>: <what>"),
+    IB("IBIKOBRAIN", "use another Ibiko's model to answer here (by name, or the strongest), or go back to this phone's own",
+            "<ibiko | strongest | off>"),
+    IT("IBIKOTASK", "hand a task to another Ibiko's model and collect its report", "<ibiko | any>: <task>");
 
     /**
      * The app's functions as a document any model (or person) can read: docs/APP_FUNCTIONS.md is this text, checked by a
@@ -207,6 +210,11 @@ public enum FunctionCode {
             case IK:
                 return "they want to learn what connected Ibikos know about something, or share what this one knows."
                         + " Write \u00A7IK fetch all: cassava farming or \u00A7IK share Warri: cassava farming.";
+            case IB:
+                return "they want another Ibiko's model to answer here, or to go back to this phone's. Write \u00A7IB strongest"
+                        + " or \u00A7IB Warri or \u00A7IB off.";
+            case IT:
+                return "they want another Ibiko to do a task and report back. Write \u00A7IT any: summarise this plan.";
             case IG:
                 return "they want a model from the phone next to them, or ask what other Ibikos can give. Write"
                         + " \u00A7IG nearby: model.";

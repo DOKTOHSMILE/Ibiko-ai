@@ -40,6 +40,11 @@ public final class MeshService extends Service {
     public static volatile Mesh.Answerer answerer;
     /** This phone's own internet, offered to connected Ibikos; the app sets it. */
     public static volatile Mesh.Web web;
+    /** This phone's own model thinking for connected Ibikos; the app sets it. */
+    public static volatile Mesh.Thinker thinker;
+    /** What this Ibiko offers in its hello ("brain: Qwen3 1.7B"); the app sets it. */
+    public static volatile java.util.function.Supplier<String> offers = () -> "";
+
     /** This phone's confirmed knowledge; the app sets it. */
     public static volatile Mesh.Knower knower;
 
@@ -77,6 +82,7 @@ public final class MeshService extends Service {
         m.answerer = answerer;
         m.web = web;
         m.knower = knower;
+        m.thinker = thinker;
         return m;
     }
 
@@ -232,6 +238,12 @@ public final class MeshService extends Service {
             m.answerer = answerer;
             m.web = web;
             m.knower = knower;
+            m.thinker = thinker;
+            try {
+                m.offers = offers.get();
+            } catch (RuntimeException ignored) {
+                // said next time
+            }
             long now = System.currentTimeMillis();
             if (now - lastHello >= HELLO_MS) {
                 lastHello = now;

@@ -48,7 +48,11 @@ public final class Packet {
         /** "Do you have these files?": one name a line, for connected Ibikos. */
         HAVE,
         /** The names asked about that this Ibiko can give. */
-        HAS
+        HAS,
+        /** For a connected Ibiko's own model: "system\u0001prompt". Words back, nothing run. */
+        THINK,
+        /** What that model wrote, for a {@link #THINK}. */
+        THOUGHT
     }
 
     public final Kind kind;

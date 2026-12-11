@@ -343,8 +343,13 @@ final class LocalAsk {
                     carry ? act.lastReply() : null);
             // the council reasons over exact numbers: the question's maths is worked out by Ibiko first
             subject = ai.ibiko.ibiko1.formulas.Maths.forModel(subject);
-            java.util.List<ai.ibiko.llm.ThinkTwo.Thinker> thinkers = pageTools.round() && act.model.remoteOn()
-                    ? act.model.thinkers() : java.util.Collections.<ai.ibiko.llm.ThinkTwo.Thinker>emptyList();
+            java.util.List<ai.ibiko.llm.ThinkTwo.Thinker> thinkers = new java.util.ArrayList<ai.ibiko.llm.ThinkTwo.Thinker>(
+                    pageTools.round() && act.model.remoteOn() ? act.model.thinkers()
+                            : java.util.Collections.<ai.ibiko.llm.ThinkTwo.Thinker>emptyList());
+            if (pageTools.round() && thinkers.size() < ai.ibiko.llm.ThinkTwo.MOST) {
+                // connected Ibikos' own models think too: Think 2 with no API, a Qwen here and a Llama there
+                thinkers.addAll(ai.ibiko.mesh.PeerBrain.thinkers(ai.ibiko.llm.ThinkTwo.MOST - thinkers.size()));
+            }
             // work to be done (an audit, a fix, files to read, a search, a post) is started by the brain's code, not
             // talked over: the private round wrote polite answers about not having read the files, and the work never began
             String about = carry && act.activeQuestion != null ? act.activeQuestion : english;
@@ -357,7 +362,8 @@ final class LocalAsk {
                     }
                 });
                 try {
-                    raw = ai.ibiko.llm.ThinkTwo.run((t, sys, prompt) -> act.model.askThinker(t, sys, prompt, room),
+                    raw = ai.ibiko.llm.ThinkTwo.run((t, sys, prompt) -> t.provider < 0
+                            ? ai.ibiko.mesh.PeerBrain.think(t, sys, prompt) : act.model.askThinker(t, sys, prompt, room),
                             thinkers, subject, context, system, () -> !act.alive(id));
                 } finally {
                     act.handler.post(() -> {

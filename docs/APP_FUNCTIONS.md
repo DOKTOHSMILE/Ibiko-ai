@@ -46,6 +46,8 @@ Accepted forms on the first line: `§XX arguments`, `[[XX]] arguments`, `⟦XX�
 | `§IC` | IBIKOCONNECT | connect this Ibiko to another one in reach (both pilots check the same code), or end a connection | `<ibiko> \| forget <ibiko>` |
 | `§IK` | IBIKOKNOW | fetch what connected Ibikos know about a subject, or share this Ibiko's confirmed facts with them | `<share \| fetch> <ibiko \| all>: <subject>` |
 | `§IG` | IBIKOGET | get a model from a connected Ibiko nearby instead of the internet, or list what they can give | `<ibiko \| nearby>: <what>` |
+| `§IB` | IBIKOBRAIN | use another Ibiko's model to answer here (by name, or the strongest), or go back to this phone's own | `<ibiko \| strongest \| off>` |
+| `§IT` | IBIKOTASK | hand a task to another Ibiko's model and collect its report | `<ibiko \| any>: <task>` |
 
 Examples: `§SR weather in Lagos` · `§SW ibiko` · `§MF pdf` · `§SP x 9am daily: Good morning` · `§AC post on x: We're live`.
 
@@ -92,3 +94,5 @@ Where you are: the Ibiko app on the user's phone. Linux is Alpine, one shell. Th
 - §IC <ibiko> | forget <ibiko> — they want to connect to another Ibiko by its name, or end a connection. Write §IC Warri or §IC forget Warri.
 - §IK <share | fetch> <ibiko | all>: <subject> — they want to learn what connected Ibikos know about something, or share what this one knows. Write §IK fetch all: cassava farming or §IK share Warri: cassava farming.
 - §IG <ibiko | nearby>: <what> — they want a model from the phone next to them, or ask what other Ibikos can give. Write §IG nearby: model.
+- §IB <ibiko | strongest | off> — they want another Ibiko's model to answer here, or to go back to this phone's. Write §IB strongest or §IB Warri or §IB off.
+- §IT <ibiko | any>: <task> — they want another Ibiko to do a task and report back. Write §IT any: summarise this plan.
