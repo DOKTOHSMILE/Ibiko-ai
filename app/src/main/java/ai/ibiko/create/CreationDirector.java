@@ -141,6 +141,10 @@ public final class CreationDirector {
             }
             case SAVE: {
                 Outcome o = new Outcome(Action.NONE, session.model());
+                if (session.model() == null) {
+                    o.lines.add("There's nothing on show to save yet. Describe what to make first.");
+                    return o;
+                }
                 if (session.model() != null && "reconstruction".equals(session.model().spec.category)) {
                     o.lines.add("I didn't save it. A sparse reconstruction is not a procedural model, and reopening the file would rebuild the wrong shape.");
                     return o;
@@ -149,17 +153,21 @@ public final class CreationDirector {
                     store.save(session.model());
                     o.lines.add("Saved the " + session.model().title + ", version " + session.model().version
                             + ". Say open my saved " + session.model().spec.category + " to bring it back.");
-                } catch (IOException e) {
+                } catch (IOException | RuntimeException e) {
                     o.lines.add("I couldn't save it on this device.");
                 }
                 return o;
             }
             case EXPORT: {
                 Outcome o = new Outcome(Action.NONE, session.model());
+                if (session.model() == null) {
+                    o.lines.add("There's nothing on show to export yet. Describe what to make first.");
+                    return o;
+                }
                 try {
                     File f = store.exportObj(session.model());
                     o.lines.add("Exported the model as an OBJ file, " + f.getName() + ", in my files. It's a concept model, in metres.");
-                } catch (IOException e) {
+                } catch (IOException | RuntimeException e) {
                     o.lines.add("I couldn't export it.");
                 }
                 return o;

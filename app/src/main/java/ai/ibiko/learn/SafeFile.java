@@ -35,6 +35,15 @@ public final class SafeFile {
         }
     }
 
+    /** Moves a finished part file over {@code f} in one step (the old file stays until then). */
+    public static void replace(File part, File f) throws IOException {
+        try {
+            Files.move(part.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+            Files.move(part.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
     public static void write(File f, String text) throws IOException {
         write(f, text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }

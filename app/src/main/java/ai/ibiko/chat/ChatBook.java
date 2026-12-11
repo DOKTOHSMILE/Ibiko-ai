@@ -487,6 +487,11 @@ public final class ChatBook {
      * reply was filed under it while the words were still being written, and Listen looks it up by that same id.
      * True when a block was saved.
      */
+    /** Whether {@code text} is already the last answer on that persona's page (a copy wouldn't be saved). */
+    public synchronized boolean saidLast(String persona, String text) {
+        return ReplyText.repeats(lastAnswer(pageFor(persona)), text);
+    }
+
     public synchronized boolean reply(String persona, String text, String firstId) {
         Section page = pageFor(persona);
         if (ReplyText.repeats(lastAnswer(page), text)) {

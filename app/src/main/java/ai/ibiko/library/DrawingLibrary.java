@@ -114,12 +114,13 @@ public final class DrawingLibrary {
         if (entries.remove(key(e.name)) == null) {
             return false;
         }
-        new File(dir, e.file).delete();
         try {
-            writeIndex();
+            writeIndex(); // the index first: a file whose row is gone is harmless, a row without its file is not
         } catch (IOException ex) {
+            entries.put(key(e.name), e);
             return false;
         }
+        new File(dir, e.file).delete();
         return true;
     }
 

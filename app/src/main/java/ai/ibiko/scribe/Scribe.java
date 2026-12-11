@@ -243,6 +243,11 @@ public final class Scribe {
      * Closes the round. Completed only when every claimed file is on disk. A long reply, or a reply that says the
      * work is done, is not enough. A missing file stays on the list.
      */
+    static boolean asksToContinue(String s) {
+        return s.toLowerCase(Locale.US).matches("(?s).*(\\b(shall|should|can|may) i (continue|go on)\\b|\\bsay \"?continue\\b"
+                + "|\\btell me to continue\\b|\\bcontinue\\?|\\bto be continued\\b|\\bnot finished\\b|\\bcontinue (in|with) the next\\b).*");
+    }
+
     public void finish(String result, boolean userStopped, List<String> changed) {
         if (!active || current == null) {
             return;
@@ -251,9 +256,10 @@ public final class Scribe {
         current.assets.clear();
         current.assets.addAll(files);
         String shown = redact(result == null ? "" : result);
-        boolean asksContinue = shown.toLowerCase(Locale.US).contains("continue");
         boolean failed = shown.contains("didn't answer") || shown.startsWith("Stopped.");
         Reconcile check = Reconcile.check(workspace, files);
+        // only a result that asks to go on, and whose files aren't all there, waits: "continue" in a summary is not that
+        boolean asksContinue = !check.verified() && asksToContinue(shown);
         write("RECOVERY.md", check.report());
         if (userStopped || asksContinue || failed) {
             current.state = TaskState.PAUSED;

@@ -1737,11 +1737,16 @@ public final class ChatPane extends LinearLayout {
         }
         String frozen = liveText.trim();
         setLive(null);
-        heldLive = frozen; // setLive(null) must not drop this: the same stream is still writing
         String reserved = voiceStamped ? null : voiceId;
-        if (book.reply(writer(), frozen, reserved) && reserved != null) {
+        boolean already = book.saidLast(writer(), frozen);
+        boolean saved = !already && book.reply(writer(), frozen, reserved);
+        boolean kept = already || saved;
+        if (saved && reserved != null) {
             voiceStamped = true;
         }
+        // setLive(null) must not drop this: the same stream is still writing. Only words really in the chat count as
+        // stored; otherwise the final reply is written whole
+        heldLive = kept ? frozen : null;
     }
     /** A function line still being written at the end of a streaming reply (built once: it ran on every new word). */
     private static final java.util.regex.Pattern TRAILING_CODE =

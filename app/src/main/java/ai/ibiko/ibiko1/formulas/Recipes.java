@@ -312,6 +312,8 @@ public final class Recipes {
         return out;
     }
 
+    static final int MOST_LEARNED = 2000, MOST_CODE = 20_000;
+
     /** R3: code found for a task and language, kept untested (it isn't answered as known until confirmed). */
     public synchronized void found(String task, String lang, String code) {
         if (task == null || lang == null || code == null || code.trim().isEmpty() || shipped.containsKey(task) && shipped.get(task).containsKey(lang)) {
@@ -319,7 +321,24 @@ public final class Recipes {
         }
         String key = task + "|" + lang;
         String[] had = learned.get(key);
+        if (code.length() > MOST_CODE) {
+            return; // a whole file is not a recipe
+        }
         if (had == null || !had[1].equals(code.trim())) {
+            if (had == null && learned.size() >= MOST_LEARNED) {
+                // full: the oldest untested one makes room, a confirmed one is kept
+                String drop = null;
+                for (Map.Entry<String, String[]> e : learned.entrySet()) {
+                    if ("1".equals(e.getValue()[0])) {
+                        drop = e.getKey();
+                        break;
+                    }
+                }
+                if (drop == null) {
+                    return;
+                }
+                learned.remove(drop);
+            }
             learned.put(key, new String[]{"1", code.trim()});
             save();
         }
@@ -510,12 +529,7 @@ public final class Recipes {
             if (dir != null && !dir.isDirectory()) {
                 dir.mkdirs();
             }
-            File tmp = new File(learnedFile.getPath() + ".part");
-            Files.write(tmp.toPath(), b.toString().getBytes(StandardCharsets.UTF_8));
-            if (!tmp.renameTo(learnedFile)) {
-                learnedFile.delete();
-                tmp.renameTo(learnedFile);
-            }
+            ai.ibiko.learn.SafeFile.write(learnedFile, b.toString());
         } catch (IOException ignored) {
             // kept in memory for now
         }

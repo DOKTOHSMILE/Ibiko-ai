@@ -911,7 +911,7 @@ public final class TerminalActivity extends AppCompatActivity {
                 try {
                     code = Integer.parseInt(readSmall("root/.ibiko_status"));
                 } catch (NumberFormatException ignored) {
-                    code = pipeStop ? 130 : 0;
+                    code = pipeStop ? 130 : 124; // no status: it hit its time limit (Ctrl-C is 130), not a success
                 }
                 ended(code);
             });
@@ -1015,7 +1015,7 @@ public final class TerminalActivity extends AppCompatActivity {
                 try {
                     code = Integer.parseInt(readSmall("root/.ibiko_status"));
                 } catch (NumberFormatException ignored) {
-                    code = 0;
+                    code = pipeStop ? 130 : 124; // no status: it didn't finish, so it isn't shown as a success
                 }
                 ended(code);
             });
@@ -1197,22 +1197,29 @@ public final class TerminalActivity extends AppCompatActivity {
         }
     }
 
+    /** The newest save: an older one that finishes later doesn't write over it. */
+    private static final java.util.concurrent.atomic.AtomicLong KEPT = new java.util.concurrent.atomic.AtomicLong();
+
     private void keep() {
         final String text = log.toString();
         final java.util.ArrayList<String> past = new java.util.ArrayList<String>(history);
+        final long mine = KEPT.incrementAndGet();
         new Thread(() -> {
-            try {
-                File dir = new File(getFilesDir(), "linux");
-                dir.mkdirs();
-                java.nio.file.Files.write(kept("session.txt").toPath(), text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                StringBuilder out = new StringBuilder();
-                int from = Math.max(0, past.size() - 200);
-                for (int i = from; i < past.size(); i++) {
-                    out.append(past.get(i)).append('\n');
+            synchronized (KEPT) {
+                if (mine != KEPT.get()) {
+                    return; // a newer save has started
                 }
-                java.nio.file.Files.write(kept("history.txt").toPath(), out.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            } catch (Exception ignored) {
-                // the session still works if it cannot be saved
+                try {
+                    StringBuilder out = new StringBuilder();
+                    int from = Math.max(0, past.size() - 200);
+                    for (int i = from; i < past.size(); i++) {
+                        out.append(past.get(i)).append('\n');
+                    }
+                    ai.ibiko.learn.SafeFile.write(kept("session.txt"), text);
+                    ai.ibiko.learn.SafeFile.write(kept("history.txt"), out.toString());
+                } catch (Exception ignored) {
+                    // the session still works if it cannot be saved
+                }
             }
         }, "ibiko-term-keep").start();
     }

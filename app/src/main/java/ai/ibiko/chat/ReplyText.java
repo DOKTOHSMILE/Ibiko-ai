@@ -28,7 +28,7 @@ public final class ReplyText {
             at = dsml.start();
         }
         java.util.regex.Matcher open = java.util.regex.Pattern.compile("^\\s*<[a-z_]+[\\s>]").matcher(text);
-        if (open.find() && !text.trim().startsWith("<br") && !text.trim().matches("(?s)^<(p|b|i|h\\d|ul|ol|li|table|div|span)\\b.*")) {
+        if (open.find() && !text.trim().startsWith("<br") && !text.trim().matches("(?s)^<(p|b|i|h\\d|ul|ol|li|table|div|span|html|svg|body|head|style|!doctype|section|article|main|header|nav|canvas)\\b.*")) {
             at = 0; // a reply that opens with a tag is a tool written as its own tag
         }
         return at;
