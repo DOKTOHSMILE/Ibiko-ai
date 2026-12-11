@@ -134,6 +134,16 @@ public class CampaignCommandTest {
         CampaignCommand.fromChat(evening, five, "evenings only");
         assertEquals(17 * 60, evening.postFrom);
         assertEquals(21 * 60, evening.postTo);
+        // the model left the name and the tags out of its JSON: what the owner said still names and tags it
+        Campaign named = new Campaign();
+        named.startAt = c.startAt;
+        CampaignCommand.fromChat(named, new java.util.LinkedHashMap<String, Object>(),
+                "Start a campaign for my bakery, call it Harmattan Sale, with #LagosCakes and #Jollof");
+        assertEquals("Harmattan Sale", named.name);
+        assertTrue(named.nameSet);
+        assertEquals("#LagosCakes #Jollof", named.brief.hashtags);
+        assertEquals("Jollof Week", CampaignCommand.nameIn("a campaign named \"Jollof Week\" for December"));
+        assertEquals("", CampaignCommand.nameIn("plan a campaign for my shop"));
 
         String prompt = CampaignCommand.prompt(new java.util.ArrayList<Campaign>(), new java.util.ArrayList<Brand>(),
                 new java.util.ArrayList<String>(), new java.util.ArrayList<String>(), "plan it", 0,

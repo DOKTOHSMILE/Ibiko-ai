@@ -27,6 +27,10 @@ public class SettingsNetworkActivity extends SettingsDataActivity {
     private LinearLayout inReach, connected, requests;
     private TextView status, map;
     private android.widget.Switch onSwitch;
+    private android.widget.EditText nameBox;
+    /** What the lists show (who, connected or not, requests); while it is the same, only the seconds change. */
+    private String shown;
+    private final java.util.Map<String, TextView> heard = new java.util.HashMap<String, TextView>();
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
@@ -53,7 +57,7 @@ public class SettingsNetworkActivity extends SettingsDataActivity {
         onSwitch = (android.widget.Switch) on.getChildAt(on.getChildCount() - 1);
         net.addView(on);
         net.addView(Ui.text(this, "This Ibiko's name", 16, Ui.TEXT, false), Ui.wide(this, 6));
-        final android.widget.EditText name = Ui.field(this, "As other Ibikos see it",
+        final android.widget.EditText name = nameBox = Ui.field(this, "As other Ibikos see it",
                 prefs.getString(MeshService.PREF_NAME, ""), false, false);
         name.setOnFocusChangeListener((v, focused) -> {
             if (!focused) {
@@ -182,6 +186,9 @@ public class SettingsNetworkActivity extends SettingsDataActivity {
     @Override
     protected void onPause() {
         ui.removeCallbacks(tick);
+        if (nameBox != null) {
+            saveName(nameBox.getText().toString()); // Back with the cursor still in the box keeps the name too
+        }
         super.onPause();
     }
 
@@ -193,10 +200,37 @@ public class SettingsNetworkActivity extends SettingsDataActivity {
         long now = System.currentTimeMillis();
         boolean running = MeshService.running();
         Mesh m = MeshService.current();
+        List<Mesh.Invite> asking = running && m != null ? m.invites() : new java.util.ArrayList<Mesh.Invite>();
+        List<NodeDirectory.Node> nearNow = running && m != null ? m.nodes.nearby(now) : new java.util.ArrayList<NodeDirectory.Node>();
+        List<Connections.Peer> peersNow = m == null ? new java.util.ArrayList<Connections.Peer>() : m.connections.all();
+        StringBuilder key = new StringBuilder().append(running).append(m != null).append(prefs.getBoolean(MeshService.PREF_ON, false));
+        for (Mesh.Invite i : asking) {
+            key.append("|i").append(i.id).append(i.code);
+        }
+        for (NodeDirectory.Node n : nearNow) {
+            key.append("|n").append(n.id).append(n.label()).append(m.connections.has(n.id));
+        }
+        for (Connections.Peer p : peersNow) {
+            key.append("|p").append(p.id).append(p.name);
+        }
+        if (key.toString().equals(shown)) {
+            // the same rows: their buttons stay under the finger, only "heard … ago", the map and the status change
+            for (NodeDirectory.Node n : nearNow) {
+                TextView t = heard.get(n.id);
+                if (t != null) {
+                    t.setText(about(n, now));
+                }
+            }
+            map.setText(running && m != null ? m.map(now) : "");
+            status.setText(running && m != null ? m.status(now) : m == null ? "" : "This Ibiko's id: " + m.id() + ".");
+            return;
+        }
+        shown = key.toString();
+        heard.clear();
         inReach.removeAllViews();
         connected.removeAllViews();
         requests.removeAllViews();
-        List<Mesh.Invite> invites = running && m != null ? m.invites() : new java.util.ArrayList<Mesh.Invite>();
+        List<Mesh.Invite> invites = asking;
         if (invites.isEmpty()) {
             requests.addView(Ui.text(this, "No Ibiko is asking to connect.", 14, Ui.SUB, false));
         }
@@ -207,21 +241,20 @@ public class SettingsNetworkActivity extends SettingsDataActivity {
             inReach.addView(Ui.text(this, prefs.getBoolean(MeshService.PREF_ON, false) ? "Starting…"
                     : "The network is off. Turn it on to see the Ibikos in reach.", 14, Ui.SUB, false));
         } else {
-            List<NodeDirectory.Node> near = m.nodes.nearby(now);
+            List<NodeDirectory.Node> near = nearNow;
             if (near.isEmpty()) {
                 inReach.addView(Ui.text(this, "No other Ibiko is in reach. The other phone needs Ibiko open with the"
                         + " network on, within about 10 metres.", 14, Ui.SUB, false));
             }
             for (NodeDirectory.Node n : near) {
                 boolean linked = m.connections.has(n.id);
-                String about = (n.hops == 0 ? "next to this phone" : (n.hops + 1) + " hops away")
-                        + (n.about.isEmpty() ? "" : " · " + Mesh.plain(n.about))
-                        + " · heard " + Math.max(0, (now - n.heard) / 1000) + "s ago";
-                inReach.addView(row(n.label(), Connections.shown(n.id) + " · " + about,
-                        linked ? "Connected ✓" : "Connect", linked ? null : () -> connect(m, n.id)));
+                LinearLayout r = row(n.label(), about(n, now), linked ? "Connected ✓" : "Connect",
+                        linked ? null : () -> connect(m, n.id));
+                heard.put(n.id, (TextView) ((LinearLayout) r.getChildAt(0)).getChildAt(1));
+                inReach.addView(r);
             }
         }
-        List<Connections.Peer> peers = m == null ? new java.util.ArrayList<Connections.Peer>() : m.connections.all();
+        List<Connections.Peer> peers = peersNow;
         if (peers.isEmpty()) {
             connected.addView(Ui.text(this, "None yet. Tap Connect on an Ibiko in reach; both phones show a code to"
                     + " compare.", 14, Ui.SUB, false));
@@ -239,6 +272,12 @@ public class SettingsNetworkActivity extends SettingsDataActivity {
         }
         map.setText(running && m != null ? m.map(now) : "");
         status.setText(running && m != null ? m.status(now) : m == null ? "" : "This Ibiko's id: " + m.id() + ".");
+    }
+
+    private static String about(NodeDirectory.Node n, long now) {
+        return Connections.shown(n.id) + " · " + (n.hops == 0 ? "next to this phone" : (n.hops + 1) + " hops away")
+                + (n.about.isEmpty() ? "" : " · " + Mesh.plain(n.about))
+                + " · heard " + Math.max(0, (now - n.heard) / 1000) + "s ago";
     }
 
     /** One request: who asks and the code; Accept only when the other phone shows the same code. */

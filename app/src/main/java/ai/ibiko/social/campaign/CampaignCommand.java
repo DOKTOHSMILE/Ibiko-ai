@@ -355,6 +355,9 @@ public final class CampaignCommand {
 
     static void fromChat(Campaign c, Map<String, Object> b, String said) {
         String asked = MiniJson.str(b.get("name"), "").trim().replaceAll("\\s+", " ");
+        if (asked.isEmpty()) {
+            asked = nameIn(said); // the model left it out: the name the owner said still wins over the plan's
+        }
         if (!asked.isEmpty()) {
             c.nameSet = true;
             c.name = asked.length() > 50 ? asked.substring(0, 50).trim() + "…" : asked;
@@ -374,10 +377,27 @@ public final class CampaignCommand {
             java.util.TimeZone zone = java.util.TimeZone.getDefault();
             c.startAt = CampaignPlanner.fit(c.startAt, 1, CampaignPlanner.minuteOf(c.startAt, zone), zone, from, to);
         }
-        String tags = Hashtags.joinTags(MiniJson.str(b.get("hashtags"), ""), "");
+        String tags = Hashtags.joinTags(MiniJson.str(b.get("hashtags"), ""), Hashtags.written(said));
         if (!tags.isEmpty()) {
             c.brief.hashtags = tags;
         }
+    }
+
+    private static final java.util.regex.Pattern NAMED = java.util.regex.Pattern.compile(
+            "(?i)\\b(?:call(?:ed)?\\s+it|name(?:d)?\\s+it|named|called|titled)\\s+[\"'\u201C\u2018]?([^\"'\u201D\u2019.,;:!?\\n]{2,50})");
+
+    /** The name the owner gave in the sentence ("call it Harmattan Sale", "named 'Jollof Week'"); "" when none. */
+    static String nameIn(String said) {
+        if (said == null) {
+            return "";
+        }
+        java.util.regex.Matcher m = NAMED.matcher(said);
+        if (!m.find()) {
+            return "";
+        }
+        String n = m.group(1).trim().replaceAll("\\s+", " ")
+                .replaceFirst("(?i)\\s+(?:for|to|on|with|from|that|and|starting|posting|every|at)\\b.*$", "").trim();
+        return n.length() < 2 ? "" : n;
     }
 
     /** "17:00", "5pm", an hour, or minutes past midnight. -1 when it isn't a time. */

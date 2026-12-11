@@ -44,6 +44,27 @@ public class WeeklyReportTest {
     }
 
     @Test
+    public void thePictureIsLabelledWithTheBusinessThatPosted() {
+        long now = 20L * 86_400_000L;
+        Campaign posted = new Campaign();
+        posted.brief.business = "Ada's Cakes";
+        for (int i = 0; i < 2; i++) {
+            Campaign.Item it = new Campaign.Item();
+            it.at = now - (i + 1) * 3_600_000L;
+            it.state = Campaign.State.POSTED;
+            posted.items.add(it);
+        }
+        Campaign planned = new Campaign(); // last in the file, nothing out this week
+        planned.brief.business = "Tunde's Shoes";
+        Campaign.Item later = new Campaign.Item();
+        later.at = now + 86_400_000L;
+        later.state = Campaign.State.PLANNED;
+        planned.items.add(later);
+        assertEquals("Ada's Cakes", WeeklyReport.business(java.util.Arrays.asList(posted, planned), now));
+        assertEquals("", WeeklyReport.business(java.util.Arrays.asList(planned), now));
+    }
+
+    @Test
     public void theChangeFromLastWeek() {
         assertEquals("\u25B2 50%", WeeklyReport.change(3, 2));
         assertEquals("\u25BC 25%", WeeklyReport.change(3, 4));
