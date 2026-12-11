@@ -65,6 +65,8 @@ public final class MeshService extends Service {
                 m.name = app.getSharedPreferences("ibiko", MODE_PRIVATE).getString(PREF_NAME, "");
                 m.connections = new Connections(new java.io.File(dir, "connected.tsv"));
                 m.events = events(app);
+                final java.io.File models = new java.io.File(app.getFilesDir(), "models");
+                m.shelf = shelf(models);
                 mesh = m;
                 MeshTunnel.attach(app, m);
             } catch (java.security.GeneralSecurityException | java.io.IOException | RuntimeException e) {
@@ -76,6 +78,18 @@ public final class MeshService extends Service {
         m.web = web;
         m.knower = knower;
         return m;
+    }
+
+    /** The models this phone gives connected Ibikos: only catalogue models, whole (their size checked). */
+    static Tunnel.Shelf shelf(final java.io.File models) {
+        return name -> {
+            ai.ibiko.llm.ModelSpec spec = ai.ibiko.llm.ModelSpec.byFile(name);
+            if (spec == null || !spec.file.equals(name)) {
+                return null;
+            }
+            java.io.File f = new java.io.File(models, spec.file);
+            return f.isFile() && f.length() == spec.bytes ? f : null;
+        };
     }
 
     /** Connections and shared knowledge reach the pilot as notifications, whatever screen is open. */

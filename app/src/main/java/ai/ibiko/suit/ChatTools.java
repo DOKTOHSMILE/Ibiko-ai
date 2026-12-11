@@ -65,11 +65,14 @@ public final class ChatTools {
         this.persona = persona;
     }
 
-    /** A page's tools as they start: everything its persona offers is on, except deep thinking. */
+    /**
+     * A page's tools as they start: everything its persona offers is on, except deep thinking and the Ibiko network
+     * (switched on by the pilot: it sends words to other phones, and its codes would crowd a small model's prompt).
+     */
     public static ChatTools defaults(String persona) {
         ChatTools c = new ChatTools(persona);
         for (Tool t : offered(persona)) {
-            if (t != Tool.DEEP) {
+            if (t != Tool.DEEP && t != Tool.NETWORK) {
                 c.on.add(t);
             }
         }
@@ -193,6 +196,7 @@ public final class ChatTools {
             s.add(FunctionCode.IS);
             s.add(FunctionCode.IC);
             s.add(FunctionCode.IK);
+            s.add(FunctionCode.IG);
         }
         if (on.contains(Tool.SHELL)) {
             s.add(FunctionCode.PM);

@@ -24,6 +24,7 @@ public class TunnelTest {
     private Tunnel.Server server;
     private MeshKeys.Signer friend, stranger;
     private String[] dialed = new String[1];
+    private java.io.File shelfDir;
 
     @Before
     public void start() throws Exception {
@@ -55,12 +56,14 @@ public class TunnelTest {
         friend = MeshKeys.memory();
         stranger = MeshKeys.memory();
         final String friendId = Packet.nodeId(friend.publicKey());
+        shelfDir = java.nio.file.Files.createTempDirectory("shelf").toFile();
+        java.nio.file.Files.write(new java.io.File(shelfDir, "model.gguf").toPath(), "0123456789abcdef".getBytes(StandardCharsets.US_ASCII));
         server = new Tunnel.Server(InetAddress.getByName("127.0.0.1"), 0, id -> id.equals(friendId), (host, port) -> {
             dialed[0] = host + ":" + port;
             Socket s = new Socket(java.net.Proxy.NO_PROXY);
             s.connect(new InetSocketAddress("127.0.0.1", echo.getLocalPort()));
             return s;
-        });
+        }, name -> name.equals("model.gguf") ? new java.io.File(shelfDir, name) : null);
     }
 
     @After
@@ -155,6 +158,43 @@ public class TunnelTest {
         }
     }
 
+    private static String readAll(InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[7];
+        int n;
+        while ((n = in.read(buf)) >= 0) {
+            b.write(buf, 0, n);
+        }
+        in.close();
+        return b.toString("US-ASCII");
+    }
+
+    @Test
+    public void filesComeWholeOrFromAnOffset() throws Exception {
+        assertEquals("0123456789abcdef", readAll(Tunnel.file(via(), friend, "model.gguf", 0)));
+        assertEquals("abcdef", readAll(Tunnel.file(via(), friend, "model.gguf", 10)));
+        assertEquals("", readAll(Tunnel.file(via(), friend, "model.gguf", 16)));
+    }
+
+    @Test
+    public void filesAreGivenToConnectedIbikosOnlyAndOnlyFromTheShelf() throws Exception {
+        for (String[] bad : new String[][] {{"stranger", "model.gguf"}, {"friend", "other.gguf"}, {"friend", "../model.gguf"},
+                {"friend", ".hidden"}}) {
+            try {
+                Tunnel.file(via(), bad[0].equals("friend") ? friend : stranger, bad[1], 0).close();
+                fail(bad[0] + " got " + bad[1]);
+            } catch (IOException expected) {
+                // refused
+            }
+        }
+        try {
+            Tunnel.file(via(), friend, "model.gguf", 17).close();
+            fail("read past the end");
+        } catch (IOException expected) {
+            // refused
+        }
+    }
+
     @Test
     public void onlyPublicAddressesAreReached() throws Exception {
         for (String a : new String[] {"127.0.0.1", "10.0.0.1", "192.168.49.1", "172.16.0.5", "169.254.1.1", "100.64.0.1",
@@ -220,7 +260,7 @@ public class TunnelTest {
             }
 
             @Override
-            public void ready(String body, String from) {
+            public void ready(String body, String from, String id, boolean forFiles) {
             }
         };
         lagos.tunnels = new Mesh.Tunnels() {
@@ -230,8 +270,8 @@ public class TunnelTest {
             }
 
             @Override
-            public void ready(String body, String from) {
-                joined[0] = from + "|" + body;
+            public void ready(String body, String from, String id, boolean forFiles) {
+                joined[0] = from + "|" + body + "|" + forFiles;
             }
         };
         long now = System.currentTimeMillis();
@@ -243,6 +283,15 @@ public class TunnelTest {
         warri.accept(lagos.me, now);
         assertTrue(lagos.askTunnel(now));
         assertEquals(1, offered[0]);
-        assertEquals("Warri|DIRECT-ib-abc\nsecret\n192.168.49.1", joined[0]);
+        assertEquals("Warri|DIRECT-ib-abc\nsecret\n192.168.49.1|false", joined[0]);
+        // files from a phone with no internet: still lent, for files only
+        warri.web = null;
+        assertTrue(lagos.askTunnel(warri.me, true, now));
+        assertEquals("Warri|DIRECT-ib-abc\nsecret\n192.168.49.1|true", joined[0]);
+        // and who has what
+        warri.shelf = name -> name.equals("qwen.gguf") ? new java.io.File("qwen.gguf") : null;
+        java.util.Map<String, java.util.List<String>> who = lagos.whoHas(java.util.Arrays.asList("qwen.gguf", "llama.gguf"), 1000);
+        assertEquals(java.util.Collections.singletonList(warri.me), who.get("qwen.gguf"));
+        assertTrue(who.get("llama.gguf").isEmpty());
     }
 }

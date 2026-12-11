@@ -44,7 +44,11 @@ public final class Packet {
         /** "Lend me your internet": for a connected Ibiko with internet, over Wi-Fi Direct. */
         TUNNEL,
         /** The Wi-Fi Direct group to join: "name\npassphrase\naddress", or empty for no. */
-        TUNNEL_READY
+        TUNNEL_READY,
+        /** "Do you have these files?": one name a line, for connected Ibikos. */
+        HAVE,
+        /** The names asked about that this Ibiko can give. */
+        HAS
     }
 
     public final Kind kind;

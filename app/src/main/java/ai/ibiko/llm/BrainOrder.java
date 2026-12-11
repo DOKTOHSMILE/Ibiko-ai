@@ -8,7 +8,7 @@ public final class BrainOrder {
         SAY, PHOTO, UNZIP, FINDZIP, NAME, GREET, TIME, SHELL, SEARCH, TOOL, IMAGE, SOCIAL, CANNOT,
         // the suit's controls, only ever from a brain's code (never from the user's words)
         CALC, MAKEFILE, STAGE, SOCIALINTEL, SCHEDULEPOST, NEWCHAT, SWITCH, PLANMODE, AUTOON, AUTOOFF, RETRY, SETTINGS,
-        CAMPAIGN, HANDOVER, WORK, WRITEPLAN, THINKTOGETHER, READFILES, CARRYON, CONFIRM, CANCEL, STEER, IBIKOASK, IBIKONEARBY, IBIKOSTATUS, IBIKOCONNECT, IBIKOKNOW
+        CAMPAIGN, HANDOVER, WORK, WRITEPLAN, THINKTOGETHER, READFILES, CARRYON, CONFIRM, CANCEL, STEER, IBIKOASK, IBIKONEARBY, IBIKOSTATUS, IBIKOCONNECT, IBIKOKNOW, IBIKOGET
     }
 
     public final Kind kind;
@@ -90,6 +90,7 @@ public final class BrainOrder {
             case IS: return new BrainOrder(Kind.IBIKOSTATUS, "", "");
             case IC: return new BrainOrder(Kind.IBIKOCONNECT, c.args, "");
             case IK: return new BrainOrder(Kind.IBIKOKNOW, c.args, "");
+            case IG: return new BrainOrder(Kind.IBIKOGET, c.args, "");
             default: return null;
         }
     }

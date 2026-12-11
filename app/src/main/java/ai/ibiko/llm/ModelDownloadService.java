@@ -60,6 +60,27 @@ public final class ModelDownloadService extends Service {
         Thread t = new Thread(() -> {
             // each source in turn (the project's own copies first), until one delivers the checked file
             ModelDownloader.Result r = ModelDownloader.Result.FAILED;
+            final ModelDownloader.Progress progress = (done, total) -> {
+                hub.status.update(done, System.currentTimeMillis());
+                long now = System.currentTimeMillis();
+                if (now - lastNote >= 1000) {
+                    lastNote = now;
+                    manager().notify(PROGRESS_ID, progress(this, hub.status));
+                    hub.changed();
+                }
+                return !hub.cancel;
+            };
+            // a connected Ibiko in reach that has the model first: over Wi-Fi Direct, no data used; checked the same way
+            boolean fromPeer = false;
+            try {
+                ai.ibiko.mesh.MeshSource peer = ai.ibiko.mesh.MeshSource.find(hub.model.spec.file);
+                if (peer != null) {
+                    r = hub.model.download(peer, progress);
+                    fromPeer = r == ModelDownloader.Result.DONE || r == ModelDownloader.Result.STOPPED;
+                }
+            } catch (RuntimeException e) {
+                r = ModelDownloader.Result.FAILED; // the internet's copy instead
+            }
             // each source tried three times, waiting a little longer each time: a phone's network drops for a moment
             java.util.List<String> tries = new java.util.ArrayList<String>();
             for (String source : hub.model.spec.sources()) {
@@ -69,6 +90,9 @@ public final class ModelDownloadService extends Service {
             }
             int attempt = 0;
             for (String source : tries) {
+                if (fromPeer) {
+                    break;
+                }
                 if (attempt++ > 0) {
                     try {
                         Thread.sleep(2000L * attempt);
@@ -81,16 +105,7 @@ public final class ModelDownloadService extends Service {
                     }
                 }
                 try {
-                    r = hub.model.download(ModelDownloader.https(source), (done, total) -> {
-                    hub.status.update(done, System.currentTimeMillis());
-                    long now = System.currentTimeMillis();
-                    if (now - lastNote >= 1000) {
-                        lastNote = now;
-                        manager().notify(PROGRESS_ID, progress(this, hub.status));
-                        hub.changed();
-                    }
-                    return !hub.cancel;
-                    });
+                    r = hub.model.download(ModelDownloader.https(source), progress);
                 } catch (RuntimeException e) {
                     // a crash in one try is a failed try: the wake lock and "running" are still let go below
                     ModelDownloader.lastError = e.getClass().getSimpleName();

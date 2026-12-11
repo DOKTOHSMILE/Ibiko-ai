@@ -32,6 +32,14 @@ public final class Tunnel {
     /** A connection silent this long is closed. */
     static final int IDLE_MS = 180_000;
 
+    /** Requests for a file, not a host, start with this. */
+    static final String FILE = "file:";
+
+    /** The files this phone gives connected Ibikos (models): a checked, whole file by name, or null. */
+    public interface Shelf {
+        java.io.File find(String name);
+    }
+
     /** Reaches a host on the helping phone's own internet. */
     public interface Dialer {
         Socket dial(String host, int port) throws IOException;
@@ -122,6 +130,53 @@ public final class Tunnel {
         }
     }
 
+    /**
+     * A file from the phone at {@code via}, from byte {@code from}: the stream of the rest, closed with its connection.
+     * The receiver checks the whole file's SHA-256 before using it, so the giving phone is trusted for nothing.
+     */
+    public static InputStream file(InetSocketAddress via, MeshKeys.Signer keys, String name, long from) throws IOException {
+        Socket s = new Socket(java.net.Proxy.NO_PROXY);
+        try {
+            s.connect(via, 8_000);
+            s.setSoTimeout(30_000);
+            DataInputStream in = new DataInputStream(s.getInputStream());
+            DataOutputStream out = new DataOutputStream(s.getOutputStream());
+            byte[] nonce = new byte[32];
+            in.readFully(nonce);
+            byte[] key = keys.publicKey();
+            byte[] sig;
+            try {
+                sig = keys.sign(proof(nonce, FILE + name, 0));
+            } catch (java.security.GeneralSecurityException e) {
+                throw new IOException("this phone's key couldn't sign", e);
+            }
+            out.writeShort(key.length);
+            out.write(key);
+            out.writeShort(sig.length);
+            out.write(sig);
+            out.writeUTF(FILE + name);
+            out.writeShort(0);
+            out.writeLong(from);
+            out.flush();
+            int answer = in.read();
+            if (answer != OK) {
+                throw new IOException(answer == REFUSED ? "the other Ibiko refused: not connected" : "the other Ibiko doesn't have " + name);
+            }
+            in.readLong(); // the bytes still to come
+            final Socket open = s;
+            return new java.io.FilterInputStream(in) {
+                @Override
+                public void close() throws IOException {
+                    super.close();
+                    open.close();
+                }
+            };
+        } catch (IOException | RuntimeException e) {
+            s.close();
+            throw e instanceof IOException ? (IOException) e : new IOException(e);
+        }
+    }
+
     /** Copies bytes one way until either side ends, then closes both. */
     static void pipe(final Socket from, final Socket to, String name) {
         Thread t = new Thread(() -> {
@@ -158,6 +213,7 @@ public final class Tunnel {
         private final ServerSocket socket;
         private final java.util.function.Predicate<String> connected;
         private final Dialer dialer;
+        private final Shelf shelf;
         private final java.util.concurrent.atomic.AtomicInteger open = new java.util.concurrent.atomic.AtomicInteger();
         private final java.security.SecureRandom random = new java.security.SecureRandom();
         private volatile boolean running = true;
@@ -166,9 +222,15 @@ public final class Tunnel {
 
         /** Listens on {@code at} (the Wi-Fi Direct address); {@code connected} says whether a node id may use it. */
         public Server(InetAddress at, int port, java.util.function.Predicate<String> connected, Dialer dialer) throws IOException {
+            this(at, port, connected, dialer, null);
+        }
+
+        public Server(InetAddress at, int port, java.util.function.Predicate<String> connected, Dialer dialer, Shelf shelf)
+                throws IOException {
             this.socket = new ServerSocket(port, 16, at);
             this.connected = connected;
             this.dialer = dialer;
+            this.shelf = shelf;
             Thread t = new Thread(this::accept, "ibiko-tunnel-server");
             t.setDaemon(true);
             t.start();
@@ -237,6 +299,32 @@ public final class Tunnel {
                 in.readFully(sig);
                 String host = in.readUTF();
                 int port = in.readUnsignedShort();
+                if (host.startsWith(FILE)) {
+                    long from = in.readLong();
+                    String name = host.substring(FILE.length());
+                    boolean ok = name.matches("[A-Za-z0-9._-]{1,120}") && !name.startsWith(".") && port == 0
+                            && connected.test(Packet.nodeId(key)) && MeshKeys.verify(key, proof(nonce, host, port), sig);
+                    java.io.File f = ok && shelf != null ? shelf.find(name) : null;
+                    if (!ok || f == null || !f.isFile() || from < 0 || from > f.length()) {
+                        out.write(ok ? UNREACHABLE : REFUSED);
+                        out.flush();
+                        return;
+                    }
+                    out.write(OK);
+                    out.writeLong(f.length() - from);
+                    c.setSoTimeout(IDLE_MS);
+                    try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) {
+                        r.seek(from);
+                        byte[] buf = new byte[64 * 1024];
+                        int n;
+                        while ((n = r.read(buf)) > 0) {
+                            out.write(buf, 0, n);
+                        }
+                    }
+                    out.flush();
+                    served++;
+                    return;
+                }
                 if (host.length() > 253 || !host.matches("[A-Za-z0-9.-]+") || !allowedPort(port)
                         || !connected.test(Packet.nodeId(key)) || !MeshKeys.verify(key, proof(nonce, host, port), sig)) {
                     out.write(REFUSED);

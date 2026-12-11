@@ -213,7 +213,7 @@ final class PhoneActs {
             case SETTINGS:
                 a.command(ai.ibiko.turn.Meaning.Command.OPEN_SETTINGS);
                 return;
-            case IBIKOASK: case IBIKONEARBY: case IBIKOSTATUS: case IBIKOCONNECT: case IBIKOKNOW:
+            case IBIKOASK: case IBIKONEARBY: case IBIKOSTATUS: case IBIKOCONNECT: case IBIKOKNOW: case IBIKOGET:
                 a.meshTurns.run(agent, order);
                 return;
             case STEER: {
