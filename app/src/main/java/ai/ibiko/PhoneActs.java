@@ -52,12 +52,23 @@ final class PhoneActs {
                 return;
             case UNZIP:
             case FINDZIP:
-                String report = ai.ibiko.ops.shell.LocalShell.run(
-                        order.kind == ai.ibiko.llm.BrainOrder.Kind.UNZIP ? "unzip the zip file"
-                                : "find the zip file",
-                        a.shellRoots(), new java.io.File(a.getFilesDir(), "shell"));
-                a.play(LocalTurn.speakAs(agent,
-                        report == null ? "I can't carry out that file task." : report), null);
+                final String task = order.kind == ai.ibiko.llm.BrainOrder.Kind.UNZIP ? "unzip the zip file" : "find the zip file";
+                final java.util.List<java.io.File> roots = a.shellRoots();
+                final java.io.File home = new java.io.File(a.getFilesDir(), "shell");
+                new Thread(() -> { // a big zip never freezes the screen
+                    String report;
+                    try {
+                        report = ai.ibiko.ops.shell.LocalShell.run(task, roots, home);
+                    } catch (RuntimeException e) {
+                        report = null;
+                    }
+                    final String told = report == null ? "I can't carry out that file task." : report;
+                    a.handler.post(() -> {
+                        if (!a.isFinishing()) {
+                            a.play(LocalTurn.speakAs(agent, told), null);
+                        }
+                    });
+                }, "ibiko-zip").start();
                 return;
             case NAME:
                 ai.ibiko.brain.Onboarding.Names names = ai.ibiko.brain.Onboarding

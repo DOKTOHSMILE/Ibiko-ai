@@ -258,9 +258,9 @@ final class LearningRoom {
                     + " Settings › Ibiko v1 and learning, or ask me to start a learning conversation."), null);
             return true;
         }
-        if (said.matches("(?is)^\\s*@?ibiko\\b[\\s,:;!-]+\\S.*")) {
-            brainForTurn = "ibiko"; // "Ibiko, what did you learn about Lake Chad?": Ibiko answers, through the same way
-        }
+        // "Ibiko, what did you learn about Lake Chad?": Ibiko answers, through the same way; each new line decides
+        // again, so the next message goes back to the chat's own brain
+        brainForTurn = said.matches("(?is)^\\s*@?ibiko\\b[\\s,:;!-]+\\S.*") ? "ibiko" : null;
         quietSince = System.currentTimeMillis();
         return false;
     }
