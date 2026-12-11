@@ -257,6 +257,8 @@ public final class Campaign {
     public boolean prospect = true;
     /** Send drafted pitches without asking (off: each waits in Leads for a tap). */
     public boolean autoPitch = false;
+    /** Leads only from posts written in the last this many days (0: any age). */
+    public int leadDays = 30;
     /** When each post goes out, a notification offers it to share to WhatsApp Status or a group in one tap. */
     public boolean whatsappShare = false;
     /** Each post says it was made with AI (a short line at its end), for networks and audiences that ask for it. */
@@ -365,6 +367,7 @@ public final class Campaign {
         m.put("engage", engage);
         m.put("prospect", prospect);
         m.put("autoPitch", autoPitch);
+        m.put("leadDays", (double) leadDays);
         m.put("whatsappShare", whatsappShare);
         m.put("aiLabel", aiLabel);
         m.put("clips", clips);
@@ -417,6 +420,7 @@ public final class Campaign {
         c.engage = !Boolean.FALSE.equals(m.get("engage"));
         c.prospect = !Boolean.FALSE.equals(m.get("prospect"));
         c.autoPitch = Boolean.TRUE.equals(m.get("autoPitch"));
+        c.leadDays = (int) Math.max(0, MiniJson.num(m.get("leadDays"), 30));
         c.whatsappShare = Boolean.TRUE.equals(m.get("whatsappShare"));
         c.aiLabel = Boolean.TRUE.equals(m.get("aiLabel"));
         c.clips = Boolean.TRUE.equals(m.get("clips"));

@@ -392,9 +392,20 @@ public final class SocialActivity extends AppCompatActivity {
         leadsCard = card;
         java.util.List<ai.ibiko.social.campaign.Lead> waiting = new java.util.ArrayList<ai.ibiko.social.campaign.Lead>();
         int sent = 0;
+        long now = System.currentTimeMillis();
+        java.util.Map<String, Integer> range = new java.util.HashMap<String, Integer>();
+        for (ai.ibiko.social.campaign.Campaign c : ai.ibiko.social.campaign.CampaignRunner.store(this).all()) {
+            range.put(c.id, c.leadDays);
+        }
+        dateRange(card, range);
         for (ai.ibiko.social.campaign.Lead l : ai.ibiko.social.campaign.LeadSender.store(this).all()) {
             if (!mine(l)) {
                 continue;
+            }
+            Integer days = range.get(l.campaign);
+            if (l.state == ai.ibiko.social.campaign.Lead.State.NEW && l.kind == ai.ibiko.social.campaign.Lead.Kind.LEAD
+                    && l.posted > 0 && !ai.ibiko.social.campaign.PostAge.inRange(l.posted, false, days == null ? 0 : days, now)) {
+                continue; // found before the range was narrowed: too old now
             }
             if (l.state == ai.ibiko.social.campaign.Lead.State.NEW) {
                 waiting.add(l); // people who may need the offer, and replies to comments waiting for a tap
@@ -415,7 +426,9 @@ public final class SocialActivity extends AppCompatActivity {
             boolean reply = l.kind == ai.ibiko.social.campaign.Lead.Kind.REPLY;
             LinearLayout r = iconRow(l.network.equals("x") ? ai.ibiko.R.drawable.ic_net_x : ai.ibiko.R.drawable.ic_net_facebook,
                     reply ? "Reply waiting · " + (l.topic.isEmpty() ? "a comment" : l.topic) + " · tap to read and send"
-                            : Math.round(l.fit * 100) + "% fit · " + (l.why.isEmpty() ? "may need your offer" : l.why),
+                            : Math.round(l.fit * 100) + "% fit · " + (l.posted > 0 ? "posted "
+                            + ai.ibiko.social.campaign.PostAge.shown(l.posted, now) + " · " : "")
+                            + (l.why.isEmpty() ? "may need your offer" : l.why),
                     l.snippet.length() > 140 ? l.snippet.substring(0, 140) + "…" : l.snippet);
             r.setMinimumHeight(Ui.dp(this, 52));
             Ui.press(r);
@@ -551,7 +564,8 @@ public final class SocialActivity extends AppCompatActivity {
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
         new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle(Math.round(l.fit * 100) + "% fit")
+                .setTitle(Math.round(l.fit * 100) + "% fit" + (l.posted > 0 ? " · posted "
+                        + ai.ibiko.social.campaign.PostAge.shown(l.posted, System.currentTimeMillis()) : ""))
                 .setView(sv)
                 .setPositiveButton("Send", (d, w) -> {
                     l.reply = reply.getText().toString().trim();
@@ -682,6 +696,45 @@ public final class SocialActivity extends AppCompatActivity {
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
         }
         finish();
+    }
+
+    /** How old a post may be to become a lead: one choice for the campaign shown, or for every campaign. */
+    private void dateRange(LinearLayout card, java.util.Map<String, Integer> range) {
+        String only = getIntent().getStringExtra(EXTRA_CAMPAIGN);
+        Integer cur = only == null || only.isEmpty() ? null : range.get(only);
+        if (cur == null && !range.isEmpty()) {
+            java.util.Set<Integer> all = new java.util.HashSet<Integer>(range.values());
+            cur = all.size() == 1 ? all.iterator().next() : -1; // -1: the campaigns differ
+        }
+        if (cur == null) {
+            return; // no campaign: nothing finds leads
+        }
+        card.addView(Ui.text(this, "Leads from posts written in the last:", 13, Ui.SUB, false), Ui.wide(this, 4));
+        android.widget.HorizontalScrollView sv = new android.widget.HorizontalScrollView(this);
+        sv.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(this);
+        int[] days = {7, 30, 90, 365, 0};
+        String[] names = {"7 days", "30 days", "90 days", "Year", "Any age"};
+        for (int i = 0; i < days.length; i++) {
+            final int d = days[i];
+            row.addView(chip(ai.ibiko.R.drawable.ic_calendar, (d == cur ? "\u2713 " : "") + names[i], () -> {
+                ai.ibiko.social.campaign.CampaignStore s = ai.ibiko.social.campaign.CampaignRunner.store(this);
+                try {
+                    for (ai.ibiko.social.campaign.Campaign c : s.all()) {
+                        if (only == null || only.isEmpty() || only.equals(c.id)) {
+                            c.leadDays = d;
+                            s.put(c);
+                        }
+                    }
+                } catch (java.io.IOException e) {
+                    android.widget.Toast.makeText(this, "Couldn't save the range. Try again.", android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                recreate();
+            }));
+        }
+        sv.addView(row);
+        card.addView(sv, Ui.wide(this, 8));
     }
 
     private android.view.View chip(int icon, String label, Runnable tap) {
