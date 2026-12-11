@@ -67,6 +67,7 @@ final class PostActions {
         }
         if (it.state == Campaign.State.FAILED) {
             labels.add("Try posting it again");
+            labels.add("I posted it myself"); // marked posted: not brought up again
         }
         if (it.handoff) {
             labels.add("Share to " + CampaignRunner.shown(it.network) + " now");
@@ -112,6 +113,11 @@ final class PostActions {
                                 }
                             });
                         }, "ibiko-new-picture").start();
+                    } else if (l.equals("I posted it myself")) {
+                        it.state = Campaign.State.POSTED;
+                        it.shared = true;
+                        it.result = "You posted it yourself.";
+                        save(a, c, redraw);
                     } else if (l.equals("Try posting it again")) {
                         again(a, c, it, redraw);
                     } else if (l.startsWith("Share to WhatsApp")) {

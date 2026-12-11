@@ -90,6 +90,19 @@ public final class CampaignRunner extends BroadcastReceiver {
             }, "ibiko-digest").start();
             return;
         }
+        if (intent != null && HandCheck.ACTION.equals(intent.getAction())) {
+            final PendingResult pending = goAsync();
+            new Thread(() -> {
+                try {
+                    HandCheck.run(app); // posts the person shared by hand: looked for on their profile
+                } catch (RuntimeException ignored) {
+                    // looked for again at the next check, if time is left
+                } finally {
+                    pending.finish();
+                }
+            }, "ibiko-hand-check").start();
+            return;
+        }
         Digest.arm(app); // after a restart too: the daily summary keeps coming
         if (!RUNNING.compareAndSet(false, true)) {
             return; // one run at a time; a second waiting on the first held the alarm open until Android said "not responding"
@@ -402,6 +415,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         it.result = done.result;
         it.checked = done.checked;
         it.url = done.url;
+        it.shared |= done.shared; // a share the person made meanwhile stays
         it.at = done.at;
         it.imagePath = done.imagePath;
         it.own = done.own;
