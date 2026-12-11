@@ -40,6 +40,7 @@ public final class CodeFit {
     static final Pattern AUTO = p("auto( mode)?|without asking|don'?t ask|stop asking|ask (me )?(first|before)|always ask");
     static final Pattern AGAIN = p("again|retry|try again|redo|one more time");
     static final Pattern SETTINGS = p("settings?|preferences|options");
+    static final Pattern MESH = p("ibikos?|nearby|near me|next to me|other (phones?|devices?)|in reach|peers?|mesh|network");
     static final Pattern YES_NO = Pattern.compile("(?is)^\\s*(yes|yeah|yep|ok(ay)?|sure|go ahead|do it|send it|confirm|no|nope|cancel|"
             + "stop|don'?t|never mind)\\b.*");
 
@@ -74,7 +75,7 @@ public final class CodeFit {
     private static boolean open(BrainOrder.Kind kind) {
         switch (kind) {
             case SEARCH: case TIME: case CALC: case TOOL: case THINKTOGETHER: case HANDOVER: case SWITCH: case SAY:
-            case GREET: case CANNOT:
+            case GREET: case CANNOT: case IBIKONEARBY: case IBIKOSTATUS:
                 return true;
             default:
                 return false;
@@ -128,6 +129,9 @@ public final class CodeFit {
             case AUTOOFF: return code == ai.ibiko.suit.FunctionCode.AF;
             case RETRY: return code == ai.ibiko.suit.FunctionCode.RT;
             case SETTINGS: return code == ai.ibiko.suit.FunctionCode.OS;
+            case IBIKOASK: return code == ai.ibiko.suit.FunctionCode.IA;
+            case IBIKONEARBY: return code == ai.ibiko.suit.FunctionCode.IN;
+            case IBIKOSTATUS: return code == ai.ibiko.suit.FunctionCode.IS;
             default: return false;
         }
     }
@@ -159,8 +163,11 @@ public final class CodeFit {
         String t = userSaid == null ? "" : userSaid.toLowerCase(Locale.US);
         switch (order.kind) {
             case SEARCH: case TIME: case CALC: case TOOL: case THINKTOGETHER: case HANDOVER: case SWITCH: case SAY: case GREET:
-            case CANNOT:
+            case CANNOT: case IBIKONEARBY: case IBIKOSTATUS:
                 return true;
+            case IBIKOASK:
+                // the pilot's words go to other phones only when the pilot named them
+                return MESH.matcher(t).matches();
             case STAGE: case SCHEDULEPOST:
                 return SHARE.matcher(t).matches();
             case SOCIAL: case SOCIALINTEL:

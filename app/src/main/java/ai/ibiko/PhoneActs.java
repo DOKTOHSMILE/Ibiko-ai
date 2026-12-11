@@ -213,6 +213,9 @@ final class PhoneActs {
             case SETTINGS:
                 a.command(ai.ibiko.turn.Meaning.Command.OPEN_SETTINGS);
                 return;
+            case IBIKOASK: case IBIKONEARBY: case IBIKOSTATUS:
+                a.meshTurns.run(agent, order);
+                return;
             case STEER: {
                 String note = order.arg == null ? "" : order.arg.trim();
                 if (a.backgroundTask == null || note.isEmpty()) {

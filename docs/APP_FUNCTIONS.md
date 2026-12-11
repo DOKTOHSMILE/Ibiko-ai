@@ -40,6 +40,9 @@ Accepted forms on the first line: `§XX arguments`, `[[XX]] arguments`, `⟦XX�
 | `§AF` | AUTOOFF | Ibiko asks before commands, pushes and pull requests | none |
 | `§RT` | RETRY | ask the last question again | none |
 | `§OS` | SETTINGS | open Settings | none |
+| `§IA` | IBIKOASK | ask another Ibiko, or every Ibiko in reach, a question over the Ibiko network | `<ibiko \| nearby \| all>: <question>` |
+| `§IN` | IBIKONEARBY | list the Ibikos in reach, with what they offer | none |
+| `§IS` | IBIKOSTATUS | the Ibiko network's state: the radio, who is in reach, and what is waiting to send | none |
 
 Examples: `§SR weather in Lagos` · `§SW ibiko` · `§MF pdf` · `§SP x 9am daily: Good morning` · `§AC post on x: We're live`.
 
@@ -80,3 +83,6 @@ Where you are: the Ibiko app on the user's phone. Linux is Alpine, one shell. Th
 - §AF — auto mode off: ask before commands, pushes and pull requests. Write §AF.
 - §RT — ask the last question again. Write §RT.
 - §OS — open Settings. Write §OS.
+- §IA <ibiko | nearby | all>: <question> — they want another Ibiko (a phone nearby, by its name) or every Ibiko in reach asked something. Write §IA nearby: what is the price of cement there today?
+- §IN — they ask which Ibikos are nearby or in reach. Write §IN.
+- §IS — they ask about the Ibiko network: is it on, what is waiting. Write §IS.

@@ -26,6 +26,7 @@ public final class ChatTools {
         FILES("Make files", "PDF, Word, sheets, web pages", FunctionCode.MF),
         SHARE("Share and copy", "Through your apps, after your yes", FunctionCode.AC),
         SOCIAL("Social accounts", "Trends, posts, comments, schedules", FunctionCode.SO),
+        NETWORK("Ibiko network", "Ask, borrow and share with other Ibikos", FunctionCode.IA),
         WORKERS("Workers", "On for every task: the work is split into parts that run at once", null),
         DEEP("Deep thinking", "Deep: plan, check and revise first (slower). Council is on the Think button.", null);
 
