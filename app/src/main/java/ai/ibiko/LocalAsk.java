@@ -478,6 +478,11 @@ final class LocalAsk {
                         }
                         act.personaTabs.update(act.stage.agent());
                     }
+                    if (act.writing.isEmpty()) {
+                        // nothing else is writing: the page on screen isn't busy, and the screen may sleep again
+                        act.setStreamOpen(false);
+                        act.keepAwake(false);
+                    }
                     ai.ibiko.main.LiveWork.refresh(act);
                     return;
                 }
@@ -539,6 +544,7 @@ final class LocalAsk {
                         if (act.chats != null && act.chats.current() != null) {
                             act.waitingOnline
                                     .add(new String[] { act.chats.current().id, question });
+                            act.internetWait.keep();
                         }
                         said = "The connection dropped while I was answering. I'll finish this the moment you're back online.";
                     }

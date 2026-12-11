@@ -49,9 +49,40 @@ final class InternetWait {
     void waitForInternet(String text) {
         String chat = a.chats == null || a.chats.current() == null ? "" : a.chats.current().id;
         a.waitingOnline.add(new String[] { chat, text });
+        keep();
         // Ibiko answers for itself: one plain line, no model or provider talk
         a.play(LocalTurn.speakAs(a.stage.agent(), "I'm offline right now. I've kept your message and I'll answer it the moment"
                 + " the connection is back."), null);
+    }
+
+    static final String KEY = "waiting_online";
+
+    /** The waiting messages are kept in prefs, so a message still goes after Android closes the app. */
+    void keep() {
+        if (a.prefs == null) {
+            return;
+        }
+        org.json.JSONArray all = new org.json.JSONArray();
+        for (String[] w : a.waitingOnline) {
+            all.put(new org.json.JSONArray().put(w[0]).put(w[1]));
+        }
+        a.prefs.edit().putString(KEY, all.toString()).apply();
+    }
+
+    /** The messages that were waiting when the app was last closed. */
+    void restore() {
+        if (a.prefs == null || !a.waitingOnline.isEmpty()) {
+            return;
+        }
+        try {
+            org.json.JSONArray all = new org.json.JSONArray(a.prefs.getString(KEY, "[]"));
+            for (int i = 0; i < all.length(); i++) {
+                org.json.JSONArray w = all.getJSONArray(i);
+                a.waitingOnline.add(new String[] { w.getString(0), w.getString(1) });
+            }
+        } catch (org.json.JSONException e) {
+            a.prefs.edit().remove(KEY).apply();
+        }
     }
 
     /** Back online: the messages that waited are sent, each in the chat it was written in. */
@@ -66,6 +97,7 @@ final class InternetWait {
                 continue; // it goes when its chat is open
             }
             a.waitingOnline.remove(i);
+            keep();
             a.note("Back online: answering your message.");
             a.resending = true;
             try {

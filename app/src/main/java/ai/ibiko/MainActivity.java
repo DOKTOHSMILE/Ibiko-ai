@@ -1361,6 +1361,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         }
 
         prefs = getSharedPreferences("ibiko", MODE_PRIVATE);
+        internetWait.restore(); // messages that waited for the network before Android closed the app
         restoreStaged();
         loadHeld();
         if (!prefs.getBoolean("chat_spaces_adopted", false)) {
@@ -3791,7 +3792,40 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         // Home, or the system dropping the screen, must not cancel a job that is still going. Close (the notification)
         // sets closed_by_pilot, and that does stop it.
         boolean keep = workInHand() && prefs != null && !prefs.getBoolean("closed_by_pilot", false);
-        if (!keep) {
+        if (keep) {
+            // the job goes on without this screen: its threads and the network callback go once it ends
+            new Thread(() -> {
+                long until = System.currentTimeMillis() + 12L * 60 * 60 * 1000;
+                while (workInHand() && System.currentTimeMillis() < until) {
+                    try {
+                        Thread.sleep(5000);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+                // only this screen's own threads, sync and network callback: the model and the live-work notice may
+                // belong to a newer screen by now
+                deskThread.shutdownNow();
+                buildThread.shutdownNow();
+                if (sync != null) {
+                    sync.shutdown();
+                }
+                if (connectivity != null) {
+                    connectivity.stop();
+                }
+            }, "ibiko-release-after-work").start();
+        } else {
+            release();
+        }
+        if (hub != null) {
+            hub.removeListener(onDownload);
+        }
+        super.onDestroy();
+    }
+
+    /** What a closed screen holds: its threads, the model call, the sync and the network callback. */
+    private void release() {
+        {
             ai.ibiko.main.LiveWork.ended(this);
             keepAwake(false);
             dropAway();
@@ -3807,9 +3841,5 @@ public final class MainActivity extends AppCompatActivity implements StageListen
                 connectivity.stop();
             }
         }
-        if (hub != null) {
-            hub.removeListener(onDownload);
-        }
-        super.onDestroy();
     }
 }
