@@ -59,6 +59,10 @@ public final class Mesh {
         /** A connected Ibiko raised an alert; it spreads to every Ibiko in reach. */
         default void alert(String name, String text) {
         }
+
+        /** A connected Ibiko sealed a backup for this one; the pilot receives it in Settings with its password. */
+        default void backupOffered(String id, String name, String file, long bytes) {
+        }
     }
 
     /** This phone's own internet, used for connected Ibikos that have none. */
@@ -250,6 +254,15 @@ public final class Mesh {
             case ALERT:
                 alertFrom(p, now);
                 return;
+            case BACKUP: {
+                String[] b = plain(p.body).split("\t");
+                Events e = events;
+                if (connections.has(p.sender()) && e != null && b.length == 2 && BackupOffers.NAME.matcher(b[0]).matches()
+                        && b[1].matches("\\d{1,15}")) {
+                    e.backupOffered(p.sender(), label(p), b[0], Long.parseLong(b[1]));
+                }
+                return;
+            }
             case REPORT:
                 if (connections.has(p.sender())) {
                     reports.put(p.sender(), new Object[] {cap(plain(p.body)), now});
@@ -1014,6 +1027,27 @@ public final class Mesh {
 
     private static String cap(String t) {
         return t.length() > MOST_ALERT_CHARS ? t.substring(0, MOST_ALERT_CHARS - 1) + "\u2026" : t;
+    }
+
+    /** Connected Ibikos in reach now. */
+    public List<NodeDirectory.Node> connectedInReach(long now) {
+        List<NodeDirectory.Node> out = new ArrayList<NodeDirectory.Node>();
+        for (NodeDirectory.Node n : nodes.nearby(now)) {
+            if (connections.has(n.id)) {
+                out.add(n);
+            }
+        }
+        return out;
+    }
+
+    /** Tells a connected Ibiko a sealed backup waits for it on this phone's shelf. */
+    public boolean offerBackup(String id, String file, long bytes, long now) {
+        if (!connections.has(id)) {
+            return false;
+        }
+        send(new Packet(Packet.Kind.BACKUP, random.nextLong(), 0, keys.publicKey(), id, name, now, now + LIFE_MS,
+                file + "\t" + bytes));
+        return true;
     }
 
     /** Sends an alert to every Ibiko in reach, carried on over every hop; connected Ibikos show it to their pilots. */

@@ -297,6 +297,11 @@ public final class Backup {
      * models, compressed as far as they go. Returns what was written, in words.
      */
     public static String write(Context ctx, OutputStream out, String password, Progress p) throws Exception {
+        return write(ctx, out, password, p, true);
+    }
+
+    /** As {@link #write(Context, OutputStream, String, Progress)}; without models when {@code withModels} is false. */
+    public static String write(Context ctx, OutputStream out, String password, Progress p, boolean withModels) throws Exception {
         java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(out, 1 << 16));
         zip.putNextEntry(new java.util.zip.ZipEntry(DATA));
         int files;
@@ -316,7 +321,7 @@ public final class Backup {
         zip.closeEntry();
         int models = 0;
         long bytes = 0;
-        File[] list = new File(ctx.getFilesDir(), MODELS).listFiles();
+        File[] list = withModels ? new File(ctx.getFilesDir(), MODELS).listFiles() : null;
         if (list != null) {
             zip.setLevel(java.util.zip.Deflater.BEST_SPEED); // models hardly compress: the fast setting saves as much
             for (File f : list) {

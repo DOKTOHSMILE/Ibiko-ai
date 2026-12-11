@@ -39,6 +39,10 @@ public class SettingsDataActivity extends SettingsActivity {
                     () -> askPassword(true)), Ui.wide(this, 6));
             data.addView(action("Restore from a backup", "Pick your Ibiko backup zip and enter its password.",
                     () -> askPassword(false)), Ui.wide(this, 6));
+            data.addView(action("Send a backup to another Ibiko", "To your other phone, connected over the Ibiko network:"
+                    + " sealed with a password, without models.", this::sendToIbiko), Ui.wide(this, 6));
+            data.addView(action("Receive a backup", "From your other phone, after it sent one. Replaces this phone's data.",
+                    this::receiveFromIbiko), Ui.wide(this, 6));
             data.addView(action("Export chats", "Saves all chats to Downloads/Ibiko.", this::exportChats), Ui.wide(this, 6));
             data.addView(action("Delete all chats", "Every chat and attached image on this device.",
                     () -> confirm("Delete all chats? This can't be undone.", () -> {
@@ -51,6 +55,111 @@ public class SettingsDataActivity extends SettingsActivity {
             data.addView(Ui.text(this, "Keys, chats and what Ibiko learns stay on this device. A message goes only to the AI provider you chose.",
                     13, Ui.SUB, false), Ui.wide(this, 10));
 
+    }
+
+    private android.widget.EditText passwordBox(String hint, android.widget.FrameLayout wrap) {
+        final android.widget.EditText box = new android.widget.EditText(this);
+        box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        box.setHint(hint);
+        int p = Ui.dp(this, 20);
+        wrap.setPadding(p, p / 2, p, 0);
+        wrap.addView(box);
+        return box;
+    }
+
+    /** Seals a backup for a connected Ibiko in reach; the password is typed here, never in a chat. */
+    private void sendToIbiko() {
+        final java.util.List<ai.ibiko.mesh.NodeDirectory.Node> to = ai.ibiko.mesh.MeshService.connectedInReach();
+        if (to.isEmpty()) {
+            new androidx.appcompat.app.AlertDialog.Builder(this).setMessage("No connected Ibiko is in reach. Turn the Ibiko"
+                    + " network on on both phones and connect them (ask Ibiko to \"connect to\" the other one).")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        String[] names = new String[to.size()];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = to.get(i).label();
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Send a backup to")
+                .setItems(names, (d, which) -> {
+                    final ai.ibiko.mesh.NodeDirectory.Node n = to.get(which);
+                    android.widget.FrameLayout wrap = new android.widget.FrameLayout(this);
+                    final android.widget.EditText box = passwordBox("A password (6+ characters)", wrap);
+                    new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Backup for " + n.label())
+                            .setMessage("This password seals the backup (your chats and API keys are in it). Enter the same"
+                                    + " password on " + n.label() + " to restore it there.")
+                            .setView(wrap)
+                            .setPositiveButton("Send", (d2, w) -> {
+                                String pw = box.getText().toString();
+                                if (pw.length() < 6) {
+                                    toast("Use at least 6 characters.");
+                                    return;
+                                }
+                                work("Sealing the backup\u2026", tell ->
+                                        ai.ibiko.mesh.MeshService.sendBackup(getApplicationContext(), n.id, n.label(), pw, tell));
+                            })
+                            .setNegativeButton("Cancel", null).show();
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    /** Restores the backup a connected Ibiko sealed for this one, after the pilot confirms and enters its password. */
+    private void receiveFromIbiko() {
+        final ai.ibiko.mesh.BackupOffers.Offer o = ai.ibiko.mesh.BackupOffers.shared.waiting(System.currentTimeMillis());
+        if (o == null) {
+            new androidx.appcompat.app.AlertDialog.Builder(this).setMessage("No backup is waiting. On your other phone, open"
+                    + " Settings \u203A Data \u203A Send a backup to another Ibiko, and choose this one.")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        android.widget.FrameLayout wrap = new android.widget.FrameLayout(this);
+        final android.widget.EditText box = passwordBox("The backup's password", wrap);
+        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Restore " + o.from + "'s backup?")
+                .setMessage("It replaces this phone's chats, settings and API keys with " + o.from + "'s ("
+                        + Math.max(1, o.bytes / (1024 * 1024)) + " MB, over Wi-Fi Direct). This can't be undone.")
+                .setView(wrap)
+                .setPositiveButton("Restore", (d, w) -> {
+                    String pw = box.getText().toString();
+                    if (pw.isEmpty()) {
+                        toast("Enter the password.");
+                        return;
+                    }
+                    work("Receiving the backup\u2026", tell ->
+                            ai.ibiko.mesh.MeshService.receiveBackup(getApplicationContext(), o, pw, tell));
+                })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    private interface Job {
+        String run(ai.ibiko.backup.Backup.Progress tell) throws Exception;
+    }
+
+    /** Runs a backup job off the screen's thread, showing its progress, then what came of it. */
+    private void work(String first, Job job) {
+        final TextView said = Ui.text(this, first, 15, Ui.TEXT, false);
+        int p = Ui.dp(this, 20);
+        said.setPadding(p, p, p, p);
+        final androidx.appcompat.app.AlertDialog working = new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setView(said).setCancelable(false).show();
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            String out;
+            try {
+                out = job.run(what -> runOnUiThread(() -> said.setText(what)));
+            } catch (ai.ibiko.backup.Sealed.WrongPassword e) {
+                out = e.getMessage();
+            } catch (Exception e) {
+                out = "That didn't finish: " + e.getMessage();
+            }
+            final String msg = out;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                working.dismiss();
+                new androidx.appcompat.app.AlertDialog.Builder(this).setMessage(msg).setPositiveButton("OK", null).show();
+            });
+        }, "ibiko-backup").start();
     }
 
     private static final int BACKUP = 71, RESTORE = 72;
