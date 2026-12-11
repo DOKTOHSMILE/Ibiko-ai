@@ -141,7 +141,10 @@ public final class PostShareActivity extends Activity {
             for (File f : all) {
                 if (f.isFile()) {
                     toGallery(a, f);
-                    uris.add(androidx.core.content.FileProvider.getUriForFile(a, "ai.ibiko.files", f));
+                    Uri u = ai.ibiko.main.Shareable.uri(a, f);
+                    if (u != null) {
+                        uris.add(u);
+                    }
                 }
             }
             Intent many = new Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*").putExtra(Intent.EXTRA_TEXT, text)
@@ -174,8 +177,8 @@ public final class PostShareActivity extends Activity {
             Toast.makeText(a, "The picture is in your gallery (Pictures › Ibiko).", Toast.LENGTH_SHORT).show();
         }
         Intent send = new Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, text);
-        if (picture != null && picture.isFile()) {
-            Uri uri = androidx.core.content.FileProvider.getUriForFile(a, "ai.ibiko.files", picture);
+        Uri uri = picture != null && picture.isFile() ? ai.ibiko.main.Shareable.uri(a, picture) : null;
+        if (uri != null) {
             send.setType(ai.ibiko.social.SocialPoster.mime(picture)).putExtra(Intent.EXTRA_STREAM, uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         } else {

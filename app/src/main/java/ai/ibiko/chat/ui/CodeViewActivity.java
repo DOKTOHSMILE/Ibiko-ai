@@ -239,7 +239,7 @@ public final class CodeViewActivity extends AppCompatActivity {
                 String text = code != null ? code : lines == null ? "" : String.join("\n", lines);
                 Files.write(out.toPath(), text.getBytes(StandardCharsets.UTF_8));
             }
-            android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(this, "ai.ibiko.files", out);
+            android.net.Uri uri = ai.ibiko.main.Shareable.uri(this, out);
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType("text/plain");
             send.putExtra(Intent.EXTRA_STREAM, uri);

@@ -60,7 +60,8 @@ final class Attachments {
                 continue; // inside a clone: that's the diff
             }
             try {
-                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(a, "ai.ibiko.files", f);
+                // the file's own address: a share copy is made only when it is opened or shared, so it is never stale
+                android.net.Uri uri = android.net.Uri.fromFile(f);
                 if (known.contains(uri.toString())) {
                     continue;
                 }

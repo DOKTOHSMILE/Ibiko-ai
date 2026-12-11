@@ -7,7 +7,6 @@ import android.widget.TextView;
 import android.widget.VideoView;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.FileProvider;
 
 import java.io.File;
 
@@ -53,7 +52,7 @@ public final class MediaPlayActivity extends AppCompatActivity {
             }
             return;
         }
-        Uri uri = FileProvider.getUriForFile(this, "ai.ibiko.files", file);
+        Uri uri = Uri.fromFile(file); // played here, never handed to another app
         if (getIntent().getBooleanExtra(EXTRA_VIDEO, true)) {
             video = findViewById(R.id.media_video);
             if (video != null) {
