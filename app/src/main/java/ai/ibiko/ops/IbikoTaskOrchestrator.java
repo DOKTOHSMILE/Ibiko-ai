@@ -691,12 +691,11 @@ public final class IbikoTaskOrchestrator {
 
     private static boolean looksSsh(String text) {
         String n = text.toLowerCase(Locale.US);
-        // whole words, and a server or its logs named together: "blog", "login", "dialog", "log in" or a passing
-        // "server" no longer open the saved SSH account
+        // whole words only: "blog", "login", "dialog", "catalog" or "log in" no longer open the saved SSH account
         boolean ssh = n.matches("(?s).*\\bssh\\b.*");
-        boolean server = n.matches("(?s).*\\b(my |the |our )?(server|vps)\\b.*");
-        boolean logs = n.matches("(?s).*\\b(logs?|log file|error log)\\b.*") && !n.matches("(?s).*\\blog (in|on|out)\\b.*");
-        return ssh || server && logs;
+        boolean server = n.matches("(?s).*\\b(servers?|vps)\\b.*");
+        boolean logs = n.matches("(?s).*\\b(logs|log file|error log|server log)\\b.*");
+        return ssh || server || logs;
     }
 
     private static boolean looksRemoteFetch(String text) {
