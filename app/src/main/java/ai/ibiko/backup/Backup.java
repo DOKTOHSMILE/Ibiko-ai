@@ -270,9 +270,13 @@ public final class Backup {
                 if (n % 50 == 0) {
                     p.say("Restoring " + e.getName().substring(6) + "\u2026");
                 }
-                try (OutputStream out = new FileOutputStream(dest)) {
+                // written beside it first, then put in place in one step: a failed or killed restore leaves the
+                // file as it was, never cut short
+                File part = new File(dest.getPath() + ".restoring");
+                try (OutputStream out = new FileOutputStream(part)) {
                     copy(zip, out);
                 }
+                replace(part, dest);
                 n++;
             }
         }
@@ -394,11 +398,7 @@ public final class Backup {
                 try (OutputStream o = new FileOutputStream(part)) {
                     copy(zip, o);
                 }
-                dest.delete();
-                if (!part.renameTo(dest)) {
-                    part.delete();
-                    throw new IOException("Couldn't put " + name + " in place.");
-                }
+                replace(part, dest); // the model already on the phone stays until the new one is complete
                 models++;
             }
         }
@@ -432,4 +432,19 @@ public final class Backup {
         }
     }
 
+
+    /** Puts {@code part} in place of {@code dest} in one step; on failure {@code dest} is untouched and part is removed. */
+    static void replace(File part, File dest) throws IOException {
+        try {
+            try {
+                java.nio.file.Files.move(part.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException notAtomic) {
+                java.nio.file.Files.move(part.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            part.delete();
+            throw new IOException("Couldn't put " + dest.getName() + " in place.", e);
+        }
+    }
 }

@@ -151,6 +151,10 @@ public final class ImageMaker {
     public static final Http WEB = new Http() {
         @Override
         public byte[] post(String url, String key, String json) throws IOException {
+            if (url == null || !url.toLowerCase(java.util.Locale.US).startsWith("https://")) {
+                // as for chat: the key never travels in the clear, so a saved http:// address isn't used
+                throw new IOException("the address must start with https://, so your key isn't sent in the clear");
+            }
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(20000);
             c.setReadTimeout(180000); // a picture can take a minute or two
@@ -181,6 +185,10 @@ public final class ImageMaker {
         public byte[] get(String url) throws IOException {
             if (!url.startsWith("https://")) {
                 throw new IOException("the picture's address isn't https");
+            }
+            if (url == null || !url.toLowerCase(java.util.Locale.US).startsWith("https://")) {
+                // as for chat: the key never travels in the clear, so a saved http:// address isn't used
+                throw new IOException("the address must start with https://, so your key isn't sent in the clear");
             }
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(20000);

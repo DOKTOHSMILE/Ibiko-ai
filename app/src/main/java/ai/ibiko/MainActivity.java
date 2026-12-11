@@ -2954,7 +2954,9 @@ public final class MainActivity extends AppCompatActivity implements StageListen
                 ai.ibiko.main.LiveWork.askWaiting(MainActivity.this);
                 return;
             }
-            if (busy() || jobElsewhere()) {
+            if (busy() || jobElsewhere() || backgroundTask != null) {
+                // a background job still running reads the note itself: it isn't turned into a new turn that
+                // would interrupt it
                 handler.postDelayed(this, 500);
                 return;
             }

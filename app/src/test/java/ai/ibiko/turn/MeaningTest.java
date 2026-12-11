@@ -24,6 +24,11 @@ public class MeaningTest {
         assertFalse(Meaning.userMeant("stop the null pointer in the login and keep going", Meaning.Command.STOP));
         assertTrue(Meaning.userMeant("stop", Meaning.Command.STOP));
         assertTrue(Meaning.userMeant("please be quiet", Meaning.Command.STOP));
+        assertTrue(Meaning.userMeant("new chat", Meaning.Command.NEW_CHAT));
+        assertFalse(Meaning.userMeant("can we start over on the logo", Meaning.Command.NEW_CHAT));
+        assertTrue(Meaning.userMeant("clear the workspace", Meaning.Command.CLEAR_WORKSPACE));
+        assertFalse(Meaning.userMeant("please delete the temp files", Meaning.Command.CLEAR_WORKSPACE));
+        assertFalse(Meaning.userMeant("reset the repo to the last commit", Meaning.Command.CLEAR_WORKSPACE));
         assertEquals(Meaning.Command.NONE, Meaning.read(null));
         // each command runs under the wording Ibiko's code knows
         assertEquals("give me the result", Meaning.Command.RESULT.canonical);

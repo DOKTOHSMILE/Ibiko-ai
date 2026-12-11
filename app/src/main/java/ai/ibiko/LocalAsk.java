@@ -475,15 +475,23 @@ final class LocalAsk {
                     ai.ibiko.main.LiveWork.refresh(act);
                     return;
                 }
-                if (!act.inFront && order == null && !body.isEmpty()) {
+                if (!act.inFront && (order != null || !body.isEmpty())) {
                     // finished while Ibiko is in the background: kept in its chat at once (nothing typed out to an
-                    // empty screen, nothing lost if Android closes the screen), and a notification says it's there
+                    // empty screen, nothing lost if Android closes the screen), and a notification says it's there.
+                    // An order in it is not carried out unseen: it waits for the owner to ask again
                     act.endThink();
                     act.setStreamOpen(false);
                     if (act.chatPane != null) {
                         act.chatPane.setLive(null);
                     }
-                    String kept = ai.ibiko.gate.ClaimGuard.check(body, false);
+                    String said = body;
+                    if (order != null) {
+                        said = (said.isEmpty() ? "" : said + "\n\n") + "(Ready to "
+                                + order.kind.name().toLowerCase(java.util.Locale.US)
+                                + (order.arg.isEmpty() ? "" : " \u201c" + order.arg + "\u201d")
+                                + ". Ask again here to carry it out.)";
+                    }
+                    String kept = ai.ibiko.gate.ClaimGuard.check(said, false);
                     act.keepVoice(kept);
                     if (act.chats != null) {
                         act.chats.replyToPage(agent, kept, act.stampVoice());

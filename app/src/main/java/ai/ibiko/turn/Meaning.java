@@ -117,12 +117,14 @@ public final class Meaning {
             return t.length() <= 60 && !taskWords(t)
                     && t.matches("^(please )?(stop|stop it|stop now|cancel|cancel it|abort|halt|never mind|nevermind|shut up|be quiet|quiet)( please)?$");
         }
+        // the whole message, as said above: "can we start over on the logo" or "delete the temp files" is a task
         if (c == Command.NEW_CHAT) {
-            return t.length() <= 48 && t.matches(".*(new chat|start over|fresh chat|clear the chat|clear chat).*");
+            return t.length() <= 48 && t.matches("^(please )?(new chat|start a new chat|start over|fresh chat|clear the chat"
+                    + "|clear chat|start a fresh chat)( please)?$");
         }
         if (c == Command.CLEAR_WORKSPACE) {
-            return t.length() <= 80 && (t.matches(".*(clear|delete|wipe|reset).*(workspace|repo|repos|clone|clones|files).*")
-                    || t.matches(".*(workspace|clones).*(clear|delete|wipe).*"));
+            return t.length() <= 80 && t.matches("^(please )?(clear|delete|wipe|reset|empty) (the |my |all |all the |all my )?"
+                    + "(workspace|repos|repositories|clones|cloned repos|workspace files)( please)?$");
         }
         return true;
     }
