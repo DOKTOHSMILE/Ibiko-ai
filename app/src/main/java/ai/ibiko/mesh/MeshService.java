@@ -27,6 +27,14 @@ public final class MeshService extends Service {
     public static final String PREF_ON = "mesh_on";
     /** The name other Ibikos see. */
     public static final String PREF_NAME = "mesh_name";
+    /** A Meshtastic LoRa board carries the network across town too. */
+    public static final String PREF_LORA = "mesh_lora";
+    /** This Ibiko reports its battery and heat to connected Ibikos, and raises alerts. */
+    public static final String PREF_WATCH = "mesh_watch";
+    static final long REPORT_MS = 15 * 60_000L;
+    private static volatile LoraTransport lora;
+    private long lastReport;
+    private boolean lowSaid, hotSaid;
     static final long TICK_MS = 10_000, HELLO_MS = 30_000;
 
     /** The Bluetooth permissions the network needs, asked for before it starts. */
@@ -69,6 +77,7 @@ public final class MeshService extends Service {
                 Mesh m = new Mesh(MeshKeys.keystore(), new Outbox(new java.io.File(dir, "outbox.bin")), work);
                 m.name = app.getSharedPreferences("ibiko", MODE_PRIVATE).getString(PREF_NAME, "");
                 m.connections = new Connections(new java.io.File(dir, "connected.tsv"));
+                m.sightings = new Sightings(new java.io.File(dir, "sightings.tsv"));
                 m.events = events(app);
                 final java.io.File models = new java.io.File(app.getFilesDir(), "models");
                 m.shelf = shelf(models);
@@ -124,6 +133,11 @@ public final class MeshService extends Service {
                 tell(app, ("k" + name).hashCode(), name + " shared knowledge", kept == 0 ? "Nothing new to this Ibiko."
                         : kept + " new " + (kept == 1 ? "fact" : "facts") + ", kept as unconfirmed until you confirm them.");
             }
+
+            @Override
+            public void alert(String name, String text) {
+                tell(app, ("a" + name + text).hashCode(), "Alert from " + name, text);
+            }
         };
     }
 
@@ -159,7 +173,8 @@ public final class MeshService extends Service {
 
     public static boolean running() {
         BleTransport b = ble;
-        return b != null && mesh != null && mesh.link == b;
+        Mesh m = mesh;
+        return b != null && m != null && (m.link == b || m.link instanceof Links && ((Links) m.link).has(b));
     }
 
     /** Starts the network (the permissions must already be given). */
@@ -219,6 +234,14 @@ public final class MeshService extends Service {
             ble = new BleTransport(this, wire -> h.post(() -> m.receive(wire, System.currentTimeMillis())));
         }
         m.link = ble;
+        if (getSharedPreferences("ibiko", MODE_PRIVATE).getBoolean(PREF_LORA, false)) {
+            if (lora == null) {
+                final Handler h = handler;
+                lora = new LoraTransport(this, wire -> h.post(() -> m.receive(wire, System.currentTimeMillis())));
+                lora.start();
+            }
+            m.link = new Links(ble, lora);
+        }
         if (ble.start()) {
             m.hello(System.currentTimeMillis());
             lastHello = System.currentTimeMillis();
@@ -250,6 +273,7 @@ public final class MeshService extends Service {
                 m.hello(now);
             }
             m.tick(now);
+            watch(m, now);
             final Mesh.Web w = web;
             final MeshTunnel t = (MeshTunnel) m.tunnels;
             if (t != null) {
@@ -272,8 +296,67 @@ public final class MeshService extends Service {
             m.link = null;
         }
         ble = null;
+        stopLora();
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
+    }
+
+    private static void stopLora() {
+        LoraTransport l = lora;
+        lora = null;
+        if (l != null) {
+            l.stop();
+        }
+    }
+
+    /** Turns the LoRa board on or off; the network restarts its radios. */
+    public static void lora(Context c, boolean on) {
+        c.getSharedPreferences("ibiko", MODE_PRIVATE).edit().putBoolean(PREF_LORA, on).apply();
+        if (!on) {
+            stopLora();
+            Mesh m = mesh;
+            if (m != null && m.link instanceof Links) {
+                m.link = ble;
+            }
+        }
+        if (running() || on) {
+            start(c);
+        }
+    }
+
+    public static boolean loraOn(Context c) {
+        return c.getSharedPreferences("ibiko", MODE_PRIVATE).getBoolean(PREF_LORA, false);
+    }
+
+    /** A watching Ibiko: every quarter hour it reports battery and heat; low battery or heat raise an alert once. */
+    private void watch(Mesh m, long now) {
+        if (!getSharedPreferences("ibiko", MODE_PRIVATE).getBoolean(PREF_WATCH, false)) {
+            return;
+        }
+        Intent b = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (b == null) {
+            return;
+        }
+        int level = b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+        int scale = Math.max(1, b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100));
+        int pct = level < 0 ? -1 : level * 100 / scale;
+        float temp = b.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) / 10f;
+        boolean charging = b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0;
+        String reading = Watch.reading(pct, temp, charging);
+        if (now - lastReport >= REPORT_MS) {
+            lastReport = now;
+            m.report(reading, now);
+        }
+        String alert = Watch.alert(pct, temp, charging, lowSaid, hotSaid);
+        lowSaid = Watch.low(pct, charging) && (lowSaid || alert != null);
+        hotSaid = Watch.hot(temp) && (hotSaid || alert != null);
+        if (alert != null) {
+            m.alert(alert, now);
+        }
+    }
+
+    public static void watching(Context c, boolean on) {
+        c.getSharedPreferences("ibiko", MODE_PRIVATE).edit().putBoolean(PREF_WATCH, on).apply();
     }
 
     private static void stopTunnel() {
@@ -297,6 +380,7 @@ public final class MeshService extends Service {
             m.link = null;
         }
         ble = null;
+        stopLora();
         super.onDestroy();
     }
 

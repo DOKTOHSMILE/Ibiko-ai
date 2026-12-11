@@ -22,6 +22,55 @@ public final class CodingLessons {
     /** signature → {times it worked, the fix}; oldest first. */
     private final LinkedHashMap<String, String[]> lessons = new LinkedHashMap<String, String[]>(16, 0.75f, true);
 
+    private static final Map<String, CodingLessons> OPEN = new java.util.HashMap<String, CodingLessons>();
+
+    /** One copy per file, so lessons from other Ibikos and the agent's own never overwrite each other. */
+    public static CodingLessons of(File file) {
+        synchronized (OPEN) {
+            String k = file.getAbsolutePath();
+            CodingLessons l = OPEN.get(k);
+            if (l == null) {
+                l = new CodingLessons(file);
+                OPEN.put(k, l);
+            }
+            return l;
+        }
+    }
+
+    /**
+     * Up to {@code most} {signature, fix} pairs to share with another Ibiko, newest first; with words, only lessons
+     * whose error or fix mentions one of them. Fixes learned from another Ibiko are not passed on again.
+     */
+    public synchronized List<String[]> about(String words, int most) {
+        List<String> want = new ArrayList<String>();
+        for (String w : (words == null ? "" : words.toLowerCase(java.util.Locale.ROOT)).split("[^\\p{L}\\p{N}._-]+")) {
+            if (w.length() > 2) {
+                want.add(w);
+            }
+        }
+        List<String[]> out = new ArrayList<String[]>();
+        List<Map.Entry<String, String[]>> all = new ArrayList<Map.Entry<String, String[]>>(lessons.entrySet());
+        for (int i = all.size() - 1; i >= 0 && out.size() < most; i--) {
+            Map.Entry<String, String[]> e = all.get(i);
+            String fix = e.getValue()[1];
+            if (fix.contains(FROM)) {
+                continue;
+            }
+            String text = (e.getKey() + " " + fix).toLowerCase(java.util.Locale.ROOT);
+            boolean hit = want.isEmpty();
+            for (String w : want) {
+                hit |= text.contains(w);
+            }
+            if (hit) {
+                out.add(new String[] {e.getKey(), fix});
+            }
+        }
+        return out;
+    }
+
+    /** Marks a fix that came from another Ibiko. */
+    public static final String FROM = " \u2014 learned from ";
+
     public CodingLessons(File file) {
         this.file = file;
         load();
