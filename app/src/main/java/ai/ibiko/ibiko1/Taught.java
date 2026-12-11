@@ -985,9 +985,15 @@ public final class Taught {
                         } catch (java.io.EOFException end) {
                             break;
                         }
+                        if (ql < 0 || ql > 64 * LONGEST) {
+                            throw new IOException("bad record length");
+                        }
                         byte[] qb = new byte[ql];
                         d.readFully(qb);
                         int al = d.readInt();
+                        if (al < 0 || al > 64 * LONGEST) {
+                            throw new IOException("bad record length");
+                        }
                         long skipped = 0;
                         while (skipped < al) {
                             long n = d.skip(al - skipped);
@@ -1068,9 +1074,11 @@ public final class Taught {
             return;
         }
         // records are written in reading order; an answer met twice keeps its later record
-        if (!tmp.renameTo(file)) {
-            file.delete();
-            tmp.renameTo(file);
+        try {
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException | RuntimeException e) {
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
         plain.delete();
         vectorFile().delete(); // the older vectors were in another layout: made again

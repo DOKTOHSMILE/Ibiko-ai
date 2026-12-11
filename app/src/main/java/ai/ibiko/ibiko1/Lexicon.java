@@ -132,6 +132,7 @@ public final class Lexicon {
             }
         } catch (IOException e) {
             words.clear();
+            ai.ibiko.learn.SafeFile.keepAside(file); // kept before a later save writes over it
         }
     }
 

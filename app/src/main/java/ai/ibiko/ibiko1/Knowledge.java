@@ -622,6 +622,7 @@ public final class Knowledge {
             }
         } catch (IOException e) {
             facts.clear();
+            ai.ibiko.learn.SafeFile.keepAside(file); // kept before a later save writes over it
         }
         // "Who is Easter rice?" kept beside "What is Easter rice?" by an older version (it read the capital at the start
         // of a sentence as a name): a thing is not a "who", so the copy goes

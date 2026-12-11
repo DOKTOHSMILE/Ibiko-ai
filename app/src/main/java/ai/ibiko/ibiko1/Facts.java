@@ -699,6 +699,7 @@ public final class Facts {
         } catch (IOException e) {
             changes++;
             all.clear();
+            ai.ibiko.learn.SafeFile.keepAside(file); // the next save writes what is left: the old file is kept first
         }
     }
 
