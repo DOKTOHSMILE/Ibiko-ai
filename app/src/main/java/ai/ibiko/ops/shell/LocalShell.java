@@ -113,7 +113,9 @@ public final class LocalShell {
         }
         for (File f : kids) {
             if (f.isDirectory()) {
-                walk(f, depth + 1, found);
+                if (!java.nio.file.Files.isSymbolicLink(f.toPath())) { // a linked folder may lead out of the allowed one
+                    walk(f, depth + 1, found);
+                }
             } else if (f.getName().toLowerCase(Locale.US).endsWith(".zip")) {
                 found.add(f);
             }

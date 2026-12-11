@@ -73,7 +73,8 @@ public final class PhoneFileAccessManager {
                 return;
             }
             if (f.isDirectory()) {
-                if (!f.getName().startsWith(".")) {
+                // a linked folder may lead out of the folder the owner allowed
+                if (!f.getName().startsWith(".") && !java.nio.file.Files.isSymbolicLink(f.toPath())) {
                     walk(f, depth + 1, query, out);
                 }
             } else if (isImageName(f.getName())) {

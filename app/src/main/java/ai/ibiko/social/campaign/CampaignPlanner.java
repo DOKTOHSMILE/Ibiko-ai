@@ -721,7 +721,7 @@ public final class CampaignPlanner {
         }
         h = h.replaceAll("(?is)<script\\b.*?(</script\\s*>|$)", "")
                 .replaceAll("(?is)<(iframe|object|embed|form)\\b.*?(</\\1\\s*>|$)", "")
-                .replaceAll("(?i)\\son[a-z]+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)", "")
+                .replaceAll("(?i)(?<=[\\s/\"'])on[a-z]+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)", " ")
                 .replaceAll("(?i)javascript:", "");
         return h.toLowerCase(Locale.US).contains("<html") || h.toLowerCase(Locale.US).contains("<body") || h.contains("<div") ? h : "";
     }
