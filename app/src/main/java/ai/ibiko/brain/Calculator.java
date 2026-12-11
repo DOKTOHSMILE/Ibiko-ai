@@ -56,8 +56,17 @@ public final class Calculator {
 
     /** Evaluates a normalized expression. Throws IllegalArgumentException on bad input. */
     public static double eval(String expr) {
+        // as suit/Arithmetic does: a very long sum, or brackets nested past the stack, is refused, never a crash
+        if (expr.length() > 400) {
+            throw new IllegalArgumentException("too long");
+        }
         Calculator c = new Calculator(expr.replace(" ", ""));
-        double v = c.sum();
+        double v;
+        try {
+            v = c.sum();
+        } catch (StackOverflowError deep) {
+            throw new IllegalArgumentException("too deep");
+        }
         if (c.pos != c.s.length()) {
             throw new IllegalArgumentException("unexpected " + c.s.charAt(c.pos));
         }

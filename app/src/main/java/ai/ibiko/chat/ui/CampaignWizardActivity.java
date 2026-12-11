@@ -496,8 +496,9 @@ public final class CampaignWizardActivity extends AppCompatActivity {
             if (!picked.isEmpty()) {
                 try {
                     c.media.addAll(CampaignMedia.bring(app, c.id, picked));
-                } catch (RuntimeException ignored) {
-                    // planned all the same, with drawn pictures
+                } catch (RuntimeException e) {
+                    // planned all the same, with drawn pictures, and the owner is told
+                    photoNote = " Your photos couldn't be copied, so its pictures are drawn instead; add them to its posts later.";
                 }
                 for (Uri u : picked) {
                     try {
@@ -514,6 +515,8 @@ public final class CampaignWizardActivity extends AppCompatActivity {
     }
 
     private boolean planning;
+    /** Said with the result when the owner's photos couldn't be brought in. */
+    private volatile String photoNote = "";
 
     private void planned(CampaignWizard.Started started) {
         planning = false;
@@ -524,7 +527,7 @@ public final class CampaignWizardActivity extends AppCompatActivity {
             }
             return;
         }
-        String said = started == null ? "That campaign couldn't be started. Try again." : started.said;
+        String said = started == null ? "That campaign couldn't be started. Try again." : started.said + photoNote;
         android.widget.Toast.makeText(this, said, android.widget.Toast.LENGTH_LONG).show();
         if (started == null || started.id == null) {
             next.setEnabled(true);

@@ -190,7 +190,8 @@ public final class CampaignRunner extends BroadcastReceiver {
                     changed.add(camp.id);
                     continue;
                 }
-                String account = fresh.account == null ? "" : fresh.account;
+                // a hand-off has no account of its own: each network it is handed to counts on its own
+                String account = fresh.handoff ? "share:" + fresh.network : fresh.account == null ? "" : fresh.account;
                 if (usedThisRun.contains(account)) {
                     more = true; // this account posted this run: its next one waits for the next run
                     continue;
@@ -455,14 +456,16 @@ public final class CampaignRunner extends BroadcastReceiver {
             fail(c, camp, it, "your picture for it isn't on the phone any more");
             return;
         }
-        if (!it.imageHtml.isEmpty() && picture == null && !it.headline.isEmpty()) {
+        // a text-only post on a network that takes text has no picture on purpose: it isn't drawn or failed for it
+        boolean textOnly = !it.own && Campaign.FORMAT_TEXT.equals(camp.formatOf(it)) && !needsPicture(it.network);
+        if (!textOnly && !it.imageHtml.isEmpty() && picture == null && !it.headline.isEmpty()) {
             // the design couldn't be drawn: the formula's picture, whose layout always draws, takes its place
             it.designed = false;
             it.imageHtml = CampaignPlanner.picture(it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
             it.imagePath = "";
             picture = picture(c, camp, it);
         }
-        if (!it.imageHtml.isEmpty() && picture == null) {
+        if (!textOnly && !it.imageHtml.isEmpty() && picture == null) {
             fail(c, camp, it, "its picture couldn't be drawn on this phone");
             return;
         }
@@ -1097,6 +1100,33 @@ public final class CampaignRunner extends BroadcastReceiver {
 
     /** A post's files as posted: made into one short video when the campaign asks for videos, else as they are. */
     /** {@link #clipped}, for a post the person shares from its app (WhatsApp Status, Telegram…): the video goes too. */
+    /**
+     * The post's video as it will go out, made now (and kept, so posting reuses it): for a preview before it posts.
+     * Null when the post isn't a video, or it couldn't be made. Off the main thread: making one takes a while.
+     */
+    public static File videoOf(Context c, Campaign camp, Campaign.Item it) {
+        java.util.List<File> files = pictures(picture(c, camp, it), it);
+        for (File f : files) {
+            if (CampaignMedia.moving(f.getPath())) {
+                return f; // the owner's own video: it goes as it is
+            }
+        }
+        if (!clipWanted(camp, it, files)) {
+            return null;
+        }
+        java.util.List<File> out = clipped(c, camp, it, files);
+        return out.size() == 1 && out.get(0).getName().endsWith(".mp4") ? out.get(0) : null;
+    }
+
+    /** True when the post goes out as a video (made from its pictures, or the owner's own). */
+    public static boolean isVideo(Campaign camp, Campaign.Item it) {
+        boolean own = false;
+        for (String p : it.photos) {
+            own |= CampaignMedia.moving(p);
+        }
+        return own || Campaign.FORMAT_VIDEO.equals(camp.formatOf(it)) || (it.format.isEmpty() && "tiktok".equals(it.network));
+    }
+
     public static java.util.List<File> clippedOf(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files) {
         return clipped(c, camp, it, files);
     }
@@ -1169,7 +1199,51 @@ public final class CampaignRunner extends BroadcastReceiver {
     /** The words as posted: with the AI line at the end when the campaign asks for it. */
     /** The words as they go out: the owner's link tagged for their site statistics, and the AI label when set. */
     public static String outgoing(Campaign camp, Campaign.Item it) {
-        return labelled(camp, Utm.tag(it.text, camp.brief.link, it.network, camp.name));
+        String out = labelled(camp, Utm.tag(it.text, camp.brief.link, it.network, camp.name));
+        return "x".equals(it.network) ? fitX(out, X_MOST) : out;
+    }
+
+    static final int X_MOST = 280;
+
+    /** X's count: each link is 23 characters, whatever its length. */
+    static int xLength(String text) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://\\S+").matcher(text);
+        int n = text.length();
+        while (m.find()) {
+            n += 23 - m.group().length();
+        }
+        return n;
+    }
+
+    /**
+     * The post within X's limit: words before the AI label (hashtags at the end first) go until it fits; links and
+     * the label stay. A post already within it is unchanged.
+     */
+    static String fitX(String text, int most) {
+        if (xLength(text) <= most) {
+            return text;
+        }
+        String tail = "";
+        String body = text;
+        int at = text.lastIndexOf(AI_LABEL);
+        if (at >= 0) {
+            tail = text.substring(at);
+            body = text.substring(0, at);
+        }
+        java.util.List<String> words = new java.util.ArrayList<String>(java.util.Arrays.asList(body.trim().split(" ")));
+        while (!words.isEmpty() && xLength(String.join(" ", words) + "\u2026" + (tail.isEmpty() ? "" : "\n\n" + tail)) > most) {
+            int drop = -1;
+            for (int i = words.size() - 1; i >= 0 && drop < 0; i--) {
+                if (!words.get(i).matches("(?s).*https?://.*")) {
+                    drop = i;
+                }
+            }
+            if (drop < 0) {
+                break;
+            }
+            words.remove(drop);
+        }
+        return String.join(" ", words).trim() + "\u2026" + (tail.isEmpty() ? "" : "\n\n" + tail);
     }
 
     static String labelled(Campaign camp, String text) {

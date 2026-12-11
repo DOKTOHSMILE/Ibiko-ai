@@ -59,11 +59,25 @@ public final class PostPhotosActivity extends Activity {
         }
         final String campaignId = getIntent().getStringExtra(CAMPAIGN), itemId = getIntent().getStringExtra(ITEM);
         final android.content.Context app = getApplicationContext();
+        for (Uri u : picked) {
+            try {
+                // the picker's grant ends with this screen: kept so the copy below can still read them
+                getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (SecurityException | IllegalArgumentException notPersistable) {
+                // some pickers don't offer it: copied straight away below
+            }
+        }
         Toast.makeText(this, "Adding " + picked.size() + (picked.size() == 1 ? " photo…" : " photos…"), Toast.LENGTH_SHORT).show();
         finish();
         new Thread(() -> {
-            String said = add(app, campaignId, itemId, CampaignMedia.bring(app, campaignId, picked));
-            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> Toast.makeText(app, said, Toast.LENGTH_LONG).show());
+            String said;
+            try {
+                said = add(app, campaignId, itemId, CampaignMedia.bring(app, campaignId, picked));
+            } catch (RuntimeException e) {
+                said = "The photos couldn't be added (" + e.getClass().getSimpleName() + "). Try again.";
+            }
+            final String told = said;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> Toast.makeText(app, told, Toast.LENGTH_LONG).show());
         }, "ibiko-post-photos").start();
     }
 

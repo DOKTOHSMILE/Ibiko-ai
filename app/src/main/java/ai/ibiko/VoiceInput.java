@@ -73,6 +73,7 @@ final class VoiceInput {
     void startListening(boolean hold) {
         if (a.checkSelfPermission(
                 android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            a.micAskedByHold = true; // the answer doesn't start the composer's dictation: this was hold-to-talk
             a.requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, a.MIC);
             return;
         }
