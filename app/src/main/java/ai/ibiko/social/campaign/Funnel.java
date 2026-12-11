@@ -132,6 +132,26 @@ public final class Funnel {
         return l == null ? "" : l.replaceFirst("^https://(wa\\.me/)", "$1");
     }
 
+    private static final Pattern LONG_LINK = Pattern.compile(
+            "(?i)(?:https?://)?(?:wa\\.me/|api\\.whatsapp\\.com/send/?\\?phone=)(\\d{8,15})[?&]text=[^\\s]*?%28ref%20([A-Z][2-9]-(?:\\d{1,4}|L))%29");
+
+    /**
+     * A post planned before links were short carries the long greeting link ("wa.me/234…?text=Hello%2C%20I%20saw…
+     * %28ref%20V9-7%29"): it goes out as the short one, with the same reference.
+     */
+    public static String shorten(String text) {
+        if (text == null || text.indexOf("%28ref%20") < 0) {
+            return text;
+        }
+        Matcher m = LONG_LINK.matcher(text);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) {
+            m.appendReplacement(b, Matcher.quoteReplacement("wa.me/" + m.group(1) + "?text=Hi%20ref%20" + m.group(2).toUpperCase(Locale.ROOT)));
+        }
+        m.appendTail(b);
+        return b.toString();
+    }
+
     /**
      * Gives each post its own tracked link: the campaign's plain chat link in the text becomes the post's (with its
      * reference). A post without the plain link is left as it is.

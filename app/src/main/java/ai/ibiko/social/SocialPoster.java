@@ -142,7 +142,7 @@ public final class SocialPoster {
                 + "if(d.stage==0){var b=box();"
                 + "if(!b&&net=='facebook'&&!comment){var o=byText(/what.?s on your mind|write something/i);if(o){o.click();return 'opening';}}"
                 + "if(!b&&comment){var c=byText(/^(comment|write a comment.*|reply)$/i);if(c){c.click();return 'opening';}}"
-                + "if(!b)return 'waiting';if(!anyHas())put(b,text,false);"
+                + "if(!b)return 'waiting';if(image&&!comment&&d.img!==2)return att();if(!anyHas())put(b,text,false);"
                 // the words not in yet (the composer still loading): typed again on the next tick, a few times
                 + "if(!anyHas()&&(d.t0=(d.t0||0)+1)<4)return 'typing';d.stage=1;return 'typed';}"
                 + "if(d.stage==1){if(d.ti>=tags.length){d.stage=2;return 'tagsdone';}var b1=box();if(!b1)return 'nottyped';"
@@ -150,7 +150,9 @@ public final class SocialPoster {
                 + "var opt=q('[data-testid=typeaheadResult]')||q('[role=listbox] [role=option]')||q('li[role=option]')||q('[role=option]');"
                 + "if(opt){opt.click();d.ti++;d.typed=false;return 'tagged';}"
                 + "if(++d.tries>4){d.missed.push(tags[d.ti]);d.ti++;d.typed=false;return 'notag';}return 'tagwait';}"
-                + "if(d.stage==2&&image&&d.img!==2){"
+                // the picture goes in first, the words after it: Facebook redraws the composer when a picture is
+                // added, and words typed before can be lost or doubled
+                + "function att(){"
                 + "if(!d.img){var vid=/^video/.test(window.__dvtype||'');"
                 + "var inp=document.querySelector(vid?'input[type=file][accept*=video]':'input[type=file][accept*=image]')||document.querySelector('input[type=file]');"
                 + "if(!inp&&net=='facebook'){var ph=byText(/^(photo|photo\\/video|photos?|add photos?(\\/videos?)?)$/i);"
@@ -166,6 +168,7 @@ public final class SocialPoster {
                 + "d.img=1;return 'imgset';}catch(e){return 'noimage';}}"
                 + "if(pic()){d.img=2;return 'imgready';}"
                 + "d.pt=(d.pt||0)+1;return d.pt>14?'noimage':'imgload';}"
+                + "if(d.stage==2&&image&&d.img!==2)return att();"
                 // the box can be redrawn empty (Facebook does, after a picture is added): the words go in again, never doubled
                 + "if(d.stage==2){var b2=box();if(b2&&!anyHas()){if((d.rt=(d.rt||0)+1)<=4){put(b2,text,false);return 'retyped';}return 'nottyped';}"
                 + "var btn=q('[data-testid=tweetButton]')||q('[data-testid=tweetButtonInline]')"
