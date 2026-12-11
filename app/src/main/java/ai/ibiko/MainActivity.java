@@ -3626,6 +3626,23 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         handler.postDelayed(this::takeShared, 400); // something shared to Ibiko from another app
         socialCampaigns.startWork(); // campaigns' comments answered and leads found, while Ibiko runs
         inFront = true;
+        if (!waitingForFiles) {
+            handler.postDelayed(() -> ai.ibiko.main.NotifyAsk.onFirstStart(this), 1500); // a new install: asked once, with why
+            if (!ai.ibiko.main.NotifyAsk.allowed(this) && !"robolectric".equals(android.os.Build.FINGERPRINT)) {
+                final android.content.Context app = getApplicationContext();
+                new Thread(() -> {
+                    boolean running = false;
+                    for (ai.ibiko.social.campaign.Campaign camp : ai.ibiko.social.campaign.CampaignRunner.store(app).all()) {
+                        running |= camp.status == ai.ibiko.social.campaign.Campaign.Status.ACTIVE;
+                    }
+                    if (running) {
+                        // a campaign is running and would tell the owner things: asked (once while the app runs)
+                        handler.postDelayed(() -> ai.ibiko.main.NotifyAsk.ask(this, "A campaign is running. With notifications"
+                                + " on, Ibiko tells you when a post goes out, when one needs you, and when a lead writes back."), 2500);
+                    }
+                }, "ibiko-notify-check").start();
+            }
+        }
         missedCampaignPosts();
         handler.postDelayed(() -> {
             campaignRoom.sync(); // a campaign chat on screen gets what happened while away, in order

@@ -155,6 +155,9 @@ public final class GgufProbe {
                 int width = inner == 0 || inner == 1 || inner == 7 ? 1 : inner == 2 || inner == 3 ? 2
                         : inner == 4 || inner == 5 || inner == 6 ? 4 : inner >= 10 && inner <= 12 ? 8 : -1;
                 if (width > 0) {
+                    if (n > Long.MAX_VALUE / width) {
+                        throw new IOException("a damaged array"); // a length that would overflow
+                    }
                     skipBytes(in, n * width);
                 } else {
                     for (long i = 0; i < n; i++) {
