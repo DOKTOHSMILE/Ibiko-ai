@@ -75,6 +75,15 @@ public final class Mesh {
         int learn(List<String[]> facts, String from);
     }
 
+    /** Internet over Wi-Fi Direct ({@link MeshTunnel}): offered by the phone with internet, joined by the one without. */
+    public interface Tunnels {
+        /** Starts the group and the tunnel; "name\npassphrase\naddress", or null. May block. */
+        String offer();
+
+        /** The helping Ibiko answered: join its group. */
+        void ready(String body, String from);
+    }
+
     /** Where answers to this phone's questions go. */
     public interface Replies {
         void answered(String ibiko, String text);
@@ -114,6 +123,10 @@ public final class Mesh {
     public volatile Events events;
     public volatile Web web;
     public volatile Knower knower;
+    public volatile Tunnels tunnels;
+    /** The Ibiko asked for a tunnel last, and until when its answer is taken. */
+    private volatile String tunnelAsked = "";
+    private volatile long tunnelUntil;
     /** Ibikos that asked to connect, waiting for the pilot: id to key. */
     private final Map<String, byte[]> invites = new LinkedHashMap<String, byte[]>();
     /** Ibikos this phone asked to connect: id to when the asking ends. */
@@ -250,6 +263,18 @@ public final class Mesh {
             case KNOW_RESULT:
                 knowledgeFrom(p);
                 return;
+            case TUNNEL:
+                tunnelFor(p, now);
+                return;
+            case TUNNEL_READY: {
+                Tunnels t = tunnels;
+                if (t != null && p.sender().equals(tunnelAsked) && now <= tunnelUntil && connections.has(p.sender())
+                        && !p.body.isEmpty()) {
+                    tunnelAsked = "";
+                    t.ready(p.body, label(p));
+                }
+                return;
+            }
             case HELLO:
             default:
         }
@@ -445,6 +470,40 @@ public final class Mesh {
             String o = out == null ? "" : out.replace("\u00A7", "");
             reply(Packet.Kind.WEB_RESULT, p, o.length() > MOST_WEB_CHARS ? o.substring(0, MOST_WEB_CHARS) : o,
                     System.currentTimeMillis());
+        });
+    }
+
+    MeshKeys.Signer keys() {
+        return keys;
+    }
+
+    /** Asks the connected Ibiko with internet in reach to lend it over Wi-Fi Direct; false when there is none. */
+    public boolean askTunnel(long now) {
+        NodeDirectory.Node n = internetPeer(now);
+        if (n == null) {
+            return false;
+        }
+        tunnelAsked = n.id;
+        tunnelUntil = now + 60_000;
+        send(new Packet(Packet.Kind.TUNNEL, random.nextLong(), 0, keys.publicKey(), n.id, name, now, now + 60_000, ""));
+        return true;
+    }
+
+    private void tunnelFor(final Packet p, long now) {
+        final Tunnels t = tunnels;
+        final Web w = web;
+        if (t == null || w == null || !w.online() || !connections.has(p.sender())) {
+            reply(Packet.Kind.TUNNEL_READY, p, "", now);
+            return;
+        }
+        run(() -> {
+            String body;
+            try {
+                body = t.offer();
+            } catch (RuntimeException e) {
+                body = null;
+            }
+            reply(Packet.Kind.TUNNEL_READY, p, body == null ? "" : body, System.currentTimeMillis());
         });
     }
 
@@ -712,7 +771,9 @@ public final class Mesh {
         }
         return "This Ibiko: " + (name.isEmpty() ? "Ibiko " + me.substring(0, 6) : name) + ", id " + id() + "."
                 + "\nConnected Ibikos: " + (linked.length() == 0 ? "none" : linked) + "."
-                + "\nInternet through a connected Ibiko: " + (internetPeer(now) == null ? "none in reach" : internetPeer(now).label()) + "."
+                + "\nInternet through a connected Ibiko: " + (MeshTunnel.active() ? "on, through " + MeshTunnel.helper()
+                + " over Wi-Fi Direct" : internetPeer(now) == null ? "none in reach" : internetPeer(now).label() + " can lend it")
+                + "."
                 + "\nBluetooth: " + (l == null ? "off" : l.state()) + "."
                 + "\nIn reach: " + nodes.nearby(now).size() + "."
                 + "\nWaiting to send: " + outbox.size() + "; questions waiting for answers: " + open + "."

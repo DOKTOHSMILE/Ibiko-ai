@@ -31,7 +31,8 @@ public final class MeshService extends Service {
 
     /** The Bluetooth permissions the network needs, asked for before it starts. */
     public static final String[] PERMISSIONS = {android.Manifest.permission.BLUETOOTH_SCAN,
-            android.Manifest.permission.BLUETOOTH_ADVERTISE, android.Manifest.permission.BLUETOOTH_CONNECT};
+            android.Manifest.permission.BLUETOOTH_ADVERTISE, android.Manifest.permission.BLUETOOTH_CONNECT,
+            android.Manifest.permission.NEARBY_WIFI_DEVICES};
 
     private static volatile Mesh mesh;
     private static volatile BleTransport ble;
@@ -65,6 +66,7 @@ public final class MeshService extends Service {
                 m.connections = new Connections(new java.io.File(dir, "connected.tsv"));
                 m.events = events(app);
                 mesh = m;
+                MeshTunnel.attach(app, m);
             } catch (java.security.GeneralSecurityException | java.io.IOException | RuntimeException e) {
                 return null;
             }
@@ -222,12 +224,19 @@ public final class MeshService extends Service {
                 m.hello(now);
             }
             m.tick(now);
+            final Mesh.Web w = web;
+            final MeshTunnel t = (MeshTunnel) m.tunnels;
+            if (t != null) {
+                final boolean online = w != null && w.online();
+                t.tick(now, online);
+            }
             handler.postDelayed(this, TICK_MS);
         }
     };
 
     private void shutDown() {
         handler.removeCallbacks(tick);
+        stopTunnel();
         BleTransport b = ble;
         if (b != null) {
             b.stop();
@@ -241,9 +250,18 @@ public final class MeshService extends Service {
         stopSelf();
     }
 
+    private static void stopTunnel() {
+        Mesh m = mesh;
+        if (m != null && m.tunnels instanceof MeshTunnel) {
+            final MeshTunnel t = (MeshTunnel) m.tunnels;
+            new Thread(t::stop, "ibiko-tunnel-stop").start();
+        }
+    }
+
     @Override
     public void onDestroy() {
         handler.removeCallbacks(tick);
+        stopTunnel();
         BleTransport b = ble;
         if (b != null) {
             b.stop();

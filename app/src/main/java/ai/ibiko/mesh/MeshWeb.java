@@ -18,7 +18,7 @@ public final class MeshWeb implements ai.ibiko.ibiko1.Plug.Web {
 
     @Override
     public String get(String url) {
-        if (online.getAsBoolean()) {
+        if (online.getAsBoolean() || MeshTunnel.active()) {
             return own.get(url);
         }
         Mesh m = MeshService.current();
@@ -27,7 +27,7 @@ public final class MeshWeb implements ai.ibiko.ibiko1.Plug.Web {
 
     @Override
     public String search(String question) {
-        if (online.getAsBoolean()) {
+        if (online.getAsBoolean() || MeshTunnel.active()) {
             return own.search(question);
         }
         Mesh m = MeshService.current();

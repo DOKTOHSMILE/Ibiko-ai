@@ -36,8 +36,16 @@ public final class Connectivity {
         this.listener = listener;
     }
 
+    /** Internet through another Ibiko (the mesh's Wi-Fi Direct tunnel), counted as online; set by the mesh. */
+    public static volatile java.util.function.BooleanSupplier throughPeer = () -> false;
+
     public boolean isOnline() {
-        return online;
+        return online || throughPeer.getAsBoolean();
+    }
+
+    /** The route through another Ibiko came or went: the listener hears the new state. */
+    public void recheck() {
+        main.post(() -> listener.onOnline(isOnline()));
     }
 
     public void start() {
@@ -64,6 +72,6 @@ public final class Connectivity {
             return;
         }
         online = value;
-        main.post(() -> listener.onOnline(value));
+        main.post(() -> listener.onOnline(isOnline()));
     }
 }
