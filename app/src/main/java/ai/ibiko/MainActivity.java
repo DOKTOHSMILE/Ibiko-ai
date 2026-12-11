@@ -1099,6 +1099,9 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         applyTheme(getSharedPreferences("ibiko", MODE_PRIVATE).getString("theme", "system"));
+        if (savedInstanceState == null) {
+            IbikoApp.launching(this);
+        }
         super.onCreate(savedInstanceState);
         if (!"robolectric".equals(android.os.Build.FINGERPRINT)
                 && !ai.ibiko.main.AppFiles.ready(getFilesDir())) {
@@ -1618,7 +1621,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             }
             b.append(plainHeld(h[0])).append('\u0001').append(plainHeld(h[1]));
         }
-        prefs.edit().putString("held_q", b.toString()).commit();
+        prefs.edit().putString("held_q", b.toString()).apply(); // written off the main thread; Android finishes pending writes before the app is stopped
     }
 
     /** Reads those messages back. Does nothing when this screen already has some. */
@@ -3623,6 +3626,23 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         handler.postDelayed(this::takeShared, 400); // something shared to Ibiko from another app
         socialCampaigns.startWork(); // campaigns' comments answered and leads found, while Ibiko runs
         inFront = true;
+        if (!waitingForFiles) {
+            handler.postDelayed(() -> ai.ibiko.main.NotifyAsk.onFirstStart(this), 1500); // a new install: asked once, with why
+            if (!ai.ibiko.main.NotifyAsk.allowed(this) && !"robolectric".equals(android.os.Build.FINGERPRINT)) {
+                final android.content.Context app = getApplicationContext();
+                new Thread(() -> {
+                    boolean running = false;
+                    for (ai.ibiko.social.campaign.Campaign camp : ai.ibiko.social.campaign.CampaignRunner.store(app).all()) {
+                        running |= camp.status == ai.ibiko.social.campaign.Campaign.Status.ACTIVE;
+                    }
+                    if (running) {
+                        // a campaign is running and would tell the owner things: asked (once while the app runs)
+                        handler.postDelayed(() -> ai.ibiko.main.NotifyAsk.ask(this, "A campaign is running. With notifications"
+                                + " on, Ibiko tells you when a post goes out, when one needs you, and when a lead writes back."), 2500);
+                    }
+                }, "ibiko-notify-check").start();
+            }
+        }
         missedCampaignPosts();
         handler.postDelayed(() -> {
             campaignRoom.sync(); // a campaign chat on screen gets what happened while away, in order

@@ -18,8 +18,7 @@ public final class WebGet {
     /**
      * Whether every address {@code host} names is on the public internet. A page Ibiko read, or the model, could ask
      * for a page on the phone's own network (a router's admin page, a local server), so loopback, private, link-local,
-     * carrier-grade and unique-local addresses are refused. An address that can't be looked up is left to the
-     * connection itself, which fails on it.
+     * carrier-grade and unique-local addresses are refused. An address that can't be looked up is refused too.
      */
     static boolean publicHost(String host) {
         if (host == null || host.isEmpty() || host.equalsIgnoreCase("localhost") || host.toLowerCase(java.util.Locale.US).endsWith(".local")) {
@@ -29,7 +28,7 @@ public final class WebGet {
         try {
             all = java.net.InetAddress.getAllByName(host);
         } catch (java.net.UnknownHostException | SecurityException e) {
-            return true;
+            return false; // not looked up now: not let through to be looked up again (it could answer differently)
         }
         for (java.net.InetAddress a : all) {
             if (!publicAddress(a)) {

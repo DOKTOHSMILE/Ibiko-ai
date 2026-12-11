@@ -765,8 +765,11 @@ public final class ProvidersActivity extends AppCompatActivity {
                 store.saveAdvanced(e.getKey(), f.vision[0], f.reasoning[0], number(f.maxOut, 0), number(f.timeout, RemoteBrain.DEFAULT_TIMEOUT_S), extra,
                         number(f.window, e.getKey().window));
             }
-            store.save(e.getKey(), f.address.getText().toString(), f.model.getText().toString(), f.key.getText().toString(),
-                    f.backup.getText().toString(), f.ca.getText().toString());
+            if (!store.save(e.getKey(), f.address.getText().toString(), f.model.getText().toString(), f.key.getText().toString(),
+                    f.backup.getText().toString(), f.ca.getText().toString())) {
+                android.widget.Toast.makeText(this, e.getKey().title + ": the key couldn't be stored securely on this phone, so it"
+                        + " wasn't saved. Try again in a moment.", android.widget.Toast.LENGTH_LONG).show();
+            }
             store.setFastModel(e.getKey(), f.fast.getText().toString());
         }
     }

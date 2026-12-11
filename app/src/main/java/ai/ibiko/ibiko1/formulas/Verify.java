@@ -77,7 +77,7 @@ public final class Verify {
                     return null;
                 }
                 String year = when.replaceAll(".*?(\\d{3,4})$", "$1");
-                boolean yes = born.contains(year);
+                boolean yes = java.util.regex.Pattern.compile("(?<!\\d)" + year + "(?!\\d)").matcher(born).find(); // 960 isn't 1960
                 return new Said(yes, (yes ? "Yes. " : "No. ") + who + " was born " + onIn(born) + (yes ? "." : ", not in " + year + "."), who, "born");
             }
             String place = fact.apply(who, "birth_place");

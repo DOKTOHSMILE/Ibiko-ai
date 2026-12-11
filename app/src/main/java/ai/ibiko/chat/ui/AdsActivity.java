@@ -100,7 +100,7 @@ public final class AdsActivity extends AppCompatActivity {
                 chosen.add(e.getKey());
             }
         }
-        final long total = number(budget, 0, 0, Integer.MAX_VALUE);
+        final long total = amount(budget);
         final int d = number(days, 7, 1, 365);
         if (chosen.isEmpty() || total <= 0) {
             Toast.makeText(this, chosen.isEmpty() ? "Pick at least one network." : "Enter the total budget.", Toast.LENGTH_SHORT).show();
@@ -229,6 +229,19 @@ public final class AdsActivity extends AppCompatActivity {
             runOnUiThread(() -> Toast.makeText(app, saved + " pictures are in your gallery (Pictures › Ibiko).",
                     Toast.LENGTH_LONG).show());
         }, "ibiko-ads-pictures").start();
+    }
+
+    /** A budget as typed, however big (stored totals are long); 0 when there is none. Too big to hold is the most. */
+    static long amount(android.widget.EditText f) {
+        String t = f.getText().toString().replaceAll("[,\\s]", "").trim();
+        if (!t.matches("\\d+")) {
+            return 0;
+        }
+        try {
+            return Long.parseLong(t);
+        } catch (NumberFormatException tooBig) {
+            return Long.MAX_VALUE / 1000; // still a budget, shared out without overflowing
+        }
     }
 
     static int number(android.widget.EditText f, int fallback, int least, int most) {

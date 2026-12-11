@@ -150,10 +150,7 @@ public final class Calibration {
             b.append(e.getKey().name()).append('\t').append(e.getValue()[0]).append('\t').append(e.getValue()[1]).append('\n');
         }
         try {
-            if (file.getParentFile() != null) {
-                file.getParentFile().mkdirs();
-            }
-            Files.write(file.toPath(), b.toString().getBytes(StandardCharsets.UTF_8));
+            ai.ibiko.learn.SafeFile.write(file, b.toString()); // whole or not at all: a kill mid-save keeps the old one
         } catch (IOException ignored) {
             // counted for this run
         }

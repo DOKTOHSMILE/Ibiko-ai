@@ -364,11 +364,6 @@ final class Brains {
             a.play(LocalTurn.speakAs(a.stage.agent(), a.hub.status.spoken()), null);
             return;
         }
-        if (a.checkSelfPermission(
-                android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            a.requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS },
-                    a.NOTIFY);
-        }
         a.downloadBarHidden = false;
         a.hub.startDownload(a);
         a.play(LocalTurn.speakAs(a.stage.agent(),

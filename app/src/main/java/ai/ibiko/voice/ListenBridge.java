@@ -105,7 +105,14 @@ public final class ListenBridge implements RecognitionListener {
         } catch (RuntimeException e) {
             onDeviceFailed = true;
             onDevice = false;
-            recognizer = SpeechRecognizer.createSpeechRecognizer(context);
+            try {
+                recognizer = SpeechRecognizer.createSpeechRecognizer(context);
+            } catch (RuntimeException again) {
+                recognizer = null;
+                listening = false;
+                callback.onError("Speech recognition isn't available on this phone.");
+                return;
+            }
         }
         recognizer.setRecognitionListener(this);
         listening = true;
@@ -308,6 +315,7 @@ public final class ListenBridge implements RecognitionListener {
             if (++strikes >= MAX_STRIKES) {
                 continuous = false;
                 strikes = 0;
+                stop(); // gave up: the recognizer is let go, not left holding the microphone
                 if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
                     callback.onError("I didn't catch that.");
                 } else if (error != SpeechRecognizer.ERROR_CLIENT) {

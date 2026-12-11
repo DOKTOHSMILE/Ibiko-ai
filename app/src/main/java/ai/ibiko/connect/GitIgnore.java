@@ -63,7 +63,11 @@ public final class GitIgnore {
                 line = line.substring(1);
             }
             String glob = anchored ? line : "**/" + line;
-            rules.add(new Rule(b, Pattern.compile(regex(glob)), negate, dirOnly));
+            try {
+                rules.add(new Rule(b, Pattern.compile(regex(glob)), negate, dirOnly));
+            } catch (java.util.regex.PatternSyntaxException bad) {
+                // one bad line ("[z-a]") is skipped, as git skips it, instead of stopping git status
+            }
         }
     }
 

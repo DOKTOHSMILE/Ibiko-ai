@@ -62,6 +62,15 @@ public final class Counting {
 
     /** K1–K3: the story worked through, or null when it isn't a counting story. */
     public static String reply(String message) {
+        try {
+            return count(message);
+        } catch (NumberFormatException | ArithmeticException tooBig) {
+            // a count past what can be held is said so, not wrapped round to a wrong number
+            return "Those numbers are too big for me to count exactly.";
+        }
+    }
+
+    private static String count(String message) {
         if (message == null || message.length() > 600) {
             return null;
         }
@@ -82,7 +91,7 @@ public final class Counting {
         int from;
         if (g.find()) {
             int groups = value(g.group(1)), each = value(g.group(2));
-            total = groups * each;
+            total = Math.multiplyExact(groups, each);
             thing = g.group(3);
             steps.add(groups + " groups of " + each + ": " + groups + " × " + each + " = " + total);
             from = g.end();
@@ -118,8 +127,9 @@ public final class Counting {
             }
             if ((x = TIMES.matcher(ev)).matches()) {
                 int by = x.group(1).toLowerCase(Locale.ROOT).matches("doubles?|doubled|twice as many") ? 2 : 3;
-                steps.add((by == 2 ? "Doubled" : "Tripled") + ": " + total + " × " + by + " = " + (total * by));
-                total *= by;
+                int times = Math.multiplyExact(total, by);
+                steps.add((by == 2 ? "Doubled" : "Tripled") + ": " + total + " × " + by + " = " + times);
+                total = times;
                 events++;
                 continue;
             }
@@ -138,8 +148,9 @@ public final class Counting {
             }
             String verb = ev.substring(0, num.start()).trim().toLowerCase(Locale.ROOT);
             if (more) {
-                steps.add(cap(verb) + " " + n + ": " + total + " + " + n + " = " + (total + n));
-                total += n;
+                int sum = Math.addExact(total, n);
+                steps.add(cap(verb) + " " + n + ": " + total + " + " + n + " = " + sum);
+                total = sum;
             } else {
                 if (n > total) {
                     return "That can't happen as told: there are only " + total + (thing.isEmpty() ? "" : " " + thing) + " by then, so " + verb + " " + n

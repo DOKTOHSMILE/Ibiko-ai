@@ -89,7 +89,11 @@ public final class MeaningIndex {
     private static final Map<String, MeaningIndex> OPEN = new java.util.LinkedHashMap<String, MeaningIndex>(4, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, MeaningIndex> eldest) {
-            return size() > 2;
+            if (size() > 2) {
+                eldest.getValue().close(); // its open file goes with it (opened again if it is still asked)
+                return true;
+            }
+            return false;
         }
     };
 
@@ -363,9 +367,10 @@ public final class MeaningIndex {
             tmp.delete();
             return;
         }
-        if (!tmp.renameTo(f)) {
-            f.delete();
-            tmp.renameTo(f);
+        try {
+            ai.ibiko.learn.SafeFile.replace(tmp, f); // the old cache stays until the new one is whole
+        } catch (IOException e) {
+            tmp.delete();
         }
     }
 
@@ -418,6 +423,17 @@ public final class MeaningIndex {
     // ------------------------------------------------------------------ reading senses
 
     /** A sense read from the lexicon by its number. */
+    synchronized void close() {
+        if (reader != null) {
+            try {
+                reader.close();
+            } catch (IOException ignored) {
+                // closed as far as it can be
+            }
+            reader = null;
+        }
+    }
+
     public synchronized Sense sense(int id) {
         if (id < 0 || id >= at.length) {
             return null;

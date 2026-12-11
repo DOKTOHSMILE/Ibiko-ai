@@ -811,9 +811,25 @@ public final class TerminalActivity extends AppCompatActivity {
         dispatch(line);
     }
 
+    /** How many of the first {@code n} bytes make whole UTF-8 characters (a cut one at the end is left for later). */
+    static int whole(byte[] b, int n) {
+        int i = n - 1, back = 0;
+        while (i >= 0 && back < 3 && (b[i] & 0xC0) == 0x80) {
+            i--;
+            back++;
+        }
+        if (i < 0) {
+            return n;
+        }
+        int lead = b[i] & 0xFF;
+        int need = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+        int have = n - i;
+        return have < need && i > 0 ? i : n;
+    }
+
     private void dispatch(String line) {
         if (!shellReady && (opening || live != null)) {
-            held = line;
+            held = held == null ? line : held + "\n" + line; // each command typed meanwhile runs, in order
             return;
         }
         if (shellReady && live != null && live.alive()) {
@@ -865,6 +881,9 @@ public final class TerminalActivity extends AppCompatActivity {
                                 raf.seek(seen);
                                 byte[] buf = new byte[(int) Math.min(8192, raf.length() - seen)];
                                 int n = raf.read(buf);
+                                if (n > 0 && seen + n < raf.length()) {
+                                    n = whole(buf, n); // a character cut by the slice is read with the next one
+                                }
                                 if (n > 0) {
                                     seen += n;
                                     deadline = Math.min(began + CommandWait.LONG_MS,
@@ -911,7 +930,7 @@ public final class TerminalActivity extends AppCompatActivity {
                 try {
                     code = Integer.parseInt(readSmall("root/.ibiko_status"));
                 } catch (NumberFormatException ignored) {
-                    code = pipeStop ? 130 : 0;
+                    code = pipeStop ? 130 : 124; // no status: it hit its time limit (Ctrl-C is 130), not a success
                 }
                 ended(code);
             });
@@ -1015,7 +1034,7 @@ public final class TerminalActivity extends AppCompatActivity {
                 try {
                     code = Integer.parseInt(readSmall("root/.ibiko_status"));
                 } catch (NumberFormatException ignored) {
-                    code = 0;
+                    code = pipeStop ? 130 : 124; // no status: it didn't finish, so it isn't shown as a success
                 }
                 ended(code);
             });
@@ -1197,22 +1216,29 @@ public final class TerminalActivity extends AppCompatActivity {
         }
     }
 
+    /** The newest save: an older one that finishes later doesn't write over it. */
+    private static final java.util.concurrent.atomic.AtomicLong KEPT = new java.util.concurrent.atomic.AtomicLong();
+
     private void keep() {
         final String text = log.toString();
         final java.util.ArrayList<String> past = new java.util.ArrayList<String>(history);
+        final long mine = KEPT.incrementAndGet();
         new Thread(() -> {
-            try {
-                File dir = new File(getFilesDir(), "linux");
-                dir.mkdirs();
-                java.nio.file.Files.write(kept("session.txt").toPath(), text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                StringBuilder out = new StringBuilder();
-                int from = Math.max(0, past.size() - 200);
-                for (int i = from; i < past.size(); i++) {
-                    out.append(past.get(i)).append('\n');
+            synchronized (KEPT) {
+                if (mine != KEPT.get()) {
+                    return; // a newer save has started
                 }
-                java.nio.file.Files.write(kept("history.txt").toPath(), out.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            } catch (Exception ignored) {
-                // the session still works if it cannot be saved
+                try {
+                    StringBuilder out = new StringBuilder();
+                    int from = Math.max(0, past.size() - 200);
+                    for (int i = from; i < past.size(); i++) {
+                        out.append(past.get(i)).append('\n');
+                    }
+                    ai.ibiko.learn.SafeFile.write(kept("session.txt"), text);
+                    ai.ibiko.learn.SafeFile.write(kept("history.txt"), out.toString());
+                } catch (Exception ignored) {
+                    // the session still works if it cannot be saved
+                }
             }
         }, "ibiko-term-keep").start();
     }

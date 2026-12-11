@@ -24,8 +24,16 @@ public final class DownloadNotice implements ai.ibiko.net.Transfers.Sink {
         app.getSystemService(NotificationManager.class).createNotificationChannel(ch);
     }
 
-    static int id(String key) {
-        return 7300 + Math.abs(key.hashCode() % 500);
+    private static final java.util.Map<String, Integer> IDS = new java.util.HashMap<String, Integer>();
+
+    /** Each download its own notification id while the app runs: two transfers never cancel each other's. */
+    static synchronized int id(String key) {
+        Integer n = IDS.get(key);
+        if (n == null) {
+            n = 7300 + IDS.size() % 500; // the same range as before, in turn instead of by hash
+            IDS.put(key, n);
+        }
+        return n;
     }
 
     private PendingIntent open() {

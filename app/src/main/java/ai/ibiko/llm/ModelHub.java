@@ -112,6 +112,11 @@ public final class ModelHub {
 
     /** Starts (or resumes) the download in the background service; it keeps going when the app is minimised. */
     public void startDownload(Context c) {
+        if (c instanceof android.app.Activity) {
+            // the download's progress and its end are notifications: asked for when they are off
+            ai.ibiko.main.NotifyAsk.ask((android.app.Activity) c, "The model downloads in the background: a notification shows"
+                    + " how far it is and tells you when it's ready.");
+        }
         cancel = false;
         Intent i = new Intent(c, ModelDownloadService.class).setAction(ModelDownloadService.ACTION_START);
         c.startForegroundService(i);

@@ -89,7 +89,7 @@ public final class HistoryActivity extends AppCompatActivity {
                         book.archive(s.id, !s.archived);
                         fill();
                     } else {
-                        book.remove(s.id);
+                        book.delete(s.id); // the whole conversation, every persona page in it
                         setResult(RESULT_OK);
                         fill();
                     }

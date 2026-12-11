@@ -603,13 +603,16 @@ public final class ConnectorsActivity extends AppCompatActivity {
                 if (dialog.isShowing()) {
                     dialog.dismiss();
                 }
+                if (t != null) {
+                    // kept even if this screen was left meanwhile: GitHub has already issued it
+                    store.setToken(ConnectorStore.Kind.GITHUB, t);
+                    store.setGithubUser(u);
+                    store.setOn(ConnectorStore.Kind.GITHUB, true);
+                }
                 if (isFinishing()) {
                     return;
                 }
                 if (t != null) {
-                    store.setToken(ConnectorStore.Kind.GITHUB, t);
-                    store.setGithubUser(u);
-                    store.setOn(ConnectorStore.Kind.GITHUB, true);
                     android.widget.Toast.makeText(this, u.isEmpty() ? "Signed in to GitHub." : "Signed in as @" + u + ".",
                             android.widget.Toast.LENGTH_LONG).show();
                 } else {

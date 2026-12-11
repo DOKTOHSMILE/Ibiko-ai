@@ -83,7 +83,11 @@ public final class DetailSheet {
                 t = Ui.text(a, "  ⋯ " + body.trim(), 12, Ui.SUB, false);
                 t.setPadding(Ui.dp(a, 8), Ui.dp(a, 6), 0, Ui.dp(a, 6));
                 try {
-                    number = Integer.parseInt(body.replaceAll("\\D+", "")) - 1;
+                    // "@@ -10,5 +20,7 @@": the new side's start, 20
+                    java.util.regex.Matcher h = java.util.regex.Pattern.compile("\\+(\\d+)").matcher(body);
+                    if (h.find()) {
+                        number = Integer.parseInt(h.group(1)) - 1;
+                    }
                 } catch (NumberFormatException ignored) {
                     // a note, not a line number
                 }

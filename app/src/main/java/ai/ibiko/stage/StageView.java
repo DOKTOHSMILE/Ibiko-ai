@@ -617,6 +617,9 @@ public final class StageView extends View implements Choreographer.FrameCallback
             p.setAlpha((int) (235 * appear * fade * fade * block));
             String shown = android.text.TextUtils.ellipsize(t, p, w - x * 2, android.text.TextUtils.TruncateAt.END).toString();
             // the newest line writes itself out
+            if (shown.isEmpty()) {
+                continue; // no room to write it
+            }
             if (fromNewest == 0 && age < 0.6f) {
                 shown = shown.substring(0, Math.max(1, (int) (shown.length() * age / 0.6f)));
             }

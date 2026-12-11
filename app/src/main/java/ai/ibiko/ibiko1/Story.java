@@ -24,6 +24,8 @@ public final class Story {
         double discount;
         /** What happened, as the story says it ("sold", "repaired", "dropped", "bought"); a customer's job is "job". */
         String verb = "";
+        /** Who made the sale (the sentence's doer), when the story says. */
+        String by;
 
         Event(int sentence, String item, double amount, String who, double discount) {
             this.sentence = sentence;
@@ -120,7 +122,9 @@ public final class Story {
         for (String s : sentences) {
             Matcher n = NAME.matcher(s);
             while (n.find()) {
-                if (n.start() > 0 && !s.substring(0, n.start()).matches("(?s).*[.!?\"“]\\s*$")) {
+                // a place after "in", "at", "from" … ("In Lagos, Kemi sold") is not a person
+                if (n.start() > 0 && !s.substring(0, n.start()).matches("(?s).*[.!?\"“]\\s*$")
+                        && !s.substring(0, n.start()).matches("(?is).*\\b(in|at|from|to|near|across|around|outside|inside|of)\\s+$")) {
                     named.add(n.group());
                 }
             }
@@ -298,7 +302,9 @@ public final class Story {
             } else if (takes == near && byMain) {
                 events.add(new Event(i, item, -n, staff.containsKey(who) ? who : null, 0).as(taken));
             } else if (gives == near && byMain) {
-                events.add(new Event(i, item, -n, null, 0).as("sold"));
+                Event sale = new Event(i, item, -n, null, 0).as("sold");
+                sale.by = who;
+                events.add(sale);
             } else if ((has == near || buys == near) && byMain) {
                 start.merge(item, n, Double::sum);
                 said.putIfAbsent(item, a.group(2) + a.group(3));
@@ -309,7 +315,9 @@ public final class Story {
         if (bare.find() && byMain && lastItem != null && start.containsKey(lastItem)) {
             String q = bare.group(1).toLowerCase(Locale.ROOT);
             double n = q.equals("half") ? count(lastItem, i) / 2 : number(q);
-            events.add(new Event(i, lastItem, -n, null, 0).as("sold"));
+            Event sale = new Event(i, lastItem, -n, null, 0).as("sold");
+            sale.by = who;
+            events.add(sale);
         }
     }
 
@@ -464,21 +472,23 @@ public final class Story {
         if ((m = PAID.matcher(q)).find()) {
             String who = m.group(1);
             String item = m.group(4) == null ? null : key(m.group(4));
+            boolean before = q.matches("(?is).*\\bbefore (?:the |any )?discounts?\\b.*"); // the full price was asked
             double total = 0;
             List<String> w = new ArrayList<String>();
             for (Event e : events) {
                 if (who.equals(e.who) && !e.in() && (item == null || e.item.equals(item)) && price.containsKey(e.item)) {
                     double each = price.get(e.item), qty = -e.amount;
-                    double full = qty * each, paid = full * (1 - e.discount);
+                    double full = qty * each, paid = before ? full : full * (1 - e.discount);
                     total += paid;
                     w.add(fmt(qty) + " × " + money(each) + " = " + money(full)
-                            + (e.discount > 0 ? ", less " + fmt(e.discount * 100) + "% (" + money(full * e.discount) + ") = " + money(paid) : ""));
+                            + (e.discount > 0 && !before ? ", less " + fmt(e.discount * 100) + "% (" + money(full * e.discount) + ") = " + money(paid) : ""));
                 }
             }
             if (w.isEmpty()) {
                 return null;
             }
-            return who + " paid " + money(total) + ": " + String.join("; ", w) + ".";
+            return who + (before ? " would have paid " : " paid ") + money(total) + (before ? " before the discount" : "") + ": "
+                    + String.join("; ", w) + ".";
         }
         if ((m = BOUGHT.matcher(q)).find()) {
             String item = key(m.group(2)), who = m.group(3);
@@ -502,6 +512,22 @@ public final class Story {
             String item = key(m.group(2));
             if (!start.containsKey(item)) {
                 return null;
+            }
+            String seller = m.group(3).matches("(?i)she|he") ? main : m.group(3);
+            boolean others = false;
+            double theirs = 0;
+            for (Event e : events) {
+                if (e.item.equals(item) && "sold".equals(e.verb) && e.by != null) {
+                    others |= !e.by.equals(seller);
+                    theirs += e.by.equals(seller) ? -e.amount : 0;
+                }
+            }
+            if (seller != null && !seller.equals(main)) {
+                // someone else's sales: only what the story says they sold, never the stall's total
+                return theirs == 0 ? null : seller + " sold " + fmt(theirs) + " " + shown(item, theirs) + ".";
+            }
+            if (others && theirs > 0) {
+                return seller + " sold " + fmt(theirs) + " " + shown(item, theirs) + ".";
             }
             double sold = start.get(item) - count(item, -1);
             return fmt(sold) + " " + shown(item, sold) + " sold in all: " + fmt(start.get(item)) + " − " + fmt(count(item, -1)) + " left.";

@@ -150,7 +150,8 @@ public final class AdPlan {
         }
         long given = 0;
         for (Ad a : ads) {
-            a.budget = sum == 0 ? 0 : total * w.get(a) / sum;
+            // its share, worked out without overflowing a big budget
+            a.budget = sum == 0 ? 0 : (total / sum) * w.get(a) + (total % sum) * w.get(a) / sum;
             given += a.budget;
         }
         if (!ads.isEmpty()) {

@@ -201,7 +201,16 @@ public class OpsPipelineTest {
     @Test
     public void credentialsDoNotAppearInTheSealOrToString() {
         AssistantCore core = AssistantCore.offline(dir());
-        SshCredentialStore store = new SshCredentialStore(core.testSeal());
+        // a stand-in seal for the test only (the app's own seal is the Keystore)
+        SshCredentialStore store = new SshCredentialStore(new SshCredentialStore.Seal() {
+            public boolean strong() { return true; }
+            public byte[] seal(byte[] plain) {
+                byte[] out = new byte[plain.length];
+                for (int i = 0; i < plain.length; i++) out[i] = (byte) (plain[i] ^ 0x5A);
+                return out;
+            }
+            public byte[] open(byte[] sealed) { return seal(sealed); }
+        });
         char[] secret = "secret-value".toCharArray();
         store.save(new SshCredentialStore.Profile("dev", "dev.example", 22, "ada", false), secret.clone());
         assertFalse(store.toString().contains("secret-value"));

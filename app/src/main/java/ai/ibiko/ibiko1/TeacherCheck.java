@@ -84,6 +84,9 @@ final class TeacherCheck {
             Set<String> about = subject == null ? new HashSet<String>() : words(subject);
             int backed = 0;
             for (String s : sentences) {
+                if (s.matches("(?is).*\\b(not|no|never|isn't|aren't|wasn't|weren't|doesn't|don't|didn't|cannot|can't)\\b.*")) {
+                    continue; // "Abuja is not the capital" shares the article's words and says the opposite: not backed
+                }
                 Set<String> w = words(s);
                 w.removeAll(about); // the subject's own name says nothing
                 if (w.isEmpty()) {

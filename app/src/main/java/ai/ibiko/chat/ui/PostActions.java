@@ -222,6 +222,12 @@ final class PostActions {
             CampaignRunner.store(a).put(c);
         } catch (IOException e) {
             Toast.makeText(a, "The change couldn't be saved.", Toast.LENGTH_SHORT).show();
+            // drawn as it is saved, not as the change that didn't stick
+            Campaign kept = CampaignRunner.store(a).get(c.id);
+            if (kept != null) {
+                c.items.clear();
+                c.items.addAll(kept.items);
+            }
         }
         if (redraw != null) {
             redraw.run();

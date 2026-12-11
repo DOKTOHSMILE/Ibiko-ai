@@ -80,6 +80,10 @@ public final class ImageMaker {
                 m = chosenModel.trim();
             }
             String key = store.key(p);
+            java.util.function.Supplier<String> session = ProviderStore.serverSession;
+            if (p == Providers.IBIKO_SERVER && session != null) {
+                key = session.get(); // the live session, as chat sends: not the "signed-in" placeholder
+            }
             if (m == null || key == null || key.trim().isEmpty() || store.address(p).trim().isEmpty()) {
                 continue;
             }

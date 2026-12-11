@@ -70,6 +70,12 @@ public final class Writer {
         String text;
         if (def != null && !def.isEmpty()) {
             String d = def.replaceAll("\\s*\\(.*?\\)", "").replaceAll("[.;:]+$", "").trim();
+            if (d.isEmpty()) {
+                d = def.replaceAll("[()]", "").replaceAll("[.;:]+$", "").trim(); // only a parenthesis: its words
+            }
+            if (d.isEmpty()) {
+                d = "worth a look";
+            }
             d = Character.toLowerCase(d.charAt(0)) + d.substring(1);
             switch (frame) {
                 case 0:

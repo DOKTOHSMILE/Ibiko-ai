@@ -112,6 +112,19 @@ public final class Pragmatics {
     /**
      * @param figures the figures engine (for sarcasm), or null
      */
+    /** The plain verb of an -ing form: running → run, closing → close, opening → open, using → use. */
+    public static String baseOf(String ing) {
+        String s = ing.replaceAll("ing$", "");
+        if (s.matches(".*([b-df-hj-np-tv-z])\\1$") && !s.matches(".*(ll|ss|ff|zz)$")) {
+            return s.substring(0, s.length() - 1); // running → run
+        }
+        if (s.length() == 2 && s.matches("[aeiou][^aeiou]") || s.matches(".*[^aeiou][aeiou][^aeiouwxy]$")
+                && !(s.length() >= 4 && s.matches(".*(en|er|on|el|al|or)$") || s.length() > 4 && s.matches(".*(it|et)$"))) {
+            return s + "e"; // closing → close, making → make, using → use; visiting, opening stay
+        }
+        return s;
+    }
+
     public static Reading read(String sentence, String previous, Figures figures) {
         String s = sentence == null ? "" : sentence.trim();
         String low = s.toLowerCase(Locale.ROOT).replace('’', '\'');
@@ -119,7 +132,7 @@ public final class Pragmatics {
         Matcher m;
         if ((m = MIND.matcher(s)).matches()) {
             act = "request";
-            intended = "please " + m.group(1).toLowerCase(Locale.ROOT).replaceAll("ing$", "").replaceAll("(.)\\1$", "$1") + m.group(2) + " (a polite request)";
+            intended = "please " + baseOf(m.group(1).toLowerCase(Locale.ROOT)) + m.group(2) + " (a polite request)";
         } else if ((m = CAN_YOU.matcher(s)).matches()) {
             String verb = m.group(1).toLowerCase(Locale.ROOT), rest = m.group(2).trim();
             if (DOING.contains(verb) || low.contains("please") || !rest.isEmpty() && rest.matches("(?i)^(?:me|us|him|her|them|it|this|that|the|a|an|my|your|"

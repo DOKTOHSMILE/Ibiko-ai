@@ -168,6 +168,10 @@ public final class ReadAloud {
             return false;
         }
         readingOn = false;
+        ai.ibiko.voice.TalkBridge talk = host.talk();
+        if (talk != null) {
+            talk.stop(); // the voice stops too, as this says
+        }
         host.readingStopped();
         return true;
     }

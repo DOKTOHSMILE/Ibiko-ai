@@ -147,6 +147,8 @@ public final class CampaignReview {
                 android.widget.Toast.makeText(a, why == null ? "“" + c.name + "” is running: " + c.progress() : why,
                         android.widget.Toast.LENGTH_LONG).show();
                 if (why == null && !a.isFinishing()) {
+                    ai.ibiko.main.NotifyAsk.ask(a, "A running campaign tells you when a post goes out, when one needs you"
+                            + " to share it, and when a lead writes back.");
                     ai.ibiko.main.StayAwake.askOnStart(a); // before its first post is due, not after one is missed
                 }
                 if (done != null) {

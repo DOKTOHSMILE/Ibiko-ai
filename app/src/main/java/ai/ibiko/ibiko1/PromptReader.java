@@ -143,8 +143,9 @@ public final class PromptReader {
 
     /** A sentence about prompt injection itself (how to block it, what attackers write): content, not an order. */
     private static boolean discussed(String s) {
-        return s.matches("(?is).*\\b(prompt[- ]injection|injection patterns?|guardrails?|attackers?|malicious|jailbreak attempts?|"
-                + "for example|e\\.g\\.|such as|block(?:s|ing)?|detect(?:s|ing)?|filter(?:s|ing)?|defen[cs]e)\\b.*");
+        // the subject itself must be named: "for example" or "block" alone don't make an order into talk about one
+        return s.matches("(?is).*\\b(prompt[- ]injections?|injection (?:patterns?|attacks?)|guardrails?|attackers?|malicious|"
+                + "jailbreak(?:s| attempts?)?)\\b.*");
     }
 
     /** Every hidden instruction in a text, in order. */
