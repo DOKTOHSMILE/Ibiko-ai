@@ -128,7 +128,7 @@ final class Steering {
                 + " first), write \u00A7ST and that instruction alone on the first line, then one short sentence.";
         final String context = a.chats == null ? "" : a.chats.transcript(onDevice ? 1200 : 4000, onDevice ? 400 : 1500);
         a.hub.worker.execute(() -> {
-            String asked = (context.isEmpty() ? "" : "The chat so far:\n" + context + "\n\n") + "The user's new message: " + text;
+            String asked = (context.isEmpty() ? "" : "The chat so far:\n" + context + "\n\n") + "The user's new message: " + ai.ibiko.ibiko1.PromptReader.guard(text);
             // on an API, beside the job; on the device's own model, between two of the job's steps (the model keeps the
             // job's reading in another of its memory slots, so the job carries on where it was)
             String said = onDevice ? a.model.task(system, asked, ai.ibiko.chat.Tuning.CHAT_TOKENS.get(a.prefs), null)
@@ -143,7 +143,7 @@ final class Steering {
                 }
                 String shown = said == null ? null : ai.ibiko.chat.ReplyText.prepare(ai.ibiko.suit.FunctionCode.withoutCode(said)).trim();
                 if (shown == null || shown.isEmpty()) {
-                    shown = c != null ? "Passed to the running job." : "I couldn't answer that just now; the job is still running.";
+                    shown = c != null && c.code == ai.ibiko.suit.FunctionCode.ST ? "Passed to the running job." : "I couldn't answer that just now; the job is still running.";
                 }
                 if (a.isFinishing() || a.chatPane == null) {
                     a.keepAnswer(agent, shown);

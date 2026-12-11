@@ -142,7 +142,7 @@ final class ThinkBar {
         if (line == null || line.trim().isEmpty()) {
             return;
         }
-        Integer job = a.stage == null ? null : a.latestOf.get(a.stage.agent());
+        Integer job = a.stage == null ? null : a.latestOf.get(a.jobPage());
         String w = job == null ? null : a.replyWorkers.get(job);
         if (w != null) {
             ai.ibiko.agent.AgentBoard.step(w, line); // the worker's current step, on the Workload sheet

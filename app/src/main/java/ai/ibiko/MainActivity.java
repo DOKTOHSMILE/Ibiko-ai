@@ -291,9 +291,22 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             .newSetFromMap(new java.util.concurrent.ConcurrentHashMap<Integer, Boolean>());
 
     /** A new job for the page on screen. It replaces that page's earlier job, never another page's. */
+    /**
+     * The page a job belongs to: this chat and the persona in it, so a reply finishing in another chat with the same
+     * persona is never taken for this one's (or dropped because of it).
+     */
+    String jobPage(String agent) {
+        String chat = chats == null ? "" : chats.conversation();
+        return chat + "#" + (agent == null ? "" : agent);
+    }
+
+    String jobPage() {
+        return jobPage(stage == null ? "" : stage.agent());
+    }
+
     synchronized int nextAsk() {
         int id = ++askId;
-        String page = stage == null ? "" : stage.agent();
+        String page = jobPage();
         jobOf.put(id, page);
         latestOf.put(page, id);
         return id;
@@ -312,7 +325,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     /** The job's page is the one on screen: only then does it draw, speak or show its progress. */
     boolean visible(int id) {
         String page = jobOf.get(id);
-        return page == null || stage == null || page.equals(stage.agent());
+        return page == null || stage == null || page.equals(jobPage());
     }
 
     /** The latest job of this job's page (for the agent's "was I stopped or replaced?" check). */
@@ -324,7 +337,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
 
     /** Stop: the job of the page on screen stops; another page's job keeps running. */
     void stopVisibleJob() {
-        String page = stage == null ? "" : stage.agent();
+        String page = jobPage();
         latestOf.remove(page);
         boolean others = false;
         for (java.util.Map.Entry<String, Integer> e : latestOf.entrySet()) {

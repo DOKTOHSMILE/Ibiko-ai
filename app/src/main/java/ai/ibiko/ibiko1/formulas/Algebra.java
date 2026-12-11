@@ -517,8 +517,10 @@ public final class Algebra {
             c.remove(0);
             zeros++;
         }
+        for (int i = 0; i < zeros; i++) {
+            w.roots.add(new Root(0, 0, "0")); // as often as its multiplicity, like every other root
+        }
         if (zeros > 0) {
-            w.roots.add(new Root(0, 0, "0"));
             if (show) {
                 w.steps.add("Take out " + v + (zeros > 1 ? sup(zeros) : "") + ": one root is " + v + " = 0.");
             }
@@ -1070,7 +1072,20 @@ public final class Algebra {
     }
 
     static String check(List<Q> c, Root r, char v) {
-        return "\nCheck: putting " + v + " = " + r + " back in gives 0. ✓";
+        if (!r.real()) {
+            return "\nCheck: putting " + v + " = " + r + " back in gives 0. ✓";
+        }
+        double sum = 0, power = 1;
+        for (Q k : c) {
+            sum += k.value() * power; // the value of the left side at this root, worked out
+            power *= r.re;
+        }
+        double scale = 1;
+        for (Q k : c) {
+            scale = Math.max(scale, Math.abs(k.value()));
+        }
+        return Math.abs(sum) <= 1e-7 * scale ? "\nCheck: putting " + v + " = " + r + " back in gives 0. ✓"
+                : "\nCheck: putting " + v + " = " + r + " back in gives " + dec(sum) + ", not 0, so this root is approximate.";
     }
 
     static String sign(String op) {

@@ -105,6 +105,7 @@ final class LocalAsk {
         final boolean ivie = act.stage.isIvie();
         final String agent = act.stage.agent();
         final String contextKey = conversationKey();
+        final String askedIn = act.chats == null ? null : act.chats.conversation(); // where the reply goes back to
         final java.io.File contextHome = act.chatSpace(); // capture this chat's folder before background work starts
         final String worker = ai.ibiko.agent.AgentBoard.start("Ibiko · reply", question,
                 act.brainLabel());
@@ -470,8 +471,11 @@ final class LocalAsk {
                     }
                     if (act.chats != null && !kept.isEmpty()) {
                         act.keepVoice(kept);
-                        act.chats.replyToPage(agent, kept, act.stampVoice());
-                        act.unreadPages.add(agent); // a dot on that page's tab
+                        boolean here = askedIn == null || askedIn.equals(act.chats.conversation());
+                        act.chats.replyToConversation(askedIn, agent, kept, act.stampVoice());
+                        if (here) {
+                            act.unreadPages.add(agent); // a dot on that page's tab
+                        }
                         act.personaTabs.update(act.stage.agent());
                     }
                     ai.ibiko.main.LiveWork.refresh(act);
