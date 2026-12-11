@@ -5,7 +5,7 @@ import android.content.Context;
 import java.util.Locale;
 
 /**
- * Which agent a persona is, and how many steps that agent may take. Talk reads, Create reviews, Ibiko writes.
+ * Which agent a mode is, and how many steps that agent may take. Talk reads, Create reviews, Ibiko writes.
  * A missing row falls back to Talk so a run still starts.
  */
 public final class ModelRegistry {
@@ -32,8 +32,8 @@ public final class ModelRegistry {
         return new ModelRegistry();
     }
 
-    public static String agentIdFor(String persona) {
-        String p = persona == null ? "" : persona.trim().toLowerCase(Locale.US);
+    public static String agentIdFor(String mode) {
+        String p = mode == null ? "" : mode.trim().toLowerCase(Locale.US);
         if (p.startsWith("ibiko") || p.startsWith("yibiku")) {
             return "ibiko";
         }

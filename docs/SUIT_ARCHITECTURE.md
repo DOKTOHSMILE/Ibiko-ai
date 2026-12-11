@@ -8,7 +8,7 @@ in the pilot's hands.
 
 ```
             PILOT (the user)
-   words ──────────┐          ┌──── buttons: Stop, Send, persona toggle, tools, approve / reject
+   words ──────────┐          ┌──── buttons: Stop, Send, mode toggle, tools, approve / reject
                    ▼          ▼
  ┌────────────────────────────────────────────────────────────────────────────┐
  │ SUIT (Ibiko)                                                               │
@@ -27,7 +27,7 @@ in the pilot's hands.
  │  Function codes (suit/FunctionCode) ──► the suit's functions               │
  │    §SR search  §SH shell (approved first)  §TL tool  §CA calc  §PH photo   │
  │    §BD 3D build  §SO social  §MF make file  §TM time  §NM name  §UZ §FZ zip │
- │    §NC new chat  §SW switch persona  §PM plan mode  §AO §AF auto-accept    │
+ │    §NC new chat  §SW switch mode     §PM plan mode  §AO §AF auto-accept    │
  │    §RT retry  §OS settings                                                 │
  │          │ results (output, files, pages) go back to the brain to explain  │
  │          ▼                                                                 │
@@ -41,7 +41,7 @@ in the pilot's hands.
 1. **Words never run anything.** The pilot's message is never parsed for command words or codes. "Stop", "new
    chat", "post this" or a typed `§NC` do nothing by themselves. Only a code on the first line of the *brain's*
    reply runs a function (`FunctionCode.parse`). Stop is the Stop button.
-2. **One read per message.** The brain gets the message once, with the persona, the codes it may use and the
+2. **One read per message.** The brain gets the message once, with the mode, the codes it may use and the
    Cortex's reading. No classifier call, no routing call (see `docs/PERFORMANCE_ANALYSIS.md`).
 3. **The brain is replaceable.** Every brain gets the same contract: the same codes, the same reading, the same
    results. Switching from an API to the device's model changes who thinks, not how the suit works.

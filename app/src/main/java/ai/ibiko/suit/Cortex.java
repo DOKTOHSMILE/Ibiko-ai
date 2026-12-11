@@ -84,7 +84,7 @@ public final class Cortex {
     /**
      * Adds Ibiko v1's existing WordNet/ConceptNet comprehension result to this chat's context. The richer reading is
      * produced by Ibiko1 itself; Cortex only carries it to the selected model. It is advisory evidence, never a tool
-     * command, and it does not introduce another assistant, persona, parser or model call.
+     * command, and it does not introduce another assistant, mode, parser or model call.
      */
     public synchronized String context(String message, String conversationId,
             ai.ibiko.ibiko1.comprehend.Comprehension.Meaning meaning) {

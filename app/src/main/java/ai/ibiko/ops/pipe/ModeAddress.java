@@ -6,23 +6,23 @@ import java.util.regex.Pattern;
 
 /**
  * A request that starts with a name ("Ibiko, ...", "hey Aka, ..."). Ibiko is the one assistant; any other name is not
- * a persona here, and the user is told so.
+ * a mode here, and the user is told so.
  */
-public final class PersonaAddress {
+public final class ModeAddress {
     private static final Pattern LEAD = Pattern.compile(
             "^(?:hey |hi |hello |ok |okay )?(ibiko|ibeko|ebiko|ibico|aka|akah|aca)\\b[,!:]?\\s*(.*)$",
             Pattern.CASE_INSENSITIVE);
 
     public static final class Address {
         /** "ibiko", or null when the sentence names nobody. */
-        public final String persona;
+        public final String mode;
         /** A name the user used that is not Ibiko, or null. */
         public final String unknown;
         /** The request with the name taken off. */
         public final String request;
 
-        Address(String persona, String unknown, String request) {
-            this.persona = persona;
+        Address(String mode, String unknown, String request) {
+            this.mode = mode;
             this.unknown = unknown;
             this.request = request == null ? "" : request;
         }

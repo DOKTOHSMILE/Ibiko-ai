@@ -2,10 +2,10 @@ package ai.ibiko.llm;
 
 /**
  * What the downloaded brain needs to know about the app it lives in, so it answers as part of Ibiko rather than as
- * a generic chatbot: what Ibiko is and who made it, the three personas and how to switch between them, what the
+ * a generic chatbot: what Ibiko is and who made it, the three modes and how to switch between them, what the
  * app can really do (only things it can do), where the brain itself runs, the app's version and the phone. Built
  * fresh for each conversation from the app's current state ({@link Facts}), so it is always in step with this
- * build. Also the one action the brain may take itself: bringing a persona forward, with a tag the app acts on
+ * build. Also the one action the brain may take itself: bringing a mode forward, with a tag the app acts on
  * and never speaks ({@link ActionTags}). Pure Java.
  */
 public final class IbikoSelf {

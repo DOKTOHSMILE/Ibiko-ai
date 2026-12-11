@@ -449,7 +449,7 @@ public final class CampaignsActivity extends AppCompatActivity {
         top.addView(stateChip(state), marginStart(8));
         if (c.deletedAt == 0) {
             // its chat, one tap; the card itself opens its page (posts, results, settings)
-            android.widget.ImageView talk = Ui.icon(this, ai.ibiko.R.drawable.ic_persona_chat, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
+            android.widget.ImageView talk = Ui.icon(this, ai.ibiko.R.drawable.ic_mode_chat, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
             int tpd = Ui.dp(this, 10);
             talk.setPadding(tpd, tpd, tpd, tpd);
             talk.setContentDescription("Chat about " + (c.name.isEmpty() ? "this campaign" : c.name));

@@ -23,7 +23,7 @@ public class ReplyJournalTest {
         assertNotNull(e);
         assertEquals(page, e.page);
         String rest = ReplyJournal.missing(e.text, book.lastAnswerOf(e.page));
-        assertTrue(book.replyOn(e.page, e.persona, ReplyJournal.restored(rest)));
+        assertTrue(book.replyOn(e.page, e.mode, ReplyJournal.restored(rest)));
         ChatBook again = new ChatBook(new File(dir, "chats.json"));
         String said = again.current().messages.get(again.current().messages.size() - 1).body;
         assertTrue(said, said.contains("Tuesday: send") && said.contains("stopped before it finished"));

@@ -12,7 +12,7 @@ import org.junit.Test;
 
 /**
  * The parts of the voice that decide how sharp the app sounds: the defaults
- * each persona starts at, the anti-sharp {@link VoiceTuning#warm} shaping every
+ * each mode starts at, the anti-sharp {@link VoiceTuning#warm} shaping every
  * pitch passes through, the gender shift, and the spoken "higher/lower/slower"
  * commands. Plain Java, no Android.
  */
@@ -63,11 +63,11 @@ public class VoiceTuningTest {
         VoiceTuning talk = VoiceTuning.defaults(false);
         VoiceTuning create = VoiceTuning.defaults(true);
         // a male voice used for Create is lifted, a female voice for Talk is dropped — both warmed after
-        for (boolean persona : new boolean[]{false, true}) {
+        for (boolean mode : new boolean[]{false, true}) {
             for (String gender : new String[]{"male", "female", ""}) {
-                VoiceTuning t = persona ? create : talk;
-                float w = VoiceTuning.warm(t.pitchFor(persona, gender));
-                assertTrue("pitch for create=" + persona + " gender=" + gender + " is " + w,
+                VoiceTuning t = mode ? create : talk;
+                float w = VoiceTuning.warm(t.pitchFor(mode, gender));
+                assertTrue("pitch for create=" + mode + " gender=" + gender + " is " + w,
                         w >= 0.78f - 1e-4f && w <= SHARPEST + 1e-4f);
             }
         }
@@ -113,7 +113,7 @@ public class VoiceTuningTest {
     /**
      * The Ibiko (robot) lift: brighter than Talk's own pitch but never into the thin, whiny
      * zone, and a touch slower rather than hurried — hurrying is what makes a voice sound
-     * like a machine. TalkBridge applies both on top of the persona's pitch and rate.
+     * like a machine. TalkBridge applies both on top of the mode's pitch and rate.
      */
     @Test
     public void robotVoiceIsBrighterButNotSharpOrHurried() {
@@ -129,7 +129,7 @@ public class VoiceTuningTest {
             }
         }
 
-        // Talk lit up is still the deeper of the two personas' default voices
+        // Talk lit up is still the deeper of the two modes' default voices
         float talkLit = VoiceTuning.warm(VoiceTuning.defaults(false).pitch * VoiceTuning.ROBOT_BRIGHT);
         float createPlain = VoiceTuning.warm(VoiceTuning.defaults(true).pitch);
         assertTrue("Ibiko's lit voice must stay deeper than Create's", talkLit < createPlain);

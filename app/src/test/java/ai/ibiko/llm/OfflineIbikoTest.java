@@ -32,10 +32,10 @@ public class OfflineIbikoTest {
             d.mkdirs();
             Files.write(new File(d, "SomeLongClassName" + i + ".java").toPath(), "class X {}\n".getBytes("UTF-8"));
         }
-        // Talk, as the app sends a short message: the meaning step first, then the persona's reply
+        // Talk, as the app sends a short message: the meaning step first, then the mode's reply
         String meaning = m.task(ai.ibiko.turn.Meaning.prompt(false), "Hello, how are you?", 24, null);
         System.out.println("OFFLINE meaning: " + meaning + " → " + ai.ibiko.turn.Meaning.read(meaning) + " (problem " + m.problem() + ")");
-        String hello = m.reply(PersonaPrompt.system("talk", "Val", "Monday 2 November 2026", ""), "Hello, how are you?", null,
+        String hello = m.reply(ModePrompt.system("talk", "Val", "Monday 2 November 2026", ""), "Hello, how are you?", null,
                 ai.ibiko.chat.Tuning.CHAT_TOKENS.get(null), null);
         System.out.println("OFFLINE talk: " + hello + " (problem " + m.problem() + ")");
         assertTrue("Talk said nothing: " + m.problem(), hello != null && !hello.trim().isEmpty());

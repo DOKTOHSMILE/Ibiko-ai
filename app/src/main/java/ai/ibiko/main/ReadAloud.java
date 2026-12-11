@@ -11,7 +11,7 @@ package ai.ibiko.main;
  * reading an old reply aloud.
  *
  * <p>The screen side lives in {@link ai.ibiko.MainActivity}: it implements {@link Host}, hands over the
- * {@link ai.ibiko.voice.TalkBridge}, the current persona, the prefs, and clears the Listen state on screen
+ * {@link ai.ibiko.voice.TalkBridge}, the current mode, the prefs, and clears the Listen state on screen
  * when reading stops.
  */
 public final class ReadAloud {
@@ -21,7 +21,7 @@ public final class ReadAloud {
         /** The text-to-speech bridge, or null when it isn't there. */
         ai.ibiko.voice.TalkBridge talk();
 
-        /** The persona now on stage, whose voice the sentences are read in. */
+        /** The mode now on stage, whose voice the sentences are read in. */
         String agent();
 
         /** The drawer prefs, holding the read-aloud choice. */
@@ -94,7 +94,7 @@ public final class ReadAloud {
         return true;
     }
 
-    private void readNext(final String persona) {
+    private void readNext(final String mode) {
         ai.ibiko.voice.TalkBridge talk = host.talk();
         if (!readingOn || talk == null) {
             return;
@@ -105,21 +105,21 @@ public final class ReadAloud {
             host.readingStopped();
             return;
         }
-        talk.setRobot("ibiko".equals(persona)); // Ibiko's own voice, not Talk's
-        talk.speak("create".equals(persona), readingSentences.get(readingAt), () -> {
+        talk.setRobot("ibiko".equals(mode)); // Ibiko's own voice, not Talk's
+        talk.speak("create".equals(mode), readingSentences.get(readingAt), () -> {
             if (!readingOn) {
                 return;
             }
             readingAt++;
-            readNext(persona);
+            readNext(mode);
         });
         if (readingAt + 1 < readingSentences.size()) {
             // the next sentence is made while this one is heard: no long silence at the full stop
-            talk.prepare("create".equals(persona), readingSentences.get(readingAt + 1));
+            talk.prepare("create".equals(mode), readingSentences.get(readingAt + 1));
         }
     }
 
-    /** The persona whose reply is being read (to carry on in the same voice after a skip). */
+    /** The mode whose reply is being read (to carry on in the same voice after a skip). */
     private String readingAs;
 
     /** A reply is being read by its Listen button (back and forward work on it). */

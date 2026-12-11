@@ -59,7 +59,7 @@ final class ShellTurn {
         a.armThink("Running " + a.clip(cmd), "Replying");
         final ai.ibiko.agent.PhoneHost ask = new ai.ibiko.agent.PhoneHost(a, a.prefs, a.handler, new ai.ibiko.connect.ConnectorStore(a), id, () -> a.latestJob(id),
                 line -> { }, () -> a.showIbikoMode("ibiko".equals(a.stage.agent())));
-        final String system = ai.ibiko.llm.PersonaPrompt.system(agent, a.brain.userName(),
+        final String system = ai.ibiko.llm.ModePrompt.system(agent, a.brain.userName(),
                 new java.text.SimpleDateFormat("EEEE d MMMM yyyy", java.util.Locale.UK).format(new java.util.Date()), a.selfSheet())
                 + "\nThe user asked for something on their device and Ibiko ran this command for it: " + cmd
                 + "\nTell the user in plain words what the result means for what they asked: the answer, what worked or what"

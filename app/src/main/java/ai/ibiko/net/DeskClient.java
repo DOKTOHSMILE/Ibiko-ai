@@ -104,7 +104,7 @@ public final class DeskClient {
         }
     }
 
-    /** THINK and SAY events with a persona become lines; STATUS events are the task machine and stay silent. */
+    /** THINK and SAY events with a mode become lines; STATUS events are the task machine and stay silent. */
     static List<TurnLine> lines(String json) {
         List<TurnLine> out = new ArrayList<TurnLine>();
         for (Object o : MiniJson.list(MiniJson.parse(json))) {

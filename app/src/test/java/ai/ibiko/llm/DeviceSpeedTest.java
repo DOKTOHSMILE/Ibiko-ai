@@ -29,9 +29,9 @@ public class DeviceSpeedTest {
     public void theDevicesInstructionsAreAFractionOfTheFullOnes() {
         IbikoSelf.Facts f = new IbikoSelf.Facts();
         ChatTools t = ChatTools.defaults("ibiko");
-        String full = PersonaPrompt.system("ibiko", "Val", "Tuesday 10 November 2026", IbikoSelf.sheet(f))
+        String full = ModePrompt.system("ibiko", "Val", "Tuesday 10 November 2026", IbikoSelf.sheet(f))
                 + FunctionCode.instructions("", t.allowedCodes());
-        String lean = PersonaPrompt.lean("Val", "Tuesday 10 November 2026") + FunctionCode.lean("", t.allowedCodes());
+        String lean = ModePrompt.lean("Val", "Tuesday 10 November 2026") + FunctionCode.lean("", t.allowedCodes());
         assertTrue(lean.length() + " against " + full.length(), lean.length() * 3 < full.length());
         assertTrue(lean.contains("/no_think") && lean.contains("Val") && lean.contains("10 November 2026"));
         for (FunctionCode c : t.allowedCodes()) {

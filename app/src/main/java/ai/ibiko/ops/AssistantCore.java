@@ -99,8 +99,8 @@ public final class AssistantCore {
         lastDecision = new ai.ibiko.ops.pipe.BrainCoordinator().decide(text, orchestrator.scene());
         lastPlan = lastDecision.plan;
         Outcome outcome = orchestrator.handle(text, confidence, now++);
-        if (outcome != null && (outcome.persona == null || outcome.persona.isEmpty()) && !lastDecision.persona.isEmpty()) {
-            outcome.persona = lastDecision.persona;
+        if (outcome != null && (outcome.mode == null || outcome.mode.isEmpty()) && !lastDecision.mode.isEmpty()) {
+            outcome.mode = lastDecision.mode;
         }
         return outcome;
     }
@@ -245,8 +245,8 @@ public final class AssistantCore {
         if (outcome == null) return Outcome.pass();
         lastDecision = new ai.ibiko.ops.pipe.BrainCoordinator().decide(text, orchestrator.scene());
         lastPlan = lastDecision.plan;
-        if ((outcome.persona == null || outcome.persona.isEmpty()) && !lastDecision.persona.isEmpty()) {
-            outcome.persona = lastDecision.persona;
+        if ((outcome.mode == null || outcome.mode.isEmpty()) && !lastDecision.mode.isEmpty()) {
+            outcome.mode = lastDecision.mode;
         }
         return outcome;
     }

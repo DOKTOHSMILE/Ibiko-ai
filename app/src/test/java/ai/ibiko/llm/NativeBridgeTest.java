@@ -13,7 +13,7 @@ import org.junit.Test;
  */
 public class NativeBridgeTest {
     @Test
-    public void answersAsAPersonaAndStreams() throws Exception {
+    public void answersAsAModeAndStreams() throws Exception {
         String lib = System.getenv("IBIKO_NATIVE_LIB"), gguf = System.getenv("IBIKO_MODEL");
         if (lib == null || gguf == null) {
             return;
@@ -26,7 +26,7 @@ public class NativeBridgeTest {
         assertTrue(m.load(4));
         StringBuilder streamed = new StringBuilder();
         int[] pieces = {0};
-        String answer = m.reply(PersonaPrompt.system(false, "Val"), "In one sentence, what is a helicopter?", 120, text -> {
+        String answer = m.reply(ModePrompt.system(false, "Val"), "In one sentence, what is a helicopter?", 120, text -> {
             pieces[0]++;
             streamed.append(text);
             return true;
@@ -35,15 +35,15 @@ public class NativeBridgeTest {
         assertTrue(answer != null && answer.toLowerCase().contains("helicopter") && !answer.contains("<think>"));
         assertTrue(pieces[0] > 3 && streamed.toString().trim().equals(answer));
         // the follow-up sees the conversation
-        String follow = m.reply(PersonaPrompt.system(false, "Val"), "And what makes it fly?", 120, null);
+        String follow = m.reply(ModePrompt.system(false, "Val"), "And what makes it fly?", 120, null);
         System.out.println("NATIVE follow-up: " + follow);
         assertTrue(follow != null && follow.length() > 10);
         // a non-ASCII reply survives the trip (whole UTF-8 characters only)
-        String naija = m.reply(PersonaPrompt.system(true, null), "Reply with only this word: café", 20, null);
+        String naija = m.reply(ModePrompt.system(true, null), "Reply with only this word: café", 20, null);
         System.out.println("NATIVE utf8: " + naija);
         assertTrue(naija != null && naija.toLowerCase().contains("café"));
         // stopping from the sink ends the reply early
-        String stopped = m.reply(PersonaPrompt.system(true, null), "Tell me a long story about a river.", 200, text -> false);
+        String stopped = m.reply(ModePrompt.system(true, null), "Tell me a long story about a river.", 200, text -> false);
         assertTrue(stopped != null && stopped.length() < 80);
     }
 
@@ -83,11 +83,11 @@ public class NativeBridgeTest {
         File f = new File(gguf);
         LocalModel m = new LocalModel(f.getParentFile(), new ModelSpec("test", f.getName(), "", f.length(), "", "Apache 2.0"), true);
         assertTrue(m.load(4));
-        String sys = PersonaPrompt.system(false, "Val", "Tuesday 27 October 2026");
+        String sys = ModePrompt.system(false, "Val", "Tuesday 27 October 2026");
         String before = m.reply(sys, "Who is the president of the United States? Just the name.", 60, null);
         System.out.println("NATIVE before: " + before);
         m.forget();
-        String context = PersonaPrompt.context(java.util.Arrays.asList("the president of the united states is Donald Trump, since January 2025"), null);
+        String context = ModePrompt.context(java.util.Arrays.asList("the president of the united states is Donald Trump, since January 2025"), null);
         String after = m.reply(sys, "Who is the president of the United States? Just the name.", context, 60, null);
         System.out.println("NATIVE after: " + after);
         assertTrue(after, after.contains("Trump"));

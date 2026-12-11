@@ -83,7 +83,7 @@ final class Brains {
     }
 
     /**
-     * The phone's model reads its instructions ahead of the first question: the routing call's, then the persona's
+     * The phone's model reads its instructions ahead of the first question: the routing call's, then the mode's
      * (kept side by side in its memory), so a question is answered without first reading them. Off the main thread.
      */
     void warmModel() {
@@ -109,11 +109,11 @@ final class Brains {
             return;
         }
         a.modelPrepared = now;
-        // the one prompt every message now uses (the persona with the orders it may give): read once, ahead of time.
+        // the one prompt every message now uses (the mode with the orders it may give): read once, ahead of time.
         // The separate routing prompt is gone, so it is not read into memory any more
-        final String persona = a.systemFor(a.stage.agent(), true);
+        final String mode = a.systemFor(a.stage.agent(), true);
         final int threads = ai.ibiko.chat.Tuning.modelThreads(a.prefs);
-        a.hub.worker.execute(() -> a.model.prepare(persona, threads));
+        a.hub.worker.execute(() -> a.model.prepare(mode, threads));
     }
 
     /**

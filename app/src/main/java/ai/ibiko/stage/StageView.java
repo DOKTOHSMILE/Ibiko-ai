@@ -134,7 +134,7 @@ public final class StageView extends View implements Choreographer.FrameCallback
         return CREATE.equals(speaker);
     }
 
-    /** The persona whose voice speaks now: "create", "talk" or "ibiko". */
+    /** The mode whose voice speaks now: "create", "talk" or "ibiko". */
     public String agent() {
         return speaker;
     }

@@ -4,28 +4,28 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** The persona prompt asks rather than guesses, follows the conversation, and is told what surrounds a question. */
-public class PersonaPromptTest {
+/** The mode prompt asks rather than guesses, follows the conversation, and is told what surrounds a question. */
+public class ModePromptTest {
     @Test
     public void curiousAndInContext() {
-        String system = PersonaPrompt.system(true, "Val", "Tuesday 27 October 2026");
+        String system = ModePrompt.system(true, "Val", "Tuesday 27 October 2026");
         assertTrue(system.contains("Interpret the words and answer or act"));
         assertTrue(system.contains("Do not ask the user to repeat themselves"));
         assertTrue(system.contains("in the light of what was said before"));
-        String around = PersonaPrompt.situation(false, "the moon", "a lighthouse", "evening", true);
+        String around = ModePrompt.situation(false, "the moon", "a lighthouse", "evening", true);
         assertTrue(around, around.startsWith("You are Ibiko, the one assistant here."));
         assertTrue(around.contains("just talking about the moon"));
         assertTrue(around.contains("On show now: a lighthouse"));
-        assertTrue(PersonaPrompt.situation("ibiko", null, null, "night", false).startsWith("You are Ibiko"));
-        String context = PersonaPrompt.context(java.util.Collections.singletonList("Tobi is my brother."), null, around);
+        assertTrue(ModePrompt.situation("ibiko", null, null, "night", false).startsWith("You are Ibiko"));
+        String context = ModePrompt.context(java.util.Collections.singletonList("Tobi is my brother."), null, around);
         assertTrue(context, context.startsWith("Situation: You are Ibiko"));
         assertTrue(context.contains("\nFacts the user taught you"));
     }
 
     @Test
     public void theMasterSpecificationsCharacterAndVoices() {
-        String talk = PersonaPrompt.system("talk", null, null), create = PersonaPrompt.system("create", null, null),
-                ibiko = PersonaPrompt.system("ibiko", null, null);
+        String talk = ModePrompt.system("talk", null, null), create = ModePrompt.system("create", null, null),
+                ibiko = ModePrompt.system("ibiko", null, null);
         assertTrue("one assistant, whatever key is passed", talk.equals(create) && create.equals(ibiko));
         assertTrue(talk.startsWith("You are Ibiko") && talk.contains("first principles") && talk.contains("lands on people"));
         assertTrue(talk.contains("never mention any other assistant or persona") && !talk.contains("Talk") && !talk.contains("Create"));

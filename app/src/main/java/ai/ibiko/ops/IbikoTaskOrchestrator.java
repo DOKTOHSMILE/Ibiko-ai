@@ -15,7 +15,7 @@ import ai.ibiko.ops.pipe.ActionResultVerifier;
 import ai.ibiko.ops.pipe.BrainInterpretationEngine;
 import ai.ibiko.ops.pipe.DirectQuestions;
 import ai.ibiko.ops.pipe.NaturalLanguageActionEngine;
-import ai.ibiko.ops.pipe.PersonaAddress;
+import ai.ibiko.ops.pipe.ModeAddress;
 import ai.ibiko.ops.pipe.NaturalLanguageResponseGenerator;
 import ai.ibiko.ops.pipe.SemanticKnowledgeRepository;
 import ai.ibiko.ops.pipe.SemanticTypes;
@@ -173,16 +173,16 @@ public final class IbikoTaskOrchestrator {
         long t0 = System.nanoTime();
         optimizer.route(text);
         performance.add("route", System.nanoTime() - t0);
-        PersonaAddress.Address who = new PersonaAddress().read(text);
+        ModeAddress.Address who = new ModeAddress().read(text);
         if (who.unknown != null) {
             Outcome o = Outcome.reply(who.clarify());
             o.listen = true;
-            o.activity = "Which persona?";
+            o.activity = "Which mode?";
             return o;
         }
-        addressed = who.persona == null ? "" : who.persona;
-        String said = who.persona != null && !who.request.isEmpty() ? who.request : text;
-        if (who.persona != null && who.request.isEmpty()) {
+        addressed = who.mode == null ? "" : who.mode;
+        String said = who.mode != null && !who.request.isEmpty() ? who.request : text;
+        if (who.mode != null && who.request.isEmpty()) {
             Outcome o = Outcome.reply("I'm here. What would you like me to do?");
             o.listen = true;
             return finish(o);
@@ -265,8 +265,8 @@ public final class IbikoTaskOrchestrator {
     }
 
     private Outcome finish(Outcome o) {
-        if (o != null && !addressed.isEmpty() && (o.persona == null || o.persona.isEmpty())) {
-            o.persona = addressed;
+        if (o != null && !addressed.isEmpty() && (o.mode == null || o.mode.isEmpty())) {
+            o.mode = addressed;
         }
         return o;
     }

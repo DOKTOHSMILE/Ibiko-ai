@@ -40,11 +40,11 @@ public class BrainPipelineTest {
     @Test
     public void safetyBeatsCodingAndAQuestionIsNotAYes() {
         ai.ibiko.ops.pipe.BrainCoordinator.Decision safe = new ai.ibiko.ops.pipe.BrainCoordinator().decide("is ssh safe", null);
-        assertEquals("talk", safe.persona);
+        assertEquals("talk", safe.mode);
         ai.ibiko.ops.pipe.BrainCoordinator.Decision code = new ai.ibiko.ops.pipe.BrainCoordinator().decide("fix this bug in the login", null);
-        assertEquals("ibiko", code.persona);
+        assertEquals("ibiko", code.mode);
         ai.ibiko.ops.pipe.BrainCoordinator.Decision stopped = new ai.ibiko.ops.pipe.BrainCoordinator().decide("don't compile this", null);
-        assertEquals("", stopped.persona);
+        assertEquals("", stopped.mode);
         AssistantCore core = AssistantCore.offline(OpsPipelineTest.dir());
         Outcome asked = core.hear("delete the file", 1);
         assertTrue(asked.handled);

@@ -7,7 +7,7 @@ import java.io.File;
 import org.junit.Test;
 
 /**
- * How long Talk takes on the phone's own model, as the app asks it (the persona's whole instructions with Ibiko's
+ * How long Talk takes on the phone's own model, as the app asks it (the mode's whole instructions with Ibiko's
  * self sheet), and what the reading step in front of it costs. Env-gated like NativeBridgeTest.
  */
 public class OfflineTalkTimingTest {
@@ -26,7 +26,7 @@ public class OfflineTalkTimingTest {
         facts.device = "TECNO Spark";
         facts.userName = "DOKTOHSMILE";
         facts.speaking = "talk";
-        String system = PersonaPrompt.system("talk", "DOKTOHSMILE", "Tuesday 3 November 2026", IbikoSelf.sheet(facts));
+        String system = ModePrompt.system("talk", "DOKTOHSMILE", "Tuesday 3 November 2026", IbikoSelf.sheet(facts));
         System.out.println("TIMING talk system: " + system.length() + " chars");
         long t = System.currentTimeMillis();
         m.reply(system, "Hello", 160, null);

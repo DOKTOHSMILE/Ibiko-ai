@@ -2,7 +2,7 @@ package ai.ibiko.stage;
 
 /** The only inputs the stage has. There are no buttons. */
 public interface StageListener {
-    /** A tap on the pod: the persona speaking says hello. */
+    /** A tap on the pod: the mode speaking says hello. */
     void onHeadTap();
 
     /** Touch and hold anywhere: the microphone opens while the finger stays down. */

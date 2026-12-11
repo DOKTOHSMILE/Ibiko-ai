@@ -96,7 +96,7 @@ final class LocalAsk {
     }
 
     /**
-     * {@code acts}: one call that answers and may act. The model reads the message once, with the persona and the orders it may give; an order on its reply's first line is hidden and carried out. This replaces a routing call followed by a second call for the answer (the message read twice, the instructions twice).
+     * {@code acts}: one call that answers and may act. The model reads the message once, with the mode and the orders it may give; an order on its reply's first line is hidden and carried out. This replaces a routing call followed by a second call for the answer (the message read twice, the instructions twice).
      */
     boolean askLocal(final String question, final BrainAnswer offline, final boolean research,
             final int length, final boolean acts) {
@@ -224,7 +224,7 @@ final class LocalAsk {
                 }
             }
             String gathered = (docs.isEmpty() ? "" : docs + "\n")
-                    + ai.ibiko.llm.PersonaPrompt.context(java.util.Collections.<String>emptyList(), reference, around)
+                    + ai.ibiko.llm.ModePrompt.context(java.util.Collections.<String>emptyList(), reference, around)
                     + (older.isEmpty() ? "" : "\n" + older) + "\n" + comprehensionContext(english, question, contextKey, contextHome) // Ibiko's reading, UCL and durable per-chat context
                     + act.pilotProfile().brief() // what the pilot said about themselves, for every brain
                     + (pageTools.brief().isEmpty() ? "" : "\n" + pageTools.brief());
@@ -482,7 +482,7 @@ final class LocalAsk {
                         if (here) {
                             act.unreadPages.add(agent); // a dot on that page's tab
                         }
-                        act.personaTabs.update(act.stage.agent());
+                        act.modeTabs.update(act.stage.agent());
                     }
                     if (act.writing.isEmpty()) {
                         // nothing else is writing: the page on screen isn't busy, and the screen may sleep again

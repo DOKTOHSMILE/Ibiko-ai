@@ -292,7 +292,7 @@ public class OpsPipelineTest {
         assertTrue(o.speech.contains("28 October 2026"));
         assertFalse(o.speech.toLowerCase(Locale.US).contains("have not changed"));
         Outcome named = core.hear("Ibiko, what is today's date?", 1);
-        assertEquals("ibiko", named.persona);
+        assertEquals("ibiko", named.mode);
         assertTrue(named.speech.contains("28 October 2026"));
     }
 
@@ -316,7 +316,7 @@ public class OpsPipelineTest {
     public void abilitiesStayInsideTheOfflinePhone() throws Exception {
         AssistantCore core = AssistantCore.offline(dir());
         Outcome o = core.hear("Ibiko, what can you do offline?", 1);
-        assertEquals("ibiko", o.persona);
+        assertEquals("ibiko", o.mode);
         assertTrue(o.handled);
         String s = o.speech.toLowerCase(Locale.US);
         assertTrue(s.contains("photograph"));
@@ -332,7 +332,7 @@ public class OpsPipelineTest {
         assertFalse(explained.speech.toLowerCase(Locale.US).contains("have not changed"));
         Outcome news = core.hear("Ibiko, tell me today's news.", 1);
         assertTrue(news.handled);
-        assertEquals("ibiko", news.persona);
+        assertEquals("ibiko", news.mode);
         assertTrue(news.speech.toLowerCase(Locale.US).contains("won't invent"));
         assertFalse(news.speech.toLowerCase(Locale.US).contains("have not changed"));
         Outcome car = core.hear("create a 3D model of a car", 1);
@@ -341,7 +341,7 @@ public class OpsPipelineTest {
     }
 
     @Test
-    public void unknownPersonaIsNotRouted() throws Exception {
+    public void unknownModeIsNotRouted() throws Exception {
         AssistantCore core = AssistantCore.offline(dir());
         Outcome o = core.hear("Aka, create a 3D model of a car.", 1);
         assertTrue(o.speech.contains("Ibiko"));
@@ -351,14 +351,14 @@ public class OpsPipelineTest {
     }
 
     @Test
-    public void namedPersonaOpensTheDocumentPicker() throws Exception {
+    public void namedModeOpensTheDocumentPicker() throws Exception {
         AssistantCore core = AssistantCore.offline(dir());
         Outcome o = core.hear("Ibiko, open a document.", 1);
-        assertEquals("ibiko", o.persona);
+        assertEquals("ibiko", o.mode);
         assertEquals("document", o.picker);
         assertTrue(o.handled);
         Outcome image = core.hear("Ibiko, let me select an image.", 1);
-        assertEquals("ibiko", image.persona);
+        assertEquals("ibiko", image.mode);
         assertEquals("image", image.picker);
     }
 

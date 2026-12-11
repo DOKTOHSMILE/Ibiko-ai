@@ -167,9 +167,9 @@ public enum FunctionCode {
             case NC:
                 return "start a new chat. Write \u00A7NC.";
             case SW:
-                return "switch persona. Write \u00A7SW ibiko (also create or talk).";
+                return "switch mode. Write \u00A7SW ibiko (also create or talk).";
             case HO:
-                return "pass this message to the persona whose work it is, and only when it is not yours."
+                return "pass this message to the mode whose work it is, and only when it is not yours."
                         + " Write \u00A7HO ibiko for code, commands, files, repositories and Linux;"
                         + " \u00A7HO create for stories, scripts, poems, drawings and design; \u00A7HO talk for questions, research and plans.";
             case WK:

@@ -12,7 +12,7 @@ import java.util.Map;
 import ai.ibiko.brain.MiniJson;
 
 /**
- * Chat sections on this phone. A section is one conversation, with its own clean page for each persona
+ * Chat sections on this phone. A section is one conversation, with its own clean page for each mode
  * (Talk, Create, Ibiko). Those pages do not see another section's messages. A note the user asked to remember
  * is the only thing shared. This is not a cloud memory and not a graph database.
  */
@@ -21,7 +21,7 @@ public final class ChatBook {
         public final String role;
         public final String kind;
         public final String body;
-        public final String persona;
+        public final String mode;
         public final String language;
         /**
          * The message's own id, kept with it for good: what belongs to this message (its voice, kept on the device) is
@@ -29,20 +29,20 @@ public final class ChatBook {
          */
         public final String id;
 
-        public Message(String role, String kind, String body, String persona) {
-            this(role, kind, body, persona, "");
+        public Message(String role, String kind, String body, String mode) {
+            this(role, kind, body, mode, "");
         }
 
-        public Message(String role, String kind, String body, String persona, String language) {
-            this(role, kind, body, persona, language, null);
+        public Message(String role, String kind, String body, String mode, String language) {
+            this(role, kind, body, mode, language, null);
         }
 
-        public Message(String role, String kind, String body, String persona, String language, String id) {
+        public Message(String role, String kind, String body, String mode, String language, String id) {
             this.id = id == null || id.isEmpty() ? newId() : id;
             this.role = role == null ? "assistant" : role;
             this.kind = kind == null ? "text" : kind;
             this.body = body == null ? "" : body;
-            this.persona = persona == null ? "" : persona;
+            this.mode = mode == null ? "" : mode;
             this.language = language == null ? "" : language;
         }
     }
@@ -61,7 +61,7 @@ public final class ChatBook {
     public static final class Section {
         public final String id;
         public String title;
-        public String persona;
+        public String mode;
         public boolean pinned;
         public boolean archived;
         /** Named by the person (Rename), or given a title made from the chat: never retitled on its own. */
@@ -72,10 +72,10 @@ public final class ChatBook {
         public String group;
         public final List<Message> messages = new ArrayList<Message>();
 
-        Section(String id, String title, String persona) {
+        Section(String id, String title, String mode) {
             this.id = id;
             this.title = title;
-            this.persona = persona;
+            this.mode = mode;
         }
     }
 
@@ -87,8 +87,8 @@ public final class ChatBook {
     private String currentId;
     private int next = 1;
     /**
-     * Chats numbered below this were before the last "New chat": a persona's chat is looked for only from here on,
-     * so after New chat every persona starts clean (0: no new chat yet).
+     * Chats numbered below this were before the last "New chat": a mode's chat is looked for only from here on,
+     * so after New chat every mode starts clean (0: no new chat yet).
      */
     private int freshFrom;
 
@@ -150,13 +150,13 @@ public final class ChatBook {
         return sections.get(0);
     }
 
-    public synchronized Section open(String title, String persona) {
-        return openIn(title, persona, null);
+    public synchronized Section open(String title, String mode) {
+        return openIn(title, mode, null);
     }
 
-    private Section openIn(String title, String persona, String group) {
+    private Section openIn(String title, String mode, String group) {
         String id = "c" + next++;
-        Section s = new Section(id, title == null || title.isEmpty() ? "Chat" : title, personaOf(persona));
+        Section s = new Section(id, title == null || title.isEmpty() ? "Chat" : title, modeOf(mode));
         s.group = group == null || group.isEmpty() ? "g" + id.substring(1) : group;
         // opened with a real name (a campaign's chat, a project's): kept; "New chat" gets one made from what it's about
         s.named = !s.title.matches("(?i)^(chat|new chat|ibiko|ibiko code)$");
@@ -167,14 +167,14 @@ public final class ChatBook {
     }
 
     /**
-     * An empty chat for {@code persona}. A conversation that already has messages is left alone: this starts
-     * a new one, so the three persona pages begin empty. A conversation that is still empty is reused.
+     * An empty chat for {@code mode}. A conversation that already has messages is left alone: this starts
+     * a new one, so the three mode pages begin empty. A conversation that is still empty is reused.
      */
-    public synchronized Section fresh(String persona) {
-        String p = personaOf(persona);
+    public synchronized Section fresh(String mode) {
+        String p = modeOf(mode);
         for (int i = sections.size() - 1; i >= 0; i--) {
             Section s = sections.get(i);
-            if (s.archived || !p.equals(s.persona) || !s.messages.isEmpty() || !groupQuiet(s.group) || olderThanFresh(s)) {
+            if (s.archived || !p.equals(s.mode) || !s.messages.isEmpty() || !groupQuiet(s.group) || olderThanFresh(s)) {
                 continue;
             }
             currentId = s.id;
@@ -185,7 +185,7 @@ public final class ChatBook {
     }
 
     /**
-     * "New chat": a new conversation. {@code persona} gets an empty page now. Create and Ibiko get an empty page
+     * "New chat": a new conversation. {@code mode} gets an empty page now. Create and Ibiko get an empty page
      * of this same conversation when they are first opened, not an older chat of theirs.
      */
     /** An empty chat made before the last "New chat": not reused, so the new conversation starts on its own page. */
@@ -200,9 +200,9 @@ public final class ChatBook {
         }
     }
 
-    public synchronized Section freshForAll(String persona) {
+    public synchronized Section freshForAll(String mode) {
         freshFrom = 0; // this page may reuse its own empty chat
-        Section s = fresh(persona);
+        Section s = fresh(mode);
         try {
             freshFrom = Integer.parseInt(s.id.replaceFirst("^c", "")); // the other pages: nothing older than this one
         } catch (NumberFormatException e) {
@@ -223,25 +223,25 @@ public final class ChatBook {
         return false;
     }
 
-    public synchronized void persona(String persona) {
-        current().persona = personaOf(persona);
+    public synchronized void mode(String mode) {
+        current().mode = modeOf(mode);
         save();
     }
 
     /**
-     * The page for this persona inside the open conversation. A different persona is a different page of the
+     * The page for this mode inside the open conversation. A different mode is a different page of the
      * same conversation, never another conversation's transcript.
      */
-    public synchronized Section forPersona(String persona) {
-        String p = personaOf(persona);
+    public synchronized Section forMode(String mode) {
+        String p = modeOf(mode);
         Section cur = current();
-        if (p.equals(cur.persona) && !cur.archived) {
+        if (p.equals(cur.mode) && !cur.archived) {
             return cur;
         }
         String group = cur.group;
         for (int i = sections.size() - 1; i >= 0; i--) {
             Section s = sections.get(i);
-            if (!s.archived && p.equals(s.persona) && group.equals(s.group)) {
+            if (!s.archived && p.equals(s.mode) && group.equals(s.group)) {
                 currentId = s.id;
                 save();
                 return s;
@@ -255,12 +255,12 @@ public final class ChatBook {
         return page;
     }
 
-    /** The persona pages of a conversation that have messages, in page order (Talk, Create, Ibiko). */
+    /** The mode pages of a conversation that have messages, in page order (Talk, Create, Ibiko). */
     public synchronized List<String> pagesOf(String group) {
         List<String> out = new ArrayList<String>();
         for (String p : new String[] { "talk", "create", "ibiko" }) {
             for (Section s : sections) {
-                if (!s.archived && p.equals(s.persona) && group != null && group.equals(s.group) && !s.messages.isEmpty()) {
+                if (!s.archived && p.equals(s.mode) && group != null && group.equals(s.group) && !s.messages.isEmpty()) {
                     out.add(p);
                     break;
                 }
@@ -307,15 +307,15 @@ public final class ChatBook {
     }
 
     /**
-     * Where each persona's work writes: the page it was asked on. A job keeps writing there when the user opens
+     * Where each mode's work writes: the page it was asked on. A job keeps writing there when the user opens
      * another page or another chat meanwhile, so one conversation's replies, notes and steps never land in another.
      */
     private final java.util.Map<String, String> workPage = new java.util.HashMap<String, String>();
 
-    /** {@code persona}'s work from now on belongs to the page on screen. */
-    public synchronized void workOn(String persona) {
+    /** {@code mode}'s work from now on belongs to the page on screen. */
+    public synchronized void workOn(String mode) {
         Section cur = current();
-        workPage.put(personaOf(persona), cur.id);
+        workPage.put(modeOf(mode), cur.id);
     }
 
     private Section byId(String id) {
@@ -335,19 +335,19 @@ public final class ChatBook {
         return lastAnswer(s != null ? s : current());
     }
 
-    /** A reply brought back after Ibiko was stopped, kept on page {@code pageId}, else on {@code persona}'s page. */
-    public synchronized boolean replyOn(String pageId, String persona, String text) {
+    /** A reply brought back after Ibiko was stopped, kept on page {@code pageId}, else on {@code mode}'s page. */
+    public synchronized boolean replyOn(String pageId, String mode, String text) {
         Section s = byId(pageId);
-        boolean wrote = addReply(s != null ? s : pageFor(persona), persona, text, null);
+        boolean wrote = addReply(s != null ? s : pageFor(mode), mode, text, null);
         if (wrote) {
             save();
         }
         return wrote;
     }
 
-    /** The page {@code persona}'s work writes to: the page it was asked on, else the one on screen. */
-    public synchronized Section pageFor(String persona) {
-        String id = workPage.get(personaOf(persona));
+    /** The page {@code mode}'s work writes to: the page it was asked on, else the one on screen. */
+    public synchronized Section pageFor(String mode) {
+        String id = workPage.get(modeOf(mode));
         if (id != null) {
             for (Section s : sections) {
                 if (s.id.equals(id) && !s.archived) {
@@ -359,12 +359,12 @@ public final class ChatBook {
     }
 
     /**
-     * The user stopped the work: the steps it kept on {@code persona}'s page since the last question, with no answer
+     * The user stopped the work: the steps it kept on {@code mode}'s page since the last question, with no answer
      * after them, are removed (they hung at the bottom of the chat as "Thinking ›", "Checking the blueprint ›").
      * A finished answer and anything that isn't a step stay. How many were removed.
      */
-    public synchronized int dropUnfinishedWork(String persona) {
-        Section s = pageFor(persona);
+    public synchronized int dropUnfinishedWork(String mode) {
+        Section s = pageFor(mode);
         int ask = -1;
         for (int i = s.messages.size() - 1; i >= 0; i--) {
             if ("user".equals(s.messages.get(i).role)) {
@@ -393,25 +393,25 @@ public final class ChatBook {
     }
 
     /** A line from Ibiko on the page on screen, whatever work is bound elsewhere ("your message is waiting"). */
-    public synchronized void noteHere(String persona, String text) {
+    public synchronized void noteHere(String mode, String text) {
         if (text == null || text.trim().isEmpty()) {
             return;
         }
-        current().messages.add(new Message("assistant", "text", text.trim(), persona));
+        current().messages.add(new Message("assistant", "text", text.trim(), mode));
         save();
     }
 
-    /** True when {@code persona}'s work belongs to the page on screen. */
-    public synchronized boolean onScreen(String persona) {
-        return pageFor(persona) == current();
+    /** True when {@code mode}'s work belongs to the page on screen. */
+    public synchronized boolean onScreen(String mode) {
+        return pageFor(mode) == current();
     }
 
-    public synchronized void add(String role, String kind, String body, String persona) {
+    public synchronized void add(String role, String kind, String body, String mode) {
         if (body == null || body.trim().isEmpty()) {
             return;
         }
         // the user writes on the page on screen; an answer, a step or a file goes to the page its work was asked on
-        Section s = "user".equals(role) ? current() : pageFor(persona);
+        Section s = "user".equals(role) ? current() : pageFor(mode);
         if ("user".equals(role) && (s.title == null || s.title.equals("Chat") || s.title.equals("New chat")
                 || s.title.equals("Ibiko code") || s.title.equals("Chat"))
                 && s.messages.isEmpty()) {
@@ -429,7 +429,7 @@ public final class ChatBook {
         if ("text".equals(kind) && file != null) {
             String chatId = s.group != null ? s.group : s.id;
             // identified and saved as ids too (learn/Identifier): every sentence its id, every word its id
-            Message m = new Message(role, kind, body, persona);
+            Message m = new Message(role, kind, body, mode);
             s.messages.add(m);
             ai.ibiko.learn.Identifier.save(file.getParentFile(), chatId, role, m.id, body);
             save();
@@ -438,9 +438,9 @@ public final class ChatBook {
         if ("code".equals(kind) || "image".equals(kind) || "video".equals(kind) || "audio".equals(kind)
                 || "html".equals(kind) || "text".equals(kind) || "activity".equals(kind) || "step".equals(kind) || "file".equals(kind)
                 || "work".equals(kind) || "handoff".equals(kind)) {
-            s.messages.add(new Message(role, kind, body, persona));
+            s.messages.add(new Message(role, kind, body, mode));
         } else {
-            s.messages.add(new Message(role, "text", body, persona));
+            s.messages.add(new Message(role, "text", body, mode));
         }
         save();
     }
@@ -449,9 +449,9 @@ public final class ChatBook {
      * A new chat of its own (a campaign's, say), named {@code title}; it becomes the chat on screen only when
      * {@code show} (work going on in the open chat is never pulled away from it).
      */
-    public synchronized Section openOwn(String title, String persona, boolean show) {
+    public synchronized Section openOwn(String title, String mode, boolean show) {
         String before = currentId;
-        Section s = openIn(title, persona, null);
+        Section s = openIn(title, mode, null);
         if (!show && before != null) {
             currentId = before;
             save();
@@ -460,13 +460,13 @@ public final class ChatBook {
     }
 
     /** A message on the chat {@code sectionId}, whichever chat is on screen; false when that chat is gone. */
-    public synchronized boolean addTo(String sectionId, String role, String kind, String body, String persona) {
+    public synchronized boolean addTo(String sectionId, String role, String kind, String body, String mode) {
         if (body == null || body.trim().isEmpty()) {
             return false;
         }
         for (Section s : sections) {
             if (s.id.equals(sectionId) && !s.archived) {
-                s.messages.add(new Message(role, kind == null ? "text" : kind, body, persona));
+                s.messages.add(new Message(role, kind == null ? "text" : kind, body, mode));
                 save();
                 return true;
             }
@@ -475,10 +475,10 @@ public final class ChatBook {
     }
 
     /** Splits a reply on fenced code blocks. A fenced HTML page is its own message. */
-    public static List<Message> blocks(String role, String persona, String text) {
+    public static List<Message> blocks(String role, String mode, String text) {
         List<Message> out = new ArrayList<Message>();
         for (MessageParts.Part part : MessageParts.split(text)) {
-            out.add(new Message(role, part.kind, part.body, persona, part.language));
+            out.add(new Message(role, part.kind, part.body, mode, part.language));
         }
         return out;
     }
@@ -497,8 +497,8 @@ public final class ChatBook {
         return null;
     }
 
-    public synchronized void reply(String persona, String text) {
-        reply(persona, text, null);
+    public synchronized void reply(String mode, String text) {
+        reply(mode, text, null);
     }
 
     /**
@@ -506,17 +506,17 @@ public final class ChatBook {
      * reply was filed under it while the words were still being written, and Listen looks it up by that same id.
      * True when a block was saved.
      */
-    /** Whether {@code text} is already the last answer on that persona's page (a copy wouldn't be saved). */
-    public synchronized boolean saidLast(String persona, String text) {
-        return ReplyText.repeats(lastAnswer(pageFor(persona)), text);
+    /** Whether {@code text} is already the last answer on that mode's page (a copy wouldn't be saved). */
+    public synchronized boolean saidLast(String mode, String text) {
+        return ReplyText.repeats(lastAnswer(pageFor(mode)), text);
     }
 
-    public synchronized boolean reply(String persona, String text, String firstId) {
-        Section page = pageFor(persona);
+    public synchronized boolean reply(String mode, String text, String firstId) {
+        Section page = pageFor(mode);
         if (ReplyText.repeats(lastAnswer(page), text)) {
             return false; // said already in this turn: a second copy is not shown
         }
-        if (addReply(page, persona, text, firstId)) {
+        if (addReply(page, mode, text, firstId)) {
             save();
             return true;
         }
@@ -524,22 +524,22 @@ public final class ChatBook {
     }
 
     /**
-     * A reply for one persona's page of the open conversation, written there even when another page is on screen
+     * A reply for one mode's page of the open conversation, written there even when another page is on screen
      * (a job that finished in the background). The open page stays open.
      */
-    public synchronized void replyToPage(String persona, String text) {
-        replyToPage(persona, text, null);
+    public synchronized void replyToPage(String mode, String text) {
+        replyToPage(mode, text, null);
     }
 
     /** As {@link #replyToPage(String, String)}, with the first block keeping {@code firstId} (its voice was filed there). */
-    public synchronized void replyToPage(String persona, String text, String firstId) {
-        String p = personaOf(persona);
+    public synchronized void replyToPage(String mode, String text, String firstId) {
+        String p = modeOf(mode);
         Section cur = current();
         Section bound = workPage.containsKey(p) ? pageFor(p) : null;
-        Section page = bound != null ? bound : p.equals(cur.persona) ? cur : null;
+        Section page = bound != null ? bound : p.equals(cur.mode) ? cur : null;
         for (int i = sections.size() - 1; page == null && i >= 0; i--) {
             Section s = sections.get(i);
-            if (!s.archived && p.equals(s.persona) && cur.group.equals(s.group)) {
+            if (!s.archived && p.equals(s.mode) && cur.group.equals(s.group)) {
                 page = s;
             }
         }
@@ -554,22 +554,22 @@ public final class ChatBook {
         }
     }
 
-    /** The conversation the open chat belongs to (its group of persona pages). */
+    /** The conversation the open chat belongs to (its group of mode pages). */
     public synchronized String conversation() {
         Section cur = current();
         return cur == null ? "" : cur.group != null ? cur.group : cur.id;
     }
 
     /**
-     * A reply for one persona's page of conversation {@code group}, even when another conversation is open now (a job
+     * A reply for one mode's page of conversation {@code group}, even when another conversation is open now (a job
      * that finished after the owner moved on). False when that conversation is gone.
      */
-    public synchronized boolean replyToConversation(String group, String persona, String text, String firstId) {
+    public synchronized boolean replyToConversation(String group, String mode, String text, String firstId) {
         if (group == null || group.equals(conversation())) {
-            replyToPage(persona, text, firstId);
+            replyToPage(mode, text, firstId);
             return true;
         }
-        String p = personaOf(persona);
+        String p = modeOf(mode);
         Section page = null, any = null;
         for (int i = sections.size() - 1; i >= 0; i--) {
             Section s = sections.get(i);
@@ -577,12 +577,12 @@ public final class ChatBook {
                 continue;
             }
             any = any == null ? s : any;
-            if (page == null && p.equals(s.persona)) {
+            if (page == null && p.equals(s.mode)) {
                 page = s;
             }
         }
         if (page == null) {
-            page = any; // the persona has no page there yet: the conversation's latest page keeps it
+            page = any; // the mode has no page there yet: the conversation's latest page keeps it
         }
         if (page == null) {
             return false;
@@ -594,15 +594,15 @@ public final class ChatBook {
     }
 
     /** Adds a reply's blocks to {@code page}. The first block keeps {@code firstId} when one was reserved for its voice. */
-    private boolean addReply(Section page, String persona, String text, String firstId) {
+    private boolean addReply(Section page, String mode, String text, String firstId) {
         boolean wrote = false;
         boolean stamp = firstId != null && !firstId.isEmpty();
-        for (Message m : blocks("assistant", persona, text)) {
+        for (Message m : blocks("assistant", mode, text)) {
             if (m.body.trim().isEmpty()) {
                 continue;
             }
             if (stamp) {
-                m = new Message(m.role, m.kind, m.body, m.persona, m.language, firstId);
+                m = new Message(m.role, m.kind, m.body, m.mode, m.language, firstId);
                 stamp = false;
             }
             page.messages.add(m);
@@ -660,7 +660,7 @@ public final class ChatBook {
             if ("activity".equals(m.kind) || "step".equals(m.kind) || "work".equals(m.kind)) {
                 continue; // how a reply was worked out isn't part of the conversation the model sees
             }
-            String who = "user".equals(m.role) ? "User" : (m.persona == null || m.persona.isEmpty() ? "Assistant" : m.persona);
+            String who = "user".equals(m.role) ? "User" : (m.mode == null || m.mode.isEmpty() ? "Assistant" : m.mode);
             String line;
             if ("image".equals(m.kind)) {
                 line = who + ": [a photograph file is in this chat]";
@@ -697,9 +697,9 @@ public final class ChatBook {
             }
             String recent = all.substring(Math.min(all.length(), starts.get(line)));
             String notes = notes(s, owners.get(line), notesRoom);
-            return "This chat (" + s.persona + "):\n" + (notes.isEmpty() ? "" : notes + "\nThe latest messages:\n") + recent;
+            return "This chat (" + s.mode + "):\n" + (notes.isEmpty() ? "" : notes + "\nThe latest messages:\n") + recent;
         }
-        return "This chat (" + s.persona + "):\n" + all;
+        return "This chat (" + s.mode + "):\n" + all;
     }
 
     /**
@@ -786,7 +786,7 @@ public final class ChatBook {
                 }
                 asked = t;
             } else if (asked != null) {
-                lines.add("- The user asked: " + clip(asked, 110) + " \u2192 " + (m.persona == null ? "the answer" : m.persona) + ": "
+                lines.add("- The user asked: " + clip(asked, 110) + " \u2192 " + (m.mode == null ? "the answer" : m.mode) + ": "
                         + clip(firstSentence(t), 150));
                 asked = null;
             }
@@ -902,7 +902,7 @@ public final class ChatBook {
         return true;
     }
 
-    /** Archives a conversation: every persona page in it, as Pin and Delete act on the whole conversation. */
+    /** Archives a conversation: every mode page in it, as Pin and Delete act on the whole conversation. */
     public synchronized boolean archive(String id, boolean on) {
         Section found = null;
         for (Section s : sections) {
@@ -924,7 +924,7 @@ public final class ChatBook {
     }
 
     /**
-     * Deletes a conversation (every persona page in it) but keeps what was learned: the gist of what the user
+     * Deletes a conversation (every mode page in it) but keeps what was learned: the gist of what the user
      * said becomes a remembered note. The last remaining conversation is cleared instead.
      */
     public synchronized boolean delete(String id) {
@@ -1329,9 +1329,9 @@ public final class ChatBook {
         }
     }
 
-    private static String personaOf(String persona) {
-        if ("create".equals(persona) || "ibiko".equals(persona)) {
-            return persona;
+    private static String modeOf(String mode) {
+        if ("create".equals(mode) || "ibiko".equals(mode)) {
+            return mode;
         }
         return "talk"; // everything else, older saved modes included, is the everyday chat
     }
@@ -1373,7 +1373,7 @@ public final class ChatBook {
                     }
                     Map<?, ?> m = (Map<?, ?>) item;
                     Section s = new Section(MiniJson.str(m.get("id"), "c" + next),
-                            unslashed(MiniJson.str(m.get("title"), "Chat")), personaOf(MiniJson.str(m.get("persona"), "talk")));
+                            unslashed(MiniJson.str(m.get("title"), "Chat")), modeOf(MiniJson.str(m.get("persona"), "talk")));
                     s.pinned = Boolean.TRUE.equals(m.get("pinned"));
                     s.named = Boolean.TRUE.equals(m.get("named"));
                     s.titled = Boolean.TRUE.equals(m.get("titled"));
@@ -1391,7 +1391,7 @@ public final class ChatBook {
                             Map<?, ?> mm = (Map<?, ?>) row;
                             s.messages.add(new Message(MiniJson.str(mm.get("role"), "assistant"),
                                     MiniJson.str(mm.get("kind"), "text"), MiniJson.str(mm.get("body"), ""),
-                                    MiniJson.str(mm.get("persona"), s.persona),
+                                    MiniJson.str(mm.get("persona"), s.mode),
                                     MiniJson.str(mm.get("language"), ""), MiniJson.str(mm.get("id"), "")));
                         }
                     }
@@ -1484,7 +1484,7 @@ public final class ChatBook {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
             m.put("id", s.id);
             m.put("title", s.title);
-            m.put("persona", s.persona);
+            m.put("persona", s.mode);
             m.put("pinned", Boolean.valueOf(s.pinned));
             if (s.named) {
                 m.put("named", Boolean.TRUE);
@@ -1506,7 +1506,7 @@ public final class ChatBook {
                 row.put("role", msg.role);
                 row.put("kind", msg.kind);
                 row.put("body", msg.body);
-                row.put("persona", msg.persona);
+                row.put("persona", msg.mode);
                 if (msg.language != null && !msg.language.isEmpty()) {
                     row.put("language", msg.language);
                 }

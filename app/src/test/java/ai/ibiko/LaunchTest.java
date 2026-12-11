@@ -77,7 +77,7 @@ public class LaunchTest {
         java.lang.reflect.Field cf = MainActivity.class.getDeclaredField("chats");
         cf.setAccessible(true);
         ai.ibiko.chat.ChatBook chats = (ai.ibiko.chat.ChatBook) cf.get(c.get());
-        chats.add("user", "text", "RE clone the repo and audit my codebase", chats.current().persona);
+        chats.add("user", "text", "RE clone the repo and audit my codebase", chats.current().mode);
         java.lang.reflect.Field pf = MainActivity.class.getDeclaredField("chatPane");
         pf.setAccessible(true);
         ((ai.ibiko.stage.ChatPane) pf.get(c.get())).show();
@@ -96,7 +96,7 @@ public class LaunchTest {
         copy.performClick();
         android.content.ClipboardManager clips = (android.content.ClipboardManager) c.get().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
         org.junit.Assert.assertEquals("RE clone the repo and audit my codebase", clips.getPrimaryClip().getItemAt(0).getText().toString());
-        chats.add("assistant", "text", "On it.", chats.current().persona); // the chat moves on: the icon hides again
+        chats.add("assistant", "text", "On it.", chats.current().mode); // the chat moves on: the icon hides again
         ((ai.ibiko.stage.ChatPane) pf.get(c.get())).show();
         android.view.View again = described(c.get().getWindow().getDecorView(), "Copy your message");
         org.junit.Assert.assertEquals(android.view.View.GONE, ((android.view.View) again.getParent()).getVisibility());
@@ -294,7 +294,7 @@ public class LaunchTest {
     }
 
     @Test
-    public void thePersonasAreNamedPagesWithIcons() throws Exception {
+    public void theModesAreNamedPagesWithIcons() throws Exception {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         c.get().findViewById(ai.ibiko.R.id.tabIbiko).performClick();
@@ -528,7 +528,7 @@ public class LaunchTest {
         java.lang.reflect.Field cf = MainActivity.class.getDeclaredField("chats");
         cf.setAccessible(true);
         ai.ibiko.chat.ChatBook chats = (ai.ibiko.chat.ChatBook) cf.get(c.get());
-        chats.add("user", "image", img.getAbsolutePath(), chats.current().persona);
+        chats.add("user", "image", img.getAbsolutePath(), chats.current().mode);
         java.lang.reflect.Field pf = MainActivity.class.getDeclaredField("chatPane");
         pf.setAccessible(true);
         ((ai.ibiko.stage.ChatPane) pf.get(c.get())).show();
@@ -577,7 +577,7 @@ public class LaunchTest {
         cf.setAccessible(true);
         ai.ibiko.chat.ChatBook chats = (ai.ibiko.chat.ChatBook) cf.get(c.get());
         // an empty chat, in the everyday mode
-        org.junit.Assert.assertEquals("talk", chats.current().persona);
+        org.junit.Assert.assertEquals("talk", chats.current().mode);
         org.junit.Assert.assertTrue(chats.current().messages.isEmpty());
         // work going on in Ibiko's chat, then New chat: it starts clean, on Talk, nothing carried over
         c.get().findViewById(ai.ibiko.R.id.tabIbiko).performClick();
@@ -589,7 +589,7 @@ public class LaunchTest {
         int before = chats.sections().size();
         c.get().findViewById(ai.ibiko.R.id.btnNewChat).performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-        org.junit.Assert.assertEquals("talk", chats.current().persona);
+        org.junit.Assert.assertEquals("talk", chats.current().mode);
         org.junit.Assert.assertTrue(chats.current().messages.isEmpty());
         java.util.ArrayList<android.view.View> found = new java.util.ArrayList<android.view.View>();
         c.get().getWindow().getDecorView().findViewsWithText(found, "Cloned me/app", android.view.View.FIND_VIEWS_WITH_TEXT);
@@ -609,7 +609,7 @@ public class LaunchTest {
         java.lang.reflect.Field cf = MainActivity.class.getDeclaredField("chats");
         cf.setAccessible(true);
         ai.ibiko.chat.ChatBook chats = (ai.ibiko.chat.ChatBook) cf.get(c.get());
-        chats.add("user", "text", "Plan my week", chats.current().persona);
+        chats.add("user", "text", "Plan my week", chats.current().mode);
         java.lang.reflect.Field pf = MainActivity.class.getDeclaredField("chatPane");
         pf.setAccessible(true);
         ((ai.ibiko.stage.ChatPane) pf.get(c.get())).show();
@@ -624,7 +624,7 @@ public class LaunchTest {
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         org.junit.Assert.assertEquals("Weekly plan", chats.current().title);
         org.junit.Assert.assertEquals("Weekly plan", title.getText().toString());
-        chats.add("user", "text", "Add gym on Monday", chats.current().persona);
+        chats.add("user", "text", "Add gym on Monday", chats.current().mode);
         org.junit.Assert.assertEquals("Weekly plan", chats.current().title); // the user's name stays
         c.pause().stop().destroy();
     }
@@ -636,10 +636,10 @@ public class LaunchTest {
         java.lang.reflect.Field cf = MainActivity.class.getDeclaredField("chats");
         cf.setAccessible(true);
         ai.ibiko.chat.ChatBook chats = (ai.ibiko.chat.ChatBook) cf.get(c.get());
-        chats.add("user", "text", "My sister is called Ada", chats.current().persona);
+        chats.add("user", "text", "My sister is called Ada", chats.current().mode);
         String first = chats.current().id;
         chats.fresh(ai.ibiko.stage.StageView.TALK);
-        chats.add("user", "text", "Plan dinner", chats.current().persona);
+        chats.add("user", "text", "Plan dinner", chats.current().mode);
         java.lang.reflect.Field pf = MainActivity.class.getDeclaredField("chatPane");
         pf.setAccessible(true);
         ai.ibiko.stage.ChatPane pane = (ai.ibiko.stage.ChatPane) pf.get(c.get());
@@ -719,11 +719,11 @@ public class LaunchTest {
         java.lang.reflect.Field cf = MainActivity.class.getDeclaredField("chats");
         cf.setAccessible(true);
         ai.ibiko.chat.ChatBook chats = (ai.ibiko.chat.ChatBook) cf.get(c.get());
-        String persona = chats.current().persona;
-        chats.add("user", "text", "What is the capital of Ghana?", persona);
-        chats.add("assistant", "text", "Accra.", persona);
-        chats.add("user", "text", "And its population?", persona);
-        chats.add("assistant", "text", "About 2.5 million.", persona);
+        String mode = chats.current().mode;
+        chats.add("user", "text", "What is the capital of Ghana?", mode);
+        chats.add("assistant", "text", "Accra.", mode);
+        chats.add("user", "text", "And its population?", mode);
+        chats.add("assistant", "text", "About 2.5 million.", mode);
         java.lang.reflect.Field pf = MainActivity.class.getDeclaredField("chatPane");
         pf.setAccessible(true);
         ai.ibiko.stage.ChatPane pane = (ai.ibiko.stage.ChatPane) pf.get(c.get());
@@ -1196,9 +1196,9 @@ public class LaunchTest {
         next.setAccessible(true);
         alive.setAccessible(true);
         stop.setAccessible(true);
-        c.get().selectPersona("talk");
+        c.get().selectMode("talk");
         int talkJob = (Integer) next.invoke(c.get());
-        c.get().selectPersona("create");
+        c.get().selectMode("create");
         int createJob = (Integer) next.invoke(c.get());
         // one assistant, one page: whatever an old caller names, a newer message replaces the job before it
         org.junit.Assert.assertFalse("one page: the newer message's job replaces the earlier one", (Boolean) alive.invoke(c.get(), talkJob));
@@ -1213,7 +1213,7 @@ public class LaunchTest {
         c.pause().stop().destroy();
     }
 
-    /** The tools button beside the mic lists this persona's tools; a swipe from the left edge opens the drawer. */
+    /** The tools button beside the mic lists this mode's tools; a swipe from the left edge opens the drawer. */
     @Test
     public void theToolsButtonAndTheDrawerSwipe() throws Exception {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();

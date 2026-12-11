@@ -4,8 +4,8 @@ package ai.ibiko.llm;
  * How Talk and Create speak when the language model answers: aloud, briefly, in their own manner, honest about
  * what they know and about what they can't do on the phone. Pure Java.
  */
-public final class PersonaPrompt {
-    private PersonaPrompt() {
+public final class ModePrompt {
+    private ModePrompt() {
     }
 
     public static String system(boolean create, String userName) {
@@ -13,7 +13,7 @@ public final class PersonaPrompt {
     }
 
     /**
-     * What goes with one question (not into the cached persona): the facts the user taught that bear on it and a
+     * What goes with one question (not into the cached mode): the facts the user taught that bear on it and a
      * fresh reference when one was found; null when there is neither.
      */
     public static String context(java.util.List<String> taught, String reference) {
@@ -49,7 +49,7 @@ public final class PersonaPrompt {
     }
 
     /**
-     * What surrounds a question, in one line for the model: the persona on screen (and that the other one is there
+     * What surrounds a question, in one line for the model: the mode on screen (and that the other one is there
      * too), what the conversation was just about, what is on show, the time of day and whether the phone is online.
      * Any part may be null; null when there is nothing to say.
      */
@@ -58,7 +58,7 @@ public final class PersonaPrompt {
     }
 
     /** As {@link #situation(boolean, String, String, String, boolean)} for Create, Talk or Ibiko. */
-    public static String situation(String persona, String topic, String onShow, String partOfDay, boolean online) {
+    public static String situation(String mode, String topic, String onShow, String partOfDay, boolean online) {
         StringBuilder s = new StringBuilder();
         s.append("You are Ibiko, the one assistant here.");
         if (topic != null && !topic.trim().isEmpty()) {
@@ -80,7 +80,7 @@ public final class PersonaPrompt {
     }
 
     /**
-     * The persona speaking ("create", "talk" or "ibiko"), the user's name, today's date, and what the brain knows about
+     * The mode speaking ("create", "talk" or "ibiko"), the user's name, today's date, and what the brain knows about
      * the app it runs in ({@link IbikoSelf#sheet}, may be null).
      */
     public static String system(String agent, String userName, String today) {
@@ -166,8 +166,8 @@ public final class PersonaPrompt {
     }
 
     /**
-     * Who the user is asking about: the persona on screen, one of the three, or all of them.
-     * Null when the words are not about the personas.
+     * Who the user is asking about: the mode on screen, one of the three, or all of them.
+     * Null when the words are not about the modes.
      */
     public static String introduce(String speaker, String said) {
         String whom = whom(said);

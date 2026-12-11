@@ -34,7 +34,7 @@ import ai.ibiko.voice.ListenBridge;
 import ai.ibiko.voice.ListenCallback;
 import ai.ibiko.voice.TalkBridge;
 
-/** Chat pages: switching persona or chat, the persona bar, the starter, and whether a chat is busy. Moved out of MainActivity. */
+/** Chat pages: switching mode or chat, the mode bar, the starter, and whether a chat is busy. Moved out of MainActivity. */
 final class Pages {
     private final MainActivity a;
 
@@ -42,18 +42,18 @@ final class Pages {
         this.a = a;
     }
 
-    void selectPersona(String persona) {
-        a.unreadPages.remove(persona);
-        leavePage(persona);
-        a.personaTabs.select(persona);
-        enterPage(persona);
+    void selectMode(String mode) {
+        a.unreadPages.remove(mode);
+        leavePage(mode);
+        a.modeTabs.select(mode);
+        enterPage(mode);
     }
 
-    void selectPersona(String persona, boolean fromTap) {
-        a.unreadPages.remove(persona);
-        leavePage(persona);
-        a.personaTabs.select(persona, fromTap);
-        enterPage(persona);
+    void selectMode(String mode, boolean fromTap) {
+        a.unreadPages.remove(mode);
+        leavePage(mode);
+        a.modeTabs.select(mode, fromTap);
+        enterPage(mode);
     }
 
     /** Leaving a page: its job keeps running, but its live text and progress leave the screen with it. */
@@ -82,8 +82,8 @@ final class Pages {
      * The Talk · Create · Ibiko buttons are for the three-page chat. In the group chat they are hidden: who answers comes
      * from the message ({@link ai.ibiko.agent.Handoff#groupRoute}), as in a group of people.
      */
-    void showPersonaBar() {
-        android.view.View bar = a.findViewById(R.id.personaTabs);
+    void showModeBar() {
+        android.view.View bar = a.findViewById(R.id.modeTabs);
         if (bar != null) {
             bar.setVisibility(a.groupChat() ? android.view.View.GONE : android.view.View.VISIBLE);
         }
@@ -97,7 +97,7 @@ final class Pages {
     }
 
     /**
-     * What one run belongs to: the page (three pages), or the conversation and the persona addressed (the group: Ibiko
+     * What one run belongs to: the page (three pages), or the conversation and the mode addressed (the group: Ibiko
      * coding doesn't make a question to Talk wait as if it were for Ibiko).
      */
     String pageKey() {

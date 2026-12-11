@@ -27,7 +27,7 @@ public final class Engine implements Supervisor.Listener {
     public final Episodes episodes;
     private final BodyPort port;
     private final Map<String, List<String>> favourites = new LinkedHashMap<String, List<String>>();
-    private String persona = "talk";
+    private String mode = "talk";
     private float[] shownMood = {0f, 0f, 0f};
 
     public Engine(BodyPort port, File dir, BooleanSupplier consent) {
@@ -51,9 +51,9 @@ public final class Engine implements Supervisor.Listener {
         memory.put("topic", t.length() > 60 ? t.substring(0, 60) : t, 2, 90_000L, now);
     }
 
-    public void setPersona(String who, long now) {
-        if (!who.equals(persona)) {
-            persona = who;
+    public void setSpeaker(String who, long now) {
+        if (!who.equals(mode)) {
+            mode = who;
             episodes.record("PERSONA", "persona:" + who, "switched to " + who, 0.2f, now);
         }
         memory.put("persona", who, 5, 3_600_000L, now);
@@ -161,7 +161,7 @@ public final class Engine implements Supervisor.Listener {
     /** The embodied state model: one snapshot every part of the system can read. */
     public Map<String, Object> state(long now) {
         Map<String, Object> s = new LinkedHashMap<String, Object>();
-        s.put("persona", persona);
+        s.put("persona", mode);
         Map<String, Object> channels = new LinkedHashMap<String, Object>();
         for (Command.Channel ch : Command.Channel.values()) {
             Command c = supervisor.active(ch);

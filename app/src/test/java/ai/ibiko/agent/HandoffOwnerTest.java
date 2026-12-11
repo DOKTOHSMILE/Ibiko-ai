@@ -8,10 +8,10 @@ import static org.junit.Assert.assertTrue;
 import java.util.List;
 import org.junit.Test;
 
-/** Each task to its persona; long writing planned before it is written. */
+/** Each task to its mode; long writing planned before it is written. */
 public class HandoffOwnerTest {
     @Test
-    public void eachTaskHasItsPersona() {
+    public void eachTaskHasItsMode() {
         assertEquals("ibiko", Handoff.owner("fix the login crash in my android app"));
         assertEquals("create", Handoff.owner("Write a short story about a girl and a lion"));
         assertEquals("create", Handoff.owner("create a script for a 2 minute skit"));
@@ -48,7 +48,7 @@ public class HandoffOwnerTest {
     }
 
     @Test
-    public void inTheGroupANameAddressesThatPersona() {
+    public void inTheGroupANameAddressesThatMode() {
         assertEquals("ibiko", Handoff.mentioned("please @ibiko run the tests"));
         assertNull(Handoff.mentioned("ask ibiko later"));
         assertNull(Handoff.mentioned("email me@ibiko.com"));

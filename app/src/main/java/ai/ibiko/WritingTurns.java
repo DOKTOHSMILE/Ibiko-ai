@@ -55,7 +55,7 @@ final class WritingTurns {
         final boolean ofChat = lower.matches("(?s).*\\b(our|this|the whole) (chat|conversation)\\b.*");
         final boolean ofThat = lower.matches("(?s).*\\b(of|from|as|into|turn|convert|save|export|put) (that|this|it|the above|your (answer|reply))\\b.*")
                 || lower.matches("(?s).*\\b(that|this|it) (as|into|to) (a |an )?(pdf|word|docx|excel|spreadsheet|html|csv|markdown|text|json)\\b.*");
-        final String persona = a.stage.agent();
+        final String mode = a.stage.agent();
         final int id = a.nextAsk();
         final long since = System.currentTimeMillis();
         a.stopPlay();
@@ -68,7 +68,7 @@ final class WritingTurns {
                 if (a.model == null || !a.model.ready() && !a.model.remoteOn()) {
                     a.handler.post(() -> {
                         a.endThink(thought);
-                        a.play(LocalTurn.speakAs(persona, "I need a model to write that document. Ask me after it has loaded."), null);
+                        a.play(LocalTurn.speakAs(mode, "I need a model to write that document. Ask me after it has loaded."), null);
                     });
                     return;
                 }
@@ -110,7 +110,7 @@ final class WritingTurns {
                 }
                 a.endThink(thought);
                 a.attachWork(null, since); // the file, as a pill under this reply
-                a.play(LocalTurn.speakAs(persona, reply), null);
+                a.play(LocalTurn.speakAs(mode, reply), null);
             });
         });
         return true;
@@ -178,14 +178,14 @@ final class WritingTurns {
      * each section written with the plan and what is already written, then the piece in one. Each phase shows in the
      * steps; the plan is shown too, so the user sees what is coming.
      */
-    void runWritingPlan(final String persona, final String task) {
+    void runWritingPlan(final String mode, final String task) {
         final int id = a.nextAsk();
         a.stopPlay();
         a.armThink("Understanding the request", "Writing");
         final int thought = a.thinkToken; // a late end never clears a newer turn
         final ai.ibiko.llm.TaskSize.Tier strong = ai.ibiko.llm.TaskSize.Tier.STRONG;
         final int room = Math.max(1500, ai.ibiko.chat.Tuning.CHAT_TOKENS.get(a.prefs) * 4);
-        final String system = "You are " + a.labelOf(persona) + ", writing for the user. You plan a piece before you write it.";
+        final String system = "You are " + a.labelOf(mode) + ", writing for the user. You plan a piece before you write it.";
         new Thread(() -> {
             a.activity("Drawing the plan: the outline");
             String outline = a.model.task(system, ai.ibiko.agent.WritingPlan.outlinePrompt(task), room, piece -> a.alive(id), strong);
@@ -193,7 +193,7 @@ final class WritingTurns {
                 a.handler.post(() -> {
                     a.endThink(thought);
                     String why = a.model.problem();
-                    a.play(LocalTurn.speakAs(persona, "I couldn't plan it" + (why == null || why.isEmpty() ? "." : ": " + why + ".")), null);
+                    a.play(LocalTurn.speakAs(mode, "I couldn't plan it" + (why == null || why.isEmpty() ? "." : ": " + why + ".")), null);
                 });
                 return;
             }
@@ -206,7 +206,7 @@ final class WritingTurns {
             final java.util.List<String> sections = ai.ibiko.agent.WritingPlan.sections(plan);
             a.handler.post(() -> {
                 if (a.alive(id) && a.chatPane != null) {
-                    a.chatPane.assistant(persona, "The plan, checked:\n\n" + plan.trim());
+                    a.chatPane.assistant(mode, "The plan, checked:\n\n" + plan.trim());
                 }
             });
             java.util.List<String> parts = new java.util.ArrayList<String>();
@@ -251,11 +251,11 @@ final class WritingTurns {
                 }
                 a.endThink(thought);
                 if (piece.isEmpty()) {
-                    a.play(LocalTurn.speakAs(persona, "I planned it but couldn't write it: " + a.model.problem() + "."), null);
+                    a.play(LocalTurn.speakAs(mode, "I planned it but couldn't write it: " + a.model.problem() + "."), null);
                     return;
                 }
                 if (a.chatPane != null) {
-                    a.chatPane.assistant(persona, piece + (whole ? "" : "\n\n(Stopped after " + parts.size() + " of " + sections.size()
+                    a.chatPane.assistant(mode, piece + (whole ? "" : "\n\n(Stopped after " + parts.size() + " of " + sections.size()
                             + " sections. Say \u201ccontinue\u201d to write the rest.)"));
                 }
                 a.note("Say \u201cmake it a PDF\u201d or \u201ca Word document\u201d to save it as a file.");

@@ -41,13 +41,13 @@ public class CampaignChatTest {
         File dir = Files.createTempDirectory("chats").toFile();
         ChatBook book = new ChatBook(new File(dir, "chats.json"));
         String working = book.current().id;
-        ChatBook.Section own = book.openOwn("Campaign: Gas", book.current().persona, false);
+        ChatBook.Section own = book.openOwn("Campaign: Gas", book.current().mode, false);
         assertEquals("the open chat stays open", working, book.current().id);
-        assertTrue(book.addTo(own.id, "user", "text", "New social media campaign", own.persona));
-        assertTrue(book.addTo(own.id, "assistant", "text", "Planning it now", own.persona));
+        assertTrue(book.addTo(own.id, "user", "text", "New social media campaign", own.mode));
+        assertTrue(book.addTo(own.id, "assistant", "text", "Planning it now", own.mode));
         assertEquals(2, own.messages.size());
         assertEquals("Campaign: Gas", own.title);
         assertTrue(book.current().messages.isEmpty());
-        assertFalse(book.addTo("gone", "assistant", "text", "x", own.persona));
+        assertFalse(book.addTo("gone", "assistant", "text", "x", own.mode));
     }
 }

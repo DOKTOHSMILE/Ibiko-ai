@@ -8,10 +8,10 @@ import java.util.Arrays;
 
 import org.junit.Test;
 
-/** Each page's tools: what its persona offers, what the pilot switched on, and only those codes for its brain. */
+/** Each page's tools: what its mode offers, what the pilot switched on, and only those codes for its brain. */
 public class ChatToolsTest {
     @Test
-    public void eachPersonaOffersItsOwnTools() {
+    public void eachModeOffersItsOwnTools() {
         // the chat is a group: every tool is on offer whoever answers
         for (String who : new String[] { "talk", "create", "ibiko" }) {
             assertEquals(Arrays.asList(ChatTools.Tool.values()), ChatTools.offered(who));

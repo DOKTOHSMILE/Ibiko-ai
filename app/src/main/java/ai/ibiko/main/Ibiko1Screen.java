@@ -11,11 +11,11 @@ import ai.ibiko.ibiko1.Ibiko1;
 public final class Ibiko1Screen implements Ibiko1.Host {
     /** The few parts of the screen Ibiko v1 is given. */
     public interface Parts {
-        String persona();
+        String mode();
 
         ai.ibiko.stage.ChatPane chat();
 
-        void say(String persona, String text);
+        void say(String mode, String text);
 
         boolean online();
 
@@ -146,8 +146,8 @@ public final class Ibiko1Screen implements Ibiko1.Host {
     }
 
     @Override
-    public String persona() {
-        return parts.persona();
+    public String mode() {
+        return parts.mode();
     }
 
     @Override
@@ -169,9 +169,9 @@ public final class Ibiko1Screen implements Ibiko1.Host {
     }
 
     @Override
-    public void say(String persona, String text) {
+    public void say(String mode, String text) {
         ui(() -> {
-            parts.say(persona, text);
+            parts.say(mode, text);
         });
     }
 

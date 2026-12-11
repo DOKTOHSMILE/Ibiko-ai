@@ -180,7 +180,7 @@ final class Steering {
         if (a.chatPane != null) {
             a.chatPane.freezeLive(); // the reply already on screen stays above this message
         }
-        a.chats.add("user", "text", t, a.chats.current().persona);
+        a.chats.add("user", "text", t, a.chats.current().mode);
         a.chatPane.nextVoiceTurn(); // the next reply's voice is its own, not the one just kept
         a.chatPane.show();
     }
@@ -190,7 +190,7 @@ final class Steering {
         String part = hour < 5 ? "night"
                 : hour < 12 ? "morning" : hour < 17 ? "afternoon" : hour < 21 ? "evening" : "night";
         String face = a.stage == null ? "create" : a.stage.agent();
-        return ai.ibiko.llm.PersonaPrompt.situation(face, a.examiner.lastTopic(),
+        return ai.ibiko.llm.ModePrompt.situation(face, a.examiner.lastTopic(),
                 a.stage.pictureShown() ? a.lastDrawn : null, part,
                 a.connectivity != null && a.connectivity.isOnline())
                 + waitingAction()

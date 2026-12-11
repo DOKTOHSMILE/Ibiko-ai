@@ -22,7 +22,7 @@ public class VoiceTest {
     }
 
     @Test
-    public void nigerianVoicesFirstAndDifferentPerPersona() {
+    public void nigerianVoicesFirstAndDifferentPerMode() {
         List<VoiceTuning.Candidate> r = voices();
         assertEquals("NG", r.get(0).country);
         assertTrue(r.stream().noneMatch(c -> c.network));
@@ -130,7 +130,7 @@ public class VoiceTest {
     }
 
     @Test
-    public void aBorrowedVoiceIsShiftedTowardThePersona() {
+    public void aBorrowedVoiceIsShiftedTowardTheMode() {
         List<VoiceTuning.Candidate> onlyFemale = VoiceTuning.rank(Arrays.asList(
                 new VoiceTuning.Candidate("en-gb-x-gba-local", "GB", false, "female"),
                 new VoiceTuning.Candidate("en-gb-x-gbc-local", "GB", false, "female")));

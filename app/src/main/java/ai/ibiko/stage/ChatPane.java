@@ -70,8 +70,8 @@ public final class ChatPane extends LinearLayout {
         default void onWorkSteps(List<String> steps) {
         }
 
-        /** As {@link #onReadAloudToggle(String)}, in the voice of the persona who wrote the reply. */
-        default boolean onReadAloudToggle(String text, String persona) {
+        /** As {@link #onReadAloudToggle(String)}, in the voice of the mode who wrote the reply. */
+        default boolean onReadAloudToggle(String text, String mode) {
             return onReadAloudToggle(text);
         }
 
@@ -91,8 +91,8 @@ public final class ChatPane extends LinearLayout {
             return false;
         }
 
-        /** The hand-off button was tapped: the task goes to {@code persona} in a new chat of theirs. */
-        default void onHandoff(String persona, String task) {
+        /** The hand-off button was tapped: the task goes to {@code mode} in a new chat of theirs. */
+        default void onHandoff(String mode, String task) {
         }
 
         /** Correct ({@code right}) or Wrong on an answer Ibiko asked about: it learns from it. */
@@ -402,9 +402,9 @@ public final class ChatPane extends LinearLayout {
                         for (String para : paragraphs(blk.text)) {
                             for (String piece : para.length() > CHUNK ? chunks(para, CHUNK) : java.util.Collections.singletonList(para)) {
                                 // the name once, over the first part of what they say
-                                shown = bubble(new ChatBook.Message(m.role, m.kind, piece, named ? "" : m.persona, m.language));
+                                shown = bubble(new ChatBook.Message(m.role, m.kind, piece, named ? "" : m.mode, m.language));
                                 named = true;
-                                listenAs = m.persona;
+                                listenAs = m.mode;
                                 thread.addView(shown);
                                 lastPartBar = partActions(piece);
                                 lastPartBar.setVisibility(GONE); // shown by a tap on the reply
@@ -441,13 +441,13 @@ public final class ChatPane extends LinearLayout {
                 reply.append(reply.length() == 0 ? "" : "\n\n").append("code".equals(m.kind) ? "```" + (m.language == null ? "" : m.language)
                         + "\n" + m.body + "\n```" : ai.ibiko.chat.ReplyButtons.split(m.body).text); // Copy and Listen: the words only
             }
-            listenAs = m.persona;
+            listenAs = m.mode;
             ChatBook.Message after = i == msgs.size() - 1 ? null : msgs.get(i + 1);
-            // a turn ends at the user's next message, and where another persona starts speaking: each one's words
+            // a turn ends at the user's next message, and where another mode starts speaking: each one's words
             // get their own Copy and Listen, read in their own voice
             boolean lastOfTurn = after == null || "user".equals(after.role)
-                    || "text".equals(m.kind) && "text".equals(after.kind) && after.persona != null && !after.persona.isEmpty()
-                            && m.persona != null && !m.persona.isEmpty() && !after.persona.equals(m.persona);
+                    || "text".equals(m.kind) && "text".equals(after.kind) && after.mode != null && !after.mode.isEmpty()
+                            && m.mode != null && !m.mode.isEmpty() && !after.mode.equals(m.mode);
             if (lastOfTurn && work != null) {
                 workPills(work);
                 work = null;
@@ -602,22 +602,22 @@ public final class ChatPane extends LinearLayout {
         return thinkingText != null || !steps.isEmpty();
     }
 
-    /** The persona whose work the live steps belong to (set when the work starts on its page). */
-    private String workPersona;
+    /** The mode whose work the live steps belong to (set when the work starts on its page). */
+    private String workMode;
 
-    /** The work starting now belongs to {@code persona}'s page, the one on screen. */
-    public void workFor(String persona) {
-        workPersona = persona;
+    /** The work starting now belongs to {@code mode}'s page, the one on screen. */
+    public void workFor(String mode) {
+        workMode = mode;
     }
 
-    /** The persona the work in progress writes as, or the page on screen when nothing is working. */
+    /** The mode the work in progress writes as, or the page on screen when nothing is working. */
     private String writer() {
-        return workPersona != null && working() ? workPersona : book.current().persona;
+        return workMode != null && working() ? workMode : book.current().mode;
     }
 
     /** The work in progress belongs to the page on screen: only then are its live steps drawn here. */
     private boolean workHere() {
-        return workPersona == null || book.onScreen(workPersona);
+        return workMode == null || book.onScreen(workMode);
     }
 
     /**
@@ -1762,14 +1762,14 @@ public final class ChatPane extends LinearLayout {
         if (e == null || book == null || e.at >= ai.ibiko.chat.ReplyJournal.BOOT) {
             return false; // nothing kept, or kept by this run (its work is still going, or was stopped on purpose)
         }
-        String persona = e.persona.isEmpty() ? book.current().persona : e.persona;
+        String mode = e.mode.isEmpty() ? book.current().mode : e.mode;
         String last = book.lastAnswerOf(e.page.isEmpty() ? null : e.page);
         String rest = ai.ibiko.chat.ReplyJournal.missing(e.text, last);
         ai.ibiko.chat.ReplyJournal.clear(dir);
         if (rest.isEmpty() && (!e.text.trim().isEmpty() || last != null)) {
             return false; // all of it reached the chat
         }
-        boolean wrote = book.replyOn(e.page, persona, ai.ibiko.chat.ReplyJournal.restored(rest));
+        boolean wrote = book.replyOn(e.page, mode, ai.ibiko.chat.ReplyJournal.restored(rest));
         if (wrote) {
             show();
         }
@@ -2157,7 +2157,7 @@ public final class ChatPane extends LinearLayout {
         long monthAgo = System.currentTimeMillis() - 30L * 86_400_000L;
         List<ChatBook.Section> old = new ArrayList<ChatBook.Section>();
         // a campaign's chat opens from the Campaigns fold or All campaigns, not Recents. The row shown for a conversation
-        // can be another persona's page of it than the one linked, so the whole conversation (its group) is matched
+        // can be another mode's page of it than the one linked, so the whole conversation (its group) is matched
         android.content.SharedPreferences pr = getContext().getSharedPreferences("ibiko", android.content.Context.MODE_PRIVATE);
         java.util.Set<String> campaignGroups = new java.util.HashSet<String>();
         for (java.util.Map.Entry<String, ?> e : pr.getAll().entrySet()) {
@@ -2447,7 +2447,7 @@ public final class ChatPane extends LinearLayout {
         TextView row = drawerRow(named, s.pinned ? R.drawable.ic_pin : 0, on);
         java.util.List<String> pages = book.pagesOf(s.group);
         if (pages.size() > 1) {
-            // one chat, its persona pages under its name: "Talk · Create · Ibiko"
+            // one chat, its mode pages under its name: "Talk · Create · Ibiko"
             StringBuilder names = new StringBuilder();
             for (String p : pages) {
                 names.append(names.length() == 0 ? "" : " \u00B7 ").append(Character.toUpperCase(p.charAt(0))).append(p.substring(1));
@@ -2536,7 +2536,7 @@ public final class ChatPane extends LinearLayout {
         final android.app.Dialog[] sheet = {null};
         TextView fresh = drawerRow("New chat in " + name, R.drawable.ic_new_chat, false);
         fresh.setOnClickListener(v -> {
-            ChatBook.Section s = book.fresh(book.current().persona);
+            ChatBook.Section s = book.fresh(book.current().mode);
             book.moveTo(s.id, name);
             host.onFreshChat();
             if (sheet[0] != null) {
@@ -2639,7 +2639,7 @@ public final class ChatPane extends LinearLayout {
                 .show();
     }
 
-    public void assistant(String persona, String text) {
+    public void assistant(String mode, String text) {
         // the final answer arrives after the work stops. Anything already saved above the user's message stays there.
         if (!working() && heldLive != null && text != null) {
             String t = text.trim();
@@ -2665,10 +2665,10 @@ public final class ChatPane extends LinearLayout {
                 reserved = voiceId;
             }
         }
-        boolean wrote = book.reply(persona, text, reserved);
+        boolean wrote = book.reply(mode, text, reserved);
         ai.ibiko.chat.ReplyJournal.clear(getContext().getFilesDir()); // in the chat now: the spare copy goes
         if (wrote) {
-            nameSoon(book.pageFor(persona)); // its first answer: the chat gets a title made from what it is about
+            nameSoon(book.pageFor(mode)); // its first answer: the chat gets a title made from what it is about
         }
         if (wrote && reserved != null) {
             voiceStamped = true;
@@ -2794,34 +2794,34 @@ public final class ChatPane extends LinearLayout {
         show();
     }
 
-    /** In the group chat each reply starts with who wrote it, in that persona's colour, as in a group of people. */
+    /** In the group chat each reply starts with who wrote it, in that mode's colour, as in a group of people. */
     private CharSequence speaker(ChatBook.Message m, CharSequence body) {
         if (true) {
             return body; // one assistant: a name over every reply says nothing
         }
         // their own icon, then their name, both in their colour
-        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder("\uFFFC " + labelOf(m.persona));
-        android.graphics.drawable.Drawable d = getContext().getDrawable(personaIcon(m.persona));
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder("\uFFFC " + labelOf(m.mode));
+        android.graphics.drawable.Drawable d = getContext().getDrawable(modeIcon(m.mode));
         if (d != null) {
             d = d.mutate();
-            d.setTint(personaColor(m.persona));
+            d.setTint(modeColor(m.mode));
             d.setBounds(0, 0, dp(IconSize.INLINE), dp(IconSize.INLINE));
             b.setSpan(new android.text.style.ImageSpan(d, android.text.style.ImageSpan.ALIGN_BASELINE), 0, 1, 0);
         }
-        b.setSpan(new android.text.style.ForegroundColorSpan(personaColor(m.persona)), 0, b.length(), 0);
+        b.setSpan(new android.text.style.ForegroundColorSpan(modeColor(m.mode)), 0, b.length(), 0);
         b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, b.length(), 0);
         b.setSpan(new android.text.style.RelativeSizeSpan(0.85f), 2, b.length(), 0);
         b.append('\n').append(body);
         return b;
     }
 
-    static int personaIcon(String persona) {
-        return "create".equals(persona) ? R.drawable.ic_persona_graphics : "ibiko".equals(persona) ? R.drawable.ic_persona_tools
-                : R.drawable.ic_persona_chat;
+    static int modeIcon(String mode) {
+        return "create".equals(mode) ? R.drawable.ic_mode_graphics : "ibiko".equals(mode) ? R.drawable.ic_mode_tools
+                : R.drawable.ic_mode_chat;
     }
 
-    static int personaColor(String persona) {
-        switch (persona) {
+    static int modeColor(String mode) {
+        switch (mode) {
             case "create":
                 return 0xFFE58FD0;
             case "ibiko":
@@ -3086,7 +3086,7 @@ public final class ChatPane extends LinearLayout {
             body.setTextSize(13f);
         }
         if (!user) {
-            String name = labelOf(m.persona);
+            String name = labelOf(m.mode);
             TextView sender = row.findViewById(R.id.tv_sender);
             TextView mark = row.findViewById(R.id.tv_avatar);
             if (sender != null) {
@@ -3145,7 +3145,7 @@ public final class ChatPane extends LinearLayout {
 
     /** The Listen under the part drawn last (removed when the reply has only that part). */
     private View lastPartBar;
-    /** While drawing: the persona whose words the next Listen reads, and whether their name is already shown. */
+    /** While drawing: the mode whose words the next Listen reads, and whether their name is already shown. */
     private String listenAs;
     private boolean named;
 
@@ -4014,7 +4014,7 @@ public final class ChatPane extends LinearLayout {
         return out;
     }
 
-    private static String labelOf(String persona) {
+    private static String labelOf(String mode) {
         return "Ibiko"; // one assistant, one name
     }
 

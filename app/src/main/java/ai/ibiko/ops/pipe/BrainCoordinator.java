@@ -15,12 +15,12 @@ public final class BrainCoordinator {
     public static final class Decision {
         public final Kind kind;
         /** "talk", "create", or "ibiko" when one should speak. Empty when the user named nobody and the words are not a coding task. */
-        public final String persona;
+        public final String mode;
         public final StructuredActionPlan plan;
 
-        Decision(Kind kind, String persona, StructuredActionPlan plan) {
+        Decision(Kind kind, String mode, StructuredActionPlan plan) {
             this.kind = kind;
-            this.persona = persona == null ? "" : persona;
+            this.mode = mode == null ? "" : mode;
             this.plan = plan;
         }
     }
@@ -31,20 +31,20 @@ public final class BrainCoordinator {
         if (raw.isEmpty() || plan.operation == StructuredActionPlan.Operation.REJECT) {
             return new Decision(Kind.UNSUPPORTED, "", plan);
         }
-        PersonaAddress.Address who = new PersonaAddress().read(raw);
+        ModeAddress.Address who = new ModeAddress().read(raw);
         if (who.unknown != null) {
             return new Decision(Kind.CLARIFY, "", plan);
         }
-        String persona = who.persona == null ? "" : who.persona;
+        String mode = who.mode == null ? "" : who.mode;
         String n = raw.toLowerCase(Locale.US);
-        if (persona.isEmpty()) {
-            persona = role(n);
+        if (mode.isEmpty()) {
+            mode = role(n);
         }
         if (n.contains("debate")) {
-            return new Decision(Kind.DEBATE, persona, plan);
+            return new Decision(Kind.DEBATE, mode, plan);
         }
         if (ClaimCheck.wanted(raw)) {
-            return new Decision(Kind.RESEARCH, persona, plan);
+            return new Decision(Kind.RESEARCH, mode, plan);
         }
         switch (plan.operation) {
             case DETACH:
@@ -53,7 +53,7 @@ public final class BrainCoordinator {
             case PICK:
             case LEARN:
             case STORAGE:
-                return new Decision(Kind.EXECUTE_ACTION, persona, plan);
+                return new Decision(Kind.EXECUTE_ACTION, mode, plan);
             case CLOCK:
             case MODEL:
             case ABILITIES:
@@ -61,9 +61,9 @@ public final class BrainCoordinator {
             case EXPLAIN:
             case CHAT:
             case RESEARCH:
-                return new Decision(plan.operation == StructuredActionPlan.Operation.RESEARCH ? Kind.RESEARCH : Kind.ANSWER, persona, plan);
+                return new Decision(plan.operation == StructuredActionPlan.Operation.RESEARCH ? Kind.RESEARCH : Kind.ANSWER, mode, plan);
             default:
-                return new Decision(Kind.ANSWER, persona, plan);
+                return new Decision(Kind.ANSWER, mode, plan);
         }
     }
 

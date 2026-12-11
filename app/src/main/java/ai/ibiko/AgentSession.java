@@ -11,11 +11,11 @@ final class AgentSession {
         this.a = a;
     }
 
-    void run(final String task, final String persona, final boolean onlyReading) {
+    void run(final String task, final String mode, final boolean onlyReading) {
 
-        final String workAt = a.workKey(persona); // this chat's: saved here even if the user opens another chat meanwhile
+        final String workAt = a.workKey(mode); // this chat's: saved here even if the user opens another chat meanwhile
         // Ibiko in Plan mode reads and hands in a plan; "continue" carries on with the same planning
-        final boolean planning = !onlyReading && "ibiko".equals(persona) && ai.ibiko.agent.IbikoMode.of(a.prefs) == ai.ibiko.agent.IbikoMode.PLAN;
+        final boolean planning = !onlyReading && "ibiko".equals(mode) && ai.ibiko.agent.IbikoMode.of(a.prefs) == ai.ibiko.agent.IbikoMode.PLAN;
         final boolean readOnly = onlyReading || planning;
         final int id = a.nextAsk();
         final long since = System.currentTimeMillis(); // what this reply opens or makes is shown under it
@@ -31,7 +31,7 @@ final class AgentSession {
         a.model.coding = true;
         ai.ibiko.main.LiveWork.began(a);
         a.showIbikoMode(true); // the agent's mode in the header while it works
-        final String agentId = ai.ibiko.config.ModelRegistry.agentIdFor(persona); // Talk reads, Create reviews, Ibiko writes
+        final String agentId = ai.ibiko.config.ModelRegistry.agentIdFor(mode); // Talk reads, Create reviews, Ibiko writes
         final ai.ibiko.config.ModelRegistry.Agent agentRow = ai.ibiko.config.ModelRegistry.of(a).agent(agentId);
         final int taskTier = ai.ibiko.chat.Tuning.TASK_TIER.get(a.prefs); // 0 = auto
         final int brainTier = ai.ibiko.chat.Tuning.BRAIN_TIER.get(a.prefs);
@@ -61,7 +61,7 @@ final class AgentSession {
                     if (ai.ibiko.agent.CodeAgent.promise(n) || ai.ibiko.agent.CodeAgent.unfinished(n)) {
                         a.chatPane.activityStep(n);
                     } else {
-                        a.chatPane.assistant(persona, n);
+                        a.chatPane.assistant(mode, n);
                     }
                 }).onSteer(a.steer::drain);
         new Thread(() -> {
@@ -179,7 +179,7 @@ final class AgentSession {
                     ? Math.max(a.MAX_WORK_MS, pace.workMs) : pace.workMs;
             final ai.ibiko.scribe.Scribe scribe = new ai.ibiko.scribe.Scribe(workspace);
             // one record for this chat's project, whatever it is asked: a follow-up adds to it instead of starting another
-            scribe.begin(persona, task, sectionKey);
+            scribe.begin(mode, task, sectionKey);
             scribed[0] = scribe;
             if (ai.ibiko.scribe.Scribe.worth(task)) {
                 a.handler.post(() -> {
@@ -196,7 +196,7 @@ final class AgentSession {
                     .steps(rounds ? Math.min(pace.roundSteps, agentSteps) : agentSteps)
                     .as(who, readOnly).planning(planning).keepGoing(rounds).squad(true) // workers on every task (the Workers setting decides how many run at once)
                     .ownRecord(scribe.recordPath()) // only this project's record and notes; never another project's
-                    .repos(ai.ibiko.agent.RepoScope.of(a.chatTools(persona).chosenRepos(), task)) // the repositories ticked, no others
+                    .repos(ai.ibiko.agent.RepoScope.of(a.chatTools(mode).chosenRepos(), task)) // the repositories ticked, no others
                     .handover(false).checkpoint(w -> {
                         a.saveAgentWork(workAt, w);
                         scribe.checkpoint(w);
@@ -207,7 +207,7 @@ final class AgentSession {
                     .docsCache(new java.io.File(a.getFilesDir(), "docs")) // the language documentation read, kept for offline
                     .compact(a.model.window() < 6000); // a small model's memory goes to the work, not the walkthroughs
             ai.ibiko.llm.ReplyService.hold(a);
-            a.markRunning(persona, task); // if the app is closed or crashes, the next start offers to carry on
+            a.markRunning(mode, task); // if the app is closed or crashes, the next start offers to carry on
             a.backgroundTask = task;
             final String lead = ai.ibiko.agent.AgentBoard.start(who + (planning ? " \u00B7 planner" : readOnly ? " \u00B7 reader" : " \u00B7 lead"), task, a.brainLabel());
             final java.util.List<String> changed = new java.util.ArrayList<String>();
@@ -216,7 +216,7 @@ final class AgentSession {
             boolean broke = false;
             try {
                 if (a.carriesOn(task)) {
-                    agent.resume(a.agentWork(persona)); // "continue", "give me the result": the same work goes on
+                    agent.resume(a.agentWork(mode)); // "continue", "give me the result": the same work goes on
                 }
                 // An audit used to be answered by a planner that cannot open files. The chat then showed the
                 // tool call and "the step could not be done". The coding agent does the job, so the files are read.
@@ -247,7 +247,7 @@ final class AgentSession {
                     changed.addAll(agent.changed());
                     final String note = result;
                     final int r = round;
-                    a.handler.post(() -> a.progressNote(id, persona, r, note));
+                    a.handler.post(() -> a.progressNote(id, mode, r, note));
                     String sofar = agent.work();
                     agent = make.get();
                     agent.resume(sofar);
@@ -292,9 +292,9 @@ final class AgentSession {
             final boolean away = a.isFinishing() || !a.inFront;
             final boolean going = a.alive(id);
             if (going && away && answer != null && !answer.trim().isEmpty() && a.chats != null) {
-                a.chats.replyToPage(persona, answer.trim());
+                a.chats.replyToPage(mode, answer.trim());
                 try {
-                    ai.ibiko.llm.ReplyNotice.show(a.getApplicationContext(), persona, answer);
+                    ai.ibiko.llm.ReplyNotice.show(a.getApplicationContext(), mode, answer);
                 } catch (RuntimeException ignored) {
                     // the reply is in the chat even if the notice could not be posted
                 }
@@ -314,12 +314,12 @@ final class AgentSession {
                 a.refreshSend();
                 a.endThink();
                 if (passedTo != null) {
-                    a.handOver(persona, task, passedTo); // not Ibiko's work: Talk or Create answers it
+                    a.handOver(mode, task, passedTo); // not Ibiko's work: Talk or Create answers it
                     return;
                 }
                 a.attachWork(readOnly ? null : changed, since); // the diff, pull requests and files, under this reply
                 String spoken = ai.ibiko.chat.ReplyText.prepare(answer);
-                a.play(LocalTurn.speakAs(persona, spoken.isEmpty() ? answer : spoken), null);
+                a.play(LocalTurn.speakAs(mode, spoken.isEmpty() ? answer : spoken), null);
                 if (planning && !errored && answer != null && !answer.trim().isEmpty() && !host.stopped()) {
                     a.approvePlan(task, answer);
                 }

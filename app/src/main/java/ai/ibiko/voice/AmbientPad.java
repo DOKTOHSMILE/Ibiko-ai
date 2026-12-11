@@ -30,7 +30,7 @@ public final class AmbientPad implements Runnable {
         return enabled;
     }
 
-    public void setPersona(boolean female) {
+    public void setFemale(boolean female) {
         this.female = female;
     }
 

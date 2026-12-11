@@ -30,19 +30,19 @@ public final class ReplyJournal {
 
     /** A reply kept on disk: the chat page, who was writing, the words so far, when. */
     public static final class Entry {
-        public String page = "", persona = "", text = "";
+        public String page = "", mode = "", text = "";
         public long at;
     }
 
     /** The reply so far; kept now if a second has passed since the last write (or {@code force}). */
-    public static synchronized void note(File dir, String page, String persona, String text, long now, boolean force) {
+    public static synchronized void note(File dir, String page, String mode, String text, long now, boolean force) {
         if (dir == null || text == null || text.trim().isEmpty() || text.equals(lastText)) {
             return;
         }
         if (!force && now - lastWrite < EVERY_MS) {
             return;
         }
-        write(dir, page, persona, text, now);
+        write(dir, page, mode, text, now);
     }
 
     /** When this run of the app began: a kept reply written before it is from a run the phone stopped. */
@@ -52,16 +52,16 @@ public final class ReplyJournal {
      * A message was sent and the work on it begins: kept at once with no words yet, so work the phone stops before
      * the first word comes in is still brought back (as stopped, with Continue).
      */
-    public static synchronized void started(File dir, String page, String persona, long now) {
+    public static synchronized void started(File dir, String page, String mode, long now) {
         if (dir != null) {
-            write(dir, page, persona, "", now);
+            write(dir, page, mode, "", now);
         }
     }
 
-    private static void write(File dir, String page, String persona, String text, long now) {
+    private static void write(File dir, String page, String mode, String text, long now) {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("page", page == null ? "" : page);
-        m.put("persona", persona == null ? "" : persona);
+        m.put("persona", mode == null ? "" : mode);
         m.put("text", text);
         m.put("at", (double) now);
         File f = new File(dir, FILE), tmp = new File(dir, FILE + ".tmp");
@@ -97,7 +97,7 @@ public final class ReplyJournal {
                     new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)));
             Entry e = new Entry();
             e.page = ai.ibiko.brain.MiniJson.str(m.get("page"), "");
-            e.persona = ai.ibiko.brain.MiniJson.str(m.get("persona"), "");
+            e.mode = ai.ibiko.brain.MiniJson.str(m.get("persona"), "");
             e.text = ai.ibiko.brain.MiniJson.str(m.get("text"), "");
             e.at = (long) ai.ibiko.brain.MiniJson.num(m.get("at"), 0);
             if (now - e.at > KEEP_MS) {

@@ -15,9 +15,9 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * One utterance at a time, in each persona's own voice. Voices are chosen by
+ * One utterance at a time, in each mode's own voice. Voices are chosen by
  * {@link VoiceTuning} (Nigerian English first, a different voice for each
- * persona) and can be tuned by voice; inner thoughts use the same voice,
+ * mode) and can be tuned by voice; inner thoughts use the same voice,
  * a little softer, lower and slower.
  */
 public final class TalkBridge extends UtteranceProgressListener {
@@ -31,7 +31,7 @@ public final class TalkBridge extends UtteranceProgressListener {
     private List<VoiceTuning.Candidate> ranked = new ArrayList<VoiceTuning.Candidate>();
     private final java.util.Map<String, Voice> byName = new java.util.HashMap<String, Voice>();
     private final java.util.Map<String, String> genders = new java.util.HashMap<String, String>();
-    /** "male" or "female" when the phone has no voice of that gender (a persona borrows one), else null. */
+    /** "male" or "female" when the phone has no voice of that gender (a mode borrows one), else null. */
     private volatile String missing;
 
     /** Lets the ambience swell while a line is spoken. */
@@ -472,7 +472,7 @@ public final class TalkBridge extends UtteranceProgressListener {
         return tuning[female ? 1 : 0];
     }
 
-    /** Applies a voice command for one persona. Returns true if it changed. */
+    /** Applies a voice command for one mode. Returns true if it changed. */
     public boolean adjust(boolean female, String command) {
         String other = tuning[female ? 0 : 1].voice;
         return tuning[female ? 1 : 0].apply(command, female, ranked, other);
@@ -492,7 +492,7 @@ public final class TalkBridge extends UtteranceProgressListener {
     }
 
     /**
-     * There are no personas and no choice: every line is spoken in the one voice (Piper Amy at her natural pitch,
+     * There are no modes and no choice: every line is spoken in the one voice (Piper Amy at her natural pitch,
      * higher). The flag callers pass for who is speaking is not used.
      */
     private boolean woman() {
@@ -800,7 +800,7 @@ public final class TalkBridge extends UtteranceProgressListener {
         }
     }
 
-    /** Reads the engine's English voices, ranks them and fills in any persona without a saved voice. */
+    /** Reads the engine's English voices, ranks them and fills in any mode without a saved voice. */
     private void loadVoices() {
         Set<Voice> all;
         try {
@@ -825,7 +825,7 @@ public final class TalkBridge extends UtteranceProgressListener {
         ranked = VoiceTuning.rank(list, natural);
         missing = VoiceTuning.missing(ranked);
         String[] picks = VoiceTuning.pick(ranked);
-        // once, when the device has African English voices: the personas move to them from a voice chosen before
+        // once, when the device has African English voices: the modes move to them from a voice chosen before
         // (afterwards a voice the user picks by hand is kept)
         if (!prefs.getBoolean("voices_african", false) && VoiceTuning.african(ranked, picks[0]) && VoiceTuning.african(ranked, picks[1])) {
             tuning[0].voice = picks[0];
@@ -851,7 +851,7 @@ public final class TalkBridge extends UtteranceProgressListener {
         return missing;
     }
 
-    /** The voice each persona speaks with and its gender, for "test your voices". */
+    /** The voice each mode speaks with and its gender, for "test your voices". */
     public String describe(boolean female) {
         female = woman();
         if (human()) {
