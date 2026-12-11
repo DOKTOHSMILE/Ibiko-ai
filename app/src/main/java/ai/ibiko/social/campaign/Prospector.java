@@ -87,6 +87,9 @@ public final class Prospector {
                 if (w.length() < 8) {
                     continue; // a menu, a count, a button: not the post's words
                 }
+                if (w.matches("(?i)public pages (?:for the same words|on [\\w ()]+):")) {
+                    break; // Ibiko's own heading over the web results, not the post's words
+                }
                 words.insert(0, w + " ");
             }
             String snippet = words.toString().trim();
@@ -122,6 +125,16 @@ public final class Prospector {
                 .append(" \"question\" (anything else asked), \"complaint\" or \"other\". Leave out the rest.")
                 .append("\nJSON: {\"replies\":[{\"n\":1,\"reply\":\"...\",\"kind\":\"price\"}]}");
         return s.toString();
+    }
+
+    /**
+     * Whether a post can be answered from the seat's account: on its own network. When the account's page fails, the
+     * search falls back to the public web, and a Reddit thread that mentions "Facebook Marketplace" is not a Facebook
+     * post. A network Ibiko doesn't know keeps everything.
+     */
+    static boolean onNetwork(CampaignPlanner.Seat seat, String url) {
+        ai.ibiko.social.Platform p = ai.ibiko.social.Platform.named(seat.network);
+        return p == null || p.owns(url);
     }
 
     /** The brain's picks, checked against the posts it was shown. */
@@ -210,6 +223,9 @@ public final class Prospector {
                 }
                 List<Found> fresh = new ArrayList<Found>();
                 for (Found f : posts(reader.search(seat.id, q))) {
+                    if (!onNetwork(seat, f.url)) {
+                        continue; // a web result on another site: this account can't reply under it
+                    }
                     if (!store.known(f.url) && !knownIn(out, f.url)) {
                         fresh.add(f);
                     }
@@ -240,6 +256,9 @@ public final class Prospector {
         for (CampaignPlanner.Seat seat : seats) {
             List<Found> fresh = new ArrayList<Found>();
             for (Found f : posts(reader.notifications(seat.id))) {
+                if (!onNetwork(seat, f.url)) {
+                    continue;
+                }
                 if (!store.known(f.url) && !knownIn(out, f.url)) {
                     fresh.add(f);
                 }

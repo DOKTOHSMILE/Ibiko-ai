@@ -153,6 +153,10 @@ public final class Mesh {
     private volatile long tunnelUntil;
     /** Ibikos that asked to connect, waiting for the pilot: id to key. */
     private final Map<String, byte[]> invites = new LinkedHashMap<String, byte[]>();
+    /** When each invite came: a request to connect ends after {@link #LIFE_MS}. */
+    private final Map<String, Long> invitedAt = new LinkedHashMap<String, Long>();
+    /** The most requests to connect kept at once: a flood of new keys can't fill the phone. */
+    static final int MOST_INVITES = 20;
     /** Ibikos this phone asked to connect: id to when the asking ends. */
     private final Map<String, Long> asking = new LinkedHashMap<String, Long>();
     private final Map<Long, java.util.concurrent.CompletableFuture<String>> webWaiting =
@@ -333,7 +337,9 @@ public final class Mesh {
                         List<String> who = w.get(name.trim());
                         if (who != null) {
                             synchronized (who) {
-                                who.add(p.sender());
+                                if (!who.contains(p.sender())) {
+                                    who.add(p.sender()); // a peer that answers twice still counts once
+                                }
                             }
                         }
                     }
@@ -396,6 +402,7 @@ public final class Mesh {
         byte[] key;
         synchronized (invites) {
             key = invites.remove(id);
+            invitedAt.remove(id);
             if (key == null && asking.containsKey(id)) {
                 return "Waiting for the other Ibiko to accept.";
             }
@@ -440,6 +447,7 @@ public final class Mesh {
     public void decline(String id) {
         synchronized (invites) {
             invites.remove(id);
+            invitedAt.remove(id);
         }
     }
 
@@ -460,7 +468,13 @@ public final class Mesh {
             Long until = asking.get(id);
             both = until != null && now <= until;
             if (!both && !connections.has(id)) {
+                if (!invites.containsKey(id) && invites.size() >= MOST_INVITES) {
+                    String oldest = invites.keySet().iterator().next();
+                    invites.remove(oldest);
+                    invitedAt.remove(oldest);
+                }
                 invites.put(id, p.from.clone());
+                invitedAt.put(id, now);
             }
         }
         if (both || connections.has(id)) {
@@ -988,6 +1002,20 @@ public final class Mesh {
             for (Packet p : outbox.due(now)) {
                 l.send(p.write());
                 outbox.sent(p);
+            }
+        }
+        synchronized (invites) {
+            for (Iterator<Map.Entry<String, Long>> i = invitedAt.entrySet().iterator(); i.hasNext(); ) {
+                Map.Entry<String, Long> e = i.next();
+                if (now - e.getValue() > LIFE_MS) {
+                    invites.remove(e.getKey());
+                    i.remove();
+                }
+            }
+            for (Iterator<Long> i = asking.values().iterator(); i.hasNext(); ) {
+                if (now > i.next()) {
+                    i.remove();
+                }
             }
         }
         List<Waiting> late = new ArrayList<Waiting>();

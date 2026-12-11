@@ -129,6 +129,43 @@ public class ConnectTest {
         assertTrue(m[1].connections.has(m[0].me));
     }
 
+    @Test
+    public void requestsToConnectEndAndCannotFloodThePhone() throws Exception {
+        Mesh warri = new Mesh(MeshKeys.memory(), null, null);
+        warri.name = "Warri";
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < Mesh.MOST_INVITES + 5; i++) {
+            Mesh stranger = new Mesh(MeshKeys.memory(), null, null);
+            Air a = new Air();
+            a.other = warri;
+            stranger.link = a;
+            Air back = new Air();
+            back.other = stranger;
+            warri.link = back;
+            warri.hello(now);
+            stranger.hello(now);
+            stranger.connect(warri.me, now);
+        }
+        assertEquals(Mesh.MOST_INVITES, warri.invites().size());
+        warri.tick(now + Mesh.LIFE_MS + 60_000);
+        assertTrue(warri.invites().isEmpty()); // an unanswered request ends
+    }
+
+    @Test
+    public void directoryForgetsTheLongGoneWhenFull() throws Exception {
+        NodeDirectory d = new NodeDirectory();
+        long now = 1_000_000L;
+        Mesh first = new Mesh(MeshKeys.memory(), null, null);
+        Packet p = new Packet(Packet.Kind.HELLO, 1, 0, first.keys().publicKey(), Packet.EVERYONE, "First", now, now + 1, "");
+        d.heard(p, now);
+        for (int i = 0; i < NodeDirectory.MOST_NODES; i++) {
+            Packet q = new Packet(Packet.Kind.HELLO, 2, 0, MeshKeys.memory().publicKey(), Packet.EVERYONE, "", now, now + 1, "");
+            d.heard(q, now + NodeDirectory.REACH_MS + 1);
+        }
+        assertNull(d.get(first.me));
+        assertEquals(NodeDirectory.MOST_NODES, d.nearby(now + NodeDirectory.REACH_MS + 1).size());
+    }
+
     private static void connect(Mesh[] m) {
         long now = System.currentTimeMillis();
         m[0].events = new Seen();

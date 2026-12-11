@@ -38,6 +38,20 @@ public class ProspectorTest {
     }
 
     @Test
+    public void aWebResultOnAnotherSiteIsNotThatNetworksLead() {
+        // the Facebook page failed and the public web found a Reddit thread that mentions Facebook Marketplace
+        String page = "Public pages for the same words:\n"
+                + "I am looking for tips on using Facebook Marketplace to find deals.\n"
+                + "LINK https://www.reddit.com/r/Flipping/comments/18s3r9s/i_am_looking_for_tips/\n";
+        List<Prospector.Found> f = Prospector.posts(page);
+        assertEquals(1, f.size());
+        assertTrue("Ibiko's own heading is not the post's words", f.get(0).snippet.startsWith("I am looking for tips"));
+        CampaignPlanner.Seat facebook = new CampaignPlanner.Seat("fb1", "facebook", "My page");
+        assertFalse(Prospector.onNetwork(facebook, f.get(0).url));
+        assertTrue(Prospector.onNetwork(facebook, "https://www.facebook.com/groups/1/posts/2"));
+    }
+
+    @Test
     public void theBrainsPicksAreChecked() {
         List<Prospector.Found> f = Prospector.posts(PAGE);
         String reply = "{\"leads\":["
