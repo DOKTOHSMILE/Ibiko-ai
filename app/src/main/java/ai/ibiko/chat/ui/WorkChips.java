@@ -278,6 +278,8 @@ public final class WorkChips {
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(Ui.dp(activity, 12), 0, Ui.dp(activity, 12), Ui.dp(activity, 24));
         int shown = 0;
+        // each file shows its own start, so a long first file doesn't leave the later ones empty
+        final int perFile = Math.max(80, 3000 / Math.max(1, run.changes.size()));
         for (Change d : run.changes) {
             LinearLayout head = new LinearLayout(activity);
             head.setPadding(0, Ui.dp(activity, 14), 0, Ui.dp(activity, 6));
@@ -291,9 +293,13 @@ public final class WorkChips {
             code.setOrientation(LinearLayout.VERTICAL);
             code.setBackground(Ui.round(activity, Ui.SURFACE, Ui.LINE, 10));
             code.setPadding(0, Ui.dp(activity, 6), Ui.dp(activity, 12), Ui.dp(activity, 6));
+            int inFile = 0;
             for (String l : d.lines) {
-                if (shown++ > 3000) {
-                    break; // a very long diff: the start of it
+                if (inFile++ >= perFile || shown++ > 6000) {
+                    TextView more = Ui.text(activity, "  \u22ef " + (d.lines.size() - inFile + 1) + " more lines", 12, Ui.SUB, false);
+                    more.setTypeface(Typeface.MONOSPACE);
+                    code.addView(more);
+                    break; // a very long diff: the start of each file
                 }
                 char k = l.isEmpty() ? ' ' : l.charAt(0);
                 TextView t = Ui.text(activity, (k == '@' ? "" : k + " ") + l.substring(Math.min(1, l.length())), 12,

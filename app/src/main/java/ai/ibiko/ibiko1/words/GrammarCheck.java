@@ -99,7 +99,7 @@ public final class GrammarCheck {
             return "AEFHILMNORSX".indexOf(w.charAt(0)) >= 0; // initialisms by the letter's name: an FBI agent, a CPU
         }
         if (w.matches("\\d.*")) {
-            return w.matches("(8|11|18|80|800)\\b.*|8\\d*");
+            return w.matches("(8|11|18|80|800)(?!\\d).*|8\\d*"); // "an 18th": \\b doesn't sit between 8 and t
         }
         if (SILENT_H.matcher(w).matches()) {
             return true;
@@ -229,9 +229,11 @@ public final class GrammarCheck {
             issues.add(new Issue("a sentence starts with a capital", fixed.split("\\s")[0], cap(fixed.split("\\s")[0]), true));
             fixed = cap(fixed);
         }
-        if (fixed.matches("(?s).*\\bi\\b.*")) {
+        // the word i, not the i of "i.e." or "a.i."
+        String lone = "(?<![.\\w])i(?!\\.\\w)\\b";
+        if (java.util.regex.Pattern.compile(lone).matcher(fixed).find()) {
             issues.add(new Issue("“I” is always a capital", "i", "I", false));
-            fixed = fixed.replaceAll("\\bi\\b", "I");
+            fixed = fixed.replaceAll(lone, "I");
         }
         if (!fixed.isEmpty() && fixed.matches("(?s).*[\\p{L}\\d)]$") && fixed.split("\\s+").length > 2) {
             boolean question = fixed.matches("(?i)^(who|what|when|where|why|how|which|is|are|was|were|do|does|did|can|could|will|would|should|have|has)\\b.*");

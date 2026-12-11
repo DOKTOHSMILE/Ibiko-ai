@@ -129,14 +129,13 @@ public final class SortedTable {
 
     private byte[] keyAt(RandomAccessFile f, long start) throws IOException {
         f.seek(start);
-        byte[] buf = new byte[160];
-        int n = 0, b;
-        while (n < buf.length && (b = f.read()) != -1 && b != '\t' && b != '\n') {
-            buf[n++] = (byte) b;
+        // the whole key (a long one compared only by its start stepped past its row), up to a sane length
+        java.io.ByteArrayOutputStream k = new java.io.ByteArrayOutputStream(64);
+        int b;
+        while (k.size() < 8192 && (b = f.read()) != -1 && b != '\t' && b != '\n') {
+            k.write(b);
         }
-        byte[] k = new byte[n];
-        System.arraycopy(buf, 0, k, 0, n);
-        return k;
+        return k.toByteArray();
     }
 
     private static String readLine(RandomAccessFile f) throws IOException {

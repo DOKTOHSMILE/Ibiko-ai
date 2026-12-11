@@ -41,6 +41,23 @@ public final class Opinion {
             + "([\\p{L}'-]+(?:\\s+[\\p{L}'-]+){0,3})?");
     private static final Pattern LEADS = Pattern.compile("(?i)\\b(?:can|could|may|might|will likely|is likely to|tends? to)?\\s*(?:lead to|result in|cause|bring)\\s+"
             + "([\\p{L}'-]+(?:\\s+[\\p{L}'-]+){0,4})");
+    private static final Pattern CLAUSE = Pattern.compile("(?i)[,;:]|\\b(?:but|however|although|though|yet|while|whereas)\\b");
+
+    /** Whether the clause holding [from, to) of the sentence has a "not" in it. */
+    public static boolean negatedAt(String sentence, int from, int to) {
+        int start = 0, end = sentence.length();
+        Matcher c = CLAUSE.matcher(sentence);
+        while (c.find()) {
+            if (c.end() <= from) {
+                start = c.end();
+            } else if (c.start() >= to) {
+                end = c.start();
+                break;
+            }
+        }
+        return NOT.matcher(sentence.substring(start, end)).find();
+    }
+
     private static final Pattern NOT = Pattern.compile("(?i)\\b(?:not|no|never|isn't|aren't|doesn't|don't|without|hardly)\\b");
     private static final Set<String> STOP = new HashSet<String>(java.util.Arrays.asList("the", "a", "an", "and", "or", "of", "to", "in",
             "is", "are", "it", "this", "that", "be", "can", "for", "with", "as", "on", "by", "their", "its", "more", "many", "some", "also"));
@@ -71,14 +88,14 @@ public final class Opinion {
                     continue;
                 }
                 read++;
-                boolean negated = NOT.matcher(low).find();
+                // a "not" turns around only its own clause: "improves productivity but is not for everyone"
                 Matcher g = GOOD.matcher(sentence);
                 while (g.find()) {
-                    (negated ? n : p).add(reason(g.group(1), g.group(2), about));
+                    (negatedAt(sentence, g.start(), g.end()) ? n : p).add(reason(g.group(1), g.group(2), about));
                 }
                 Matcher b = BAD.matcher(sentence);
                 while (b.find()) {
-                    (negated ? p : n).add(reason(b.group(1), b.group(2), about));
+                    (negatedAt(sentence, b.start(), b.end()) ? p : n).add(reason(b.group(1), b.group(2), about));
                 }
                 Matcher l = LEADS.matcher(sentence);
                 while (l.find()) {

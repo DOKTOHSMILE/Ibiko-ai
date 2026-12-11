@@ -261,7 +261,7 @@ public final class Ideation {
                     continue;
                 }
                 String joined = a.key + " " + b.key;
-                if (lift < 0.8 && n >= 3 || mentions(everything, joined) || mentions(everything, b.key + " of " + a.key)) {
+                if (lift < 1.2 && n >= 3 || mentions(everything, joined) || mentions(everything, b.key + " of " + a.key)) {
                     continue; // kept apart by the sources, or a source already joined them: not new
                 }
                 // related: said in one breath (most), and more often together than chance would have it (some)

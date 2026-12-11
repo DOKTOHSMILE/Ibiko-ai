@@ -311,7 +311,9 @@ public final class Capabilities {
                 || s instanceof Map && ((Map<?, ?>) s).containsKey("percentage")) {
             Map<?, ?> r = s instanceof Map ? (Map<?, ?>) s : null;
             Double p = r == null ? null : num(r.get("percentage")), base = r == null ? null : num(r.get("base_value")), v = r == null ? null : num(r.get("value"));
-            boolean ok = p != null && base != null && v != null && Math.abs(v * 100 / (base == 0 ? 1 : base) - p) < 1e-6 * Math.max(1, Math.abs(p));
+            boolean ok = p != null && base != null && v != null && (base == 0
+                    ? Math.abs(v) < 1e-9 // any percent of 0 is 0
+                    : Math.abs(v * 100 / base - p) < 1e-6 * Math.max(1, Math.abs(p)));
             m.put("verified", ok);
             m.put("method", "recalculated: " + Ibl.show(v) + " is " + Ibl.show(p) + "% of " + Ibl.show(base));
             return m;

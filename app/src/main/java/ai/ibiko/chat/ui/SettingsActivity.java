@@ -376,6 +376,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     protected void exportChats() {
         java.io.File f = new java.io.File(getFilesDir(), "chats.json");
+        ai.ibiko.chat.ChatBook.open(f).flush(); // a reply still waiting to be written is in the copy too
         if (!f.isFile()) {
             toast("No chats yet.");
             return;

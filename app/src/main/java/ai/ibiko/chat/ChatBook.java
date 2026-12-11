@@ -174,7 +174,7 @@ public final class ChatBook {
         String p = personaOf(persona);
         for (int i = sections.size() - 1; i >= 0; i--) {
             Section s = sections.get(i);
-            if (s.archived || !p.equals(s.persona) || !s.messages.isEmpty() || !groupQuiet(s.group)) {
+            if (s.archived || !p.equals(s.persona) || !s.messages.isEmpty() || !groupQuiet(s.group) || olderThanFresh(s)) {
                 continue;
             }
             currentId = s.id;
@@ -188,6 +188,18 @@ public final class ChatBook {
      * "New chat": a new conversation. {@code persona} gets an empty page now. Ivie and Ibiko get an empty page
      * of this same conversation when they are first opened, not an older chat of theirs.
      */
+    /** An empty chat made before the last "New chat": not reused, so the new conversation starts on its own page. */
+    private boolean olderThanFresh(Section s) {
+        if (freshFrom <= 0) {
+            return false;
+        }
+        try {
+            return Integer.parseInt(s.id.replaceFirst("^c", "")) < freshFrom;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
     public synchronized Section freshForAll(String persona) {
         freshFrom = next;
         return fresh(persona);
@@ -844,15 +856,25 @@ public final class ChatBook {
         return true;
     }
 
+    /** Archives a conversation: every persona page in it, as Pin and Delete act on the whole conversation. */
     public synchronized boolean archive(String id, boolean on) {
+        Section found = null;
         for (Section s : sections) {
             if (s.id.equals(id)) {
-                s.archived = on;
-                save();
-                return true;
+                found = s;
+                break;
             }
         }
-        return false;
+        if (found == null) {
+            return false;
+        }
+        for (Section s : sections) {
+            if (found.group.equals(s.group)) {
+                s.archived = on;
+            }
+        }
+        save();
+        return true;
     }
 
     /**

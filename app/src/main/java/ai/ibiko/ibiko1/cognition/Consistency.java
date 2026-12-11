@@ -135,6 +135,8 @@ public final class Consistency {
             v *= 86400;
         } else if (u.matches("weeks?")) {
             v *= 604800;
+        } else if (u.matches("years?")) {
+            v *= 604800 * 52; // on the weeks' scale: "1 year" and "52 weeks" agree
         } else if (u.equals("thousand")) {
             v *= 1e3;
         } else if (u.equals("million")) {

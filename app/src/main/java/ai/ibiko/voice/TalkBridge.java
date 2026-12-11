@@ -127,6 +127,7 @@ public final class TalkBridge extends UtteranceProgressListener {
         Runnable quiet = pausedQuiet;
         pausedLines = new ArrayList<Line>();
         pausedQuiet = null;
+        final boolean resumingSay = pausedSay != null;
         if (pausedSay != null) {
             String t = pausedSay;
             pausedSay = null;
@@ -140,7 +141,7 @@ public final class TalkBridge extends UtteranceProgressListener {
         if (quiet != null) {
             whenQuiet(quiet);
         }
-        if (pausedSay == null && again.isEmpty() && quiet == null) {
+        if (!resumingSay && again.isEmpty() && quiet == null) {
             tell(false, false, "", lastIvie);
         }
         return true;

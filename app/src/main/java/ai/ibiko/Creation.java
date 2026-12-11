@@ -88,6 +88,8 @@ final class Creation {
             ai.ibiko.create.CreationDirector.Outcome made;
             try {
                 made = a.creation.perform(r);
+            } catch (RuntimeException e) {
+                made = null; // a design that broke still ends Think below
             } finally {
                 a.designing = false;
             }

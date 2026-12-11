@@ -156,13 +156,27 @@ public final class Ibl {
 
     private static final Pattern CLAUSE = Pattern.compile("(?i)\\s+(INTO|WITH|USING|WHERE|FOR|AS|IN|ON|FROM)\\s+");
 
+    /** A line without its {@code //} comment; a {@code //} inside a quoted string ("http://…") is kept. */
+    public static String withoutComment(String line) {
+        boolean quoted = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '"' && (i == 0 || line.charAt(i - 1) != '\\')) {
+                quoted = !quoted;
+            } else if (!quoted && c == '/' && i + 1 < line.length() && line.charAt(i + 1) == '/') {
+                return line.substring(0, i);
+            }
+        }
+        return line;
+    }
+
     /** Compiles a program's text to its instructions. */
     public static Program compile(String source) throws CompileError {
         List<String> lines = new ArrayList<String>();
         List<Integer> numbers = new ArrayList<Integer>();
         String[] raw = source.split("\\r?\\n");
         for (int i = 0; i < raw.length; i++) {
-            String t = raw[i].replaceAll("(?<!\")//.*$|^\\s*#.*$", "").trim();
+            String t = withoutComment(raw[i]).replaceAll("^\\s*#.*$", "").trim();
             if (t.isEmpty()) {
                 continue;
             }
