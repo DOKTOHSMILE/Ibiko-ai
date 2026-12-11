@@ -1,5 +1,6 @@
 package ai.ibiko.mesh;
 
+import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
@@ -33,6 +34,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * files, the internet tunnel) stay on Bluetooth and Wi-Fi Direct; questions, answers, hellos and lessons fit.
  * Every Bluetooth call is caught: without the board, the rest of the network goes on.
  */
+// Every Bluetooth call runs inside connect(), write() or drain(), which catch SecurityException (permission taken back)
+@SuppressLint("MissingPermission")
 public final class LoraTransport implements Mesh.Link {
     static final UUID SERVICE = UUID.fromString("6ba1b218-15a8-461f-9fa8-5dcae273eafd");
     static final UUID TO_RADIO = UUID.fromString("f75c76d2-129e-4dad-a1dd-7866124401e7");
@@ -75,6 +78,8 @@ public final class LoraTransport implements Mesh.Link {
         if (g != null) {
             try {
                 g.close();
+            } catch (SecurityException ignored) {
+                // permission taken back: Android closes it
             } catch (RuntimeException ignored) {
                 // already gone
             }
@@ -236,6 +241,8 @@ public final class LoraTransport implements Mesh.Link {
         if (g != null) {
             try {
                 g.close();
+            } catch (SecurityException ignored) {
+                // permission taken back: Android closes it
             } catch (RuntimeException ignored) {
                 // gone
             }
