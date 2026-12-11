@@ -32,7 +32,7 @@ final class ToolsMenu {
             for (ai.ibiko.suit.ChatTools.Tool t : all) {
                 on += tools.isOn(t) ? 1 : 0;
             }
-            summary.setText(on + " of " + all.size() + " on in this chat. Tap a card to turn it on or off.");
+            summary.setText(on + " of " + all.size() + " on in this chat. Tap a card to turn it on or off (Workers always stay on).");
         };
         count.run();
         box.addView(summary);

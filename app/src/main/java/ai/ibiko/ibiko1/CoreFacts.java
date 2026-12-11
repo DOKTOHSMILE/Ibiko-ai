@@ -36,6 +36,20 @@ public final class CoreFacts {
             "tell", "me", "about", "explain", "define", "describe", "please", "do", "does", "you", "know", "s", "whats", "how", "many",
             "there", "can", "could", "what's", "give", "some", "info", "information", "on"));
 
+    private void keep(Map<String, Object> f) {
+        List<String> keys = f == null ? null : Json.strings(f.get("keys"));
+        String answer = f == null ? null : Json.str(f.get("answer"), null);
+        if (keys != null && !keys.isEmpty() && answer != null && !answer.trim().isEmpty()) {
+            List<String> low = new ArrayList<String>();
+            for (String k : keys) {
+                if (k != null) {
+                    low.add(k.toLowerCase(Locale.ROOT).trim());
+                }
+            }
+            facts.add(new Fact(low, answer.trim()));
+        }
+    }
+
     public CoreFacts(InputStream json) {
         if (json == null) {
             return;
@@ -49,15 +63,10 @@ public final class CoreFacts {
             }
             Map<String, Object> root = Json.obj(Json.parse(new String(b.toByteArray(), StandardCharsets.UTF_8)));
             for (Object o : Json.list(root == null ? null : root.get("facts"))) {
-                Map<String, Object> f = Json.obj(o);
-                List<String> keys = f == null ? null : Json.strings(f.get("keys"));
-                String answer = f == null ? null : Json.str(f.get("answer"), null);
-                if (keys != null && !keys.isEmpty() && answer != null && !answer.trim().isEmpty()) {
-                    List<String> low = new ArrayList<String>();
-                    for (String k : keys) {
-                        low.add(k.toLowerCase(Locale.ROOT).trim());
-                    }
-                    facts.add(new Fact(low, answer.trim()));
+                try {
+                    keep(Json.obj(o));
+                } catch (RuntimeException bad) {
+                    // one bad fact is left; the rest of the pack still loads
                 }
             }
         } catch (IOException | RuntimeException ignored) {

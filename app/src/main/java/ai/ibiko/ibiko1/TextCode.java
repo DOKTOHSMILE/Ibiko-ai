@@ -240,6 +240,9 @@ public final class TextCode {
                 return false;
             }
             int v = code >>> 3, kase = (code >>> 1) & 3;
+            if (kase == 3) {
+                throw new IOException("an unknown case flag: a damaged file");
+            }
             byte[] word;
             if (v == 0) {
                 word = bytes(varint(true));

@@ -205,6 +205,7 @@ public final class LearningTalk {
         final int mine = ++run;
         going = true;
         new Thread(() -> {
+          try {
             Deque<String> curious = new ArrayDeque<String>();
             Set<String> asked = new LinkedHashSet<String>();
             List<String> open = new ArrayList<String>(brain.open());
@@ -295,6 +296,11 @@ public final class LearningTalk {
                         + (setAside > 0 ? "; " + setAside + " went against facts I hold, so I set them aside" : "")
                         + (none > 0 ? "; " + none + " got no answer" : "") + ". Ask me about any of it.");
             }
+          } finally {
+            if (mine == run) {
+                going = false; // a learning event that threw never leaves the talk marked as going
+            }
+          }
         }, "ibiko1-learning-talk").start();
     }
 

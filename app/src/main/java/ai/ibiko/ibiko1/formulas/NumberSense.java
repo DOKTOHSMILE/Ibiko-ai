@@ -171,14 +171,17 @@ public final class NumberSense {
     static double words(String phrase) {
         String[] w = phrase.toLowerCase(Locale.US).split("[\\s-]+");
         // "nineteen sixty", "twenty twenty-four": a year said as two pairs
-        if (w.length >= 2 && w.length <= 3 && teen(w[0]) >= 10 && !phrase.matches("(?i).*\\b(hundred|thousand|million|billion|and)\\b.*")) {
-            int hi = teen(w[0]) >= 0 ? teen(w[0]) : -1;
+        if (w.length >= 2 && w.length <= 3 && (teen(w[0]) >= 10 || tens(w[0]) >= 20)
+                && !phrase.matches("(?i).*\\b(hundred|thousand|million|billion|and)\\b.*")) {
+            boolean teenFirst = teen(w[0]) >= 10;
+            int hi = teenFirst ? teen(w[0]) : tens(w[0]);
             int lo = 0;
             for (int i = 1; i < w.length; i++) {
                 int t = tens(w[i]), o = teen(w[i]);
                 lo += t >= 0 ? t : o >= 0 ? o : -1000;
             }
-            if (hi >= 10 && lo >= 0 && lo < 100) {
+            // "twenty twenty-four" is a year; "twenty one" is twenty-one
+            if (hi >= 10 && lo >= (teenFirst ? 0 : 10) && lo < 100 && (teenFirst || tens(w[1]) >= 10 || teen(w[1]) >= 10)) {
                 return hi * 100 + lo;
             }
         }

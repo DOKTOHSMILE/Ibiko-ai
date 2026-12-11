@@ -67,7 +67,11 @@ public final class QuestionTypes {
             while ((line = r.readLine()) != null) {
                 String[] f = line.split("\t", -1);
                 if (!line.startsWith("#") && f.length >= 6) {
-                    rows.add(new Row(f));
+                    try {
+                        rows.add(new Row(f));
+                    } catch (java.util.regex.PatternSyntaxException bad) {
+                        // a line with a broken pattern is skipped; the rest still load
+                    }
                 }
             }
         } catch (IOException ignored) {

@@ -133,6 +133,9 @@ public final class Embeddings {
 
     /** The k words closest in meaning to the vector, best first, skipping those given. */
     public List<String> nearest(float[] v, int k, java.util.Collection<String> skip) {
+        if (k < 1 || v == null) {
+            return new java.util.ArrayList<String>();
+        }
         int[] best = new int[k];
         double[] score = new double[k];
         java.util.Arrays.fill(best, -1);

@@ -43,7 +43,7 @@ public final class Contrast {
             Matcher m = Pattern.compile(f).matcher(q);
             if (m.matches()) {
                 String a = bare(m.group(1)), b = bare(m.group(2));
-                if (m.start(1) == 0 && !a.contains(" ") && Character.isLowerCase(b.charAt(0))) {
+                if (m.start(1) == 0 && !a.contains(" ") && !b.isEmpty() && Character.isLowerCase(b.charAt(0))) {
                     a = a.toLowerCase(Locale.US); // "Moth or butterfly": the capital is the sentence's, not a name's
                 }
                 if (!a.isEmpty() && !b.isEmpty() && !a.equalsIgnoreCase(b) && a.split(" ").length <= 6 && b.split(" ").length <= 6) {

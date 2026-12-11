@@ -578,6 +578,9 @@ public final class WordTalk {
         String w = word.toLowerCase(Locale.ROOT);
         if (which.contains("ed") || which.equals("past")) {
             String verb = w.endsWith("ed") && w.length() > 4 ? w.replaceAll("ed$", "") : w;
+            if (w.matches(".*[^aeiou]ied") && w.length() > 4) {
+                verb = w.substring(0, w.length() - 3) + "y"; // "tried" is "try", not "tri"
+            }
             if (!Morph.past(verb).equals(w) && Morph.past(verb + "e").equals(w)) {
                 verb = verb + "e";
             }

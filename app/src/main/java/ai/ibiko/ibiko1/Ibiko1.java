@@ -1490,10 +1490,11 @@ public final class Ibiko1 {
         final Taught taughtStore = Taught.ready(dir);
         // Swift keeps to the word match: the meaning search over every taught question is for Deep and Council
         final Taught.Answer fromFile = taughtStore == null ? null : taughtStore.recall(t, host.thinkLevel() >= 1);
-        if (fromFile != null) {
+        final String taughtAnswer = fromFile == null ? "" : fromFile.answer(); // "" when the record can't be read
+        if (!taughtAnswer.trim().isEmpty()) {
             how = How.MEMORY;
             think(Arrays.asList("Reading your question", "Checking what I was taught", "Found it in what I was taught from a training file"),
-                    () -> saysPlain(who, fromFile.answer()));
+                    () -> saysPlain(who, taughtAnswer));
             return;
         }
         final String mentioned = knowledge().mention(t);
@@ -3367,9 +3368,13 @@ public final class Ibiko1 {
         try {
             File f = new File(dir, "sayings_learned.tsv");
             f.getParentFile().mkdirs();
-            java.nio.file.Files.write(f.toPath(), (phrase.toLowerCase(Locale.ROOT).replace('\t', ' ') + "\t" + meaning.replace('\t', ' ')
-                    .replace('\n', ' ') + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            // the whole file is written anew, so a crash mid-write never leaves half a line
+            String before = f.isFile() ? new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8) : "";
+            if (!before.isEmpty() && !before.endsWith("\n")) {
+                before += "\n";
+            }
+            ai.ibiko.learn.SafeFile.write(f, before + phrase.toLowerCase(Locale.ROOT).replaceAll("[\t\r\n]", " ") + "\t"
+                    + meaning.replaceAll("[\t\r\n]", " ") + "\n");
             learningRecords().learn(ai.ibiko.ibiko1.cognition.LearningRecords.Category.definition, "saying:" + phrase.toLowerCase(Locale.ROOT),
                     "“" + phrase + "” means " + meaning, "user_statement", "chat", 0.9, System.currentTimeMillis(), false);
         } catch (java.io.IOException | RuntimeException ignored) {
@@ -4894,7 +4899,7 @@ public final class Ibiko1 {
         String said;
         try {
             said = host.teacherReady() ? host.askTeacher(COUNCIL_SYSTEM, "Question: " + PromptReader.guard(q) + "\n\nAnswer: " + reply)
-                    : host.askModel(COUNCIL_SYSTEM, "Question: " + q + "\n\nAnswer: " + reply);
+                    : host.askModel(COUNCIL_SYSTEM, "Question: " + PromptReader.guard(q) + "\n\nAnswer: " + reply);
         } catch (RuntimeException e) {
             said = null;
         }
