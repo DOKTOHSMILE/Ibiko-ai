@@ -107,6 +107,18 @@ public final class Hashtags {
         return s.toString();
     }
 
+    /** Only the words written with a # ("launch it with #LagosEats and #Jollof"), as a tag line; "" when none. */
+    static String written(String said) {
+        java.util.LinkedHashMap<String, String> out = new java.util.LinkedHashMap<String, String>();
+        if (said != null) {
+            Matcher tagged = TAG.matcher(said);
+            while (tagged.find()) {
+                keep(out, tagged.group(1));
+            }
+        }
+        return joinTags(String.join(" ", out.values()), "");
+    }
+
     private static void collect(java.util.Map<String, String> out, String line) {
         if (line == null || line.isEmpty()) {
             return;

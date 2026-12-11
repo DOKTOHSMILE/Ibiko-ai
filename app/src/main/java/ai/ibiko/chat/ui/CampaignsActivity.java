@@ -57,6 +57,9 @@ public final class CampaignsActivity extends AppCompatActivity {
             tab = "ALL".equals(t) ? null : CampaignBoard.Bucket.valueOf(t);
             sort = savedInstanceState.getInt("sort", 0);
         }
+        if (savedInstanceState != null) {
+            query = savedInstanceState.getString("query", ""); // the search typed before a rotation stays
+        }
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
@@ -82,6 +85,7 @@ public final class CampaignsActivity extends AppCompatActivity {
         search.setBackground(Ui.round(this, Ui.SURFACE, Ui.LINE, 22));
         search.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
         search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        search.setText(query);
         search.addTextChangedListener(new android.text.TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence t, int a, int b, int c) {
@@ -93,8 +97,16 @@ public final class CampaignsActivity extends AppCompatActivity {
 
             @Override
             public void afterTextChanged(android.text.Editable e) {
-                query = e.toString().trim();
-                fill();
+                String q = e.toString().trim();
+                if (q.equals(query)) {
+                    return;
+                }
+                query = q;
+                if (list != null) {
+                    showList(); // filters what is on screen: no file is read again for a letter
+                } else {
+                    fill();
+                }
             }
         });
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
@@ -129,6 +141,7 @@ public final class CampaignsActivity extends AppCompatActivity {
         super.onSaveInstanceState(out);
         out.putString("tab", tab == null ? "ALL" : tab.name());
         out.putInt("sort", sort);
+        out.putString("query", query);
     }
 
     private ImageView iconButton(int icon, String what, View.OnClickListener tap) {
@@ -203,13 +216,15 @@ public final class CampaignsActivity extends AppCompatActivity {
         perf.addView(perfText, Ui.wide(this, 6));
         perf.addView(Ui.text(this, "Counted from your accounts' notifications (reactions, comments, replies, shares). The next"
                 + " plan is written with what works.", 12, Ui.SUB, false), Ui.wide(this, 8));
+        LinearLayout reports = new LinearLayout(this);
+        reports.addView(chip("Weekly report", false, v -> weeklyReport()), new LinearLayout.LayoutParams(-2, -2));
+        reports.addView(chip("Best posts", false, v -> bestPosts()), marginStart(8));
+        perf.addView(reports, Ui.wide(this, 12));
 
         LinearLayout quick = new LinearLayout(this);
         quick.addView(chip("New campaign", true, v -> newCampaign()), new LinearLayout.LayoutParams(-2, -2));
         quick.addView(chip("Ask in chat", false, v -> startActivity(ai.ibiko.CampaignRoom.create(this))), marginStart(8));
         quick.addView(chip("Today", false, v -> startActivity(new Intent(this, TodayActivity.class))), marginStart(8));
-        quick.addView(chip("Weekly report", false, v -> weeklyReport()), marginStart(8));
-        quick.addView(chip("Best posts", false, v -> bestPosts()), marginStart(8));
         quick.addView(chip("Calendar", false, v -> startActivity(new Intent(this, CalendarActivity.class))), marginStart(8));
         quick.addView(chip("Products", false, v -> startActivity(new Intent(this, CatalogActivity.class))), marginStart(8));
         final int leadCount = waitingLeads;
@@ -242,11 +257,41 @@ public final class CampaignsActivity extends AppCompatActivity {
         op.topMargin = Ui.dp(this, 10);
         body.addView(order, op);
 
-        List<Campaign> shown = tab == null ? new java.util.ArrayList<Campaign>(all) : tab == CampaignBoard.Bucket.RUNNING ? running
+        listAll = tab == null ? new java.util.ArrayList<Campaign>(all) : tab == CampaignBoard.Bucket.RUNNING ? running
                 : tab == CampaignBoard.Bucket.UPCOMING ? upcoming : past;
+        listDeleted = deleted;
+        listPlanning = planning;
+        listResults = results;
+        listLeads = leads;
+        listNow = now;
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        body.addView(list);
+        showList();
+        body.addView(perf, Ui.wide(this, 20)); // how they did, under the list: the campaigns come first
+        if (planningNow) {
+            body.postDelayed(refresh, 3000); // planning's progress, as it goes
+        }
+    }
+
+    /** The campaigns of the tab, as the last {@link #fill} read them; the search filters these without reading again. */
+    private LinearLayout list;
+    private List<Campaign> listAll, listDeleted;
+    private Set<String> listPlanning;
+    private Results listResults;
+    private List<Lead> listLeads;
+    private long listNow;
+
+    private void showList() {
+        LinearLayout body = list;
+        body.removeAllViews();
+        Set<String> planning = listPlanning;
+        Results results = listResults;
+        List<Lead> leads = listLeads;
+        long now = listNow;
         boolean withDeleted = tab == null || tab == CampaignBoard.Bucket.PAST;
-        shown = arranged(matching(shown, query), sort);
-        deleted = arranged(matching(deleted, query), sort);
+        List<Campaign> shown = arranged(matching(listAll, query), sort);
+        List<Campaign> deleted = arranged(matching(listDeleted, query), sort);
         if (!query.isEmpty() && shown.isEmpty() && (!withDeleted || deleted.isEmpty())) {
             TextView t = Ui.text(this, "No campaign matches \u201c" + query + "\u201d.", 14, Ui.SUB, false);
             t.setGravity(Gravity.CENTER);
@@ -286,10 +331,6 @@ public final class CampaignsActivity extends AppCompatActivity {
                 }
                 body.addView(card(c, false, results, accounts, found, now), Ui.wide(this, 12));
             }
-        }
-        body.addView(perf, Ui.wide(this, 20)); // how they did, under the list: the campaigns come first
-        if (planningNow) {
-            body.postDelayed(refresh, 3000); // planning's progress, as it goes
         }
     }
 
@@ -552,10 +593,8 @@ public final class CampaignsActivity extends AppCompatActivity {
             all.addAll(CampaignRunner.archive(app).all());
             ai.ibiko.social.campaign.WeeklyReport.Week w = ai.ibiko.social.campaign.WeeklyReport.of(all, LeadSender.store(app).all(),
                     CampaignRunner.results(app), System.currentTimeMillis(), java.util.TimeZone.getDefault());
-            String business = all.isEmpty() ? "" : all.get(all.size() - 1).brief.business;
-            for (Campaign c : CampaignRunner.store(app).all()) {
-                business = c.brief.business.isEmpty() ? business : c.brief.business; // the latest campaign's business
-            }
+            // the business that posted this week, archived campaigns included: never just the last one in the file
+            String business = ai.ibiko.social.campaign.WeeklyReport.business(all, System.currentTimeMillis());
             java.io.File out = new java.io.File(new java.io.File(app.getFilesDir(), "reports"), "week-"
                     + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".jpg");
             out.getParentFile().mkdirs();

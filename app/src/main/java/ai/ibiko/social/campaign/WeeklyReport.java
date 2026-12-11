@@ -41,6 +41,36 @@ public final class WeeklyReport {
     }
 
     /**
+     * The business the week's picture is labelled with: the one whose campaigns (live or archived) posted most in the
+     * week, the latest post breaking a tie; "" when nothing posted.
+     */
+    public static String business(List<Campaign> all, long now) {
+        java.util.Map<String, int[]> posted = new java.util.LinkedHashMap<String, int[]>();
+        java.util.Map<String, Long> latest = new java.util.HashMap<String, Long>();
+        for (Campaign c : all) {
+            String b = c.brief == null || c.brief.business == null ? "" : c.brief.business.trim();
+            if (b.isEmpty()) {
+                continue;
+            }
+            for (Campaign.Item it : c.items) {
+                if (it.state == Campaign.State.POSTED && it.at >= now - WEEK_MS && it.at <= now) {
+                    posted.computeIfAbsent(b, k -> new int[1])[0]++;
+                    latest.merge(b, it.at, Math::max);
+                }
+            }
+        }
+        String best = "";
+        for (java.util.Map.Entry<String, int[]> e : posted.entrySet()) {
+            int n = e.getValue()[0];
+            int top = best.isEmpty() ? -1 : posted.get(best)[0];
+            if (n > top || n == top && latest.get(e.getKey()) > latest.get(best)) {
+                best = e.getKey();
+            }
+        }
+        return best;
+    }
+
+    /**
      * The change from last week, as shown beside a number: "▲ 25%", "▼ 10%", "new" when last week had none, "" when
      * neither week had any or it held steady.
      */

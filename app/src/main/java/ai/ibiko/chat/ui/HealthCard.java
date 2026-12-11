@@ -35,7 +35,8 @@ final class HealthCard {
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = Ui.text(a, problems > 0 ? "Before it posts" : "Ready to post", 16, Ui.TEXT, true);
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView pill = Ui.text(a, problems > 0 ? problems + (problems == 1 ? " to fix" : " to fix") : "✓ All set", 12,
+        int tips = issues.size() - problems;
+        TextView pill = Ui.text(a, problems > 0 ? problems + " to fix" : tips > 0 ? "✓ Will post" : "✓ All set", 12,
                 0xFF1B1B1B, true);
         pill.setBackground(Ui.round(a, tone, 0, 12));
         pill.setPadding(Ui.dp(a, 10), Ui.dp(a, 4), Ui.dp(a, 10), Ui.dp(a, 4));
@@ -46,7 +47,27 @@ final class HealthCard {
                     Ui.SUB, false), Ui.wide(a, 6));
             return card;
         }
-        for (final CampaignHealth.Issue i : issues) {
+        // what stops it posting first, then what the owner may want: a tip is never counted as done or as a problem
+        List<CampaignHealth.Issue> ordered = new java.util.ArrayList<CampaignHealth.Issue>();
+        for (CampaignHealth.Issue i : issues) {
+            if (i.problem) {
+                ordered.add(i);
+            }
+        }
+        for (CampaignHealth.Issue i : issues) {
+            if (!i.problem) {
+                ordered.add(i);
+            }
+        }
+        boolean tipsShown = false;
+        if (problems > 0) {
+            card.addView(Ui.text(a, "Will not post until fixed", 12, Ui.SUB, true), Ui.wide(a, 10));
+        }
+        for (final CampaignHealth.Issue i : ordered) {
+            if (!i.problem && !tipsShown) {
+                tipsShown = true;
+                card.addView(Ui.text(a, "You may want", 12, Ui.SUB, true), Ui.wide(a, 14));
+            }
             LinearLayout row = new LinearLayout(a);
             row.setGravity(Gravity.CENTER_VERTICAL);
             View dot = new View(a);
@@ -83,7 +104,8 @@ final class HealthCard {
                     new Thread(() -> {
                         int n = CampaignHealth.draw(app, c.id);
                         a.runOnUiThread(() -> {
-                            android.widget.Toast.makeText(a, n + (n == 1 ? " picture drawn." : " pictures drawn."),
+                            android.widget.Toast.makeText(a, n <= 0 ? "No pictures were drawn. Check the picture model and try again."
+                                            : n + (n == 1 ? " picture drawn." : " pictures drawn."),
                                     android.widget.Toast.LENGTH_SHORT).show();
                             if (redraw != null) {
                                 redraw.run();
