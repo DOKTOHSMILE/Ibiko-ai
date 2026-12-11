@@ -704,7 +704,7 @@ public final class Ibl {
                 return show(m.get("answer"));
             }
         }
-        if (o instanceof Double && (Double) o == Math.rint((Double) o) && !Double.isInfinite((Double) o)) {
+        if (o instanceof Double && (Double) o == Math.rint((Double) o) && !Double.isInfinite((Double) o) && Math.abs((Double) o) < 9e15) { // past that, not an exact whole number
             return String.valueOf(((Double) o).longValue());
         }
         String s = String.valueOf(o);

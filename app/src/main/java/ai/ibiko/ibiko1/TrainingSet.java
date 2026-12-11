@@ -447,8 +447,9 @@ public final class TrainingSet {
                         return false;
                     }
                 }
-            } catch (RuntimeException ignored) {
-                // a source that can't be read now: the example stands on its own source
+            } catch (RuntimeException unchecked) {
+                c.dropped++; // every answer is checked before it is kept: one that couldn't be is not kept
+                return false;
             }
         }
         boolean held = test != null && Math.floorMod(question.trim().toLowerCase(Locale.ROOT).hashCode(), 20) == 0;

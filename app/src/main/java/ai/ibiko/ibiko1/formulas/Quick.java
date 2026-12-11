@@ -198,8 +198,11 @@ public final class Quick {
     }
 
     private static String show(double v) {
-        if (Math.abs(v - Math.rint(v)) < 1e-9) {
+        if (Math.abs(v) < 9e15 && Math.abs(v - Math.rint(v)) < 1e-9) {
             return String.format(Locale.US, "%,d", (long) Math.rint(v));
+        }
+        if (Math.abs(v) >= 9e15) {
+            return String.format(Locale.US, "%.6g", v); // past exact whole numbers: shown as the size it is
         }
         return String.format(Locale.US, "%,.2f", v).replaceAll("0+$", "").replaceAll("\\.$", "");
     }

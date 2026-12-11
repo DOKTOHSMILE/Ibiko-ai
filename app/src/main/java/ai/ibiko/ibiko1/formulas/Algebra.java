@@ -60,6 +60,12 @@ public final class Algebra {
         }
 
         static Q parse(String s) {
+            String t = s.trim();
+            if (t.startsWith("-") || t.startsWith("+")) {
+                Q q = parse(t.substring(1)); // "-1.5" is −3/2: the sign goes on the whole number, not its whole part
+                return t.startsWith("-") ? q.neg() : q;
+            }
+            s = t;
             if (s.contains(".")) {
                 String[] p = s.split("\\.", 2);
                 BigInteger den = BigInteger.TEN.pow(p[1].length());
@@ -1185,6 +1191,14 @@ public final class Algebra {
                 factors.add("(" + f + ")");
                 lead = lead.div(new Q(r.d, BigInteger.ONE));
                 rest = divideOut(rest, r);
+                if (!r.d.equals(BigInteger.ONE)) {
+                    // (q·v − p) is q times (v − p/q): what is left is divided by q, so the product is the polynomial
+                    List<Q> scaled = new ArrayList<Q>();
+                    for (Q x : rest) {
+                        scaled.add(x.div(new Q(r.d, BigInteger.ONE)));
+                    }
+                    rest = scaled;
+                }
             }
         }
         String left = rest.size() > 1 ? "(" + polyOf(rest, v) + ")" : "";
