@@ -40,7 +40,11 @@ public final class Packet {
         /** "What do you know about": a subject, for a connected Ibiko. */
         KNOW,
         /** Confirmed facts, one "question\tanswer" a line: the reply to a {@link #KNOW}, or shared unasked. */
-        KNOW_RESULT
+        KNOW_RESULT,
+        /** "Lend me your internet": for a connected Ibiko with internet, over Wi-Fi Direct. */
+        TUNNEL,
+        /** The Wi-Fi Direct group to join: "name\npassphrase\naddress", or empty for no. */
+        TUNNEL_READY
     }
 
     public final Kind kind;

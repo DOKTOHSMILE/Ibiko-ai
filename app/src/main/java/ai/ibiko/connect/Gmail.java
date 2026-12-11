@@ -33,7 +33,11 @@ public final class Gmail {
      * name was taken, and someone on the same network could stand in for Gmail and receive the app password.
      */
     public static final Wire TLS = (host, port) -> {
-        javax.net.ssl.SSLSocket s = (javax.net.ssl.SSLSocket) javax.net.ssl.SSLSocketFactory.getDefault().createSocket(host, port);
+        // offline, through a connected Ibiko's internet, with this phone's own TLS over it
+        java.net.Socket peer = ai.ibiko.mesh.MeshTunnel.active() ? ai.ibiko.mesh.MeshTunnel.socket(host, port) : null;
+        javax.net.ssl.SSLSocketFactory tls = (javax.net.ssl.SSLSocketFactory) javax.net.ssl.SSLSocketFactory.getDefault();
+        javax.net.ssl.SSLSocket s = (javax.net.ssl.SSLSocket) (peer != null ? tls.createSocket(peer, host, port, true)
+                : tls.createSocket(host, port));
         javax.net.ssl.SSLParameters p = s.getSSLParameters();
         p.setEndpointIdentificationAlgorithm("HTTPS");
         s.setSSLParameters(p);

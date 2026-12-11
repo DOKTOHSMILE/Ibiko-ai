@@ -47,6 +47,11 @@ final class MeshTurns {
                 return kept;
             }
         };
+        ai.ibiko.mesh.MeshTunnel.changed = () -> a.runOnUiThread(() -> {
+            if (a.connectivity != null) {
+                a.connectivity.recheck(); // waiting messages go, and the badge shows online
+            }
+        });
         MeshService.resume(a);
     }
 
