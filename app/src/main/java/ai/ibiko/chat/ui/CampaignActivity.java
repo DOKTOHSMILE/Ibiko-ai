@@ -662,7 +662,7 @@ public final class CampaignActivity extends AppCompatActivity {
                     android.widget.Toast.makeText(this, "The zip couldn't be made. Try again?", android.widget.Toast.LENGTH_SHORT).show();
                     return;
                 }
-                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(this, "ai.ibiko.files", out);
+                android.net.Uri uri = ai.ibiko.main.Shareable.uri(this, out);
                 Intent send = new Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)
                         .putExtra(Intent.EXTRA_SUBJECT, c.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 startActivity(Intent.createChooser(send, c.items.size() + " posts, " + got + (got == 1 ? " picture" : " pictures")));

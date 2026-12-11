@@ -275,7 +275,7 @@ public class MyVoiceActivity extends AppCompatActivity {
                     if (MyVoice.minutes(getFilesDir()) < MyVoice.ENOUGH_MINUTES) {
                         Toast.makeText(this, "Shared. More recordings (45 minutes or so) give a better voice.", Toast.LENGTH_LONG).show();
                     }
-                    android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(this, "ai.ibiko.files", zip);
+                    android.net.Uri uri = ai.ibiko.main.Shareable.uri(this, zip);
                     startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share my recordings"));
                 });

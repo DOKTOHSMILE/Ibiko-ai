@@ -576,7 +576,7 @@ public final class CampaignsActivity extends AppCompatActivity {
                             if (which == 0) {
                                 startActivity(new Intent(this, ImageViewActivity.class).putExtra(ImageViewActivity.EXTRA_PATH, made.getPath()));
                             } else {
-                                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(this, "ai.ibiko.files", made);
+                                android.net.Uri uri = ai.ibiko.main.Shareable.uri(this, made);
                                 Intent send = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
                                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                                 startActivity(Intent.createChooser(send, "Send your weekly report"));

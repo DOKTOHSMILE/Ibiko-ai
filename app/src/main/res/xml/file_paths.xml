@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Only these folders can be named: outgoing shares are copied into cache/share first (ai.ibiko.main.Shareable),
+     and cache/shared holds what other apps shared in. Chats, models, keys and the Linux root are never reachable. -->
 <paths>
-    <files-path name="files" path="." />
-    <cache-path name="cache" path="." />
+    <cache-path name="share" path="share/" />
+    <cache-path name="shared" path="shared/" />
 </paths>

@@ -349,7 +349,11 @@ public final class WorkChips {
 
     private void open(WorkLog.Entry e, boolean share) {
         try {
-            Uri uri = Uri.parse(e.address);
+            Uri uri = ai.ibiko.main.Shareable.forAddress(activity, e.address);
+            if (uri == null) {
+                android.widget.Toast.makeText(activity, "That file is no longer on this device.", android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
             Intent i = share ? new Intent(Intent.ACTION_SEND).setType(e.mime.isEmpty() ? "*/*" : e.mime).putExtra(Intent.EXTRA_STREAM, uri)
                     : new Intent(Intent.ACTION_VIEW).setDataAndType(uri, e.mime.isEmpty() ? null : e.mime);
             if (!share && e.mime.isEmpty()) {
