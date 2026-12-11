@@ -1105,6 +1105,11 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         new ImageTurn(this).make(agent, what);
     }
 
+    /** Designs an advertising poster or banner in the background (AdvertTurn): the brain directs, Ibiko draws. */
+    void makeAdvert(final String agent, final String what) {
+        new AdvertTurn(this).make(agent, what);
+    }
+
     /** This start only handed over to the first-start download (AppFilesActivity). */
     boolean waitingForFiles;
 

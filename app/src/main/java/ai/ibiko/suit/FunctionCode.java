@@ -16,6 +16,9 @@ public enum FunctionCode {
     PH("PHOTO", "show a real photograph", "<subject>"),
     IM("IMAGE", "make a picture: an icon, a logo, an illustration, artwork or a picture of anything (not a real"
             + " photograph of something that exists: \u00A7PH finds those)", "<what it shows: subject, style, colours, layout>"),
+    AD("ADVERT", "design an advertising poster, flyer or banner for the pilot's business (any trade): you plan it as its"
+            + " creative director, Ibiko makes the photos and sets the exact name, contacts and words", "<what to advertise, and the size:"
+            + " feed | square | story | banner | thumbnail | flyer>"),
     SO("SOCIAL", "the pilot's social accounts", "SEARCH <network>: <words> | TRENDING <network> | CONNECT <network> | POST <network>: <about, and any people to tag by name>"
             + " | COMMENT <network>: <post link> <what to say>"),
     SI("SOCIALINTEL", "social intelligence: investigate posts, find similar posts, public sentiment, profiles",

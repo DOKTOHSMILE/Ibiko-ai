@@ -100,6 +100,7 @@ public class CampaignTest {
     @Test
     public void fromAStrategyAloneTheCalendarIsMadeHere() {
         Campaign c = brief();
+        c.posters = false; // the designer path: posters are set by AdPoster without one
         c.days = 3;
         c.perDay = 2;
         // counted from several threads at once (the planner asks for batches side by side): an atomic count
@@ -169,6 +170,7 @@ public class CampaignTest {
     @Test
     public void onAnApiEachPostGetsAPictureTheModelDesigned() {
         Campaign c = brief();
+        c.posters = false; // the designer path: posters are set by AdPoster without one
         final int[] designs = {0};
         CampaignPlanner.Brain brain = (system, prompt, tokens) -> {
             if (prompt.contains("Design the picture for this")) {

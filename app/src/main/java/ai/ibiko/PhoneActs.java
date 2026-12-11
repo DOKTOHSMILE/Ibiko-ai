@@ -109,6 +109,9 @@ final class PhoneActs {
             case IMAGE:
                 a.makeImage(agent, order.arg);
                 return;
+            case ADVERT:
+                a.makeAdvert(agent, order.arg);
+                return;
             case CALC: {
                 // exact arithmetic by the suit: the model asked, Ibiko computes, nothing is guessed
                 // equations, calculus and real-world problems through Ibiko's maths engine; plain sums as before

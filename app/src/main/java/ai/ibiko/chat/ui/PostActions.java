@@ -49,11 +49,41 @@ final class PostActions {
         return "none".equals(c.music) && c.song.isEmpty();
     }
 
+    static final String EVERY_SIZE = "Save it in every size (feed, story, banner, thumbnail, flyer)";
+
+    /** The post's poster drawn for every platform's size and saved to the gallery. Off the main thread. */
+    static void everySize(final Activity a, final Campaign c, final Campaign.Item it) {
+        Toast.makeText(a, "Drawing " + ai.ibiko.social.campaign.AdPoster.SIZES.length + " sizes\u2026", Toast.LENGTH_SHORT).show();
+        final android.content.Context app = a.getApplicationContext();
+        new Thread(() -> {
+            int saved = 0;
+            ai.ibiko.social.campaign.AdPoster.Art art = ai.ibiko.social.campaign.CampaignArt.art(app, c, it);
+            java.io.File dir = new java.io.File(new java.io.File(new java.io.File(app.getFilesDir(), "campaigns"), ai.ibiko.social.campaign.Catalog.safe(c.id)), "sizes");
+            dir.mkdirs();
+            for (Object[] z : ai.ibiko.social.campaign.AdPoster.SIZES) {
+                int w = (Integer) z[1], h = (Integer) z[2];
+                String html = ai.ibiko.social.campaign.AdPoster.make(c, it, art, w, h);
+                html = ai.ibiko.social.campaign.CampaignArt.inline(app, c, CampaignRunner.catalog(app).inline(html));
+                java.io.File f = ai.ibiko.social.campaign.CampaignImage.render(app, html,
+                        new java.io.File(dir, ai.ibiko.social.campaign.Catalog.safe(it.id) + "-" + w + "x" + h + ".jpg"), w, h);
+                if (f != null && PostShareActivity.toGallery(app, f)) {
+                    saved++;
+                }
+            }
+            final int n = saved;
+            a.runOnUiThread(() -> Toast.makeText(a, n == 0 ? "The sizes couldn't be drawn. Try again."
+                    : n + " sizes saved to your gallery (Pictures).", Toast.LENGTH_LONG).show());
+        }, "ibiko-every-size").start();
+    }
+
     static void menu(final Activity a, final Campaign c, final Campaign.Item it, final Runnable redraw) {
         final List<String> labels = new ArrayList<String>();
         boolean planned = it.state == Campaign.State.PLANNED || it.state == Campaign.State.FAILED;
         if (!it.imageHtml.isEmpty()) {
             labels.add("See its picture");
+        }
+        if (c.posters && !it.own) {
+            labels.add(EVERY_SIZE);
         }
         if (planned) {
             labels.add("Edit the words");
@@ -85,6 +115,10 @@ final class PostActions {
                     }
                     if (l.startsWith(MAKE_AS)) {
                         chooseFormat(a, c, it, redraw);
+                        return;
+                    }
+                    if (l.equals(EVERY_SIZE)) {
+                        everySize(a, c, it);
                         return;
                     }
                     if (l.equals("Remove the added photos")) {
