@@ -48,10 +48,16 @@ public final class ReplyWatch {
         return finished;
     }
 
-    /** True once tokens have stalled, or the hard cap has passed. Waiting for the first token is not a stall. */
+    /**
+     * True once tokens have stalled, the hard cap has passed, or the model has read for longer than {@code readMs}
+     * without a word. Reading a long question is work, not a stall, but a reply that never starts is stopped in the end.
+     */
     public boolean expired(long nowMs) {
-        if (finished || !heard) {
-            return false; // still reading the question: a long prefill on a phone is work, not a failure
+        if (finished) {
+            return false;
+        }
+        if (!heard) {
+            return nowMs - started > readMs; // a long prefill on a phone is fine, up to the reading limit
         }
         if (nowMs - firstHeard >= capMs) {
             return true;
@@ -60,8 +66,11 @@ public final class ReplyWatch {
     }
 
     public String reason(long nowMs) {
-        if (!heard || finished) {
+        if (finished) {
             return "";
+        }
+        if (!heard) {
+            return nowMs - started > readMs ? "read" : "";
         }
         if (nowMs - firstHeard >= capMs) {
             return "cap";
