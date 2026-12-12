@@ -184,10 +184,6 @@ public final class ChatBook {
         return open("New chat", p);
     }
 
-    /**
-     * "New chat": a new conversation. {@code mode} gets an empty page now. Create and Ibiko get an empty page
-     * of this same conversation when they are first opened, not an older chat of theirs.
-     */
     /** An empty chat made before the last "New chat": not reused, so the new conversation starts on its own page. */
     private boolean olderThanFresh(Section s) {
         if (freshFrom <= 0) {
@@ -200,6 +196,10 @@ public final class ChatBook {
         }
     }
 
+    /**
+     * "New chat": a new conversation. {@code mode} gets an empty page now. Create and Ibiko get an empty page
+     * of this same conversation when they are first opened, not an older chat of theirs.
+     */
     public synchronized Section freshForAll(String mode) {
         freshFrom = 0; // this page may reuse its own empty chat
         Section s = fresh(mode);
@@ -501,16 +501,16 @@ public final class ChatBook {
         reply(mode, text, null);
     }
 
-    /**
-     * As {@link #reply(String, String)}. {@code firstId}, when set, is the id of the first block: the voice of this
-     * reply was filed under it while the words were still being written, and Listen looks it up by that same id.
-     * True when a block was saved.
-     */
     /** Whether {@code text} is already the last answer on that mode's page (a copy wouldn't be saved). */
     public synchronized boolean saidLast(String mode, String text) {
         return ReplyText.repeats(lastAnswer(pageFor(mode)), text);
     }
 
+    /**
+     * As {@link #reply(String, String)}. {@code firstId}, when set, is the id of the first block: the voice of this
+     * reply was filed under it while the words were still being written, and Listen looks it up by that same id.
+     * True when a block was saved.
+     */
     public synchronized boolean reply(String mode, String text, String firstId) {
         Section page = pageFor(mode);
         if (ReplyText.repeats(lastAnswer(page), text)) {
@@ -954,6 +954,8 @@ public final class ChatBook {
                 s.messages.clear();
                 s.title = "Chat";
                 s.pinned = false;
+                s.named = false; // a fresh chat: named again from what it's about
+                s.titled = false;
             }
             forgetVoice(found.group);
             save();
@@ -1088,7 +1090,6 @@ public final class ChatBook {
         return out;
     }
 
-    /** One row per conversation: the page with a real title, or the one that has messages. */
     /** The conversation group of the chat page {@code id} (its own id when it has none), or null when there is no such page. */
     public synchronized String groupOf(String id) {
         for (Section s : sections) {
@@ -1099,6 +1100,7 @@ public final class ChatBook {
         return null;
     }
 
+    /** One row per conversation: the page with a real title, or the one that has messages. */
     public synchronized List<Section> groups() {
         Map<String, Section> pick = new LinkedHashMap<String, Section>();
         for (Section s : pinnedFirst()) {
@@ -1276,6 +1278,8 @@ public final class ChatBook {
             found.title = "Chat";
             found.pinned = false;
             found.archived = false;
+            found.named = false;
+            found.titled = false;
             forgetVoice(found.group);
             save();
             return true;
@@ -1305,6 +1309,7 @@ public final class ChatBook {
      */
     public synchronized void wipe() {
         writeWaiting = false;
+        readFailed = false; // the person chose to start empty
         sections.clear();
         currentId = null;
         next = 1;
@@ -1337,15 +1342,26 @@ public final class ChatBook {
     }
 
     private void load() {
+        readFailed = false;
         if (file == null || !file.isFile()) {
             return;
         }
         try {
-            byte[] bytes;
-            try {
-                bytes = Files.readAllBytes(file.toPath());
-            } catch (IOException passing) {
-                bytes = Files.readAllBytes(file.toPath()); // once more: a passing error isn't a lost history
+            byte[] bytes = null;
+            for (int tries = 0; bytes == null; tries++) {
+                try {
+                    bytes = Files.readAllBytes(file.toPath());
+                } catch (IOException passing) {
+                    if (tries >= 3) {
+                        throw passing;
+                    }
+                    try {
+                        Thread.sleep(150L * (tries + 1)); // a passing error isn't a lost history: a moment, then again
+                    } catch (InterruptedException stop) {
+                        Thread.currentThread().interrupt();
+                        throw passing;
+                    }
+                }
             }
             Object parsed = MiniJson.parse(new String(bytes, StandardCharsets.UTF_8));
             if (!(parsed instanceof Map)) {
@@ -1410,7 +1426,14 @@ public final class ChatBook {
             }
             currentId = MiniJson.str(root.get("current"), sections.isEmpty() ? null : sections.get(0).id);
             freshFrom = (int) MiniJson.num(root.get("freshFrom"), 0);
-        } catch (RuntimeException | IOException | OutOfMemoryError ignored) {
+        } catch (IOException unread) {
+            // the file is there but couldn't be read just now (busy storage): nothing is written over it this run, or
+            // the empty book in memory would replace the whole history
+            readFailed = true;
+            sections.clear();
+            shared.clear();
+            projects.clear();
+        } catch (RuntimeException | OutOfMemoryError ignored) {
             // an unreadable file is kept aside before anything is written over it, so no chat is lost for good: under
             // its own name, never over an earlier copy (that may hold the whole history); too big to read is kept too,
             // rather than crashing the app at every start
@@ -1481,8 +1504,11 @@ public final class ChatBook {
         WRITER.schedule(this::flush, 900, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
+    /** The history file couldn't be read at the last load: it is never written over until a load reads it. */
+    private volatile boolean readFailed;
+
     private void writeNow() {
-        if (file == null) {
+        if (file == null || readFailed) {
             return;
         }
         Map<String, Object> root = new LinkedHashMap<String, Object>();
