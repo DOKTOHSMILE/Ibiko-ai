@@ -1158,12 +1158,23 @@ public final class CampaignRunner extends BroadcastReceiver {
         File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + "-" + safe(camp.music)
                 + (camp.explainer ? "-explainer" : "") + ".mp4");
         File clip = out.isFile() && out.length() > 0 ? out : null;
-        File studio = new File(out.getParentFile(), out.getName().replace(".mp4", "-studio.mp4"));
+        // named by what the post says too, so an edited post's video is made again from its storyboard in the new words
+        final String stem = safe(it.id) + "-";
+        File studio = new File(out.getParentFile(), out.getName().replace(".mp4", "-studio-" + VideoPlan.fingerprint(it) + ".mp4"));
         if (studio.isFile() && studio.length() > 0) {
             return java.util.Collections.singletonList(studio);
         }
-        if (clip == null) {
-            clip = directed(c, camp, it, files, studio); // the video studio: scenes, camera moves, words, end card
+        File[] stale = out.getParentFile().listFiles((d, n) -> n.startsWith(stem)
+                && n.substring(stem.length()).matches("[^-]+(-explainer)?-studio-[0-9a-f]+\\.mp4"));
+        for (File f : stale == null ? new File[0] : stale) {
+            f.delete(); // made for the post's old words
+        }
+        File made = directed(c, camp, it, files, studio); // the video studio: scenes, camera moves, words, end card
+        if (made != null) {
+            if (clip != null) {
+                clip.delete(); // the old clip maker's video of this post: the studio's replaces it
+            }
+            return java.util.Collections.singletonList(made);
         }
         if (clip == null && camp.explainer) {
             clip = ClipVoice.explainer(c, camp, it, files, out); // slides read aloud; the plain clip if it can't be made
@@ -1182,11 +1193,8 @@ public final class CampaignRunner extends BroadcastReceiver {
      */
     static File directed(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files, File out) {
         java.util.List<File> stills = ClipMaker.stills(files);
-        VideoPlan plan = VideoPlan.read(it.story);
-        boolean brain = plan != null;
-        if (plan == null) {
-            plan = VideoPlan.from(camp.brief, it, Math.max(1, stills.size()), VideoPlan.formatFor(it.network));
-        }
+        boolean brain = VideoPlan.read(it.story) != null;
+        VideoPlan plan = VideoPlan.forPost(camp.brief, it, Math.max(1, stills.size()), VideoPlan.formatFor(it.network));
         java.util.List<ai.ibiko.llm.ImageMaker.Source> sources = null;
         java.util.List<File> pictures = new java.util.ArrayList<File>();
         for (int i = 0; i < plan.scenes.size(); i++) {

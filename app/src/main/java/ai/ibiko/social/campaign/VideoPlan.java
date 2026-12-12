@@ -36,6 +36,8 @@ public final class VideoPlan {
     }
 
     public String title = "", concept = "", mood = "upbeat", style = "", cta = "";
+    /** The post's words this storyboard was written for ({@link #fingerprint}); "" when it is for no post. */
+    public String of = "";
     public int width = 1080, height = 1920;
     public final List<Scene> scenes = new ArrayList<Scene>();
 
@@ -167,14 +169,8 @@ public final class VideoPlan {
         p.width = (Integer) format[1];
         p.height = (Integer) format[2];
         p.title = it.headline;
-        List<String> lines = new ArrayList<String>();
-        for (String s : (it.text == null ? "" : it.text).replaceAll("https?://\\S+|#\\w+|@\\w+", " ").split("(?<=[.!?])\\s+|\\n+")) {
-            String t = s.replaceAll("\\s+", " ").trim();
-            if (t.length() > 12 && lines.size() < 3) {
-                lines.add(t.length() > 160 ? t.substring(0, 160).trim() + "\u2026" : t);
-            }
-        }
-        String[] texts = {it.headline, it.line.isEmpty() ? it.theme : it.line};
+        List<String> lines = sentences(it.text);
+        String[] texts = onScreen(it);
         int scenes = Math.max(1, Math.min(MOST_SCENES - 1, Math.max(2, Math.min(pictures, 3))));
         java.util.Random r = new java.util.Random(it.seed ^ it.id.hashCode());
         for (int i = 0; i < scenes; i++) {
@@ -197,6 +193,60 @@ public final class VideoPlan {
         end.text = p.cta;
         end.voice = b.business.isEmpty() ? "" : "Message " + b.business + " today.";
         p.scenes.add(end);
+        p.of = fingerprint(it);
+        return p;
+    }
+
+    /** The post's sentences a narrator reads (links, hashtags and mentions left out), at most three. */
+    static List<String> sentences(String text) {
+        List<String> lines = new ArrayList<String>();
+        for (String s : (text == null ? "" : text).replaceAll("https?://\\S+|#\\w+|@\\w+", " ").split("(?<=[.!?])\\s+|\\n+")) {
+            String t = s.replaceAll("\\s+", " ").trim();
+            if (t.length() > 12 && lines.size() < 3) {
+                lines.add(t.length() > 160 ? t.substring(0, 160).trim() + "\u2026" : t);
+            }
+        }
+        return lines;
+    }
+
+    private static String[] onScreen(Campaign.Item it) {
+        return new String[] {it.headline == null ? "" : it.headline, it.line == null || it.line.isEmpty() ? it.theme : it.line};
+    }
+
+    /** What a post says, in short: a storyboard written for other words is out of date. */
+    public static String fingerprint(Campaign.Item it) {
+        String words = (it.headline + "\n" + it.line + "\n" + it.text).replaceAll("\\s+", " ").trim();
+        return Integer.toHexString(words.hashCode());
+    }
+
+    /**
+     * The storyboard for a post's video as it is now: the one kept with it (rewritten in the post's new words when the
+     * post was edited since, keeping the director's pictures, camera, style and pace), else one Ibiko writes from it.
+     */
+    public static VideoPlan forPost(Campaign.Brief b, Campaign.Item it, int pictures, Object[] format) {
+        VideoPlan p = read(it.story);
+        if (p == null) {
+            return from(b, it, pictures, format);
+        }
+        String now = fingerprint(it);
+        if (!now.equals(p.of)) {
+            List<String> lines = sentences(it.text);
+            String[] texts = onScreen(it);
+            int k = 0;
+            for (Scene sc : p.scenes) {
+                if (sc.endCard) {
+                    continue;
+                }
+                sc.text = k < texts.length ? words(texts[k].trim(), 6) : "";
+                sc.voice = k < lines.size() ? lines.get(k) : "";
+                k++;
+            }
+            if (!p.scenes.isEmpty() && !p.scenes.get(0).endCard && p.scenes.get(0).voice.isEmpty()) {
+                p.scenes.get(0).voice = it.headline == null ? "" : it.headline;
+            }
+            p.title = it.headline == null ? p.title : it.headline;
+            p.of = now;
+        }
         return p;
     }
 
@@ -208,6 +258,7 @@ public final class VideoPlan {
         m.put("mood", mood);
         m.put("style", style);
         m.put("cta", cta);
+        m.put("of", of);
         m.put("width", width);
         m.put("height", height);
         List<Object> list = new ArrayList<Object>();
@@ -240,6 +291,7 @@ public final class VideoPlan {
             p.mood = MiniJson.str(m.get("mood"), "upbeat");
             p.style = MiniJson.str(m.get("style"), "");
             p.cta = MiniJson.str(m.get("cta"), "");
+            p.of = MiniJson.str(m.get("of"), "");
             p.width = (int) MiniJson.num(m.get("width"), 1080);
             p.height = (int) MiniJson.num(m.get("height"), 1920);
             for (Object o : MiniJson.list(m.get("scenes"))) {

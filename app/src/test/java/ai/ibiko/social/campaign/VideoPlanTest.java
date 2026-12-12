@@ -113,4 +113,31 @@ public class VideoPlanTest {
         Campaign.Item back = Campaign.Item.of(ai.ibiko.brain.MiniJson.parse(ai.ibiko.brain.MiniJson.write(it.json())));
         assertEquals(it.story, back.story);
     }
+
+    @Test
+    public void anEditedPostsStoryboardTakesItsNewWordsAndKeepsTheDirection() {
+        Campaign c = AdPosterTest.land();
+        Campaign.Item it = AdPosterTest.item(4);
+        it.headline = "Own land in Sapele";
+        it.line = "Flexible payment plan";
+        it.text = "Your family deserves its own land. Plots sit by a good road.";
+        VideoPlan directed = VideoPlan.of(REPLY, c.brief, 20, VideoPlan.FORMATS[0]);
+        directed.of = VideoPlan.fingerprint(it);
+        it.story = directed.json();
+        assertEquals("unedited, the director's words stand", directed.json(), VideoPlan.forPost(c.brief, it, 1, VideoPlan.FORMATS[0]).json());
+
+        it.headline = "Plots by the new road";
+        it.text = "Build where the road now runs. Ask for a site visit.";
+        VideoPlan p = VideoPlan.forPost(c.brief, it, 1, VideoPlan.FORMATS[0]);
+        assertEquals(VideoPlan.fingerprint(it), p.of);
+        assertEquals("Plots by the new road", p.scenes.get(0).text);
+        assertEquals("Build where the road now runs.", p.scenes.get(0).voice);
+        assertEquals("Ask for a site visit.", p.scenes.get(1).voice);
+        assertEquals("", p.scenes.get(2).voice);
+        assertEquals("the director's pictures and camera stay", directed.scenes.get(0).picture, p.scenes.get(0).picture);
+        assertEquals(directed.scenes.get(1).camera, p.scenes.get(1).camera);
+        assertTrue(p.scenes.get(3).endCard);
+        assertEquals(directed.scenes.get(3).voice, p.scenes.get(3).voice);
+        assertFalse(VideoPlan.fingerprint(it).equals(directed.of));
+    }
 }

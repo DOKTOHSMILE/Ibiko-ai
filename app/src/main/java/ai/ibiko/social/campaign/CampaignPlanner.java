@@ -654,6 +654,7 @@ public final class CampaignPlanner {
                 VideoPlan p = VideoPlan.of(asked.get(i).get(5, java.util.concurrent.TimeUnit.MINUTES), c.brief,
                         VideoPlan.POST_SECONDS, VideoPlan.formatFor(it.network));
                 if (p != null) {
+                    p.of = VideoPlan.fingerprint(it);
                     it.story = p.json();
                 }
             } catch (Exception e) {
