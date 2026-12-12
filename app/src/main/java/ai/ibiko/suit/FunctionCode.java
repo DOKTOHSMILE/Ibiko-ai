@@ -22,7 +22,7 @@ public enum FunctionCode {
     VA("VIDEOAD", "make an advertising video for the pilot's business (any trade): you direct it as 5-second scenes,"
             + " Ibiko makes a picture per scene, moves the camera, sets the words, voice, music and the brand's end card",
             "<what to advertise, the length (15 | 30 | 60 seconds), the format: vertical | landscape | feed | square;"
-            + " and 'AI video' only when the pilot asks for scenes animated by Sora or Veo>"),
+            + " 'every size' to save it in all four; 'AI video' only when the pilot asks for scenes animated by Sora or Veo>"),
     SO("SOCIAL", "the pilot's social accounts", "SEARCH <network>: <words> | TRENDING <network> | CONNECT <network> | POST <network>: <about, and any people to tag by name>"
             + " | COMMENT <network>: <post link> <what to say>"),
     SI("SOCIALINTEL", "social intelligence: investigate posts, find similar posts, public sentiment, profiles",

@@ -173,4 +173,15 @@ public class VideoPlanTest {
         }
         assertFalse("the last scene stays", p.remove(0));
     }
+
+    @Test
+    public void everySizeIsAskedForANewVideoOrTheLastOne() {
+        assertTrue(VideoPlan.everySize("a 30 second ad for my bakery in every size"));
+        assertTrue(VideoPlan.everySize("All formats please"));
+        assertFalse(VideoPlan.everySize("a vertical ad for my bakery"));
+        assertTrue(VideoPlan.onlySizes("save that in every size"));
+        assertTrue(VideoPlan.onlySizes("Make the last video in all 4 formats"));
+        assertFalse("a new subject is a new video", VideoPlan.onlySizes("a video for my bakery in every size"));
+        assertFalse(VideoPlan.onlySizes("save that"));
+    }
 }

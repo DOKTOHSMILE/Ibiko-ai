@@ -81,6 +81,22 @@ public final class VideoPlan {
         return Math.max(10, Math.min(MOST_SECONDS, Math.round(n / 5f) * 5));
     }
 
+    /** True when the ask wants the video in every format (vertical, landscape, feed and square). */
+    public static boolean everySize(String said) {
+        return said != null && said.matches("(?is).*\\b(every|all|each)\\s+(the\\s+)?(\\d+\\s+)?(sizes?|formats?|platforms?)\\b.*");
+    }
+
+    /** True when the ask is only for the last video in every size, not a new video ("save that in every size"). */
+    public static boolean onlySizes(String said) {
+        if (!everySize(said)) {
+            return false;
+        }
+        String rest = said.toLowerCase(Locale.ROOT).replaceAll("(?s)\\b(every|all|each|the|sizes?|formats?|platforms?|it|that|this|last|"
+                + "same|video|ad|advert|one|in|into|for|as|of|save|make|export|render|now|please|again|also|and|my|to|gallery|phone|\\d+)\\b", " ")
+                .replaceAll("[^a-z]+", " ").trim();
+        return rest.isEmpty();
+    }
+
     /** The format asked for, vertical when none is named. */
     public static Object[] format(String said) {
         String s = said == null ? "" : said.toLowerCase(Locale.ROOT);
