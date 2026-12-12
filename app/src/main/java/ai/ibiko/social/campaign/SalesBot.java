@@ -92,6 +92,11 @@ public final class SalesBot {
         for (String[] e : ch.log) {
             known.append(' ').append(e[1]);
         }
+        return madeUp(known, reply);
+    }
+
+    /** True when {@code reply} has a number of two digits or more that {@code known} doesn't. */
+    static boolean madeUp(CharSequence known, String reply) {
         java.util.Set<String> have = new java.util.HashSet<String>();
         java.util.regex.Matcher k = NUMBER.matcher(known);
         while (k.find()) {
