@@ -198,6 +198,10 @@ public final class Everyday {
         double out;
         if (from.kind.equals("temperature")) {
             double c = from.one.endsWith("Celsius") ? amount : from.one.endsWith("Fahrenheit") ? (amount - 32) * 5 / 9 : amount - 273.15;
+            if (c < -273.15 - 1e-9) { // colder than absolute zero: no such temperature
+                return say(amount) + " " + (amount == 1 ? from.one : from.many) + " can't be: nothing is colder than absolute zero"
+                        + " (0 kelvins, −273.15 degrees Celsius, −459.67 degrees Fahrenheit).";
+            }
             out = to.one.endsWith("Celsius") ? c : to.one.endsWith("Fahrenheit") ? c * 9 / 5 + 32 : c + 273.15;
         } else {
             out = amount * from.base / to.base;

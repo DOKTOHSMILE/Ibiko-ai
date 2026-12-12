@@ -41,7 +41,11 @@ public final class Arithmetic {
             parse(text);
             return null;
         } catch (ArithmeticException ex) {
-            String m = String.valueOf(ex.getMessage()).toLowerCase(Locale.US);
+            String said = String.valueOf(ex.getMessage());
+            if (said.startsWith("say:")) {
+                return said.substring(4);
+            }
+            String m = said.toLowerCase(Locale.US);
             return m.contains("zero") || m.contains("undefined") ? "undefined: nothing can be divided by zero"
                     : m.contains("negative") ? "not a real number: a negative number has no real square root" : null;
         }
@@ -50,7 +54,7 @@ public final class Arithmetic {
     private static BigDecimal parse(String text) {
         String e = normalise(text);
         // the parser recurses on each bracket and sign: thousands of "(" or "-" overflowed the stack and closed the app
-        if (e == null || e.isEmpty() || e.length() > MOST || !e.matches(".*\\d.*") || !e.matches("[0-9.+\\-*/^()%r! ]+")
+        if (e == null || e.isEmpty() || e.length() > MOST || !e.matches(".*\\d.*") || !e.matches("[0-9.+\\-*/^()%r!LNSCT ]+")
                 || e.matches(".*\\d\\s+\\.?\\d.*")) { // "1 2 3 4" is four numbers, not 1234
             return null;
         }
@@ -74,6 +78,25 @@ public final class Arithmetic {
         }
         m = m.replaceAll("[?!.=\\s]+$", "").trim(); // "what's 2 + 2!" is said with feeling
         return eval(m) != null || undefined(m) != null ? m : null;
+    }
+
+    /** The currency sign a sum is in ("₦2,000 x 3" is in ₦), or null when it isn't money. */
+    public static String money(String text) {
+        String t = text == null ? "" : text;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("([₦$£€])\\s*\\d|(?<![A-Za-z])N(?=\\d)|\\d\\s*(naira|ngn)\\b|\\d\\s*(dollars?|usd)\\b"
+                + "|\\d\\s*(pounds?|gbp)\\b|\\d\\s*(euros?|eur)\\b", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(t);
+        if (!m.find()) {
+            return null;
+        }
+        return m.group(1) != null ? m.group(1) : m.group(3) != null ? "$" : m.group(4) != null ? "£" : m.group(5) != null ? "€" : "₦";
+    }
+
+    /** A money result: the sign, thousands separated, kobo or cents to two places ("₦6,000", "$12.50"). */
+    public static String showMoney(String sign, BigDecimal v) {
+        BigDecimal r = v.setScale(2, RoundingMode.HALF_EVEN);
+        String n = new java.text.DecimalFormat(r.stripTrailingZeros().scale() <= 0 ? "#,##0" : "#,##0.00",
+                java.text.DecimalFormatSymbols.getInstance(Locale.US)).format(r.abs());
+        return (r.signum() < 0 ? "-" : "") + sign + n;
     }
 
     /** The result as a person writes it: no trailing zeros, no exponent, thousands kept plain. */
@@ -101,8 +124,15 @@ public final class Arithmetic {
         }
         String t = " " + text.toLowerCase(Locale.US).replace('×', '*').replace('÷', '/').replace('−', '-') + " ";
         t = t.replaceAll("(\\d),(\\d{3})", "$1$2").replaceAll("(\\d),(\\d{3})", "$1$2");
+        // money: "₦2,000 x 3", "N5,000 + N2,500", "3000 naira" are worked out as numbers (see money())
+        t = t.replaceAll("[₦$£€]\\s*(?=\\d)", " ").replaceAll("(?<![a-z])n(?=\\d)", " ")
+                .replaceAll("(?<=\\d)\\s*(naira|dollars?|pounds?|euros?|ngn|usd|gbp|eur)\\b", " ");
         t = numberWords(t);
         t = t.replaceAll("\\b(\\d+)\\s*factorial\\b|\\bfactorial\\s*(?:of\\s*)?(\\d+)\\b", " $1$2! ");
+        // functions, each a capital letter for the parser: log (base 10), ln, and sin, cos, tan of an angle in degrees
+        t = t.replaceAll("\\b(?:natural log(?:arithm)?|ln)\\s*(?:of\\s+)?", " N ").replaceAll("\\blog(?:arithm)?\\s*(?:base\\s*10\\s*)?(?:of\\s+)?", " L ")
+                .replaceAll("\\b(?:sine|sin)\\s*(?:of\\s+)?", " S ").replaceAll("\\b(?:cosine|cos)\\s*(?:of\\s+)?", " C ")
+                .replaceAll("\\b(?:tangent|tan)\\s*(?:of\\s+)?", " T ").replaceAll("\\s*(?:°|\\bdeg(?:rees?)?\\b)", " ");
         t = t.replaceAll("\\bsquare root of\\b", " r ").replaceAll("\\bsqrt\\b", " r ").replaceAll("√", " r ");
         t = t.replaceAll("\\b(\\d+(?:\\.\\d+)?)\\s*(percent|per cent|%)\\s*of\\b", " $1%* ");
         t = t.replaceAll("\\b(percent|per cent)\\b", "%");
@@ -205,6 +235,29 @@ public final class Arithmetic {
                 throw new ArithmeticException("square root of a negative number");
             }
             return v.sqrt(MC);
+        }
+        if ("LNSCT".indexOf(c) >= 0) {
+            at++;
+            double x = unary().doubleValue(), y;
+            if (c == 'L' || c == 'N') {
+                if (x <= 0) {
+                    throw new ArithmeticException("say:undefined: a logarithm needs a number above zero");
+                }
+                y = c == 'L' ? Math.log10(x) : Math.log(x);
+            } else {
+                double deg = ((x % 360) + 360) % 360; // degrees, as a calculator in DEG mode
+                if (c == 'T' && (deg == 90 || deg == 270)) {
+                    throw new ArithmeticException("say:undefined: tan of 90° (or 270°) has no value");
+                }
+                double rad = Math.toRadians(deg);
+                // the angles people know come out exact: sin 30 is 0.5, not 0.49999999999999994
+                y = c == 'S' ? Math.sin(rad) : c == 'C' ? Math.cos(rad) : Math.tan(rad);
+            }
+            if (Math.abs(y) < 1e-12) {
+                return BigDecimal.ZERO; // cos 90 is 0, not 6e-17
+            }
+            BigDecimal r = new BigDecimal(y).round(new MathContext(12, RoundingMode.HALF_EVEN)).stripTrailingZeros();
+            return r.compareTo(BigDecimal.ZERO) == 0 ? BigDecimal.ZERO : r;
         }
         BigDecimal v = atom();
         while (at < s.length() && s.charAt(at) == '!') { // "5!" is 120

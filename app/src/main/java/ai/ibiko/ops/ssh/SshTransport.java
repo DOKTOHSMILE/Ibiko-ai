@@ -65,6 +65,17 @@ public interface SshTransport {
 
     Open connect(String host, int port, Auth auth, long timeoutMs);
 
+    /**
+     * Opens a session, asking {@code keyOk} about the server's host key fingerprint after the key exchange and before
+     * any credential is sent. A real transport (SSHJ: a HostKeyVerifier) must call it at that point; when it says no,
+     * it disconnects without authenticating and returns an Open that is not ok, with the fingerprint and
+     * {@code authFailed} false. The default, for transports without the hook (the tests' in-memory one), connects as
+     * before and leaves the check to the caller.
+     */
+    default Open connect(String host, int port, Auth auth, long timeoutMs, java.util.function.Predicate<String> keyOk) {
+        return connect(host, port, auth, timeoutMs);
+    }
+
     Exec exec(List<String> argv, long timeoutMs);
 
     List<RemoteFile> list(String directory);
