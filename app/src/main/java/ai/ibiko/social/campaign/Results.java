@@ -58,7 +58,7 @@ public final class Results {
             return;
         }
         try {
-            Map<String, Object> root = MiniJson.obj(MiniJson.parse(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)));
+            Map<String, Object> root = MiniJson.obj(MiniJson.parse(new String(ai.ibiko.learn.SafeFile.read(file), StandardCharsets.UTF_8)));
             for (Map.Entry<String, Object> e : MiniJson.obj(root.get("posts")).entrySet()) {
                 Map<String, Object> m = MiniJson.obj(e.getValue());
                 Count c = new Count();
@@ -84,7 +84,7 @@ public final class Results {
             }
         } catch (IOException | RuntimeException e) {
             counts.clear();
-            file.renameTo(new File(file.getPath() + ".unreadable"));
+            file.renameTo(ai.ibiko.learn.SafeFile.aside(file));
         }
     }
 

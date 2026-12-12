@@ -48,7 +48,7 @@ public final class CampaignChat {
             return;
         }
         try {
-            for (Object o : MiniJson.list(MiniJson.obj(MiniJson.parse(new String(Files.readAllBytes(file.toPath()),
+            for (Object o : MiniJson.list(MiniJson.obj(MiniJson.parse(new String(ai.ibiko.learn.SafeFile.read(file),
                     StandardCharsets.UTF_8))).get("messages"))) {
                 Map<String, Object> m = MiniJson.obj(o);
                 all.add(new Entry((long) MiniJson.num(m.get("at"), 0), MiniJson.str(m.get("who"), STUDIO),
@@ -56,7 +56,7 @@ public final class CampaignChat {
             }
         } catch (IOException | RuntimeException e) {
             all.clear();
-            file.renameTo(new File(file.getPath() + ".unreadable"));
+            file.renameTo(ai.ibiko.learn.SafeFile.aside(file));
         }
     }
 

@@ -293,12 +293,15 @@ public final class Optimizer {
         if (t.length() < 20 || t.length() > most) {
             return null;
         }
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://\\S+|[$₦£€]\\s?\\d[\\d,.]*").matcher(original);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://\\S+|(?:wa\\.me|chat\\.whatsapp\\.com)/\\S+|[$₦£€]\\s?\\d[\\d,.]*").matcher(original);
         while (m.find()) {
             String keep = m.group().replaceAll("[.,!?)]+$", "");
             if (!t.contains(keep)) {
                 return null; // a link or a price would be lost
             }
+        }
+        if (SalesBot.madeUp(original, t)) {
+            return null; // a price, amount or date the original never had
         }
         return t;
     }

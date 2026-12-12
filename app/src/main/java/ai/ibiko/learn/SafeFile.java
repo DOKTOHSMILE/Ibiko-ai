@@ -57,10 +57,24 @@ public final class SafeFile {
             return;
         }
         try {
-            java.nio.file.Files.copy(f.toPath(), new File(f.getPath() + ".unreadable").toPath(),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            java.nio.file.Files.copy(f.toPath(), aside(f).toPath());
         } catch (IOException | RuntimeException ignored) {
             // nothing more can be done
+        }
+    }
+
+    /** Where an unreadable file goes: "name.unreadable", or with the time in it when one is there (never written over). */
+    public static File aside(File f) {
+        File a = new File(f.getPath() + ".unreadable");
+        return a.exists() ? new File(f.getPath() + "." + System.currentTimeMillis() + ".unreadable") : a;
+    }
+
+    /** The file's bytes, read once more after a passing error before giving up. */
+    public static byte[] read(File f) throws IOException {
+        try {
+            return java.nio.file.Files.readAllBytes(f.toPath());
+        } catch (IOException passing) {
+            return java.nio.file.Files.readAllBytes(f.toPath());
         }
     }
 }
