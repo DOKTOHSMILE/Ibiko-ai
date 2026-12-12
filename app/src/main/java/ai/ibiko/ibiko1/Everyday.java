@@ -412,7 +412,7 @@ public final class Everyday {
         if (born.matches()) {
             String when = born.group(1);
             LocalDate b = dateIn(when, today);
-            if (b == null && when.trim().matches("\\d{4}")) {
+            if (b == null && when.trim().matches("\\d{4}") && Integer.parseInt(when.trim()) < today.getYear()) {
                 int years = today.getYear() - Integer.parseInt(when.trim());
                 return "Born in " + when.trim() + ": " + (years - 1) + " or " + years + " years old now, depending on the birthday.";
             }

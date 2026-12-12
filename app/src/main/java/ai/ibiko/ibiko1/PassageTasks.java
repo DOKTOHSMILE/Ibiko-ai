@@ -483,7 +483,7 @@ public final class PassageTasks {
 
     // ------------------------------------------------------------------ a summary under rules
 
-    private static final Pattern WORDS_AT_MOST = Pattern.compile("(?i)(?:no more than|at most|maximum of|max(?:imum)?|under|fewer than|up to)\\s+(\\d+)\\s+words");
+    private static final Pattern WORDS_AT_MOST = Pattern.compile("(?i)(?:no more than|at most|maximum of|max(?:imum)?|under|fewer than|up to)\\s+(\\d{1,4})\\s+words"); // a limit too long to be a number is no limit to read
     private static final Pattern NO_LETTER = Pattern.compile("(?i)(?:not use|without|avoid|no)\\s+(?:the\\s+)?letter\\s+[\"'“‘]?([a-z])[\"'”’]?");
 
     String summary(String task) {

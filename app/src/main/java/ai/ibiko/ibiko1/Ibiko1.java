@@ -3441,7 +3441,12 @@ public final class Ibiko1 {
         int year = Integer.parseInt(d.group(3));
         int years = today.getYear() - year;
         if (d.group(1) != null) {
-            java.time.LocalDate then = java.time.LocalDate.of(year, java.time.Month.valueOf(d.group(2).toUpperCase(Locale.ROOT)), Integer.parseInt(d.group(1)));
+            java.time.LocalDate then;
+            try {
+                then = java.time.LocalDate.of(year, java.time.Month.valueOf(d.group(2).toUpperCase(Locale.ROOT)), Integer.parseInt(d.group(1)));
+            } catch (java.time.DateTimeException e) {
+                return null; // a date that doesn't exist ("31 February"): nothing to count from
+            }
             years = java.time.Period.between(then, today).getYears(); // whole years, counting the day
         }
         String name = who.replaceFirst("(?i)^(the )", "");
@@ -3481,6 +3486,9 @@ public final class Ibiko1 {
         boolean square = m.group(1).equalsIgnoreCase("square");
         double n = Double.parseDouble(m.group(2));
         double r = square ? Math.sqrt(n) : Math.cbrt(n);
+        if (Double.isInfinite(r)) {
+            return null; // a number too long to hold: not one it can work out exactly
+        }
         long whole = Math.round(r);
         boolean exact = Math.abs(square ? whole * (double) whole - n : whole * (double) whole * whole - n) < 1e-9;
         String v = exact ? String.valueOf(whole) : new java.math.BigDecimal(r).setScale(6, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();

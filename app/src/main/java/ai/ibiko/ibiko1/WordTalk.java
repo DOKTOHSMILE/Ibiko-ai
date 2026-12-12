@@ -148,7 +148,8 @@ public final class WordTalk {
         }
         List<String> said = new ArrayList<String>();
         for (java.util.Map.Entry<String, String> e : kinds.entrySet()) {
-            said.add("a " + e.getKey() + " (" + e.getValue().split(";")[0].trim() + ")");
+            String meaning = e.getValue() == null ? "" : e.getValue().split(";")[0].trim(); // a sense can come without a definition
+            said.add("a " + e.getKey() + (meaning.isEmpty() ? "" : " (" + meaning + ")"));
         }
         String asked1 = x.group(2) == null ? null : x.group(2).toLowerCase(java.util.Locale.ROOT);
         String asked2 = x.group(3) == null ? null : x.group(3).toLowerCase(java.util.Locale.ROOT);

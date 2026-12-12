@@ -328,7 +328,12 @@ public final class Person {
                 return unknown.replace("yet.", "your age yet.");
             }
             int year = java.time.LocalDate.now().getYear();
-            int now = Integer.parseInt(a) + Math.max(0, year - Integer.parseInt(p.getProperty("age_year", String.valueOf(year))));
+            int now;
+            try {
+                now = Integer.parseInt(a.trim()) + Math.max(0, year - Integer.parseInt(p.getProperty("age_year", String.valueOf(year)).trim()));
+            } catch (NumberFormatException bad) {
+                return "You told me you're " + a + ".";
+            }
             if (later.group(2) != null) {
                 int n = Integer.parseInt(later.group(2));
                 return "You'll be " + (now + n) + ": you're " + now + " now, and " + now + " + " + n + " = " + (now + n) + ".";

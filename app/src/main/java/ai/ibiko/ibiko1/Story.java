@@ -466,6 +466,9 @@ public final class Story {
             }
             if (!w.isEmpty()) {
                 String who = m.group(1).matches("(?i)she|he|they") ? main : m.group(1);
+                if (who == null) {
+                    who = Character.toUpperCase(m.group(1).charAt(0)) + m.group(1).substring(1).toLowerCase(Locale.ROOT); // no name in the story
+                }
                 return who + " made " + money(total) + (item == null ? "" : " from " + shown(item, 2)) + ": " + String.join("; ", w) + ".";
             }
         }
@@ -664,8 +667,9 @@ public final class Story {
         if (as != null && as.matches("(?i).*\\bof\\s+.*")) {
             String unit = as.replaceFirst("(?i)\\s+of\\s+.*$", "");
             String rest = as.replaceFirst("(?i)^.*?\\s+of\\s+", "of ");
-            String one = unit.replaceAll("s$", "");
-            return (n == 1 ? one : one.endsWith("x") ? one + "es" : one + "s") + " " + rest;
+            // "boxes" is a box, "bunches" a bunch, "loaves" a loaf: never "1 boxe of rice"
+            String one = unit.replaceFirst("(?i)(box|bunch)es$", "$1").replaceFirst("(?i)loaves$", "loaf").replaceAll("s$", "");
+            return (n == 1 ? one : one.matches("(?i).*(?:x|ch)$") ? one + "es" : one.matches("(?i).*loaf$") ? one.substring(0, one.length() - 1) + "ves" : one + "s") + " " + rest;
         }
         if (n == 1) {
             return item;

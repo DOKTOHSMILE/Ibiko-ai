@@ -127,8 +127,9 @@ public final class EncyclopediaQA {
     List<Object[]> subjects(String q, int most) {
         List<String> raw = new ArrayList<String>();
         for (String w : q.replaceAll("[?!.,;:\"\u201c\u201d]", " ").trim().split("\\s+")) {
-            if (!w.isEmpty()) {
-                raw.add(w.replaceAll("'s$|\u2019s$", ""));
+            String bare = w.replaceAll("'s$|\u2019s$", "");
+            if (!bare.isEmpty()) { // a lone "'s" left nothing, and an empty word broke the capital check
+                raw.add(bare);
             }
         }
         List<Object[]> found = new ArrayList<Object[]>();

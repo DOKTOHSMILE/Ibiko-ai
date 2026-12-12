@@ -109,6 +109,12 @@ public final class Writer {
         String text;
         if (def != null && !def.isEmpty()) {
             String d = def.replaceAll("\\s*\\(.*?\\)", "").replaceAll("[.;:]+$", "").trim();
+            if (d.isEmpty()) {
+                d = def.replaceAll("[()]", "").replaceAll("[.;:]+$", "").trim(); // only a parenthesis: its words
+            }
+            if (d.isEmpty()) {
+                d = "Worth setting out";
+            }
             d = Character.toUpperCase(d.charAt(0)) + d.substring(1);
             switch (Math.floorMod(key.hashCode(), 3)) {
                 case 0:
