@@ -169,6 +169,9 @@ public final class Reshape {
                 StringBuilder b = new StringBuilder();
                 for (String p : points) {
                     String q = p.replaceFirst("^(?:and|but|which|so)\\s+", "").replaceAll("[.;,]+$", "");
+                if (q.trim().isEmpty()) {
+                    continue;
+                }
                     b.append(b.length() == 0 ? "" : "\n").append("• ").append(Character.toUpperCase(q.charAt(0))).append(q.substring(1))
                             .append(q.matches("(?s).*[!?]$") ? "" : ".");
                 }

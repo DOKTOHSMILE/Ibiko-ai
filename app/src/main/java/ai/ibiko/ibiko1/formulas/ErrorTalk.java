@@ -156,7 +156,7 @@ public final class ErrorTalk {
             String file = null;
             int line = 0;
             while (m.find()) {
-                if (m.group(1).contains("node:internal") || m.group(1).startsWith("<")) {
+                if (m.group(1).contains("node:internal") || m.group(1).startsWith("<") || m.group(2).length() > 9) {
                     continue;
                 }
                 file = m.group(1);
