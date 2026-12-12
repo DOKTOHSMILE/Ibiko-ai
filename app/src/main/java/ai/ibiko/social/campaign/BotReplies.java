@@ -61,10 +61,10 @@ public final class BotReplies extends android.content.BroadcastReceiver {
                 String words = ch.pending;
                 if (WhatsAppChats.send(app, chatId, words)) {
                     SalesBot.sent(f, ch, words, System.currentTimeMillis());
-                    f.save();
                     if (nm != null) {
-                        nm.cancel(chatId.hashCode());
+                        nm.cancel(chatId.hashCode()); // sent: before the save, so a failed save can't leave Send to tap twice
                     }
+                    f.save();
                 } else {
                     // WhatsApp's Reply for that chat is gone (the chat was opened): the words wait on the clipboard
                     android.content.ClipboardManager cm = app.getSystemService(android.content.ClipboardManager.class);
