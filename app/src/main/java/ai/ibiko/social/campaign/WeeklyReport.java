@@ -106,7 +106,7 @@ public final class WeeklyReport {
                 out++;
                 Results.Count n = r == null ? null : r.of(it.id);
                 int score = n == null ? 0 : n.score();
-                w.views += n == null ? 0 : n.views;
+                w.views = (int) Math.min(Integer.MAX_VALUE, (long) w.views + (n == null ? 0 : n.views));
                 w.reactions += n == null ? 0 : n.reactions;
                 w.talk += n == null ? 0 : n.talk;
                 response += n == null ? 0 : n.reactions + n.talk;

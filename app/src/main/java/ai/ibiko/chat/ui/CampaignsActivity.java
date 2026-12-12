@@ -177,17 +177,7 @@ public final class CampaignsActivity extends AppCompatActivity {
         List<Campaign> upcoming = CampaignBoard.of(all, CampaignBoard.Bucket.UPCOMING, planning, now);
         List<Campaign> past = CampaignBoard.of(all, CampaignBoard.Bucket.PAST, planning, now);
 
-        // this week at a glance
-        int weekPosts = 0, weekResponses = 0;
-        for (Campaign c : all) {
-            for (Campaign.Item it : c.items) {
-                if (it.state == Campaign.State.POSTED && !it.handoff && now - it.at < 7 * 86_400_000L) {
-                    weekPosts++;
-                    Results.Count n = results.of(it.id);
-                    weekResponses += n.reactions + n.talk;
-                }
-            }
-        }
+        body.addView(weekSection(all, leads, results, now), Ui.wide(this, 4)); // the week's report, first on the page
         if (!running.isEmpty()) {
             body.addView(todayCard(ai.ibiko.social.campaign.TodaySummary.of(all, now, java.util.TimeZone.getDefault())),
                     Ui.wide(this, 4));
@@ -195,8 +185,6 @@ public final class CampaignsActivity extends AppCompatActivity {
         LinearLayout tiles = new LinearLayout(this);
         tiles.addView(tile(String.valueOf(running.size()), "Running"), weighted(0));
         tiles.addView(tile(String.valueOf(upcoming.size()), "Coming up"), weighted(8));
-        tiles.addView(tile(String.valueOf(weekPosts), "Posts this week"), weighted(8));
-        tiles.addView(tile(String.valueOf(weekResponses), "Responses this week"), weighted(8));
         body.addView(tiles, Ui.wide(this, 4));
 
         // every campaign's response put together, and which kinds of post do best (what the next plan learns from)
@@ -217,7 +205,7 @@ public final class CampaignsActivity extends AppCompatActivity {
         perf.addView(Ui.text(this, "Counted from your accounts' notifications (reactions, comments, replies, shares). The next"
                 + " plan is written with what works.", 12, Ui.SUB, false), Ui.wide(this, 8));
         LinearLayout reports = new LinearLayout(this);
-        reports.addView(chip("Weekly report", false, v -> weeklyReport()), new LinearLayout.LayoutParams(-2, -2));
+        reports.addView(chip("Send weekly report", false, v -> weeklyReport()), new LinearLayout.LayoutParams(-2, -2));
         reports.addView(chip("Best posts", false, v -> bestPosts()), marginStart(8));
         perf.addView(reports, Ui.wide(this, 12));
 
@@ -344,6 +332,87 @@ public final class CampaignsActivity extends AppCompatActivity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMarginStart(Ui.dp(this, dp));
         return lp;
+    }
+
+    /** The week's report as part of the page: the numbers with last week's change, then each campaign's share. */
+    private View weekSection(List<Campaign> all, List<Lead> leads, Results results, long now) {
+        java.util.TimeZone zone = java.util.TimeZone.getDefault();
+        List<Campaign> every = new java.util.ArrayList<Campaign>(all);
+        every.addAll(CampaignRunner.archive(this).all());
+        ai.ibiko.social.campaign.WeeklyReport.Week w = ai.ibiko.social.campaign.WeeklyReport.of(every, leads, results, now, zone);
+        String business = ai.ibiko.social.campaign.WeeklyReport.business(every, now);
+        java.text.SimpleDateFormat d = new java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault());
+        d.setTimeZone(zone);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        TextView title = Ui.text(this, business.isEmpty() ? "Your week" : business + " \u00B7 your week", 17, Ui.TEXT, true);
+        title.setMaxLines(2);
+        box.addView(title);
+        box.addView(Ui.text(this, d.format(new java.util.Date(w.from)) + " \u2013 " + d.format(new java.util.Date(w.to)), 12, Ui.SUB, false));
+        ai.ibiko.social.campaign.WeeklyReport.Week b = w.before;
+        String[][] t = {{String.valueOf(w.posts), "posts out", b == null ? "" : ai.ibiko.social.campaign.WeeklyReport.change(w.posts, b.posts)},
+                {String.format(java.util.Locale.getDefault(), "%,d", w.views), "views", b == null ? "" : ai.ibiko.social.campaign.WeeklyReport.change(w.views, b.views)},
+                {String.valueOf(w.reactions), "reactions", b == null ? "" : ai.ibiko.social.campaign.WeeklyReport.change(w.reactions, b.reactions)},
+                {String.valueOf(w.talk), "comments & shares", b == null ? "" : ai.ibiko.social.campaign.WeeklyReport.change(w.talk, b.talk)},
+                {String.valueOf(w.leads), "new leads", b == null ? "" : ai.ibiko.social.campaign.WeeklyReport.change(w.leads, b.leads)},
+                {String.valueOf(w.failed), "didn't go out", ""}};
+        for (int r = 0; r < 2; r++) {
+            LinearLayout row = new LinearLayout(this);
+            for (int i = 0; i < 3; i++) {
+                String[] x = t[r * 3 + i];
+                LinearLayout tile = new LinearLayout(this);
+                tile.setOrientation(LinearLayout.VERTICAL);
+                tile.setBackground(Ui.round(this, Ui.SURFACE, 0, 18));
+                tile.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10));
+                android.text.SpannableStringBuilder n = new android.text.SpannableStringBuilder(x[0]);
+                if (!x[2].isEmpty()) {
+                    int at = n.length();
+                    n.append(' ').append(x[2]);
+                    n.setSpan(new android.text.style.ForegroundColorSpan(x[2].startsWith("\u25BC") ? 0xFFFF8A8A : Ui.GREEN), at, n.length(), 0);
+                    n.setSpan(new android.text.style.RelativeSizeSpan(0.6f), at, n.length(), 0);
+                }
+                TextView num = Ui.text(this, "", 20, Ui.TEXT, true);
+                num.setText(n);
+                num.setMaxLines(1);
+                num.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                tile.addView(num);
+                TextView l = Ui.text(this, x[1], 11, Ui.SUB, false);
+                l.setMaxLines(2);
+                tile.addView(l);
+                tile.setContentDescription(x[0] + " " + x[1] + (x[2].isEmpty() ? "" : ", " + x[2]));
+                row.addView(tile, weighted(i == 0 ? 0 : 8));
+            }
+            box.addView(row, Ui.wide(this, r == 0 ? 12 : 8));
+        }
+        if (w.best != null || !w.campaigns.isEmpty()) {
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(Ui.round(this, Ui.SURFACE, 0, 18));
+            int p = Ui.dp(this, 14);
+            card.setPadding(p, p, p, p);
+            if (w.best != null) {
+                card.addView(Ui.text(this, "Best post", 12, Ui.ACCENT, true));
+                card.addView(Ui.text(this, "\u201c" + CampaignRunner.firstWords(w.best.text, 16) + "\u2026\u201d", 14, Ui.TEXT, false), Ui.wide(this, 4));
+                card.addView(Ui.text(this, CampaignRunner.shown(w.best.network) + " \u00B7 " + w.bestScore + " points"
+                        + (w.bestHour >= 0 && w.bestScore > 0 ? " \u00B7 best around " + String.format(java.util.Locale.US, "%02d:00", w.bestHour) : ""),
+                        12, Ui.SUB, false), Ui.wide(this, 2));
+            }
+            if (!w.campaigns.isEmpty()) {
+                card.addView(Ui.text(this, "Campaigns", 12, Ui.ACCENT, true), Ui.wide(this, w.best != null ? 12 : 0));
+                for (String[] c : w.campaigns) {
+                    LinearLayout row = new LinearLayout(this);
+                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    TextView name = Ui.text(this, c[0], 14, Ui.TEXT, false);
+                    name.setMaxLines(1);
+                    name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    row.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+                    row.addView(Ui.text(this, c[1] + " posts \u00B7 " + c[2] + " responses", 12, Ui.SUB, false), marginStart(8));
+                    card.addView(row, Ui.wide(this, 6));
+                }
+            }
+            box.addView(card, Ui.wide(this, 8));
+        }
+        return box;
     }
 
     private View tile(String number, String label) {
@@ -586,7 +655,7 @@ public final class CampaignsActivity extends AppCompatActivity {
 
     /** The week in one picture (posts, views, reactions, leads, best post and time), drawn, then shown to keep or send. */
     private void weeklyReport() {
-        android.widget.Toast.makeText(this, "Making your weekly report\u2026", android.widget.Toast.LENGTH_SHORT).show();
+        android.widget.Toast.makeText(this, "Getting your weekly report ready to send\u2026", android.widget.Toast.LENGTH_SHORT).show();
         final android.content.Context app = getApplicationContext();
         new Thread(() -> {
             java.util.List<Campaign> all = new java.util.ArrayList<Campaign>(CampaignRunner.store(app).all());
@@ -609,19 +678,11 @@ public final class CampaignsActivity extends AppCompatActivity {
                     android.widget.Toast.makeText(this, "The report couldn't be drawn. Try again?", android.widget.Toast.LENGTH_SHORT).show();
                     return;
                 }
-                new androidx.appcompat.app.AlertDialog.Builder(this)
-                        .setTitle("Your weekly report is ready")
-                        .setItems(new String[]{"See it", "Send it"}, (d, which) -> {
-                            if (which == 0) {
-                                startActivity(new Intent(this, ImageViewActivity.class).putExtra(ImageViewActivity.EXTRA_PATH, made.getPath()));
-                            } else {
-                                android.net.Uri uri = ai.ibiko.main.Shareable.uri(this, made);
-                                Intent send = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
-                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                                startActivity(Intent.createChooser(send, "Send your weekly report"));
-                            }
-                        })
-                        .show();
+                // the report is on the page itself; the picture is only for sending
+                android.net.Uri uri = ai.ibiko.main.Shareable.uri(this, made);
+                Intent send = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(send, "Send your weekly report"));
             });
         }, "ibiko-weekly-report").start();
     }
