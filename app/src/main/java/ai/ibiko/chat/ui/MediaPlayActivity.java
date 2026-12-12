@@ -89,6 +89,10 @@ public final class MediaPlayActivity extends AppCompatActivity {
             audio.start();
             play.setText("Pause");
         } catch (Exception failed) {
+            if (audio != null && !audio.isPlaying()) {
+                audio.release(); // a player that never got ready is not tried again half-made
+                audio = null;
+            }
             play.setText("This audio file could not be played.");
         }
     }
