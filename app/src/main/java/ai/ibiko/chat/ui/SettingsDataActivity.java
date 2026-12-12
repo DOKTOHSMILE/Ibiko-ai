@@ -154,6 +154,9 @@ public class SettingsDataActivity extends SettingsActivity {
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show();
+                    if (msg.startsWith("Restored ")) {
+                        restart(); // the screen was left mid-restore: still restart, or memory saves over the files
+                    }
                     return;
                 }
                 working.dismiss();
@@ -241,6 +244,9 @@ public class SettingsDataActivity extends SettingsActivity {
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show();
+                    if (msg.startsWith("Restored ")) {
+                        restart(); // the screen was left mid-restore: still restart, or memory saves over the files
+                    }
                     return;
                 }
                 working.dismiss();
@@ -261,7 +267,7 @@ public class SettingsDataActivity extends SettingsActivity {
     private void restart() {
         Intent start = getPackageManager().getLaunchIntentForPackage(getPackageName());
         if (start != null) {
-            startActivity(start.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            getApplicationContext().startActivity(start.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         }
         finishAffinity();
         android.os.Process.killProcess(android.os.Process.myPid());

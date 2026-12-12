@@ -99,6 +99,9 @@ public final class PostShareActivity extends Activity {
                     finish();
                     return;
                 }
+                if (isFinishing() || isDestroyed()) {
+                    return; // left while the post was read: a dialog now would crash
+                }
                 // both WhatsApp and WhatsApp Business are here: the person picks which one posts it
                 final String[] names = new String[was.size()];
                 for (int i = 0; i < names.length; i++) {

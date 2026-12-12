@@ -325,6 +325,10 @@ public class SettingsLearningActivity extends SettingsActivity {
             }
             final String s = said;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) { // the screen was left while it was added: a dialog would crash
+                    android.widget.Toast.makeText(getApplicationContext(), s, android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
                 new android.app.AlertDialog.Builder(this).setTitle(name).setMessage(s).setPositiveButton("OK", null).show();
                 fillKnowledge();
             });
