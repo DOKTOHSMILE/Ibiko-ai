@@ -513,6 +513,26 @@ public final class CampaignStudio {
             }
             return;
         }
+        // a picture sent here is kept, so "use it as the logo" works with it or on a later message
+        java.util.List<String> sent = ai.ibiko.chat.Attachments.images(said);
+        android.content.SharedPreferences prefs = app.getSharedPreferences("ibiko", Context.MODE_PRIVATE);
+        if (!sent.isEmpty()) {
+            prefs.edit().putString(SENT_PICTURE + campaignId, sent.get(sent.size() - 1))
+                    .putLong(SENT_PICTURE + campaignId + ".at", System.currentTimeMillis()).apply();
+        }
+        final String words = ai.ibiko.chat.Attachments.words(said);
+        String recent = System.currentTimeMillis() - prefs.getLong(SENT_PICTURE + campaignId + ".at", 0) < 6 * 3_600_000L
+                ? prefs.getString(SENT_PICTURE + campaignId, "") : "";
+        boolean meant = !sent.isEmpty() || words.toLowerCase(java.util.Locale.ROOT).matches("(?s).*\\b(this|that|it|image|picture|photo|pic)\\b.*");
+        if (StudioEdit.logoAsked(words) && meant && !recent.isEmpty() && new java.io.File(recent).isFile()) {
+            chat.add(CampaignChat.STUDIO, "text", useAsLogo(app, campaignId, new java.io.File(recent)), System.currentTimeMillis());
+            if (done != null) {
+                done.run();
+            }
+            return;
+        }
+        final String forBrain = sent.isEmpty() ? said : (words.isEmpty() ? "(sent a picture)" : words)
+                + " [the owner attached a picture; it can become the campaign's logo if they say so]";
         thinking.add(campaignId);
         new Thread(() -> {
             try {
@@ -522,9 +542,9 @@ public final class CampaignStudio {
                     return;
                 }
                 List<CampaignPlanner.Seat> seats = seats(app, c, true);
-                String before = chat.recent(8);
+                String before = ai.ibiko.chat.Attachments.withoutImages(chat.recent(8));
                 String prompt = (before.isEmpty() ? "" : "Earlier in this conversation:\n" + before + "\n\n")
-                        + StudioEdit.prompt(c, seats, said, zone, CampaignRunner.results(app));
+                        + StudioEdit.prompt(c, seats, forBrain, zone, CampaignRunner.results(app));
                 String reply = brain.ask(StudioEdit.SYSTEM, prompt, 3500);
                 if (STOPPED.remove(campaignId)) {
                     chat.add(CampaignChat.STUDIO, "text", "Stopped. Nothing was changed.", System.currentTimeMillis());
@@ -563,6 +583,39 @@ public final class CampaignStudio {
                 }
             }
         }, "ibiko-campaign-studio").start();
+    }
+
+    /** Where the last picture the owner sent in a campaign's chat is noted (with ".at", when). */
+    static final String SENT_PICTURE = "campaign_sent_picture_";
+
+    /**
+     * The picture becomes the campaign's logo, and every picture still to go out is drawn again as a poster that
+     * carries it (videos are made from those pictures, with the logo on their end card). Posts already out stay.
+     */
+    static String useAsLogo(Context app, String campaignId, java.io.File picture) {
+        Campaign c = CampaignRunner.store(app).get(campaignId);
+        if (c == null) {
+            return "That campaign isn't here any more.";
+        }
+        if (!CampaignArt.keepLogo(app, c.brief, c.id, picture)) {
+            return "I couldn't read that picture to use it as the logo. Send it again, as a photo?";
+        }
+        int redrawn = 0;
+        boolean wasPosters = c.posters;
+        c.posters = true; // the logo is drawn on posters
+        for (Campaign.Item it : c.items) {
+            if ((it.state == Campaign.State.PLANNED || it.state == Campaign.State.FAILED || ContentCalendar.held(it)) && !it.own) {
+                it.designed = false;
+                it.imageHtml = CampaignPlanner.picture(c, it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
+                it.imagePath = "";
+                redrawn++;
+            }
+        }
+        save(app, c);
+        return "Done: that picture is now the logo." + (redrawn > 0 ? " " + redrawn + (redrawn == 1 ? " picture" : " pictures")
+                + " still to go out will be drawn again with it" + (wasPosters ? "" : ", as advertising posters") : "")
+                + (c.clips ? ", and the videos made from them carry it too." : ".")
+                + " Posts already out stay as they are.";
     }
 
     /** What changed, in a line: "2 posts rewritten · 3 added · 1 taken out · paused". */
