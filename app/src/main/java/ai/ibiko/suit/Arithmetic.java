@@ -76,6 +76,25 @@ public final class Arithmetic {
         return eval(m) != null || undefined(m) != null ? m : null;
     }
 
+    /** The currency sign a sum is in ("₦2,000 x 3" is in ₦), or null when it isn't money. */
+    public static String money(String text) {
+        String t = text == null ? "" : text;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("([₦$£€])\\s*\\d|(?<![A-Za-z])N(?=\\d)|\\d\\s*(naira|ngn)\\b|\\d\\s*(dollars?|usd)\\b"
+                + "|\\d\\s*(pounds?|gbp)\\b|\\d\\s*(euros?|eur)\\b", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(t);
+        if (!m.find()) {
+            return null;
+        }
+        return m.group(1) != null ? m.group(1) : m.group(3) != null ? "$" : m.group(4) != null ? "£" : m.group(5) != null ? "€" : "₦";
+    }
+
+    /** A money result: the sign, thousands separated, kobo or cents to two places ("₦6,000", "$12.50"). */
+    public static String showMoney(String sign, BigDecimal v) {
+        BigDecimal r = v.setScale(2, RoundingMode.HALF_EVEN);
+        String n = new java.text.DecimalFormat(r.stripTrailingZeros().scale() <= 0 ? "#,##0" : "#,##0.00",
+                java.text.DecimalFormatSymbols.getInstance(Locale.US)).format(r.abs());
+        return (r.signum() < 0 ? "-" : "") + sign + n;
+    }
+
     /** The result as a person writes it: no trailing zeros, no exponent, thousands kept plain. */
     public static String show(BigDecimal v) {
         if (v == null) {
@@ -101,6 +120,9 @@ public final class Arithmetic {
         }
         String t = " " + text.toLowerCase(Locale.US).replace('×', '*').replace('÷', '/').replace('−', '-') + " ";
         t = t.replaceAll("(\\d),(\\d{3})", "$1$2").replaceAll("(\\d),(\\d{3})", "$1$2");
+        // money: "₦2,000 x 3", "N5,000 + N2,500", "3000 naira" are worked out as numbers (see money())
+        t = t.replaceAll("[₦$£€]\\s*(?=\\d)", " ").replaceAll("(?<![a-z])n(?=\\d)", " ")
+                .replaceAll("(?<=\\d)\\s*(naira|dollars?|pounds?|euros?|ngn|usd|gbp|eur)\\b", " ");
         t = numberWords(t);
         t = t.replaceAll("\\b(\\d+)\\s*factorial\\b|\\bfactorial\\s*(?:of\\s*)?(\\d+)\\b", " $1$2! ");
         t = t.replaceAll("\\bsquare root of\\b", " r ").replaceAll("\\bsqrt\\b", " r ").replaceAll("√", " r ");

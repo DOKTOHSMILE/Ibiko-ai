@@ -437,7 +437,7 @@ public final class IbikoTaskOrchestrator {
             task = tasks.create("remote", "Server command", "ssh", List.of("read"), cmd.destructive, now);
             tasks.markRunning(task, now);
         }
-        SshTransport.Exec exec = ssh.exec(cmd.argv, false);
+        SshTransport.Exec exec = ssh.exec(cmd.argv, cmd.destructive); // a destructive one reaches here only once confirmed
         String joined = String.join(" ", cmd.argv).toLowerCase(Locale.US);
         task.completed.add("connect");
         if (exec.interrupted) {

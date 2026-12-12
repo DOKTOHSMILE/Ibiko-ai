@@ -52,4 +52,19 @@ public class ArithmeticAuditTest {
         assertNull(ai.ibiko.ibiko1.formulas.Algebra.reply("expand " + deep));
         assertNull(ai.ibiko.ibiko1.formulas.Calculus.reply("differentiate " + deep));
     }
+
+    @Test
+    public void moneySums() {
+        assertEquals("₦6,000", Comprehension.of("what is ₦2,000 x 3").mathValue);
+        assertEquals("₦7,500", Comprehension.of("N5,000 + N2,500").mathValue);
+        assertEquals("$12.50", Comprehension.of("what's $25 / 2").mathValue);
+        assertEquals("27", Comprehension.of("what is 3 * (4 + 5)").mathValue);
+    }
+
+    @Test
+    public void nothingIsBelowAbsoluteZero() {
+        assertTrue(ai.ibiko.ibiko1.Everyday.answer("convert -5 kelvin to celsius").contains("absolute zero"));
+        assertTrue(ai.ibiko.ibiko1.Everyday.answer("convert -300 celsius to kelvin").contains("absolute zero"));
+        assertTrue(ai.ibiko.ibiko1.Everyday.answer("convert 100 celsius to fahrenheit").contains("212"));
+    }
 }

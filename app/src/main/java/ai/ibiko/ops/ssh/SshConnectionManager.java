@@ -43,11 +43,6 @@ public final class SshConnectionManager {
             link.detail = "The network failed before a session was established.";
             return link;
         }
-        if (open.authFailed) {
-            link.state = State.AUTHENTICATION_REQUIRED;
-            link.detail = "The server rejected those credentials.";
-            return link;
-        }
         SshHostKeyVerifier.Verdict verdict = keys.check(host, port, open.hostKeyFingerprint);
         if (verdict.status == SshHostKeyVerifier.Status.CHANGED || verdict.status == SshHostKeyVerifier.Status.MISSING) {
             link.state = State.CONNECTION_FAILED;
@@ -63,6 +58,12 @@ public final class SshConnectionManager {
                 return link;
             }
             keys.trust(host, port, open.hostKeyFingerprint);
+        }
+        // the host key is judged first: a changed or unknown server is reported as that, never as a password problem
+        if (open.authFailed) {
+            link.state = State.AUTHENTICATION_REQUIRED;
+            link.detail = "The server rejected those credentials.";
+            return link;
         }
         if (!open.ok) {
             link.state = State.CONNECTION_FAILED;
@@ -81,7 +82,19 @@ public final class SshConnectionManager {
         if (argv == null) {
             return new SshTransport.Exec(1, "", "no command", false);
         }
+        if (!confirmedDestructive && destructive(argv)) {
+            return new SshTransport.Exec(1, "", "This command can delete or change things on the server. Confirm it first.", false);
+        }
         return transport.exec(argv, 4000);
+    }
+
+    /** Commands that remove, overwrite, stop or reformat: they run only once the person has confirmed them. */
+    static boolean destructive(List<String> argv) {
+        String all = (" " + String.join(" ", argv) + " ").toLowerCase(java.util.Locale.US);
+        return all.matches("(?s).*[\\s;&|(](rm|rmdir|shred|dd|mkfs(\\.\\w+)?|fdisk|parted|wipefs|truncate|shutdown|reboot|halt|poweroff"
+                + "|kill|killall|pkill|userdel|deluser|chmod|chown|crontab|iptables|ufw)\\s.*")
+                || all.matches("(?s).*\\b(drop\\s+(table|database)|delete\\s+from|systemctl\\s+(stop|disable|mask)|git\\s+(reset\\s+--hard|clean|push\\s+.*--force))\\b.*")
+                || all.matches("(?s).*(^|[^>])>\\s*/(etc|boot|dev|usr|var|bin|sbin)/.*");
     }
 
     public void markClosed() {
