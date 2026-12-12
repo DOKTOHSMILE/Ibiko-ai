@@ -59,7 +59,10 @@ public final class CrashLog {
                 // the full report below may still get through
             }
             try {
-                String report = report(app, "Crash on thread \"" + thread.getName() + "\"", stack(error), log());
+                String trail = MemoryTrail.thisRun(app);
+                String report = report(app, "Crash on thread \"" + thread.getName() + "\"" + (trail.isEmpty() ? ""
+                        : "\n\nMemory in the minutes before (Java heap, native, graphics, code, total; the app's busy threads):\n" + trail),
+                        stack(error), log());
                 keep(app, report);
                 toDownloads(app, "ibiko-crash-" + stamp(System.currentTimeMillis()) + ".txt", report);
             } catch (Throwable ignored) {
@@ -110,6 +113,10 @@ public final class CrashLog {
                     + "\nProcess: " + e.getProcessName() + " (pid " + e.getPid() + ")"
                     + "\nAndroid says: " + (e.getDescription() == null ? "(nothing)" : e.getDescription())
                     + "\nMemory at the end: " + e.getPss() / 1024 + " MB PSS, " + e.getRss() / 1024 + " MB RSS";
+            String trail = MemoryTrail.lastRun(context);
+            if (!trail.isEmpty()) {
+                what += "\n\nMemory in the minutes before (Java heap, native, graphics, code, total; the app's busy threads):\n" + trail;
+            }
             String report = report(context, what, trace.isEmpty() ? "(Android kept no trace)" : trace, null);
             if (toDownloads(context, "ibiko-" + slug(e.getReason()) + "-" + stamp(e.getTimestamp()) + ".txt", report) != null) {
                 saved++;

@@ -12,6 +12,7 @@ public final class IbikoApp extends Application {
     public void onCreate() {
         super.onCreate();
         CrashLog.install(this); // first of all: nothing below can crash without leaving a report
+        MemoryTrail.start(this); // first: the last run's memory is set aside before the exit report is written
         MainThreadWatch.start(this); // a blocked screen thread leaves a report before Android calls it "not responding"
         watchInternet(this);
         try {
