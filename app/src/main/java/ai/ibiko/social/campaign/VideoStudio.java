@@ -55,13 +55,22 @@ public final class VideoStudio {
      * their line), music under it in the plan's mood. Without a voice on the phone it goes with music alone.
      */
     public static File make(Context c, VideoPlan plan, List<File> pictures, Card card, File voiceDir, File out) {
+        return make(c, plan, pictures, card, voiceDir, out, plan.mood, null, System.nanoTime());
+    }
+
+    /**
+     * As above with the music chosen: a {@link ClipMusic} mood, the owner's song for {@link ClipMusic#OWN}, none for
+     * {@link ClipMusic#NONE}. No voice when {@code voiceDir} is null: the lines show as subtitles only.
+     */
+    public static File make(Context c, VideoPlan plan, List<File> pictures, Card card, File voiceDir, File out,
+            String music, String song, long seed) {
         List<String> lines = new ArrayList<String>();
         boolean any = false;
         for (VideoPlan.Scene s : plan.scenes) {
             lines.add(s.voice);
             any |= !s.voice.isEmpty();
         }
-        List<short[]> voices = any ? ClipVoice.speak(c, lines, voiceDir) : null;
+        List<short[]> voices = any && voiceDir != null ? ClipVoice.speak(c, lines, voiceDir) : null;
         if (voices != null) {
             int[] spoken = new int[voices.size()];
             for (int i = 0; i < spoken.length; i++) {
@@ -70,8 +79,18 @@ public final class VideoStudio {
             plan.fit(spoken);
         }
         double seconds = plan.seconds();
-        short[] music = ClipMusic.compose(ClipMusic.CALM.equals(plan.mood) ? ClipMusic.CALM : ClipMusic.UPBEAT, seconds, System.nanoTime());
-        ClipMusic.Encoded sound = ClipMusic.encode(voices == null ? music : ClipVoice.mix(music, voices, plan.lengths()));
+        short[] bed = null;
+        if (ClipMusic.OWN.equals(music) && song != null && !song.isEmpty() && new File(song).isFile()) {
+            bed = ClipMusic.read(new File(song), seconds);
+        }
+        if (bed == null && !ClipMusic.NONE.equals(music)) {
+            bed = ClipMusic.compose(ClipMusic.CALM.equals(music) ? ClipMusic.CALM : ClipMusic.UPBEAT, seconds, seed);
+        }
+        if (bed == null) {
+            bed = new short[(int) (seconds * ClipMusic.RATE) * 2];
+        }
+        ClipMusic.Encoded sound = voices == null && ClipMusic.NONE.equals(music) ? null
+                : ClipMusic.encode(voices == null ? bed : ClipVoice.mix(bed, voices, plan.lengths()));
         return render(plan, pictures, card, sound, out);
     }
 

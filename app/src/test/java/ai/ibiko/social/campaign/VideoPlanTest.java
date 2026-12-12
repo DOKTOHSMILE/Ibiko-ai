@@ -84,4 +84,33 @@ public class VideoPlanTest {
         assertEquals("never longer than the longest scene", 10, p.scenes.get(2).seconds);
         assertEquals(27_000, java.util.Arrays.stream(p.lengths()).sum());
     }
+
+    @Test
+    public void aPostWithoutAStoryboardGetsOneFromItsOwnWords() {
+        Campaign c = AdPosterTest.land();
+        Campaign.Item it = AdPosterTest.item(3);
+        it.headline = "Own land in Sapele";
+        it.line = "Flexible payment plan";
+        it.text = "Your family deserves its own land. Plots sit by a good road. Visit https://x.y today! #Sapele";
+        VideoPlan p = VideoPlan.from(c.brief, it, 2, VideoPlan.formatFor("tiktok"));
+        assertEquals(3, p.scenes.size());
+        assertEquals("Own land in Sapele", p.scenes.get(0).text);
+        assertEquals("Flexible payment plan", p.scenes.get(1).text);
+        assertEquals("Your family deserves its own land.", p.scenes.get(0).voice);
+        assertTrue(p.scenes.get(2).endCard);
+        assertEquals(1920, (int) (Integer) VideoPlan.formatFor("youtube")[1]);
+        VideoPlan back = VideoPlan.read(p.json());
+        assertEquals(p.json(), back.json());
+        assertTrue(back.scenes.get(2).endCard);
+        assertNull(VideoPlan.read(""));
+        assertTrue(VideoPlan.askFor(c, it).contains("Own land in Sapele"));
+    }
+
+    @Test
+    public void aDirectedStoryboardIsKeptWithThePost() {
+        Campaign.Item it = AdPosterTest.item(2);
+        it.story = VideoPlan.of(REPLY, AdPosterTest.land().brief, 20, VideoPlan.FORMATS[0]).json();
+        Campaign.Item back = Campaign.Item.of(ai.ibiko.brain.MiniJson.parse(ai.ibiko.brain.MiniJson.write(it.json())));
+        assertEquals(it.story, back.story);
+    }
 }

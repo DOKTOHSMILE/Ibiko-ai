@@ -1158,6 +1158,13 @@ public final class CampaignRunner extends BroadcastReceiver {
         File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + "-" + safe(camp.music)
                 + (camp.explainer ? "-explainer" : "") + ".mp4");
         File clip = out.isFile() && out.length() > 0 ? out : null;
+        File studio = new File(out.getParentFile(), out.getName().replace(".mp4", "-studio.mp4"));
+        if (studio.isFile() && studio.length() > 0) {
+            return java.util.Collections.singletonList(studio);
+        }
+        if (clip == null) {
+            clip = directed(c, camp, it, files, studio); // the video studio: scenes, camera moves, words, end card
+        }
         if (clip == null && camp.explainer) {
             clip = ClipVoice.explainer(c, camp, it, files, out); // slides read aloud; the plain clip if it can't be made
         }
@@ -1166,6 +1173,71 @@ public final class CampaignRunner extends BroadcastReceiver {
                     ClipMusic.forClip(camp.music, camp.song, ClipMaker.seconds(ClipMaker.stills(files).size()), it.id.hashCode()));
         }
         return clip == null ? files : java.util.Collections.singletonList(clip); // couldn't be made: the pictures go
+    }
+
+    /**
+     * The post's video from the video studio: the storyboard the brain directed for it, else one Ibiko writes from the
+     * post. Each directed scene gets its own picture from the picture model when one is set up (kept); otherwise the
+     * post's pictures take turns. Read aloud for an explainer campaign. Null when it couldn't be made.
+     */
+    static File directed(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files, File out) {
+        java.util.List<File> stills = ClipMaker.stills(files);
+        VideoPlan plan = VideoPlan.read(it.story);
+        boolean brain = plan != null;
+        if (plan == null) {
+            plan = VideoPlan.from(camp.brief, it, Math.max(1, stills.size()), VideoPlan.formatFor(it.network));
+        }
+        java.util.List<ai.ibiko.llm.ImageMaker.Source> sources = null;
+        java.util.List<File> pictures = new java.util.ArrayList<File>();
+        for (int i = 0; i < plan.scenes.size(); i++) {
+            VideoPlan.Scene sc = plan.scenes.get(i);
+            File pic = stills.isEmpty() ? null : stills.get(i % stills.size());
+            if (brain && !sc.endCard && !sc.picture.isEmpty()) {
+                File kept = new File(out.getParentFile(), safe(it.id) + "-scene-" + i + ".jpg");
+                if (!kept.isFile()) {
+                    if (sources == null) {
+                        sources = ai.ibiko.llm.ImageMaker.sources(new ai.ibiko.llm.ProviderStore(c),
+                                c.getSharedPreferences("ibiko", Context.MODE_PRIVATE).getString("image_model", ""));
+                    }
+                    if (!sources.isEmpty()) {
+                        ai.ibiko.llm.ImageMaker.Result r = ai.ibiko.llm.ImageMaker.make(sources, sc.picture + "."
+                                + (plan.style.isEmpty() ? "" : " " + plan.style + ".")
+                                + " Photorealistic, cinematic. No text, no letters, no logos, no watermark.", out.getParentFile(),
+                                ai.ibiko.llm.ImageMaker.WEB);
+                        if (r.file != null && !r.file.renameTo(kept)) {
+                            kept = r.file;
+                        }
+                    }
+                }
+                if (kept.isFile()) {
+                    pic = kept;
+                }
+            }
+            pictures.add(sc.endCard ? null : pic);
+        }
+        File voice = null;
+        if (camp.explainer) {
+            voice = new File(c.getCacheDir(), "studio-voice-" + System.nanoTime());
+            voice.mkdirs();
+        } else {
+            for (VideoPlan.Scene sc : plan.scenes) {
+                sc.voice = ""; // no narrator: the words on screen carry it
+            }
+        }
+        try {
+            return VideoStudio.make(c, plan, pictures, VideoStudio.Card.of(camp.brief), voice, out, camp.music, camp.song,
+                    it.id.hashCode());
+        } catch (RuntimeException e) {
+            return null;
+        } finally {
+            if (voice != null) {
+                File[] left = voice.listFiles();
+                for (File f : left == null ? new File[0] : left) {
+                    f.delete();
+                }
+                voice.delete();
+            }
+        }
     }
 
     /** A clip is made when the campaign wants videos and the post has pictures but no video of its own. */

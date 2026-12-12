@@ -142,6 +142,125 @@ public final class VideoPlan {
         return p;
     }
 
+    /** The format a campaign's video goes out in on a network: YouTube's landscape, else vertical. */
+    public static Object[] formatFor(String network) {
+        return "youtube".equals(network) ? FORMATS[1] : FORMATS[0];
+    }
+
+    /** How long a campaign post's video runs. */
+    public static final int POST_SECONDS = 15;
+
+    /** What the director is told about one campaign post's video. */
+    public static String askFor(Campaign c, Campaign.Item it) {
+        String words = it.text.replaceAll("\\s+", " ").trim();
+        String said = "A video for this post. Headline: " + it.headline + ". Line: " + it.line + ". Theme: " + it.theme
+                + ". The post: " + (words.length() > 500 ? words.substring(0, 500) : words);
+        return ask(c.brief, said, POST_SECONDS, formatFor(it.network));
+    }
+
+    /**
+     * A storyboard Ibiko writes from the post itself when the brain wrote none: the headline over the first picture,
+     * the line and the post's sentences over the next, each picture moved by its own camera, and the end card.
+     */
+    public static VideoPlan from(Campaign.Brief b, Campaign.Item it, int pictures, Object[] format) {
+        VideoPlan p = new VideoPlan();
+        p.width = (Integer) format[1];
+        p.height = (Integer) format[2];
+        p.title = it.headline;
+        List<String> lines = new ArrayList<String>();
+        for (String s : (it.text == null ? "" : it.text).replaceAll("https?://\\S+|#\\w+|@\\w+", " ").split("(?<=[.!?])\\s+|\\n+")) {
+            String t = s.replaceAll("\\s+", " ").trim();
+            if (t.length() > 12 && lines.size() < 3) {
+                lines.add(t.length() > 160 ? t.substring(0, 160).trim() + "\u2026" : t);
+            }
+        }
+        String[] texts = {it.headline, it.line.isEmpty() ? it.theme : it.line};
+        int scenes = Math.max(1, Math.min(MOST_SCENES - 1, Math.max(2, Math.min(pictures, 3))));
+        java.util.Random r = new java.util.Random(it.seed ^ it.id.hashCode());
+        for (int i = 0; i < scenes; i++) {
+            Scene sc = new Scene();
+            sc.picture = "picture " + (i + 1);
+            sc.camera = CAMERAS[(i + r.nextInt(CAMERAS.length)) % CAMERAS.length];
+            sc.motion = MOTIONS[i % MOTIONS.length];
+            sc.transition = i == 0 ? "fade" : TRANSITIONS[r.nextInt(3)];
+            sc.text = i < texts.length ? words(texts[i] == null ? "" : texts[i].trim(), 6) : "";
+            sc.voice = i < lines.size() ? lines.get(i) : "";
+            p.scenes.add(sc);
+        }
+        if (p.scenes.size() == 1 || p.scenes.get(0).voice.isEmpty()) {
+            p.scenes.get(0).voice = it.headline == null ? "" : it.headline;
+        }
+        Scene end = new Scene();
+        end.endCard = true;
+        end.motion = "scale";
+        p.cta = "Message us";
+        end.text = p.cta;
+        end.voice = b.business.isEmpty() ? "" : "Message " + b.business + " today.";
+        p.scenes.add(end);
+        return p;
+    }
+
+    /** The storyboard as JSON, to keep with a post. */
+    public String json() {
+        Map<String, Object> m = new java.util.LinkedHashMap<String, Object>();
+        m.put("title", title);
+        m.put("concept", concept);
+        m.put("mood", mood);
+        m.put("style", style);
+        m.put("cta", cta);
+        m.put("width", width);
+        m.put("height", height);
+        List<Object> list = new ArrayList<Object>();
+        for (Scene sc : scenes) {
+            Map<String, Object> s = new java.util.LinkedHashMap<String, Object>();
+            s.put("seconds", sc.seconds);
+            s.put("picture", sc.picture);
+            s.put("camera", sc.camera);
+            s.put("text", sc.text);
+            s.put("motion", sc.motion);
+            s.put("voice", sc.voice);
+            s.put("transition", sc.transition);
+            s.put("end", sc.endCard);
+            list.add(s);
+        }
+        m.put("scenes", list);
+        return MiniJson.write(m);
+    }
+
+    /** A kept storyboard ({@link #json}); null when there is none. */
+    public static VideoPlan read(String json) {
+        if (json == null || json.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            Map<String, Object> m = MiniJson.obj(MiniJson.parse(json));
+            VideoPlan p = new VideoPlan();
+            p.title = MiniJson.str(m.get("title"), "");
+            p.concept = MiniJson.str(m.get("concept"), "");
+            p.mood = MiniJson.str(m.get("mood"), "upbeat");
+            p.style = MiniJson.str(m.get("style"), "");
+            p.cta = MiniJson.str(m.get("cta"), "");
+            p.width = (int) MiniJson.num(m.get("width"), 1080);
+            p.height = (int) MiniJson.num(m.get("height"), 1920);
+            for (Object o : MiniJson.list(m.get("scenes"))) {
+                Map<String, Object> s = MiniJson.obj(o);
+                Scene sc = new Scene();
+                sc.seconds = Math.max(SHORTEST, Math.min(LONGEST, (int) MiniJson.num(s.get("seconds"), 5)));
+                sc.picture = MiniJson.str(s.get("picture"), "");
+                sc.camera = pick(MiniJson.str(s.get("camera"), ""), CAMERAS, "push-in");
+                sc.text = MiniJson.str(s.get("text"), "");
+                sc.motion = pick(MiniJson.str(s.get("motion"), ""), MOTIONS, "rise");
+                sc.voice = MiniJson.str(s.get("voice"), "");
+                sc.transition = pick(MiniJson.str(s.get("transition"), ""), TRANSITIONS, "fade");
+                sc.endCard = Boolean.TRUE.equals(s.get("end"));
+                p.scenes.add(sc);
+            }
+            return p.scenes.isEmpty() ? null : p;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     private static String clip(Object v, int most) {
         String s = MiniJson.str(v, "").replaceAll("\\s+", " ").trim();
         return s.length() > most ? s.substring(0, most).trim() : s;
