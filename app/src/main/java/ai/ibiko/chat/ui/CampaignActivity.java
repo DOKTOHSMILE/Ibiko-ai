@@ -515,7 +515,67 @@ public final class CampaignActivity extends AppCompatActivity {
             }
             card.addView(row);
         }
+        final boolean hasLogo = ai.ibiko.social.campaign.CampaignArt.logo(this, c) != null;
+        TextView logo = Ui.text(this, "Logo: " + (hasLogo ? "added (on posters and videos)" : "not given"), 14, hasLogo ? Ui.TEXT : Ui.SUB, false);
+        logo.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        logo.setMinHeight(Ui.dp(this, 40));
+        if (editable) {
+            logo.setContentDescription("Logo: " + (hasLogo ? "added" : "not given") + ". Choose one");
+            logo.setOnClickListener(x -> {
+                if (!hasLogo) {
+                    pickLogo();
+                    return;
+                }
+                new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Logo")
+                        .setItems(new String[] {"Choose another", "Remove it"}, (d, which) -> {
+                            if (which == 0) {
+                                pickLogo();
+                            } else {
+                                Campaign fresh = CampaignRunner.store(this).get(id);
+                                if (fresh != null) {
+                                    ai.ibiko.social.campaign.CampaignArt.logoFile(this, fresh.brief, fresh.id).delete();
+                                }
+                                fill();
+                            }
+                        }).show();
+            });
+            Ui.press(logo);
+        }
+        card.addView(logo);
         return card;
+    }
+
+    private static final int LOGO_ASK = 7303;
+
+    private void pickLogo() {
+        android.content.Intent pick = new android.content.Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+        try {
+            startActivityForResult(pick, LOGO_ASK);
+        } catch (android.content.ActivityNotFoundException e) {
+            startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*"), LOGO_ASK);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, android.content.Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != LOGO_ASK || result != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        final android.net.Uri uri = data.getData();
+        final Campaign c = CampaignRunner.store(this).get(id);
+        if (c == null) {
+            return;
+        }
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            boolean ok = ai.ibiko.social.campaign.CampaignArt.keepLogo(app, c.brief, c.id, uri);
+            runOnUiThread(() -> {
+                android.widget.Toast.makeText(this, ok ? "Logo added: it goes on the posters and videos made from now."
+                        : "That picture couldn't be read.", android.widget.Toast.LENGTH_LONG).show();
+                fill();
+            });
+        }, "ibiko-logo").start();
     }
 
     private void editBrief(final String campaignId, String label, final String key, String now) {

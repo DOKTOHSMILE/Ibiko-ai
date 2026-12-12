@@ -121,6 +121,7 @@ public final class CampaignWizardActivity extends AppCompatActivity {
         out.putString("goalKind", draft.goalKind);
         out.putString("format", draft.format);
         out.putBoolean("explainer", draft.explainer);
+        out.putBoolean("aiVideo", draft.aiVideo);
         out.putString("music", draft.music);
         out.putBoolean("engage", draft.engage);
         out.putBoolean("prospect", draft.prospect);
@@ -166,6 +167,7 @@ public final class CampaignWizardActivity extends AppCompatActivity {
         draft.goalKind = in.getString("goalKind", "chats");
         draft.format = in.getString("format", Campaign.FORMAT_PICTURE);
         draft.explainer = in.getBoolean("explainer", false);
+        draft.aiVideo = in.getBoolean("aiVideo", false);
         draft.music = in.getString("music", "upbeat");
         draft.engage = in.getBoolean("engage", true);
         draft.prospect = in.getBoolean("prospect", true);
@@ -420,6 +422,8 @@ public final class CampaignWizardActivity extends AppCompatActivity {
         if (Campaign.FORMAT_VIDEO.equals(draft.format) || draft.explainer) {
             body.addView(label("Music under the videos"));
             body.addView(choiceRow(CampaignWizard.MUSIC, draft.music, m -> draft.music = m));
+            body.addView(toggleChip("Animate scenes with AI video (OpenAI Sora or Google Veo; they charge per clip)", draft.aiVideo,
+                    on -> draft.aiVideo = on));
         }
         body.addView(label("While it runs"));
         body.addView(toggleChip("Answer comments", draft.engage, on -> draft.engage = on));

@@ -140,4 +140,48 @@ public class VideoPlanTest {
         assertEquals(directed.scenes.get(3).voice, p.scenes.get(3).voice);
         assertFalse(VideoPlan.fingerprint(it).equals(directed.of));
     }
+
+    @Test
+    public void theOwnerEditsTheScenes() {
+        Campaign.Brief b = AdPosterTest.land().brief;
+        VideoPlan p = VideoPlan.of(REPLY, b, 20, VideoPlan.FORMATS[0]);
+        assertTrue(p.directed);
+        assertEquals(3, p.editable());
+        String second = p.scenes.get(1).picture;
+        assertTrue(p.earlier(1));
+        assertEquals(second, p.scenes.get(0).picture);
+        assertFalse("the end card stays last", p.earlier(3));
+        assertFalse(p.remove(3));
+        assertTrue(p.duplicate(0));
+        assertEquals(second, p.scenes.get(1).picture);
+        assertEquals("", p.scenes.get(1).text);
+        p.set(1, "text", "Plots with 50% off guaranteed", b);
+        assertFalse("a promise the business never made is dropped", p.scenes.get(1).text.contains("50%"));
+        p.set(1, "camera", "rise", b);
+        assertEquals("rise", p.scenes.get(1).camera);
+        p.set(1, "seconds", "30", b);
+        assertEquals(10, p.scenes.get(1).seconds);
+        p.set(4, "text", "Call us now", b);
+        assertEquals("Call us now", p.cta);
+        p.set(0, "picture", VideoPlan.OWN + "/photos/a.jpg", b);
+        VideoPlan back = VideoPlan.read(p.json());
+        assertEquals(p.json(), back.json());
+        assertTrue(back.directed);
+        assertFalse(VideoPlan.read(VideoPlan.from(b, AdPosterTest.item(5), 2, VideoPlan.FORMATS[0]).json()).directed);
+        while (p.editable() > 1) {
+            assertTrue(p.remove(0));
+        }
+        assertFalse("the last scene stays", p.remove(0));
+    }
+
+    @Test
+    public void everySizeIsAskedForANewVideoOrTheLastOne() {
+        assertTrue(VideoPlan.everySize("a 30 second ad for my bakery in every size"));
+        assertTrue(VideoPlan.everySize("All formats please"));
+        assertFalse(VideoPlan.everySize("a vertical ad for my bakery"));
+        assertTrue(VideoPlan.onlySizes("save that in every size"));
+        assertTrue(VideoPlan.onlySizes("Make the last video in all 4 formats"));
+        assertFalse("a new subject is a new video", VideoPlan.onlySizes("a video for my bakery in every size"));
+        assertFalse(VideoPlan.onlySizes("save that"));
+    }
 }

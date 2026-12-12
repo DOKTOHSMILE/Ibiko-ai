@@ -19,6 +19,16 @@ import java.util.List;
 final class VideoAdTurn {
     private final MainActivity a;
 
+    /** The last video made in the chat, so "save that in every size" makes it again in each format. */
+    private static final class Last {
+        String plan;
+        List<File> pictures, clips;
+        VideoStudio.Card card;
+        long at;
+    }
+
+    private static Last last;
+
     VideoAdTurn(MainActivity a) {
         this.a = a;
     }
@@ -33,6 +43,7 @@ final class VideoAdTurn {
             String said;
             try {
                 Campaign c = new Campaign();
+                c.id = "advert";
                 Brand saved = AdvertTurn.business(ai.ibiko.social.campaign.CampaignRunner.brands(a).all(), what);
                 if (saved != null) {
                     saved.into(c.brief);
@@ -40,6 +51,14 @@ final class VideoAdTurn {
                 }
                 if (c.brief.offer.isEmpty()) {
                     c.brief.offer = what;
+                }
+                final Last before = last;
+                if (VideoPlan.onlySizes(what) && before != null && System.currentTimeMillis() - before.at < 6 * 3600_000L) {
+                    VideoPlan again = VideoPlan.read(before.plan);
+                    int n = sizes(before, again, null, dir);
+                    said = n == 0 ? "The sizes couldn't be made. Try again?"
+                            : n + " sizes of the last video saved to your gallery (Movies/Ibiko): vertical, landscape, feed and square.";
+                    throw new Done(said);
                 }
                 int seconds = VideoPlan.seconds(what);
                 Object[] format = VideoPlan.format(what);
@@ -70,22 +89,46 @@ final class VideoAdTurn {
                         }
                         pictures.add(f);
                     }
+                    // animated by an AI video model when the ask says so (they charge per clip)
+                    boolean ai = what.matches("(?is).*\\b(ai video|ai-animated|animate[ds]?|sora|veo|video model)\\b.*");
+                    StringBuilder why = new StringBuilder();
+                    List<File> clips = ai ? VideoStudio.animate(a, plan, pictures, dir, "advert-" + System.currentTimeMillis(), why) : null;
+                    int moving = 0;
+                    for (File f : clips == null ? new ArrayList<File>() : clips) {
+                        moving += f == null ? 0 : 1;
+                    }
                     File voices = new File(a.getCacheDir(), "video-voice-" + System.nanoTime());
                     voices.mkdirs();
-                    file = VideoStudio.make(a, plan, pictures, VideoStudio.Card.of(c.brief), voices,
-                            new File(dir, "advert-" + System.currentTimeMillis() + ".mp4"));
+                    file = VideoStudio.make(a, plan, pictures, clips, VideoStudio.Card.of(a, c), voices,
+                            new File(dir, "advert-" + System.currentTimeMillis() + ".mp4"), plan.mood, null, System.nanoTime());
                     File[] left = voices.listFiles();
                     for (File f : left == null ? new File[0] : left) {
                         f.delete();
                     }
                     voices.delete();
+                    if (file != null) {
+                        Last now = new Last();
+                        now.plan = plan.json();
+                        now.pictures = pictures;
+                        now.clips = clips;
+                        now.card = VideoStudio.Card.of(a, c);
+                        now.at = System.currentTimeMillis();
+                        last = now;
+                    }
+                    int sized = file != null && VideoPlan.everySize(what) ? sizes(last, VideoPlan.read(last.plan), file, dir) : 0;
                     said = file == null ? "The video couldn't be rendered on this phone. Try again?"
                             : "Here it is: " + format[0] + ", " + plan.seconds() + " seconds, " + plan.scenes.size() + " scenes. Directed by "
                             + (local ? "the on-device brain" : "the API brain") + (plan.concept.isEmpty() ? "." : ": " + plan.concept)
                             + (made > 0 ? " Pictures by the picture model: " + made + "." : sources.isEmpty()
                             ? " For real pictures in each scene, add an OpenAI or Gemini key in AI providers." : "")
-                            + (saved == null ? " Save your business profile in Campaigns and the end card carries your name and contacts, exactly." : "");
+                            + (moving > 0 ? " Scenes animated by the AI video model: " + moving + "." : ai ? " The AI video model couldn't animate them ("
+                            + why + "), so the camera moves them." : " Say \"animate it with AI video\" to have Sora or Veo animate each scene (they charge per clip).")
+                            + (saved == null ? " Save your business profile in Campaigns and the end card carries your name and contacts, exactly." : "")
+                            + (sized > 0 ? " Saved in " + sized + " sizes to your gallery (Movies/Ibiko): vertical, landscape, feed and square."
+                            : " Say \"save it in every size\" for vertical, landscape, feed and square copies.");
                 }
+            } catch (Done d) {
+                said = d.getMessage();
             } catch (RuntimeException e) {
                 said = "I couldn't make the video (" + e.getClass().getSimpleName() + "). Try again?";
             }
@@ -106,5 +149,45 @@ final class VideoAdTurn {
                 a.play(LocalTurn.speakAs(agent, words), null);
             });
         });
+    }
+
+    /** Ends the turn early with what to say. */
+    private static final class Done extends RuntimeException {
+        Done(String said) {
+            super(said);
+        }
+    }
+
+    /**
+     * The video in every format from the same storyboard, pictures and clips, each saved to the gallery ({@code made}:
+     * the one already rendered, saved as it is). How many were saved.
+     */
+    private int sizes(Last from, VideoPlan plan, File made, File dir) {
+        if (from == null || plan == null) {
+            return 0;
+        }
+        int saved = 0;
+        long stamp = System.currentTimeMillis();
+        for (Object[] f : VideoPlan.FORMATS) {
+            VideoPlan p = VideoPlan.read(plan.json());
+            p.width = (Integer) f[1];
+            p.height = (Integer) f[2];
+            File out = made != null && made.isFile() && p.width == plan.width && p.height == plan.height ? made : null;
+            if (out == null) {
+                File voices = new File(a.getCacheDir(), "video-voice-" + System.nanoTime());
+                voices.mkdirs();
+                out = VideoStudio.make(a, p, from.pictures, from.clips, from.card, voices,
+                        new File(dir, "advert-" + stamp + "-" + f[1] + "x" + f[2] + ".mp4"), p.mood, null, stamp);
+                File[] left = voices.listFiles();
+                for (File x : left == null ? new File[0] : left) {
+                    x.delete();
+                }
+                voices.delete();
+            }
+            if (out != null && ai.ibiko.chat.ui.PostShareActivity.videoToGallery(a, out)) {
+                saved++;
+            }
+        }
+        return saved;
     }
 }

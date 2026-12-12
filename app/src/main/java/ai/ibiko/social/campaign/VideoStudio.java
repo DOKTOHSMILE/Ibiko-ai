@@ -37,6 +37,8 @@ public final class VideoStudio {
     /** What the end card shows. */
     public static final class Card {
         public String brand = "", phone = "", site = "";
+        /** The business's logo (a picture file), or null: its initials stand in. */
+        public File logo;
         /** {deep, main, accent, call to act} as #rrggbb. */
         public String[] colours = {"#101820", "#1f6feb", "#f5b700", "#f5b700"};
 
@@ -46,6 +48,13 @@ public final class VideoStudio {
             c.phone = AdPoster.phone(b.whatsapp);
             c.site = AdPoster.site(b.link);
             c.colours = AdPoster.palette(b);
+            return c;
+        }
+
+        /** As {@link #of(Campaign.Brief)} with the business's logo when one was added. */
+        public static Card of(Context ctx, Campaign camp) {
+            Card c = of(camp.brief);
+            c.logo = CampaignArt.logo(ctx, camp);
             return c;
         }
     }
@@ -63,6 +72,12 @@ public final class VideoStudio {
      * {@link ClipMusic#NONE}. No voice when {@code voiceDir} is null: the lines show as subtitles only.
      */
     public static File make(Context c, VideoPlan plan, List<File> pictures, Card card, File voiceDir, File out,
+            String music, String song, long seed) {
+        return make(c, plan, pictures, null, card, voiceDir, out, music, song, seed);
+    }
+
+    /** As above with each scene's AI clip where there is one ({@link #animate}). */
+    public static File make(Context c, VideoPlan plan, List<File> pictures, List<File> clips, Card card, File voiceDir, File out,
             String music, String song, long seed) {
         List<String> lines = new ArrayList<String>();
         boolean any = false;
@@ -91,11 +106,69 @@ public final class VideoStudio {
         }
         ClipMusic.Encoded sound = voices == null && ClipMusic.NONE.equals(music) ? null
                 : ClipMusic.encode(voices == null ? bed : ClipVoice.mix(bed, voices, plan.lengths()));
-        return render(plan, pictures, card, sound, out);
+        return render(plan, pictures, clips, card, sound, out);
+    }
+
+    /**
+     * Each scene's picture animated by an AI video model the owner has a key for (kept in {@code dir}, named by the
+     * picture and the camera, so it is made once). A scene whose clip couldn't be made keeps its camera move; the
+     * end card is Ibiko's own. {@code why} gets the first reason one failed. Slow: minutes per scene.
+     */
+    public static List<File> animate(Context c, VideoPlan plan, List<File> pictures, File dir, String name, StringBuilder why) {
+        List<File> out = new ArrayList<File>();
+        List<ai.ibiko.llm.VideoMaker.Source> sources = ai.ibiko.llm.VideoMaker.sources(new ai.ibiko.llm.ProviderStore(c));
+        boolean tall = plan.height >= plan.width;
+        for (int i = 0; i < plan.scenes.size(); i++) {
+            VideoPlan.Scene s = plan.scenes.get(i);
+            File pic = pictures != null && i < pictures.size() ? pictures.get(i) : null;
+            if (s.endCard || pic == null || !pic.isFile() || sources.isEmpty()) {
+                out.add(null);
+                continue;
+            }
+            File kept = new File(dir, name + "-clip-" + Integer.toHexString((pic.getName() + s.camera + tall).hashCode()) + ".mp4");
+            if (!kept.isFile()) {
+                byte[] jpeg = sized(pic, tall);
+                ai.ibiko.llm.VideoMaker.Result r = jpeg == null ? null : ai.ibiko.llm.VideoMaker.animate(sources, jpeg,
+                        ai.ibiko.llm.VideoMaker.prompt(s.picture.startsWith(VideoPlan.OWN) ? "" : s.picture, s.camera, plan.style),
+                        s.seconds, tall, kept, ai.ibiko.llm.VideoMaker.WEB, 8 * 60_000L);
+                if ((r == null || r.file == null) && why != null && why.length() == 0) {
+                    why.append(r == null ? "a picture couldn't be read" : r.error);
+                }
+            }
+            out.add(kept.isFile() ? kept : null);
+        }
+        if (sources.isEmpty() && why != null && why.length() == 0) {
+            why.append("no video model is set up: add an OpenAI or Google Gemini key in AI providers");
+        }
+        return out;
+    }
+
+    /** The picture cut to fill 720×1280 (tall) or 1280×720, as JPEG: the size the video models start from. */
+    static byte[] sized(File pic, boolean tall) {
+        Bitmap b = ClipMaker.load(pic);
+        if (b == null) {
+            return null;
+        }
+        int w = tall ? 720 : 1280, h = tall ? 1280 : 720;
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        float k = Math.max(w / (float) b.getWidth(), h / (float) b.getHeight());
+        float bw = b.getWidth() * k, bh = b.getHeight() * k;
+        cv.drawBitmap(b, null, new RectF((w - bw) / 2, (h - bh) / 2, (w + bw) / 2, (h + bh) / 2), new Paint(Paint.FILTER_BITMAP_FLAG));
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        out.compress(Bitmap.CompressFormat.JPEG, 90, o);
+        b.recycle();
+        out.recycle();
+        return o.toByteArray();
     }
 
     /** The video alone; null when it couldn't be made. */
     public static File render(VideoPlan plan, List<File> pictures, Card card, ClipMusic.Encoded sound, File out) {
+        return render(plan, pictures, null, card, sound, out);
+    }
+
+    /** As above with each scene's moving clip from an AI video model, where there is one (else its picture moves). */
+    public static File render(VideoPlan plan, List<File> pictures, List<File> clips, Card card, ClipMusic.Encoded sound, File out) {
         int w = plan.width, h = plan.height, n = plan.scenes.size();
         List<Bitmap> pics = new ArrayList<Bitmap>();
         for (int i = 0; i < n; i++) {
@@ -115,6 +188,7 @@ public final class VideoStudio {
         MediaCodec codec = null;
         MediaMuxer muxer = null;
         Surface surface = null;
+        Painter p = null;
         boolean ok = false;
         try {
             MediaFormat fmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h);
@@ -129,7 +203,11 @@ public final class VideoStudio {
             codec.start();
             muxer = new MediaMuxer(part.getPath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
             ClipMaker.Drain d = new ClipMaker.Drain(codec, muxer, sound);
-            Painter p = new Painter(plan, pics, card);
+            p = new Painter(plan, pics, card);
+            for (int i = 0; clips != null && i < clips.size() && i < n; i++) {
+                File f = clips.get(i);
+                p.clips[i] = f != null && f.isFile() ? Clip.open(f) : null;
+            }
             for (int f = 0, total = plan.frames(); f < total; f++) {
                 Canvas cv = surface.lockHardwareCanvas();
                 try {
@@ -168,6 +246,13 @@ public final class VideoStudio {
             if (muxer != null) {
                 muxer.release();
             }
+            if (p != null) {
+                for (Clip k : p.clips) {
+                    if (k != null) {
+                        k.close();
+                    }
+                }
+            }
             java.util.Set<Bitmap> done = new java.util.HashSet<Bitmap>();
             for (Bitmap b : pics) {
                 if (b != null && done.add(b)) {
@@ -182,6 +267,77 @@ public final class VideoStudio {
         return null;
     }
 
+    /** A scene's moving clip, read a few frames at a time as the video is drawn. */
+    static final class Clip {
+        static final int CHUNK = 12;
+        final android.media.MediaMetadataRetriever r;
+        final int count;
+        final float fps;
+        int start = -1;
+        List<Bitmap> chunk = new ArrayList<Bitmap>();
+
+        private Clip(android.media.MediaMetadataRetriever r, int count, float fps) {
+            this.r = r;
+            this.count = count;
+            this.fps = fps;
+        }
+
+        static Clip open(File f) {
+            android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+            try {
+                r.setDataSource(f.getPath());
+                int count = Integer.parseInt(r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT));
+                long ms = Long.parseLong(r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));
+                if (count <= 0 || ms <= 0) {
+                    r.release();
+                    return null;
+                }
+                return new Clip(r, count, count * 1000f / ms);
+            } catch (RuntimeException | java.io.IOException e) {
+                try {
+                    r.release();
+                } catch (java.io.IOException | RuntimeException ignored) {
+                    // nothing more to do
+                }
+                return null;
+            }
+        }
+
+        /** The clip's frame {@code seconds} in (its last frame once it has run out); null when it can't be read. */
+        Bitmap at(float seconds) {
+            int i = Math.max(0, Math.min(count - 1, (int) (seconds * fps)));
+            if (start < 0 || i < start || i >= start + chunk.size()) {
+                for (Bitmap b : chunk) {
+                    b.recycle();
+                }
+                chunk = new ArrayList<Bitmap>();
+                try {
+                    android.media.MediaMetadataRetriever.BitmapParams bp = new android.media.MediaMetadataRetriever.BitmapParams();
+                    bp.setPreferredConfig(Bitmap.Config.RGB_565);
+                    chunk = r.getFramesAtIndex(i, Math.min(CHUNK, count - i), bp);
+                    start = i;
+                } catch (RuntimeException e) {
+                    start = -1;
+                    return null;
+                }
+            }
+            int k = i - start;
+            return k >= 0 && k < chunk.size() ? chunk.get(k) : null;
+        }
+
+        void close() {
+            for (Bitmap b : chunk) {
+                b.recycle();
+            }
+            chunk.clear();
+            try {
+                r.release();
+            } catch (java.io.IOException | RuntimeException ignored) {
+                // nothing more to do
+            }
+        }
+    }
+
     /** Draws the frames. */
     private static final class Painter {
         final VideoPlan plan;
@@ -193,11 +349,14 @@ public final class VideoStudio {
         final Paint bmp = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
         final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         final TextPaint head = new TextPaint(Paint.ANTI_ALIAS_FLAG), small = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        final Bitmap logo;
+        final Clip[] clips;
 
         Painter(VideoPlan plan, List<Bitmap> pics, Card card) {
             this.plan = plan;
             this.pics = pics;
             this.card = card;
+            this.clips = new Clip[plan.scenes.size()];
             w = plan.width;
             h = plan.height;
             u = Math.min(w, h) / 1080f;
@@ -210,6 +369,11 @@ public final class VideoStudio {
             head.setShadowLayer(14 * u, 0, 4 * u, 0x99000000);
             small.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             small.setColor(Color.WHITE);
+            Bitmap l = null;
+            if (card.logo != null && card.logo.isFile()) {
+                l = android.graphics.BitmapFactory.decodeFile(card.logo.getPath());
+            }
+            logo = l;
         }
 
         void frame(Canvas cv, int f) {
@@ -233,8 +397,75 @@ public final class VideoStudio {
             if (s.endCard) {
                 endCard(cv, a[1], out);
             } else {
-                words(cv, s, a[1], out);
-                subtitle(cv, s.voice, a[1], out);
+                boolean stung = i == 0 && (logo != null || !card.brand.isEmpty());
+                float tw = stung ? Math.max(0, a[1] - VideoPlan.STING - 0.2f) : a[1]; // the words wait for the sting to clear
+                words(cv, s, tw, out);
+                subtitle(cv, s.voice, tw, out);
+                badge(cv, i == 0 ? Math.max(0, Math.min(1, (a[1] - VideoPlan.STING) / 0.4f)) : 1);
+            }
+            if (i == 0 && a[1] < VideoPlan.STING + 0.4f) {
+                sting(cv, a[1]);
+            }
+        }
+
+        /** The brand's mark: its logo on a white tile, else its initials in a ring; centred at (cx, cy), {@code r} across half. */
+        void mark(Canvas cv, float cx, float cy, float r, int alpha) {
+            if (logo != null) {
+                fill.setColor(Color.WHITE);
+                fill.setAlpha(alpha);
+                cv.drawRoundRect(new RectF(cx - r, cy - r, cx + r, cy + r), r * 0.28f, r * 0.28f, fill);
+                float in = r * 0.8f, k = Math.min(2 * in / logo.getWidth(), 2 * in / logo.getHeight());
+                float lw = logo.getWidth() * k, lh = logo.getHeight() * k;
+                bmp.setAlpha(alpha);
+                cv.drawBitmap(logo, null, new RectF(cx - lw / 2, cy - lh / 2, cx + lw / 2, cy + lh / 2), bmp);
+                bmp.setAlpha(255);
+                return;
+            }
+            fill.setColor(main);
+            fill.setAlpha(alpha);
+            cv.drawCircle(cx, cy, r, fill);
+            fill.setStyle(Paint.Style.STROKE);
+            fill.setStrokeWidth(6 * u * r / (92 * u));
+            fill.setColor(accent);
+            fill.setAlpha(alpha);
+            cv.drawCircle(cx, cy, r + 10 * u * r / (92 * u), fill);
+            fill.setStyle(Paint.Style.FILL);
+            head.setTextSize(70 * u * r / (92 * u));
+            head.setTextAlign(Paint.Align.CENTER);
+            head.setAlpha(alpha);
+            cv.drawText(AdPoster.initials(card.brand), cx, cy + 25 * u * r / (92 * u), head);
+            head.setTextAlign(Paint.Align.LEFT);
+            head.setAlpha(255);
+        }
+
+        /** The brand's mark in the top corner of every scene. */
+        void badge(Canvas cv, float in) {
+            if (in <= 0 || (logo == null && card.brand.isEmpty())) {
+                return;
+            }
+            float r = 44 * u;
+            mark(cv, pad() + r, pad() + r, r, Math.round(255 * 0.92f * in));
+        }
+
+        /** The opening: the brand's colour with its mark, clearing to the first scene. */
+        void sting(Canvas cv, float t) {
+            if (logo == null && card.brand.isEmpty()) {
+                return;
+            }
+            float gone = Math.max(0, Math.min(1, (t - VideoPlan.STING) / 0.4f));
+            int alpha = Math.round(255 * (1 - gone));
+            fill.setColor(deep);
+            fill.setAlpha(alpha);
+            cv.drawRect(0, 0, w, h, fill);
+            float pop = VideoPlan.textIn(t + 0.35f);
+            mark(cv, w / 2f, h / 2f - 40 * u, 110 * u * (0.6f + 0.4f * pop), alpha);
+            if (!card.brand.isEmpty()) {
+                small.setTextSize(48 * u);
+                small.setTextAlign(Paint.Align.CENTER);
+                small.setAlpha(Math.round(alpha * pop));
+                cv.drawText(card.brand, w / 2f, h / 2f + 140 * u, small);
+                small.setTextAlign(Paint.Align.LEFT);
+                small.setAlpha(255);
             }
         }
 
@@ -245,7 +476,13 @@ public final class VideoStudio {
             int al = Math.round(255 * Math.max(0, Math.min(1, alpha)));
             cv.save();
             cv.translate(dx, 0);
-            if (b == null) {
+            Bitmap moving = clips[k] == null ? null : clips[k].at(p * s.seconds);
+            if (moving != null) { // the AI model's clip: it moves on its own, filling the frame
+                float scale = Math.max(w / (float) moving.getWidth(), h / (float) moving.getHeight()) * extra;
+                float bw = moving.getWidth() * scale, bh = moving.getHeight() * scale;
+                bmp.setAlpha(al);
+                cv.drawBitmap(moving, null, new RectF((w - bw) / 2f, (h - bh) / 2f, (w + bw) / 2f, (h + bh) / 2f), bmp);
+            } else if (b == null) {
                 fill.setShader(new LinearGradient(0, 0, w * (0.3f + 0.4f * p), h, main, deep, Shader.TileMode.CLAMP));
                 fill.setAlpha(al);
                 cv.drawRect(0, 0, w, h, fill);
@@ -343,22 +580,8 @@ public final class VideoStudio {
             float in = VideoPlan.textIn(t), cx = w / 2f;
             int alpha = Math.round(255 * Math.min(in, out));
             float y = h * 0.36f;
-            // the brand's mark: its initials in a ring
-            String initials = AdPoster.initials(card.brand);
             float r = 92 * u * (0.7f + 0.3f * in);
-            fill.setColor(main);
-            fill.setAlpha(alpha);
-            cv.drawCircle(cx, y, r, fill);
-            fill.setStyle(Paint.Style.STROKE);
-            fill.setStrokeWidth(6 * u);
-            fill.setColor(accent);
-            fill.setAlpha(alpha);
-            cv.drawCircle(cx, y, r + 10 * u, fill);
-            fill.setStyle(Paint.Style.FILL);
-            head.setTextSize(70 * u);
-            head.setTextAlign(Paint.Align.CENTER);
-            head.setAlpha(alpha);
-            cv.drawText(initials, cx, y + 25 * u, head);
+            mark(cv, cx, y, r, alpha);
             y += r + 110 * u;
             head.setTextAlign(Paint.Align.LEFT);
             if (!card.brand.isEmpty()) {

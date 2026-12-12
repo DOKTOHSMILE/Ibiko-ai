@@ -215,6 +215,8 @@ public final class AdPoster {
     /** The pictures a poster may use beyond its words: the main photo, and photos with a caption for the tiles. */
     public static final class Art {
         public String hero = "";
+        /** The business's own logo (an address), shown in place of its initials; "" for none. */
+        public String logo = "";
         /** {address, caption}: each a photo of something the brief says (a product, a benefit). */
         public final List<String[]> tiles = new ArrayList<String[]>();
         /** The creative director's choices ("" or empty: the poster's own): style, trade, colours, call to act, benefits. */
@@ -331,9 +333,12 @@ public final class AdPoster {
         String name = DesignGen.esc(b.business.trim());
         if (!name.isEmpty()) {
             s.append("<div class='abs' style=\"left:").append(pad).append("px;top:").append(pad).append("px;display:flex;align-items:center;gap:18px\">")
-                    .append("<div style=\"width:84px;height:84px;border-radius:22px;background:linear-gradient(135deg,").append(main).append(',').append(deep)
-                    .append(");border:3px solid ").append(accent).append(";display:flex;align-items:center;justify-content:center;font-weight:900;font-size:36px;color:")
-                    .append(accent).append("\">").append(DesignGen.esc(initials(b.business))).append("</div>")
+                    .append(art.logo.isEmpty()
+                            ? "<div style=\"width:84px;height:84px;border-radius:22px;background:linear-gradient(135deg," + main + ',' + deep
+                            + ");border:3px solid " + accent + ";display:flex;align-items:center;justify-content:center;font-weight:900;font-size:36px;color:"
+                            + accent + "\">" + DesignGen.esc(initials(b.business)) + "</div>"
+                            : "<div style=\"width:96px;height:96px;border-radius:22px;background:#fff url('" + DesignGen.esc(art.logo)
+                            + "') center/80% no-repeat;box-shadow:0 4px 14px rgba(0,0,0,.25)\"></div>")
                     .append("<div style=\"font-weight:800;font-size:").append(name.length() > 22 ? 34 : 42).append("px;line-height:1.05;max-width:")
                     .append(w * 45 / 100).append("px;color:").append(light ? deep : "#fff").append(";text-shadow:0 2px 8px ").append(DesignGen.rgba("#000000", light ? 0 : .35))
                     .append("\">").append(name).append("</div></div>");

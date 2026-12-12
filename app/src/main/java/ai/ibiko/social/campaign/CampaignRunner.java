@@ -1160,7 +1160,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         File clip = out.isFile() && out.length() > 0 ? out : null;
         // named by what the post says too, so an edited post's video is made again from its storyboard in the new words
         final String stem = safe(it.id) + "-";
-        File studio = new File(out.getParentFile(), out.getName().replace(".mp4", "-studio-" + VideoPlan.fingerprint(it) + ".mp4"));
+        File studio = new File(out.getParentFile(), out.getName().replace(".mp4", "-studio-" + (camp.aiVideo ? "a" : "") + videoKey(it) + ".mp4"));
         if (studio.isFile() && studio.length() > 0) {
             return java.util.Collections.singletonList(studio);
         }
@@ -1169,7 +1169,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         for (File f : stale == null ? new File[0] : stale) {
             f.delete(); // made for the post's old words
         }
-        File made = directed(c, camp, it, files, studio); // the video studio: scenes, camera moves, words, end card
+        File made = directed(c, camp, it, files, studio, VideoPlan.formatFor(it.network)); // the video studio: scenes, camera moves, words, end card
         if (made != null) {
             if (clip != null) {
                 clip.delete(); // the old clip maker's video of this post: the studio's replaces it
@@ -1191,17 +1191,32 @@ public final class CampaignRunner extends BroadcastReceiver {
      * post. Each directed scene gets its own picture from the picture model when one is set up (kept); otherwise the
      * post's pictures take turns. Read aloud for an explainer campaign. Null when it couldn't be made.
      */
-    static File directed(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files, File out) {
+    /** Where a directed scene's picture is kept: named by what it shows, so a scene keeps its picture when moved. */
+    static File scenePicture(File dir, Campaign.Item it, String shows) {
+        return new File(dir, safe(it.id) + "-scene-" + Integer.toHexString(shows.hashCode()) + ".jpg");
+    }
+
+    /** What a post's video is made from: its words and its storyboard; a change to either makes it again. */
+    public static String videoKey(Campaign.Item it) {
+        return VideoPlan.fingerprint(it) + Integer.toHexString(it.story.hashCode());
+    }
+
+    static File directed(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files, File out, Object[] format) {
         java.util.List<File> stills = ClipMaker.stills(files);
-        boolean brain = VideoPlan.read(it.story) != null;
-        VideoPlan plan = VideoPlan.forPost(camp.brief, it, Math.max(1, stills.size()), VideoPlan.formatFor(it.network));
+        VideoPlan plan = VideoPlan.forPost(camp.brief, it, Math.max(1, stills.size()), format);
+        plan.width = (Integer) format[1];
+        plan.height = (Integer) format[2];
         java.util.List<ai.ibiko.llm.ImageMaker.Source> sources = null;
         java.util.List<File> pictures = new java.util.ArrayList<File>();
         for (int i = 0; i < plan.scenes.size(); i++) {
             VideoPlan.Scene sc = plan.scenes.get(i);
             File pic = stills.isEmpty() ? null : stills.get(i % stills.size());
-            if (brain && !sc.endCard && !sc.picture.isEmpty()) {
-                File kept = new File(out.getParentFile(), safe(it.id) + "-scene-" + i + ".jpg");
+            if (sc.picture.startsWith(VideoPlan.OWN)) {
+                File own = new File(sc.picture.substring(VideoPlan.OWN.length()));
+                pic = own.isFile() ? own : pic; // the owner chose this photo for the scene
+            } else if (plan.directed && !sc.endCard && !sc.picture.isEmpty()) {
+                File home = new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id));
+                File kept = scenePicture(home, it, sc.picture);
                 if (!kept.isFile()) {
                     if (sources == null) {
                         sources = ai.ibiko.llm.ImageMaker.sources(new ai.ibiko.llm.ProviderStore(c),
@@ -1210,7 +1225,7 @@ public final class CampaignRunner extends BroadcastReceiver {
                     if (!sources.isEmpty()) {
                         ai.ibiko.llm.ImageMaker.Result r = ai.ibiko.llm.ImageMaker.make(sources, sc.picture + "."
                                 + (plan.style.isEmpty() ? "" : " " + plan.style + ".")
-                                + " Photorealistic, cinematic. No text, no letters, no logos, no watermark.", out.getParentFile(),
+                                + " Photorealistic, cinematic. No text, no letters, no logos, no watermark.", home,
                                 ai.ibiko.llm.ImageMaker.WEB);
                         if (r.file != null && !r.file.renameTo(kept)) {
                             kept = r.file;
@@ -1233,7 +1248,9 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
         }
         try {
-            return VideoStudio.make(c, plan, pictures, VideoStudio.Card.of(camp.brief), voice, out, camp.music, camp.song,
+            java.util.List<File> clips = camp.aiVideo ? VideoStudio.animate(c, plan, pictures,
+                    new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id), null) : null;
+            return VideoStudio.make(c, plan, pictures, clips, VideoStudio.Card.of(c, camp), voice, out, camp.music, camp.song,
                     it.id.hashCode());
         } catch (RuntimeException e) {
             return null;
@@ -1246,6 +1263,25 @@ public final class CampaignRunner extends BroadcastReceiver {
                 voice.delete();
             }
         }
+    }
+
+    /**
+     * The post's video made in every format ({@link VideoPlan#FORMATS}: vertical, landscape, feed, square), each from
+     * the same storyboard and pictures. The files made; off the main thread.
+     */
+    public static java.util.List<File> videoSizes(Context c, Campaign camp, Campaign.Item it) {
+        java.util.List<File> files = pictures(picture(c, camp, it), it);
+        File dir = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), "sizes");
+        dir.mkdirs();
+        java.util.List<File> made = new java.util.ArrayList<File>();
+        for (Object[] f : VideoPlan.FORMATS) {
+            File out = new File(dir, safe(it.id) + "-" + f[1] + "x" + f[2] + "-" + videoKey(it) + ".mp4");
+            File v = out.isFile() && out.length() > 0 ? out : directed(c, camp, it, files, out, f);
+            if (v != null) {
+                made.add(v);
+            }
+        }
+        return made;
     }
 
     /** A clip is made when the campaign wants videos and the post has pictures but no video of its own. */

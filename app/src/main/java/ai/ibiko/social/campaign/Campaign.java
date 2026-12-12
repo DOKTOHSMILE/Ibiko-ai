@@ -293,6 +293,8 @@ public final class Campaign {
     public String song = "";
     /** The videos are explainers: slides with captions, read aloud, over the music ({@link ClipVoice}). */
     public boolean explainer = false;
+    /** Each video scene is animated by an AI video model (OpenAI Sora or Google Veo, charged per clip by them). */
+    public boolean aiVideo = false;
     /** Networks Ibiko prepares posts for and the person shares from the app (Instagram, LinkedIn). */
     public final List<String> handoff = new ArrayList<String>();
     /** Posts the planner couldn't write in this planning (not kept: said once when the plan is ready). */
@@ -384,6 +386,7 @@ public final class Campaign {
         m.put("music", music);
         m.put("song", song);
         m.put("explainer", explainer);
+        m.put("aiVideo", aiVideo);
         m.put("handoff", new ArrayList<Object>(handoff));
         m.put("chat", chat);
         m.put("themes", new ArrayList<Object>(themes));
@@ -438,6 +441,7 @@ public final class Campaign {
         c.music = MiniJson.str(m.get("music"), "upbeat");
         c.song = MiniJson.str(m.get("song"), "");
         c.explainer = Boolean.TRUE.equals(m.get("explainer"));
+        c.aiVideo = Boolean.TRUE.equals(m.get("aiVideo"));
         c.handoff.addAll(MiniJson.strings(m.get("handoff")));
         c.chat = MiniJson.str(m.get("chat"), "");
         c.themes.addAll(MiniJson.strings(m.get("themes")));

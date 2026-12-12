@@ -205,6 +205,44 @@ public final class PostShareActivity extends Activity {
         }
     }
 
+    /** A video saved to the phone's gallery (Movies/Ibiko). True when it is there. */
+    public static boolean videoToGallery(Context c, File video) {
+        android.content.ContentResolver cr = c.getContentResolver();
+        Uri videos = android.provider.MediaStore.Video.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        android.content.ContentValues v = new android.content.ContentValues();
+        v.put(android.provider.MediaStore.Video.Media.DISPLAY_NAME, "ibiko-" + video.getName());
+        v.put(android.provider.MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+        v.put(android.provider.MediaStore.Video.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_MOVIES + "/Ibiko");
+        v.put(android.provider.MediaStore.Video.Media.IS_PENDING, 1);
+        Uri at = null;
+        try {
+            at = cr.insert(videos, v);
+            if (at == null) {
+                return false;
+            }
+            try (java.io.OutputStream o = cr.openOutputStream(at)) {
+                if (o == null) {
+                    cr.delete(at, null, null);
+                    return false;
+                }
+                java.nio.file.Files.copy(video.toPath(), o);
+            }
+            android.content.ContentValues done = new android.content.ContentValues();
+            done.put(android.provider.MediaStore.Video.Media.IS_PENDING, 0);
+            cr.update(at, done, null, null);
+            return true;
+        } catch (java.io.IOException | RuntimeException e) {
+            if (at != null) {
+                try {
+                    cr.delete(at, null, null);
+                } catch (RuntimeException ignored) {
+                    // nothing more to do
+                }
+            }
+            return false;
+        }
+    }
+
     /**
      * The post's picture saved to the phone's gallery (Pictures/Ibiko), once: an app that drops a shared picture, or a
      * post the person makes by hand, can pick it from there. True when it is there.

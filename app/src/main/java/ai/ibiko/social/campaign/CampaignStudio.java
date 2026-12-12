@@ -92,6 +92,37 @@ public final class CampaignStudio {
     }
 
     /**
+     * The brain directs the post's video again: a fresh storyboard, kept with the post (the campaign is saved). False
+     * when there is no brain or no storyboard came back. Off the main thread.
+     */
+    public static boolean redirect(Context c, Campaign camp, Campaign.Item it) {
+        CampaignPlanner.Brain brain = brain(c);
+        if (brain == null) {
+            return false;
+        }
+        VideoPlan p = VideoPlan.of(brain.ask(VideoPlan.SYSTEM, VideoPlan.askFor(camp, it), 2000), camp.brief,
+                VideoPlan.POST_SECONDS, VideoPlan.formatFor(it.network));
+        if (p == null) {
+            return false;
+        }
+        p.of = VideoPlan.fingerprint(it);
+        Campaign fresh = CampaignRunner.store(c).get(camp.id);
+        Campaign into = fresh == null ? camp : fresh;
+        for (Campaign.Item x : into.items) {
+            if (x.id.equals(it.id)) {
+                x.story = p.json();
+            }
+        }
+        it.story = p.json();
+        try {
+            CampaignRunner.store(c).put(into);
+            return true;
+        } catch (java.io.IOException e) {
+            return false;
+        }
+    }
+
+    /**
      * The brain for campaign work: the studio's API model, asked directly (it works whichever screen is open; the
      * chat's API connection only counts as online while the chat is on screen), else the phone's own model when it is
      * loaded. Null when there is neither.
