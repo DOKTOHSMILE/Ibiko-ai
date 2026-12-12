@@ -90,20 +90,26 @@ public final class PostAlarm extends BroadcastReceiver {
 
     /** Brings back every plan that is due, plans the repeating ones again, and sets the next alarm. */
     static synchronized void due(Context c, long now) {
+        List<PostPlan> all = plans(c);
         List<PostPlan> keep = new ArrayList<PostPlan>();
-        for (PostPlan p : plans(c)) {
+        List<PostPlan> go = new ArrayList<PostPlan>();
+        for (PostPlan p : all) {
             if (p.at > now) {
                 keep.add(p);
                 continue;
             }
-            postOrNotify(c, p);
+            go.add(p);
             PostPlan next = p.next(now, TimeZone.getDefault());
             if (next != null) {
                 keep.add(next);
             }
         }
-        save(c, keep);
+        // kept as done before anything goes out: Ibiko closed part way through posting would otherwise post it again
+        prefs(c).edit().putString(KEY, PostPlan.writeAll(keep)).commit();
         arm(c);
+        for (PostPlan p : go) {
+            postOrNotify(c, p);
+        }
     }
 
     /**

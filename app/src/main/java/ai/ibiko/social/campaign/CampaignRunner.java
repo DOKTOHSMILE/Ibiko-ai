@@ -1363,7 +1363,7 @@ public final class CampaignRunner extends BroadcastReceiver {
      * X's own count: each link 23, and every character outside X's light ranges (Latin, common punctuation) 2: an
      * emoji, ✅ ✨ ⭐, the naira sign, a bullet, the "…". Over 280 by X's count, its Post button stays greyed out.
      */
-    static int xLength(String text) {
+    public static int xLength(String text) {
         java.util.regex.Matcher m = X_LINK.matcher(text);
         StringBuilder rest = new StringBuilder();
         int at = 0, n = 0;

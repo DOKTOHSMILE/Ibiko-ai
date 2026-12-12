@@ -177,13 +177,21 @@ public final class PostDrafts {
     /** "231/280" for X, "" elsewhere. */
     public static String length(String app, String text) {
         int most = limit(app);
-        return most == 0 ? "" : (text == null ? 0 : text.codePointCount(0, text.length())) + "/" + most;
+        return most == 0 ? "" : count(app, text) + "/" + most;
+    }
+
+    /** The length as the network counts it: X counts a link as 23 and most emoji and other scripts as 2. */
+    static int count(String app, String text) {
+        if (text == null) {
+            return 0;
+        }
+        return "x".equals(app) ? ai.ibiko.social.campaign.CampaignRunner.xLength(text) : text.codePointCount(0, text.length());
     }
 
     /** Why the post is too long for the network, or null when it fits. */
     public static String tooLong(String app, String text) {
         int most = limit(app);
-        int n = text == null ? 0 : text.codePointCount(0, text.length());
+        int n = count(app, text);
         return most > 0 && n > most ? "Too long for X: " + n + " of " + most + " characters. Shorten it first." : null;
     }
 }
