@@ -36,7 +36,12 @@ public final class SshConnectionManager {
             link.detail = "No SSH transport is configured. I have not opened a connection.";
             return link;
         }
-        SshTransport.Open open = transport.connect(host, port, auth, 4000);
+        // the key is judged before the password goes: an unknown or changed server never receives it
+        SshTransport.Open open = transport.connect(host, port, auth, 4000, key -> {
+            SshHostKeyVerifier.Verdict v = keys.check(host, port, key);
+            return v.status == SshHostKeyVerifier.Status.TRUSTED
+                    || v.status == SshHostKeyVerifier.Status.FIRST_SEEN && acceptFirstKey;
+        });
         link.fingerprint = open.hostKeyFingerprint;
         if (open.networkDown) {
             link.state = State.CONNECTION_FAILED;

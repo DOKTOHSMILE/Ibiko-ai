@@ -17,4 +17,50 @@ public class SshGuardTest {
         assertFalse(SshConnectionManager.destructive(Arrays.asList("systemctl", "status", "nginx")));
         assertFalse(SshConnectionManager.destructive(Arrays.asList("df", "-h")));
     }
+
+    @Test
+    public void anUnknownServerNeverGetsThePassword() {
+        final boolean[] sent = {false};
+        SshTransport careful = new SshTransport() {
+            @Override
+            public Open connect(String host, int port, Auth auth, long timeoutMs) {
+                sent[0] = true;
+                return new Open(true, "SHA256:abc", "", false, false);
+            }
+
+            @Override
+            public Open connect(String host, int port, Auth auth, long timeoutMs, java.util.function.Predicate<String> keyOk) {
+                if (!keyOk.test("SHA256:abc")) {
+                    return new Open(false, "SHA256:abc", "host key not trusted", false, false);
+                }
+                return connect(host, port, auth, timeoutMs);
+            }
+
+            @Override
+            public Exec exec(java.util.List<String> argv, long timeoutMs) {
+                return new Exec(0, "", "", false);
+            }
+
+            @Override
+            public java.util.List<RemoteFile> list(String directory) {
+                return java.util.Collections.emptyList();
+            }
+
+            @Override
+            public byte[] download(String path) {
+                return new byte[0];
+            }
+
+            @Override
+            public String upload(String path, byte[] bytes, boolean overwrite) {
+                return "";
+            }
+        };
+        SshConnectionManager m = new SshConnectionManager(careful, new SshHostKeyVerifier());
+        m.connect("example.org", 22, new SshTransport.Auth("me", "pw".toCharArray(), false), false, 0);
+        assertFalse(sent[0]);
+        assertTrue(m.link().state == SshConnectionManager.State.HOST_VERIFICATION_REQUIRED);
+        m.connect("example.org", 22, new SshTransport.Auth("me", "pw".toCharArray(), false), true, 0);
+        assertTrue(sent[0]);
+    }
 }
