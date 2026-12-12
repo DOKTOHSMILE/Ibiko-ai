@@ -157,6 +157,14 @@ public class SettingsDataActivity extends SettingsActivity {
                     return;
                 }
                 working.dismiss();
+                if (msg.startsWith("Restored ")) {
+                    // restart at once: what's still in memory (campaigns, results, leads) would otherwise be saved over
+                    // the restored files the next time any of it changes
+                    new androidx.appcompat.app.AlertDialog.Builder(this).setMessage(msg.replace(" Restart Ibiko to use them.", "")
+                            + " Ibiko restarts now to use them.").setCancelable(false)
+                            .setPositiveButton("Restart", (d, w) -> restart()).show();
+                    return;
+                }
                 new androidx.appcompat.app.AlertDialog.Builder(this).setMessage(msg).setPositiveButton("OK", null).show();
             });
         }, "ibiko-backup").start();
@@ -236,8 +244,26 @@ public class SettingsDataActivity extends SettingsActivity {
                     return;
                 }
                 working.dismiss();
+                if (msg.startsWith("Restored ")) {
+                    // restart at once: what's still in memory (campaigns, results, leads) would otherwise be saved over
+                    // the restored files the next time any of it changes
+                    new androidx.appcompat.app.AlertDialog.Builder(this).setMessage(msg.replace(" Restart Ibiko to use them.", "")
+                            + " Ibiko restarts now to use them.").setCancelable(false)
+                            .setPositiveButton("Restart", (d, w) -> restart()).show();
+                    return;
+                }
                 new androidx.appcompat.app.AlertDialog.Builder(this).setMessage(msg).setPositiveButton("OK", null).show();
             });
         }, "ibiko-backup").start();
+    }
+
+    /** Starts Ibiko afresh, so nothing held in memory from before the restore is written over it. */
+    private void restart() {
+        Intent start = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (start != null) {
+            startActivity(start.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        }
+        finishAffinity();
+        android.os.Process.killProcess(android.os.Process.myPid());
     }
 }

@@ -150,17 +150,28 @@ public final class Sealed {
 
                 @Override
                 public int read(byte[] b, int off, int len) throws IOException {
-                    if (left <= 0) {
-                        return -1;
+                    while (left > 0) {
+                        int n = in.read(b, off, (int) Math.min(len, left));
+                        if (n < 0) {
+                            throw new IOException("The backup file is cut short.");
+                        }
+                        left -= n;
+                        byte[] plain = c.update(b, off, n);
+                        if (plain != null && plain.length > 0) { // a cipher may hold bytes back: never a false end
+                            System.arraycopy(plain, 0, b, off, plain.length);
+                            return plain.length;
+                        }
                     }
-                    int n = in.read(b, off, (int) Math.min(len, left));
-                    if (n <= 0) {
-                        return -1;
+                    try {
+                        byte[] last = c.doFinal();
+                        if (last.length > 0) {
+                            System.arraycopy(last, 0, b, off, Math.min(len, last.length));
+                            return Math.min(len, last.length);
+                        }
+                    } catch (java.security.GeneralSecurityException e) {
+                        throw new IOException(e);
                     }
-                    left -= n;
-                    byte[] plain = c.update(b, off, n);
-                    System.arraycopy(plain, 0, b, off, plain.length);
-                    return plain.length;
+                    return -1;
                 }
 
                 @Override
