@@ -131,7 +131,7 @@ public class SettingsActivity extends AppCompatActivity {
             {"Appearance", "System, light or dark"},
             {"Data and privacy", "Memory, learning, export and deleting chats"},
             {"Ibiko network", "Ibikos in reach, connections, LoRa radio, the map"},
-            {"About", "The version of Ibiko"},
+            {"About", "Version, privacy policy, terms of use, licences"},
     };
 
     /** Each section's Material icon, beside its name in the list and on its page. */
