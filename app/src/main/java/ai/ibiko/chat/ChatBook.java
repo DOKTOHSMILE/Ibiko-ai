@@ -1341,7 +1341,13 @@ public final class ChatBook {
             return;
         }
         try {
-            Object parsed = MiniJson.parse(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+            byte[] bytes;
+            try {
+                bytes = Files.readAllBytes(file.toPath());
+            } catch (IOException passing) {
+                bytes = Files.readAllBytes(file.toPath()); // once more: a passing error isn't a lost history
+            }
+            Object parsed = MiniJson.parse(new String(bytes, StandardCharsets.UTF_8));
             if (!(parsed instanceof Map)) {
                 throw new IllegalStateException("not a chat book"); // kept aside below, never written over
             }
@@ -1404,11 +1410,16 @@ public final class ChatBook {
             }
             currentId = MiniJson.str(root.get("current"), sections.isEmpty() ? null : sections.get(0).id);
             freshFrom = (int) MiniJson.num(root.get("freshFrom"), 0);
-        } catch (RuntimeException | IOException ignored) {
-            // an unreadable file is kept aside before anything is written over it, so no chat is lost for good
+        } catch (RuntimeException | IOException | OutOfMemoryError ignored) {
+            // an unreadable file is kept aside before anything is written over it, so no chat is lost for good: under
+            // its own name, never over an earlier copy (that may hold the whole history); too big to read is kept too,
+            // rather than crashing the app at every start
             try {
-                Files.copy(file.toPath(), new File(file.getPath() + ".unreadable").toPath(),
-                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                File aside = new File(file.getPath() + ".unreadable");
+                if (aside.exists()) {
+                    aside = new File(file.getPath() + "." + System.currentTimeMillis() + ".unreadable");
+                }
+                Files.copy(file.toPath(), aside.toPath());
             } catch (IOException | RuntimeException kept) {
                 // nothing more to do
             }

@@ -37,7 +37,7 @@ public final class Catalog {
             if (file.length() > 4L * 1024 * 1024) {
                 throw new IOException("too big");
             }
-            Object parsed = MiniJson.parse(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+            Object parsed = MiniJson.parse(new String(ai.ibiko.learn.SafeFile.read(file), StandardCharsets.UTF_8));
             for (Object o : MiniJson.list(MiniJson.obj(parsed).get("products"))) {
                 Product p = Product.of(o);
                 if (!p.id.isEmpty()) {
@@ -46,7 +46,7 @@ public final class Catalog {
             }
         } catch (IOException | RuntimeException e) {
             all.clear();
-            file.renameTo(new File(file.getPath() + ".unreadable"));
+            file.renameTo(ai.ibiko.learn.SafeFile.aside(file));
         }
     }
 

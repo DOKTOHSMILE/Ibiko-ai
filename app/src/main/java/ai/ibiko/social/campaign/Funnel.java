@@ -193,7 +193,7 @@ public final class Funnel {
             } catch (RuntimeException unreadable) {
                 // starts empty, and the file is kept aside (never over an earlier one): [] is never saved over the chats
                 chats.clear();
-                file.renameTo(CampaignStore.aside(file));
+                file.renameTo(ai.ibiko.learn.SafeFile.aside(file));
             }
         }
     }

@@ -51,7 +51,7 @@ public final class LeadStore {
                 }
             }
         } catch (RuntimeException e) {
-            file.renameTo(aside(file));
+            file.renameTo(ai.ibiko.learn.SafeFile.aside(file));
             all.clear();
             return true;
         }
@@ -173,9 +173,4 @@ public final class LeadStore {
         ai.ibiko.learn.SafeFile.write(file, MiniJson.write(root));
     }
 
-    /** Where an unreadable file is set aside: "….unreadable", or with the time in it when one is already there. */
-    static File aside(File f) {
-        File a = new File(f.getPath() + ".unreadable");
-        return a.exists() ? new File(f.getPath() + "." + System.currentTimeMillis() + ".unreadable") : a;
-    }
 }

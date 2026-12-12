@@ -168,7 +168,7 @@ public final class CodeFile {
             return text;
         } catch (IOException e) {
             try {
-                Files.copy(f.toPath(), new File(f.getPath() + ".unreadable").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(f.toPath(), SafeFile.aside(f).toPath());
             } catch (IOException | RuntimeException kept) {
                 // nothing more to do
             }
