@@ -1,0 +1,261 @@
+package ai.ibiko.social.campaign;
+
+import ai.ibiko.brain.MiniJson;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * An advertising video as a storyboard of short scenes (5 seconds each by default), written by the running model as
+ * its video director and checked against the brief: each scene's picture to make, the camera's move, the words on
+ * screen, the line the voice reads and the way into the next scene. The last scene is always Ibiko's own end card
+ * (the brand and its contacts, set exactly). The timeline maths (which scene a frame is in, the camera at that moment,
+ * how far the words have come in) is here too, so the renderer only draws. Pure Java.
+ */
+public final class VideoPlan {
+    /** The formats a video is made in: name, width, height. */
+    public static final Object[][] FORMATS = {
+            {"Vertical (TikTok, Reels, Shorts, WhatsApp Status)", 1080, 1920}, {"Landscape (YouTube)", 1920, 1080},
+            {"Feed (Instagram, Facebook)", 1080, 1350}, {"Square", 1080, 1080},
+    };
+    public static final String[] CAMERAS = {"push-in", "pull-out", "pan-left", "pan-right", "rise", "drift"};
+    public static final String[] TRANSITIONS = {"fade", "slide", "zoom", "cut"};
+    public static final String[] MOTIONS = {"rise", "slide", "scale", "type"};
+    /** Scene lengths a plan may use, and the longest video. */
+    static final int SHORTEST = 3, LONGEST = 10, MOST_SECONDS = 60, MOST_SCENES = 12;
+    /** How long a transition into the next scene takes. */
+    public static final float BLEND = 0.6f;
+
+    /** One scene. */
+    public static final class Scene {
+        public int seconds = 5;
+        public String picture = "", camera = "push-in", text = "", voice = "", transition = "fade", motion = "rise";
+        /** True for Ibiko's end card: the brand, the call to act and the contacts. */
+        public boolean endCard;
+    }
+
+    public String title = "", concept = "", mood = "upbeat", style = "", cta = "";
+    public int width = 1080, height = 1920;
+    public final List<Scene> scenes = new ArrayList<Scene>();
+
+    /** What the model is told: a director's storyboard of short scenes, as JSON. */
+    public static final String SYSTEM = "You are an advertising video director. Plan one short commercial for the business"
+            + " below as a storyboard of scenes, each one shot the length given (5 seconds unless told otherwise). Decide the"
+            + " story first: what is advertised, for whom, the feeling, what the viewer must remember and the one action to"
+            + " take. Open with a hook, build desire with real benefits, end on the action. Keep the people, places and look"
+            + " consistent from scene to scene (say so in each picture: the same couple, the same estate, the same light)."
+            + " Never invent a price, discount, guarantee, location, title, certification, testimonial or contact: use only"
+            + " what the brief says. Pictures have no words in them: Ibiko sets every word on screen. Do not plan the final"
+            + " brand and contact card: Ibiko adds it. Reply with one JSON object only: {\"title\":\"...\",\"concept\":\"one"
+            + " sentence\",\"mood\":\"upbeat or calm\",\"style\":\"the look all scenes share: lighting, colour grade, lens\","
+            + "\"cta\":\"2 to 5 words\",\"scenes\":[{\"seconds\":5,\"picture\":\"the photograph for this scene: subject, setting,"
+            + " people, framing\",\"camera\":\"push-in, pull-out, pan-left, pan-right, rise or drift\",\"text\":\"at most 6 words"
+            + " on screen, or empty\",\"motion\":\"rise, slide, scale or type\",\"voice\":\"one sentence the narrator says, or"
+            + " empty\",\"transition\":\"fade, slide, zoom or cut\"}]}";
+
+    /** The ask: the business, the pilot's words, the length and the format. */
+    public static String ask(Campaign.Brief b, String said, int seconds, Object[] format) {
+        int scenes = Math.max(1, Math.round(seconds / 5f) - 1); // the last 5 seconds are the end card
+        return AdDirector.ask(b, said, format[0] + " (" + format[1] + " by " + format[2] + ")")
+                + "\nLength: " + seconds + " seconds: plan " + scenes + (scenes == 1 ? " scene" : " scenes") + " of 5 seconds;"
+                + " Ibiko adds a 5-second end card with the brand and contacts.";
+    }
+
+    /** The length asked for in seconds (5 to 60, in fives), 30 when none is named. */
+    public static int seconds(String said) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)\\b(\\d{1,3})\\s*(?:-\\s*)?(s|sec|secs|second|seconds|min|minute)\\b")
+                .matcher(said == null ? "" : said);
+        if (!m.find()) {
+            return 30;
+        }
+        int n = Integer.parseInt(m.group(1)) * (m.group(2).toLowerCase(Locale.ROOT).startsWith("m") ? 60 : 1);
+        return Math.max(10, Math.min(MOST_SECONDS, Math.round(n / 5f) * 5));
+    }
+
+    /** The format asked for, vertical when none is named. */
+    public static Object[] format(String said) {
+        String s = said == null ? "" : said.toLowerCase(Locale.ROOT);
+        if (s.matches("(?s).*\\b(youtube|landscape|horizontal|widescreen|16:9|tv)\\b.*") && !s.contains("shorts")) {
+            return FORMATS[1];
+        }
+        if (s.matches("(?s).*\\b(feed|4:5|portrait post)\\b.*")) {
+            return FORMATS[2];
+        }
+        if (s.matches("(?s).*\\b(square|1:1)\\b.*")) {
+            return FORMATS[3];
+        }
+        return FORMATS[0];
+    }
+
+    /** The storyboard from the model's reply, checked against the brief; the end card added. Null when there is none. */
+    public static VideoPlan of(String reply, Campaign.Brief b, int seconds, Object[] format) {
+        VideoPlan p = new VideoPlan();
+        p.width = (Integer) format[1];
+        p.height = (Integer) format[2];
+        Map<String, Object> m;
+        try {
+            String r = reply == null ? "" : reply.replaceAll("(?s)<think>.*?(</think>|$)", "");
+            int a = r.indexOf('{'), z = r.lastIndexOf('}');
+            m = a < 0 || z <= a ? null : MiniJson.obj(MiniJson.parse(r.substring(a, z + 1)));
+        } catch (RuntimeException e) {
+            m = null;
+        }
+        if (m == null) {
+            return null;
+        }
+        p.title = clip(m.get("title"), 80);
+        p.concept = clip(m.get("concept"), 200);
+        p.mood = "calm".equalsIgnoreCase(clip(m.get("mood"), 10)) ? "calm" : "upbeat";
+        p.style = clip(m.get("style"), 200);
+        p.cta = AdDirector.honest(clip(m.get("cta"), 32), b);
+        int total = 0, room = Math.max(5, Math.min(MOST_SECONDS, seconds) - 5);
+        Object list = m.get("scenes");
+        if (list instanceof List) {
+            for (Object o : (List<?>) list) {
+                Map<String, Object> s = MiniJson.obj(o);
+                Scene sc = new Scene();
+                sc.seconds = Math.max(SHORTEST, Math.min(LONGEST, (int) MiniJson.num(s.get("seconds"), 5)));
+                sc.picture = clip(s.get("picture"), 500);
+                sc.camera = pick(clip(s.get("camera"), 20), CAMERAS, CAMERAS[p.scenes.size() % CAMERAS.length]);
+                sc.text = AdDirector.honest(words(clip(s.get("text"), 60), 6), b);
+                sc.motion = pick(clip(s.get("motion"), 10), MOTIONS, MOTIONS[p.scenes.size() % MOTIONS.length]);
+                sc.voice = AdDirector.honest(clip(s.get("voice"), 200), b);
+                sc.transition = pick(clip(s.get("transition"), 10), TRANSITIONS, "fade");
+                if (sc.picture.isEmpty() || total + sc.seconds > room || p.scenes.size() >= MOST_SCENES - 1) {
+                    continue;
+                }
+                total += sc.seconds;
+                p.scenes.add(sc);
+            }
+        }
+        if (p.scenes.isEmpty()) {
+            return null;
+        }
+        Scene end = new Scene();
+        end.endCard = true;
+        end.camera = "push-in";
+        end.motion = "scale";
+        end.text = p.cta;
+        end.voice = b.business.isEmpty() ? "" : (p.cta.isEmpty() ? "Get in touch with " : p.cta + " with ") + b.business + " today.";
+        p.scenes.add(end);
+        return p;
+    }
+
+    private static String clip(Object v, int most) {
+        String s = MiniJson.str(v, "").replaceAll("\\s+", " ").trim();
+        return s.length() > most ? s.substring(0, most).trim() : s;
+    }
+
+    private static String words(String s, int most) {
+        String[] w = s.split("\\s+");
+        if (w.length <= most) {
+            return s;
+        }
+        return String.join(" ", java.util.Arrays.copyOf(w, most));
+    }
+
+    private static String pick(String said, String[] allowed, String otherwise) {
+        String s = said.toLowerCase(Locale.ROOT).trim();
+        for (String a : allowed) {
+            if (a.equals(s)) {
+                return a;
+            }
+        }
+        return otherwise;
+    }
+
+    // ---- the timeline ---------------------------------------------------------------------------------------------
+
+    public int fps = 30;
+
+    /** The whole video's length in seconds. */
+    public int seconds() {
+        int s = 0;
+        for (Scene sc : scenes) {
+            s += sc.seconds;
+        }
+        return s;
+    }
+
+    public int frames() {
+        return seconds() * fps;
+    }
+
+    /** When each scene starts, in milliseconds. */
+    public int[] starts() {
+        int[] out = new int[scenes.size()];
+        int at = 0;
+        for (int i = 0; i < out.length; i++) {
+            out[i] = at;
+            at += scenes.get(i).seconds * 1000;
+        }
+        return out;
+    }
+
+    /** Where frame f is: {scene, seconds into it, how far into it (0..1), how far the next scene has come in (0..1)}. */
+    public float[] at(int f) {
+        float t = f / (float) fps;
+        float start = 0;
+        for (int i = 0; i < scenes.size(); i++) {
+            float len = scenes.get(i).seconds;
+            if (t < start + len || i == scenes.size() - 1) {
+                float into = Math.max(0, t - start);
+                boolean last = i == scenes.size() - 1;
+                String tr = scenes.get(i).transition;
+                float blend = last || "cut".equals(tr) ? 0 : Math.max(0, Math.min(1, (into - (len - BLEND)) / BLEND));
+                return new float[] {i, into, Math.min(1, into / len), blend};
+            }
+            start += len;
+        }
+        return new float[] {0, 0, 0, 0};
+    }
+
+    /** Lengthens each scene its voice line won't fit in (whole seconds, with a breath after), never past the longest. */
+    public void fit(int[] spokenMs) {
+        for (int i = 0; i < scenes.size() && i < spokenMs.length; i++) {
+            int need = (int) Math.ceil((spokenMs[i] + 500) / 1000.0);
+            Scene sc = scenes.get(i);
+            sc.seconds = Math.max(sc.seconds, Math.min(LONGEST, need));
+        }
+    }
+
+    /** Each scene's length in milliseconds. */
+    public int[] lengths() {
+        int[] ms = new int[scenes.size()];
+        for (int i = 0; i < ms.length; i++) {
+            ms[i] = scenes.get(i).seconds * 1000;
+        }
+        return ms;
+    }
+
+    /** The camera at this point of a scene: {zoom, shift across (-1..1 of the slack), shift down (-1..1)}. */
+    public static float[] camera(String move, float p) {
+        float e = (float) (0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, p)))); // eased in and out
+        switch (move) {
+            case "pull-out":
+                return new float[] {1.22f - 0.18f * e, 0, 0};
+            case "pan-left":
+                return new float[] {1.16f, 0.9f - 1.8f * e, 0};
+            case "pan-right":
+                return new float[] {1.16f, -0.9f + 1.8f * e, 0};
+            case "rise":
+                return new float[] {1.16f, 0, 0.9f - 1.8f * e};
+            case "drift":
+                return new float[] {1.08f + 0.06f * e, -0.4f + 0.8f * e, 0.3f - 0.6f * e};
+            default: // push-in
+                return new float[] {1.04f + 0.18f * e, 0, 0};
+        }
+    }
+
+    /** How far the words have come in, {@code seconds} into the scene: 0 (not yet) to 1 (in place). */
+    public static float textIn(float seconds) {
+        float p = Math.max(0, Math.min(1, (seconds - 0.35f) / 0.7f));
+        return (float) (1 - Math.pow(1 - p, 3)); // eased out
+    }
+
+    /** How many of the words' characters show, for the typing motion. */
+    public static int typed(String text, float seconds) {
+        return Math.max(0, Math.min(text.length(), Math.round((seconds - 0.3f) * 22)));
+    }
+}

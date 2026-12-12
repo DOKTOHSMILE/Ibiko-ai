@@ -298,7 +298,7 @@ public final class ClipMaker {
     }
 
     /** The picture, read no bigger than about twice the clip's size. */
-    private static Bitmap load(File f) {
+    static Bitmap load(File f) {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(f.getPath(), o);
@@ -315,7 +315,7 @@ public final class ClipMaker {
     }
 
     /** Moves what the encoder made into the file, each frame timed by its place (the canvas can't set times). */
-    private static final class Drain {
+    static final class Drain {
         final MediaCodec codec;
         final MediaMuxer muxer;
         final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();

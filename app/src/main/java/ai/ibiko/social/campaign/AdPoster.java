@@ -85,6 +85,14 @@ public final class AdPoster {
     }
 
     /** The brand's own colours when its profile names them (#hex or plain names), else none. */
+    /** The colours a brief's ads use: {deep, main, accent, call to act}: the brand's own when it has them, else its trade's. */
+    static String[] palette(Campaign.Brief b) {
+        Trade t = trade(b);
+        List<String> own = brandColours(b.colours);
+        String deep = own.size() > 1 ? DesignGen.hsl(DesignGen.hue(own.get(0)), 70, 14) : t.deep;
+        return new String[] {deep, own.isEmpty() ? t.main : own.get(0), own.size() > 1 ? own.get(1) : t.accent, t.cta};
+    }
+
     static List<String> brandColours(String said) {
         List<String> out = new ArrayList<String>();
         if (said == null) {
