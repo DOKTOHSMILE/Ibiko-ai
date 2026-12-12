@@ -44,6 +44,9 @@ public final class Phonetic {
                 .replaceAll("sh", "X").replaceAll("ch", "C").replaceAll("th", "0") // one sound each
                 .replaceAll("(?<=[aeiou])[wh]", "") // w and h after a vowel are part of it: now, ah
                 .replaceAll("h(?![aeiou])", ""); // h before a consonant is silent
+        if (w.isEmpty()) {
+            return ""; // only silent letters ("hh")
+        }
         StringBuilder out = new StringBuilder();
         char first = w.charAt(0);
         boolean vowelFirst = "aeiouy".indexOf(first) >= 0;

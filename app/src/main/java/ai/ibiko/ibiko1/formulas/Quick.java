@@ -110,6 +110,9 @@ public final class Quick {
             }
             int start = (ap == null ? h : h % 12 + (ap.equals("pm") ? 12 : 0)) * 60 + min;
             double n = num(m.group(4));
+            if (n > 1e6) {
+                return null; // too far ahead to say as a time of day
+            }
             int add = (int) Math.round(m.group(5).toLowerCase(Locale.ROOT).startsWith("h") ? n * 60 : n);
             int end = Math.floorMod(start + add, 24 * 60);
             int eh = end / 60, em = end % 60;

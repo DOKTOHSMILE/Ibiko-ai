@@ -122,7 +122,12 @@ public final class Verify {
             if (metres == null) {
                 return null;
             }
-            double asked = Double.parseDouble(m.group(3).replace(",", ""));
+            double asked;
+            try {
+                asked = Double.parseDouble(m.group(3).replace(",", ""));
+            } catch (NumberFormatException e) {
+                return null; // "1.2.3 m" is not a height
+            }
             if (m.group(4) != null && m.group(4).toLowerCase(Locale.ROOT).startsWith("f")) {
                 asked *= 0.3048;
             }

@@ -65,7 +65,7 @@ public final class Diagnosis {
         }
     }
 
-    private static final Pattern CITE = Pattern.compile("([A-Za-z0-9_./-]+\\.[A-Za-z0-9]{1,6}):(\\d+)(?:\\s*[-\u2013]\\s*(\\d+))?");
+    private static final Pattern CITE = Pattern.compile("([A-Za-z0-9_./-]+\\.[A-Za-z0-9]{1,6}):(\\d{1,9})(?:\\s*[-\u2013]\\s*(\\d+))?");
     private static final Pattern QUOTE = Pattern.compile("`([^`\\n]{6,200})`");
 
     /**

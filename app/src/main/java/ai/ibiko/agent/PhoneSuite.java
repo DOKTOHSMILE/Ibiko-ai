@@ -110,7 +110,8 @@ public final class PhoneSuite {
         if (n.matches("^fix (the )?(merge )?conflicts? (with|from|on)( origin)?( [\\w./-]+)?$")) {
             return "sync";
         }
-        if (n.matches("^(sync|update)( (with|from))?( origin)?( [\\w./-]+)?$")) {
+        if (n.matches("^sync( (with|from))?( origin)?( [\\w./-]+)?$") || n.matches("^update (with|from)( origin)?( [\\w./-]+)?$")
+                || n.matches("^update( origin)? (main|master)$")) { // "update the readme" is a task, not a sync of a branch "readme"
             return "sync";
         }
         if (n.matches("^bring( in)?( origin)?( [\\w./-]+)?$")) {
