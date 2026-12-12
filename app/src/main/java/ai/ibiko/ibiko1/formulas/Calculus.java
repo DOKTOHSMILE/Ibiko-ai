@@ -233,7 +233,7 @@ public final class Calculus {
         Algebra.Poly d = derivative(p, v), d2 = derivative(d, v);
         List<Algebra.Q> dc = d.univariate(v);
         if (dc == null || Algebra.trim(dc).size() < 2) {
-            return "The gradient " + d + " is never zero" + (Algebra.trim(dc).isEmpty() ? "" : "") + ", so there are no stationary points.";
+            return "The gradient " + d + " is never zero, so there are no stationary points.";
         }
         StringBuilder b = new StringBuilder();
         b.append("Stationary points of y = ").append(p).append(".\n");

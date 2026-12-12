@@ -55,7 +55,8 @@ public final class CodeReader {
             String code = f.group(2);
             String tag = f.group(1).toLowerCase(Locale.ROOT);
             String words = (message.substring(0, f.start()) + " " + message.substring(f.end())).trim();
-            return new Snippet(code, tag.isEmpty() ? language(code) : tagged(tag, code), words);
+            String lang = tag.isEmpty() ? language(code) : tagged(tag, code);
+            return lang == null ? null : new Snippet(code, lang, words);
         }
         String[] lines = message.split("\n");
         int codeLines = 0, first = -1, last = -1;
