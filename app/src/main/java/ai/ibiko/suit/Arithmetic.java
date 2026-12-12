@@ -41,7 +41,11 @@ public final class Arithmetic {
             parse(text);
             return null;
         } catch (ArithmeticException ex) {
-            String m = String.valueOf(ex.getMessage()).toLowerCase(Locale.US);
+            String said = String.valueOf(ex.getMessage());
+            if (said.startsWith("say:")) {
+                return said.substring(4);
+            }
+            String m = said.toLowerCase(Locale.US);
             return m.contains("zero") || m.contains("undefined") ? "undefined: nothing can be divided by zero"
                     : m.contains("negative") ? "not a real number: a negative number has no real square root" : null;
         }
@@ -50,7 +54,7 @@ public final class Arithmetic {
     private static BigDecimal parse(String text) {
         String e = normalise(text);
         // the parser recurses on each bracket and sign: thousands of "(" or "-" overflowed the stack and closed the app
-        if (e == null || e.isEmpty() || e.length() > MOST || !e.matches(".*\\d.*") || !e.matches("[0-9.+\\-*/^()%r! ]+")
+        if (e == null || e.isEmpty() || e.length() > MOST || !e.matches(".*\\d.*") || !e.matches("[0-9.+\\-*/^()%r!LNSCT ]+")
                 || e.matches(".*\\d\\s+\\.?\\d.*")) { // "1 2 3 4" is four numbers, not 1234
             return null;
         }
@@ -125,6 +129,10 @@ public final class Arithmetic {
                 .replaceAll("(?<=\\d)\\s*(naira|dollars?|pounds?|euros?|ngn|usd|gbp|eur)\\b", " ");
         t = numberWords(t);
         t = t.replaceAll("\\b(\\d+)\\s*factorial\\b|\\bfactorial\\s*(?:of\\s*)?(\\d+)\\b", " $1$2! ");
+        // functions, each a capital letter for the parser: log (base 10), ln, and sin, cos, tan of an angle in degrees
+        t = t.replaceAll("\\b(?:natural log(?:arithm)?|ln)\\s*(?:of\\s+)?", " N ").replaceAll("\\blog(?:arithm)?\\s*(?:base\\s*10\\s*)?(?:of\\s+)?", " L ")
+                .replaceAll("\\b(?:sine|sin)\\s*(?:of\\s+)?", " S ").replaceAll("\\b(?:cosine|cos)\\s*(?:of\\s+)?", " C ")
+                .replaceAll("\\b(?:tangent|tan)\\s*(?:of\\s+)?", " T ").replaceAll("\\s*(?:°|\\bdeg(?:rees?)?\\b)", " ");
         t = t.replaceAll("\\bsquare root of\\b", " r ").replaceAll("\\bsqrt\\b", " r ").replaceAll("√", " r ");
         t = t.replaceAll("\\b(\\d+(?:\\.\\d+)?)\\s*(percent|per cent|%)\\s*of\\b", " $1%* ");
         t = t.replaceAll("\\b(percent|per cent)\\b", "%");
@@ -227,6 +235,29 @@ public final class Arithmetic {
                 throw new ArithmeticException("square root of a negative number");
             }
             return v.sqrt(MC);
+        }
+        if ("LNSCT".indexOf(c) >= 0) {
+            at++;
+            double x = unary().doubleValue(), y;
+            if (c == 'L' || c == 'N') {
+                if (x <= 0) {
+                    throw new ArithmeticException("say:undefined: a logarithm needs a number above zero");
+                }
+                y = c == 'L' ? Math.log10(x) : Math.log(x);
+            } else {
+                double deg = ((x % 360) + 360) % 360; // degrees, as a calculator in DEG mode
+                if (c == 'T' && (deg == 90 || deg == 270)) {
+                    throw new ArithmeticException("say:undefined: tan of 90° (or 270°) has no value");
+                }
+                double rad = Math.toRadians(deg);
+                // the angles people know come out exact: sin 30 is 0.5, not 0.49999999999999994
+                y = c == 'S' ? Math.sin(rad) : c == 'C' ? Math.cos(rad) : Math.tan(rad);
+            }
+            if (Math.abs(y) < 1e-12) {
+                return BigDecimal.ZERO; // cos 90 is 0, not 6e-17
+            }
+            BigDecimal r = new BigDecimal(y).round(new MathContext(12, RoundingMode.HALF_EVEN)).stripTrailingZeros();
+            return r.compareTo(BigDecimal.ZERO) == 0 ? BigDecimal.ZERO : r;
         }
         BigDecimal v = atom();
         while (at < s.length() && s.charAt(at) == '!') { // "5!" is 120

@@ -80,6 +80,13 @@ public final class WordProblems {
                     return s;
                 }
             }
+            if (low.matches("(?s).*\\b\\d[\\d,]*\\s+[a-z].{0,40}?\\s(?:at|@|for|costing|of)\\s.{0,6}\\d.*")
+                    || low.matches("(?s).*\\d[\\d,]*\\s+[a-z].{0,40}?\\s@\\s*.{0,6}\\d.*")) {
+                String s = basket(m, low);
+                if (s != null) {
+                    return s;
+                }
+            }
             if (low.matches("(?s).*\\b(loan|mortgage|borrow)\\b.*") && low.matches("(?s).*\\b(monthly|repayment|installment|instalment|pay (?:back|each))\\b.*")) {
                 String s = loan(m, low);
                 if (s != null) {
@@ -131,6 +138,56 @@ public final class WordProblems {
     }
 
     // ------------------------------------------------------------------ money
+
+    /** One line of a basket: "3 bags of rice at ₦45,000 each". */
+    private static final Pattern LINE = Pattern.compile("(?i)(?<![\\d.,])(\\d[\\d,]*(?:\\.\\d+)?)\\s+((?:[a-z][a-z'-]*\\s+){0,5}?[a-z][a-z'-]*)\\s*"
+            + "(?:at|@|for|costing|of)\\s+(?:₦|\\$|£|€|NGN\\s*|N(?=\\d))?\\s*" + NUM
+            + "\\s*(?:naira|ngn|dollars?|pounds?|euros?)?\\s*(each|apiece|a piece|per \\w+|a \\w+|for (?:all|the lot|both|them all)|in total|altogether)?");
+
+    /**
+     * Shopping sums: each line's quantity times its unit price, added up ("3 bags of rice at 45000 naira each and 2 tins
+     * of milk at 800"), and the change from a payment when one is given ("I paid ₦150,000").
+     */
+    static String basket(String m, String low) {
+        if (low.matches("(?s).*\\b(%|percent|interest|break[- ]?even|km|miles?|per hour)\\b.*")) {
+            return null; // the other problems read those
+        }
+        String cur = currency(m);
+        Matcher x = LINE.matcher(m);
+        StringBuilder work = new StringBuilder();
+        double total = 0;
+        int lines = 0;
+        while (x.find()) {
+            String item = x.group(2).trim();
+            if (item.matches("(?i)(years?|months?|weeks?|days?|hours?|minutes?|seconds?|times|percent|people|persons)")) {
+                return null; // "5 years at 10%" is not shopping
+            }
+            double qty = Double.parseDouble(x.group(1).replace(",", ""));
+            double unit = number(x.group(3), x.group(4));
+            String per = x.group(5) == null ? "" : x.group(5).toLowerCase(Locale.ROOT);
+            boolean lot = per.startsWith("for") || per.equals("in total") || per.equals("altogether");
+            double line = lot ? unit : qty * unit;
+            total += line;
+            lines++;
+            work.append("• ").append(plain(qty)).append(" ").append(item).append(lot ? ": " + money(cur, unit) + " for all of them"
+                    : " × " + money(cur, unit) + " = " + money(cur, line)).append(".\n");
+        }
+        if (lines == 0 || total <= 0 || lines == 1 && !low.matches("(?s).*\\b(each|apiece|a piece|per|how much|total|cost|pay|spend|change)\\b.*")) {
+            return null;
+        }
+        StringBuilder out = new StringBuilder("Each item's quantity times its price, then added up.\n").append(work);
+        if (lines > 1) {
+            out.append("• Total: ").append(money(cur, total)).append(".\n");
+        }
+        Matcher paid = Pattern.compile("(?i)\\b(?:paid|pay|gave|give|have|with)\\s+(?:₦|\\$|£|€|NGN\\s*|N(?=\\d))?\\s*" + NUM).matcher(m);
+        if (paid.find() && low.matches("(?s).*\\b(change|left|remain\\w*|balance)\\b.*")) {
+            double p = number(paid.group(1), paid.group(2));
+            out.append("• Change: ").append(money(cur, p)).append(" − ").append(money(cur, total)).append(" = ").append(money(cur, p - total)).append(".\n");
+            return out.append(p >= total ? "So it comes to " + money(cur, total) + ", with " + money(cur, p - total) + " left over."
+                    : "So it comes to " + money(cur, total) + ": " + money(cur, total - p) + " more than was paid.").toString();
+        }
+        return out.append("So it comes to ").append(money(cur, total)).append(".").toString();
+    }
 
     static String breakEven(String m, String low) {
         String cur = currency(m);
