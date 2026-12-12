@@ -77,6 +77,14 @@ public final class HandCheck {
         synchronized (HandCheck.class) {
             all = new LinkedHashSet<String>(prefs(c).getStringSet(KEY, new LinkedHashSet<String>()));
         }
+        if (all.isEmpty()) {
+            return;
+        }
+        if (CampaignRunner.RUNNING.get()) {
+            arm(c, System.currentTimeMillis() + EVERY_MS); // a campaign run has the accounts: looked for once it's done
+            return;
+        }
+        arm(c, System.currentTimeMillis() + EVERY_MS); // comes back even if the app is closed mid-look
         Set<String> done = new LinkedHashSet<String>();
         long now = System.currentTimeMillis();
         for (String e : all) {

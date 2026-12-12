@@ -69,7 +69,7 @@ public final class CampaignRunner extends BroadcastReceiver {
     }
 
     /** A run is going: an alarm that comes meanwhile steps aside (the run sets the next alarm when it ends). */
-    private static final java.util.concurrent.atomic.AtomicBoolean RUNNING = new java.util.concurrent.atomic.AtomicBoolean();
+    static final java.util.concurrent.atomic.AtomicBoolean RUNNING = new java.util.concurrent.atomic.AtomicBoolean();
     /** If a run is cut off (the app killed mid-post), this alarm comes back for it. */
     static final long SAFETY_MS = 15 * 60_000L;
 
@@ -91,14 +91,13 @@ public final class CampaignRunner extends BroadcastReceiver {
             return;
         }
         if (intent != null && HandCheck.ACTION.equals(intent.getAction())) {
-            final PendingResult pending = goAsync();
+            // let go of the alarm at once: the look waits for the profile page, and for any campaign run posting
+            // meanwhile (minutes); held open, Android called the app "not responding"
             new Thread(() -> {
                 try {
                     HandCheck.run(app); // posts the person shared by hand: looked for on their profile
                 } catch (RuntimeException ignored) {
                     // looked for again at the next check, if time is left
-                } finally {
-                    pending.finish();
                 }
             }, "ibiko-hand-check").start();
             return;
