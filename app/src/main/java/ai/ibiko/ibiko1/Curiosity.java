@@ -107,6 +107,10 @@ final class Curiosity {
         if (r.endsWith("?") && !low.matches("^(is it|isn'?t it|maybe|perhaps)\\b.*")) {
             return true;
         }
+        // "12 * 7", "1e400 * 10": a sum to work out, not an answer to keep
+        if (r.matches("[\\d\\s.,()eE]*\\d[\\d.,eE]*\\s*[)]?\\s*[-+*/×÷^%x]\\s*[(]?\\s*[\\d.][\\d\\s.,()eE+\\-*/×÷^%x]*=?\\s*")) {
+            return true;
+        }
         // "I have 3 apples" after "what is the capital of Nigeria?": about the person, sharing no word with the question
         // (not when the question was about them, "what is my favourite colour?", nor a hedged answer, "I think it's blue")
         if (low.matches("^(i|i'm|i am|i've|my|we|we're|our)\\b.*") && low.split("\\s+").length >= 3

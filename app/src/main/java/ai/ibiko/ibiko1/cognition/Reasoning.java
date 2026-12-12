@@ -153,8 +153,13 @@ public final class Reasoning {
     /** R6: every worked line in a text done again; the ones that don't add up. */
     public static List<Wrong> checkWorking(String text) {
         List<Wrong> out = new ArrayList<Wrong>();
-        Matcher m = WORKING.matcher(text == null ? "" : text);
+        String all = text == null ? "" : text;
+        Matcher m = WORKING.matcher(all);
         while (m.find()) {
+            String before = all.substring(0, m.start()), tail = all.substring(m.end(2), m.start(3));
+            if (m.group(2).matches("(?s).*[()\\[\\]].*") || before.matches("(?s).*[(\\[]\\s*") || tail.matches("(?s)\\s*[)\\]].*")) {
+                continue; // "3 × (4 + 5) = 27": brackets change the order, so this can't redo it
+            }
             List<Double> nums = new ArrayList<Double>();
             List<Character> ops = new ArrayList<Character>();
             nums.add(num(m.group(1)));
