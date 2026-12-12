@@ -603,7 +603,7 @@ public final class VideoStudio {
             fill.setColor(cta);
             fill.setAlpha(alpha);
             cv.drawRoundRect(new RectF(cx - bw / 2, y, cx + bw / 2, y + bh), bh / 2, bh / 2, fill);
-            small.setColor(AdPoster.light(String.format("#%06x", cta & 0xFFFFFF)) > 0.6 ? 0xFF111111 : Color.WHITE);
+            small.setColor(0.299 * Color.red(cta) + 0.587 * Color.green(cta) + 0.114 * Color.blue(cta) > 153 ? 0xFF111111 : Color.WHITE); // dark words on a light button
             small.setAlpha(alpha);
             small.setTextAlign(Paint.Align.CENTER);
             cv.drawText(act, cx, y + bh / 2 + 18 * u, small);
