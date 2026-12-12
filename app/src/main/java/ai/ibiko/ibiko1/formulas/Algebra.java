@@ -1500,6 +1500,9 @@ public final class Algebra {
                 if (start == at) {
                     throw new NotAlgebra("power");
                 }
+                if (at - start > 2 || Integer.parseInt(s.substring(start, at)) > 12) {
+                    throw new NotAlgebra("power too high"); // as the main reader: α^999999999 would never finish
+                }
                 base = base.pow(Integer.parseInt(s.substring(start, at)));
             }
             return base;
