@@ -632,6 +632,37 @@ public final class CampaignPlanner {
         }
     }
 
+    /** The brain directs each video post's storyboard ({@link VideoPlan}), side by side on an API; Ibiko writes the rest. */
+    static void storyAll(Campaign c, Brain brain, Progress progress, java.util.function.BooleanSupplier stop,
+            java.util.concurrent.ExecutorService pool) {
+        List<Campaign.Item> videos = new ArrayList<Campaign.Item>();
+        List<java.util.concurrent.Future<String>> asked = new ArrayList<java.util.concurrent.Future<String>>();
+        for (final Campaign.Item it : c.items) {
+            if (CampaignRunner.isVideo(c, it)) {
+                final String ask = VideoPlan.askFor(c, it);
+                videos.add(it);
+                asked.add(pool.submit(() -> brain.ask(VideoPlan.SYSTEM, ask, 2000)));
+            }
+        }
+        for (int i = 0; i < asked.size(); i++) {
+            if (stop != null && stop.getAsBoolean()) {
+                return;
+            }
+            say(progress, "Directing videos " + (i + 1) + " of " + asked.size());
+            try {
+                Campaign.Item it = videos.get(i);
+                VideoPlan p = VideoPlan.of(asked.get(i).get(5, java.util.concurrent.TimeUnit.MINUTES), c.brief,
+                        VideoPlan.POST_SECONDS, VideoPlan.formatFor(it.network));
+                if (p != null) {
+                    p.of = VideoPlan.fingerprint(it);
+                    it.story = p.json();
+                }
+            } catch (Exception e) {
+                // Ibiko writes this one's storyboard from the post
+            }
+        }
+    }
+
     /** What the designer is told about one post's picture. */
     public static String designBrief(Campaign c, Campaign.Item it) {
         String words = it.text.replaceAll("\\s+", " ").trim();
@@ -906,6 +937,9 @@ public final class CampaignPlanner {
             c.unwritten = Math.max(c.unwritten, total - c.items.size());
             if (workers > 1 && !c.posters) {
                 designAll(c, brain, progress, stop, pool); // posters are set by AdPoster: their words stay exact
+            }
+            if (workers > 1) {
+                storyAll(c, brain, progress, stop, pool);
             }
         } finally {
             pool.shutdownNow();

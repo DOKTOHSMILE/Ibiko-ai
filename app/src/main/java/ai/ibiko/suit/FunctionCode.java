@@ -19,6 +19,9 @@ public enum FunctionCode {
     AD("ADVERT", "design an advertising poster, flyer or banner for the pilot's business (any trade): you plan it as its"
             + " creative director, Ibiko makes the photos and sets the exact name, contacts and words", "<what to advertise, and the size:"
             + " feed | square | story | banner | thumbnail | flyer>"),
+    VA("VIDEOAD", "make an advertising video for the pilot's business (any trade): you direct it as 5-second scenes,"
+            + " Ibiko makes a picture per scene, moves the camera, sets the words, voice, music and the brand's end card",
+            "<what to advertise, the length (15 | 30 | 60 seconds) and the format: vertical | landscape | feed | square>"),
     SO("SOCIAL", "the pilot's social accounts", "SEARCH <network>: <words> | TRENDING <network> | CONNECT <network> | POST <network>: <about, and any people to tag by name>"
             + " | COMMENT <network>: <post link> <what to say>"),
     SI("SOCIALINTEL", "social intelligence: investigate posts, find similar posts, public sentiment, profiles",

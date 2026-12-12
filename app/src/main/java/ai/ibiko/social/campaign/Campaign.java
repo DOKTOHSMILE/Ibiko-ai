@@ -133,6 +133,8 @@ public final class Campaign {
         public State state = State.PLANNED;
         /** The picture's words, the model's design for it, and the seed its fresh design is drawn from. */
         public String headline = "", line = "", design = "";
+        /** The storyboard the brain directed for the video ({@link VideoPlan#json}), or "" for one Ibiko writes from the post. */
+        public String story = "";
         public long seed;
         /** The model designed this picture itself (the image generator), rather than the formula. */
         public boolean designed;
@@ -177,6 +179,9 @@ public final class Campaign {
             m.put("headline", headline);
             m.put("line", line);
             m.put("design", design);
+            if (!story.isEmpty()) {
+                m.put("story", story);
+            }
             m.put("seed", String.valueOf(seed));
             m.put("designed", designed);
             m.put("handoff", handoff);
@@ -209,6 +214,7 @@ public final class Campaign {
             i.headline = MiniJson.str(m.get("headline"), "");
             i.line = MiniJson.str(m.get("line"), "");
             i.design = MiniJson.str(m.get("design"), "");
+            i.story = MiniJson.str(m.get("story"), "");
             i.designed = Boolean.TRUE.equals(m.get("designed"));
             try {
                 i.seed = Long.parseLong(MiniJson.str(m.get("seed"), "0"));

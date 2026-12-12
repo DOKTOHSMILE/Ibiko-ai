@@ -1,0 +1,429 @@
+package ai.ibiko.social.campaign;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaFormat;
+import android.media.MediaMuxer;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import android.text.TextUtils;
+import android.view.Surface;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Renders a {@link VideoPlan} to an MP4 at its format's size: each scene's picture moved by its camera (push in, pull
+ * out, pan, rise, drift), the next scene coming in by its transition, Ibiko's own words animated over it, the voice
+ * line as a subtitle, and the end card with the brand, the call to act and the contacts, set exactly. The sound (the
+ * narrator over music, ducked) is made first and muxed in with {@link ClipMaker}'s encoder drain. A scene without a
+ * picture gets the brand's colours instead. Not the main thread.
+ */
+public final class VideoStudio {
+    private VideoStudio() {
+    }
+
+    /** What the end card shows. */
+    public static final class Card {
+        public String brand = "", phone = "", site = "";
+        /** {deep, main, accent, call to act} as #rrggbb. */
+        public String[] colours = {"#101820", "#1f6feb", "#f5b700", "#f5b700"};
+
+        public static Card of(Campaign.Brief b) {
+            Card c = new Card();
+            c.brand = b.business == null ? "" : b.business.trim();
+            c.phone = AdPoster.phone(b.whatsapp);
+            c.site = AdPoster.site(b.link);
+            c.colours = AdPoster.palette(b);
+            return c;
+        }
+    }
+
+    /**
+     * The video with its sound: the voice reads each scene's line from the scene's start (scenes lengthened to fit
+     * their line), music under it in the plan's mood. Without a voice on the phone it goes with music alone.
+     */
+    public static File make(Context c, VideoPlan plan, List<File> pictures, Card card, File voiceDir, File out) {
+        return make(c, plan, pictures, card, voiceDir, out, plan.mood, null, System.nanoTime());
+    }
+
+    /**
+     * As above with the music chosen: a {@link ClipMusic} mood, the owner's song for {@link ClipMusic#OWN}, none for
+     * {@link ClipMusic#NONE}. No voice when {@code voiceDir} is null: the lines show as subtitles only.
+     */
+    public static File make(Context c, VideoPlan plan, List<File> pictures, Card card, File voiceDir, File out,
+            String music, String song, long seed) {
+        List<String> lines = new ArrayList<String>();
+        boolean any = false;
+        for (VideoPlan.Scene s : plan.scenes) {
+            lines.add(s.voice);
+            any |= !s.voice.isEmpty();
+        }
+        List<short[]> voices = any && voiceDir != null ? ClipVoice.speak(c, lines, voiceDir) : null;
+        if (voices != null) {
+            int[] spoken = new int[voices.size()];
+            for (int i = 0; i < spoken.length; i++) {
+                spoken[i] = lines.get(i).isEmpty() ? 0 : ClipVoice.ms(voices.get(i));
+            }
+            plan.fit(spoken);
+        }
+        double seconds = plan.seconds();
+        short[] bed = null;
+        if (ClipMusic.OWN.equals(music) && song != null && !song.isEmpty() && new File(song).isFile()) {
+            bed = ClipMusic.read(new File(song), seconds);
+        }
+        if (bed == null && !ClipMusic.NONE.equals(music)) {
+            bed = ClipMusic.compose(ClipMusic.CALM.equals(music) ? ClipMusic.CALM : ClipMusic.UPBEAT, seconds, seed);
+        }
+        if (bed == null) {
+            bed = new short[(int) (seconds * ClipMusic.RATE) * 2];
+        }
+        ClipMusic.Encoded sound = voices == null && ClipMusic.NONE.equals(music) ? null
+                : ClipMusic.encode(voices == null ? bed : ClipVoice.mix(bed, voices, plan.lengths()));
+        return render(plan, pictures, card, sound, out);
+    }
+
+    /** The video alone; null when it couldn't be made. */
+    public static File render(VideoPlan plan, List<File> pictures, Card card, ClipMusic.Encoded sound, File out) {
+        int w = plan.width, h = plan.height, n = plan.scenes.size();
+        List<Bitmap> pics = new ArrayList<Bitmap>();
+        for (int i = 0; i < n; i++) {
+            File f = pictures != null && i < pictures.size() ? pictures.get(i) : null;
+            pics.add(f != null && f.isFile() ? ClipMaker.load(f) : null);
+        }
+        if (n > 0 && pics.get(n - 1) == null) { // the end card sits over the last scene's picture, softened
+            for (int i = n - 2; i >= 0; i--) {
+                if (pics.get(i) != null) {
+                    pics.set(n - 1, pics.get(i));
+                    break;
+                }
+            }
+        }
+        File part = new File(out.getPath() + ".part");
+        out.getParentFile().mkdirs();
+        MediaCodec codec = null;
+        MediaMuxer muxer = null;
+        Surface surface = null;
+        boolean ok = false;
+        try {
+            MediaFormat fmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h);
+            fmt.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+            fmt.setInteger(MediaFormat.KEY_BIT_RATE, Math.max(4_000_000, w * h * 5));
+            fmt.setInteger(MediaFormat.KEY_FRAME_RATE, plan.fps);
+            fmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+            fmt.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0);
+            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
+            codec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            surface = codec.createInputSurface();
+            codec.start();
+            muxer = new MediaMuxer(part.getPath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            ClipMaker.Drain d = new ClipMaker.Drain(codec, muxer, sound);
+            Painter p = new Painter(plan, pics, card);
+            for (int f = 0, total = plan.frames(); f < total; f++) {
+                Canvas cv = surface.lockHardwareCanvas();
+                try {
+                    p.frame(cv, f);
+                } finally {
+                    surface.unlockCanvasAndPost(cv);
+                }
+                d.drain(false);
+            }
+            codec.signalEndOfInputStream();
+            d.drain(true);
+            ok = d.written > 0;
+        } catch (Exception | Error e) {
+            ok = false;
+        } finally {
+            try {
+                if (codec != null) {
+                    codec.stop();
+                }
+            } catch (RuntimeException ignored) {
+                // already stopped
+            }
+            if (codec != null) {
+                codec.release();
+            }
+            if (surface != null) {
+                surface.release();
+            }
+            try {
+                if (muxer != null) {
+                    muxer.stop();
+                }
+            } catch (RuntimeException e) {
+                ok = false;
+            }
+            if (muxer != null) {
+                muxer.release();
+            }
+            java.util.Set<Bitmap> done = new java.util.HashSet<Bitmap>();
+            for (Bitmap b : pics) {
+                if (b != null && done.add(b)) {
+                    b.recycle();
+                }
+            }
+        }
+        if (ok && part.length() > 0 && (!out.exists() || out.delete()) && part.renameTo(out)) {
+            return out;
+        }
+        part.delete();
+        return null;
+    }
+
+    /** Draws the frames. */
+    private static final class Painter {
+        final VideoPlan plan;
+        final List<Bitmap> pics;
+        final Card card;
+        final int w, h;
+        final float u; // one unit: the short side over 1080
+        final int deep, main, accent, cta;
+        final Paint bmp = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+        final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final TextPaint head = new TextPaint(Paint.ANTI_ALIAS_FLAG), small = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+
+        Painter(VideoPlan plan, List<Bitmap> pics, Card card) {
+            this.plan = plan;
+            this.pics = pics;
+            this.card = card;
+            w = plan.width;
+            h = plan.height;
+            u = Math.min(w, h) / 1080f;
+            deep = colour(card.colours[0], 0xFF101820);
+            main = colour(card.colours[1], 0xFF1F6FEB);
+            accent = colour(card.colours[2], 0xFFF5B700);
+            cta = colour(card.colours.length > 3 ? card.colours[3] : card.colours[2], accent);
+            head.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
+            head.setColor(Color.WHITE);
+            head.setShadowLayer(14 * u, 0, 4 * u, 0x99000000);
+            small.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            small.setColor(Color.WHITE);
+        }
+
+        void frame(Canvas cv, int f) {
+            float[] a = plan.at(f);
+            int i = (int) a[0];
+            VideoPlan.Scene s = plan.scenes.get(i);
+            cv.drawColor(deep);
+            scene(cv, i, a[2], 1f, 0, 1f);
+            if (a[3] > 0 && i + 1 < plan.scenes.size()) {
+                float e = a[3] * a[3] * (3 - 2 * a[3]);
+                String tr = s.transition;
+                if ("slide".equals(tr)) {
+                    scene(cv, i + 1, 0, 1f, (1 - e) * w, 1f);
+                } else if ("zoom".equals(tr)) {
+                    scene(cv, i + 1, 0, e, 0, 1.35f - 0.35f * e);
+                } else {
+                    scene(cv, i + 1, 0, e, 0, 1f);
+                }
+            }
+            float out = a[3] > 0 ? 1 - a[3] : 1; // the words leave as the next scene comes in
+            if (s.endCard) {
+                endCard(cv, a[1], out);
+            } else {
+                words(cv, s, a[1], out);
+                subtitle(cv, s.voice, a[1], out);
+            }
+        }
+
+        /** Scene k's picture (or the brand's colours) with its camera at p, faded to alpha, shifted dx, scaled extra. */
+        void scene(Canvas cv, int k, float p, float alpha, float dx, float extra) {
+            VideoPlan.Scene s = plan.scenes.get(k);
+            Bitmap b = pics.get(k);
+            int al = Math.round(255 * Math.max(0, Math.min(1, alpha)));
+            cv.save();
+            cv.translate(dx, 0);
+            if (b == null) {
+                fill.setShader(new LinearGradient(0, 0, w * (0.3f + 0.4f * p), h, main, deep, Shader.TileMode.CLAMP));
+                fill.setAlpha(al);
+                cv.drawRect(0, 0, w, h, fill);
+                fill.setShader(null);
+                fill.setColor(accent);
+                fill.setAlpha(Math.round(al * 0.18f));
+                cv.drawCircle(w * (0.2f + 0.6f * p), h * 0.3f, Math.max(w, h) * 0.35f, fill);
+            } else {
+                float[] cam = VideoPlan.camera(s.camera, p);
+                float scale = Math.max(w / (float) b.getWidth(), h / (float) b.getHeight()) * cam[0] * extra;
+                float bw = b.getWidth() * scale, bh = b.getHeight() * scale;
+                float x = (w - bw) / 2f + cam[1] * (bw - w) / 2f, y = (h - bh) / 2f + cam[2] * (bh - h) / 2f;
+                bmp.setAlpha(al);
+                cv.drawBitmap(b, null, new RectF(x, y, x + bw, y + bh), bmp);
+                if (s.endCard) { // softened under the card
+                    fill.setColor(deep);
+                    fill.setAlpha(Math.round(al * 0.78f));
+                    cv.drawRect(0, 0, w, h, fill);
+                }
+            }
+            if (!s.endCard) { // shade where the words sit
+                fill.setShader(new LinearGradient(0, h * 0.42f, 0, h, 0x00000000, 0xD0000000, Shader.TileMode.CLAMP));
+                fill.setAlpha(al);
+                cv.drawRect(0, h * 0.42f, w, h, fill);
+                fill.setShader(null);
+            }
+            cv.restore();
+        }
+
+        /** The scene's words, coming in by their motion. */
+        void words(Canvas cv, VideoPlan.Scene s, float t, float out) {
+            String text = s.text.trim();
+            if (text.isEmpty()) {
+                return;
+            }
+            float in = VideoPlan.textIn(t);
+            if ("type".equals(s.motion)) {
+                text = text.substring(0, VideoPlan.typed(text, t));
+                in = Math.min(1, t * 3);
+                if (text.isEmpty()) {
+                    return;
+                }
+            }
+            head.setTextSize((h > w ? 92 : 84) * u);
+            int width = Math.round(w - 2 * pad());
+            StaticLayout l = layout(s.text.trim(), text, head, width, 3, Layout.Alignment.ALIGN_NORMAL);
+            float top = h * (h > w ? 0.60f : 0.55f) - l.getHeight();
+            float dx = 0, dy = 0, sc = 1;
+            if ("slide".equals(s.motion)) {
+                dx = -(1 - in) * w * 0.4f;
+            } else if ("scale".equals(s.motion)) {
+                sc = 0.8f + 0.2f * in;
+            } else if (!"type".equals(s.motion)) {
+                dy = (1 - in) * 80 * u;
+            }
+            int alpha = Math.round(255 * Math.min(in, out));
+            // the accent bar over the words
+            fill.setColor(accent);
+            fill.setAlpha(alpha);
+            float bar = 120 * u * in;
+            cv.drawRoundRect(new RectF(pad() + dx, top - 34 * u + dy, pad() + dx + bar, top - 22 * u + dy), 6 * u, 6 * u, fill);
+            cv.save();
+            cv.translate(pad() + dx, top + dy);
+            cv.scale(sc, sc, 0, l.getHeight() / 2f);
+            head.setAlpha(alpha);
+            l.draw(cv);
+            cv.restore();
+            head.setAlpha(255);
+        }
+
+        /** The narrator's line, for those watching without sound. */
+        void subtitle(Canvas cv, String voice, float t, float out) {
+            if (voice.isEmpty()) {
+                return;
+            }
+            small.setTextSize(40 * u);
+            int width = Math.round(w - 2 * pad() - 48 * u);
+            StaticLayout l = StaticLayout.Builder.obtain(voice, 0, voice.length(), small, width)
+                    .setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3).setEllipsize(TextUtils.TruncateAt.END).build();
+            float bottom = h - (h > w ? 210 : 80) * u, top = bottom - l.getHeight();
+            int alpha = Math.round(255 * Math.min(Math.min(1, t * 4), out));
+            fill.setColor(0x000000);
+            fill.setAlpha(Math.round(alpha * 0.55f));
+            cv.drawRoundRect(new RectF(pad(), top - 18 * u, w - pad(), bottom + 18 * u), 22 * u, 22 * u, fill);
+            cv.save();
+            cv.translate(pad() + 24 * u, top);
+            small.setAlpha(alpha);
+            l.draw(cv);
+            cv.restore();
+            small.setAlpha(255);
+        }
+
+        /** The brand, the call to act and the contacts. */
+        void endCard(Canvas cv, float t, float out) {
+            float in = VideoPlan.textIn(t), cx = w / 2f;
+            int alpha = Math.round(255 * Math.min(in, out));
+            float y = h * 0.36f;
+            // the brand's mark: its initials in a ring
+            String initials = AdPoster.initials(card.brand);
+            float r = 92 * u * (0.7f + 0.3f * in);
+            fill.setColor(main);
+            fill.setAlpha(alpha);
+            cv.drawCircle(cx, y, r, fill);
+            fill.setStyle(Paint.Style.STROKE);
+            fill.setStrokeWidth(6 * u);
+            fill.setColor(accent);
+            fill.setAlpha(alpha);
+            cv.drawCircle(cx, y, r + 10 * u, fill);
+            fill.setStyle(Paint.Style.FILL);
+            head.setTextSize(70 * u);
+            head.setTextAlign(Paint.Align.CENTER);
+            head.setAlpha(alpha);
+            cv.drawText(initials, cx, y + 25 * u, head);
+            y += r + 110 * u;
+            head.setTextAlign(Paint.Align.LEFT);
+            if (!card.brand.isEmpty()) {
+                head.setTextSize(78 * u);
+                StaticLayout l = layout(card.brand, card.brand, head, Math.round(w - 2 * pad()), 2, Layout.Alignment.ALIGN_CENTER);
+                cv.save();
+                cv.translate(pad(), y - 70 * u);
+                l.draw(cv);
+                cv.restore();
+                y += l.getHeight() + 30 * u;
+            }
+            String act = plan.cta.isEmpty() ? "Get in touch" : plan.cta;
+            small.setTextSize(52 * u);
+            small.setFakeBoldText(true);
+            float tw = small.measureText(act), bw = tw + 120 * u, bh = 110 * u;
+            float pulse = 1 + 0.03f * (float) Math.sin(t * Math.PI * 2);
+            cv.save();
+            cv.scale(pulse, pulse, cx, y + bh / 2);
+            fill.setColor(cta);
+            fill.setAlpha(alpha);
+            cv.drawRoundRect(new RectF(cx - bw / 2, y, cx + bw / 2, y + bh), bh / 2, bh / 2, fill);
+            small.setColor(AdPoster.light(String.format("#%06x", cta & 0xFFFFFF)) > 0.6 ? 0xFF111111 : Color.WHITE);
+            small.setAlpha(alpha);
+            small.setTextAlign(Paint.Align.CENTER);
+            cv.drawText(act, cx, y + bh / 2 + 18 * u, small);
+            cv.restore();
+            small.setFakeBoldText(false);
+            small.setColor(Color.WHITE);
+            y += bh + 90 * u;
+            small.setTextSize(46 * u);
+            small.setAlpha(alpha);
+            for (String line : new String[] {card.phone.isEmpty() ? "" : "WhatsApp " + card.phone, card.site}) {
+                if (!line.isEmpty()) {
+                    cv.drawText(line, cx, y, small);
+                    y += 66 * u;
+                }
+            }
+            small.setTextAlign(Paint.Align.LEFT);
+            small.setAlpha(255);
+            head.setAlpha(255);
+        }
+
+        float pad() {
+            return 72 * u;
+        }
+
+        /** The words laid out at the size the whole of {@code full} fits in {@code lines}, showing {@code shown}. */
+        StaticLayout layout(String full, String shown, TextPaint tp, int width, int lines, Layout.Alignment al) {
+            for (int k = 0; k < 6; k++) {
+                StaticLayout whole = StaticLayout.Builder.obtain(full, 0, full.length(), tp, width).setAlignment(al).build();
+                if (whole.getLineCount() <= lines) {
+                    break;
+                }
+                tp.setTextSize(tp.getTextSize() * 0.88f);
+            }
+            return StaticLayout.Builder.obtain(shown, 0, shown.length(), tp, width).setAlignment(al).setMaxLines(lines)
+                    .setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 0.95f).build();
+        }
+
+        private static int colour(String hex, int otherwise) {
+            try {
+                return Color.parseColor(hex);
+            } catch (RuntimeException e) {
+                return otherwise;
+            }
+        }
+    }
+}

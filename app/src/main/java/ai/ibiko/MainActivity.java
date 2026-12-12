@@ -1110,6 +1110,11 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         new AdvertTurn(this).make(agent, what);
     }
 
+    /** Directs and renders an advertising video in the background (VideoAdTurn): scenes, camera, words, voice, end card. */
+    void makeVideoAd(final String agent, final String what) {
+        new VideoAdTurn(this).make(agent, what);
+    }
+
     /** This start only handed over to the first-start download (AppFilesActivity). */
     boolean waitingForFiles;
 

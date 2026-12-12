@@ -8,7 +8,7 @@ public final class BrainOrder {
         SAY, PHOTO, UNZIP, FINDZIP, NAME, GREET, TIME, SHELL, SEARCH, TOOL, IMAGE, SOCIAL, CANNOT,
         // the suit's controls, only ever from a brain's code (never from the user's words)
         CALC, MAKEFILE, STAGE, SOCIALINTEL, SCHEDULEPOST, NEWCHAT, SWITCH, PLANMODE, AUTOON, AUTOOFF, RETRY, SETTINGS,
-        CAMPAIGN, ADVERT, HANDOVER, WORK, WRITEPLAN, THINKTOGETHER, READFILES, CARRYON, CONFIRM, CANCEL, STEER, IBIKOASK, IBIKONEARBY, IBIKOSTATUS, IBIKOCONNECT, IBIKOKNOW, IBIKOGET, IBIKOBRAIN, IBIKOTASK, IBIKORADIO
+        CAMPAIGN, ADVERT, VIDEOAD, HANDOVER, WORK, WRITEPLAN, THINKTOGETHER, READFILES, CARRYON, CONFIRM, CANCEL, STEER, IBIKOASK, IBIKONEARBY, IBIKOSTATUS, IBIKOCONNECT, IBIKOKNOW, IBIKOGET, IBIKOBRAIN, IBIKOTASK, IBIKORADIO
     }
 
     public final Kind kind;
@@ -70,6 +70,7 @@ public final class BrainOrder {
             case SP: return new BrainOrder(Kind.SCHEDULEPOST, c.args, "");
             case CM: return new BrainOrder(Kind.CAMPAIGN, c.args, "");
             case AD: return new BrainOrder(Kind.ADVERT, c.args, "");
+            case VA: return new BrainOrder(Kind.VIDEOAD, c.args, "");
             case NC: return new BrainOrder(Kind.NEWCHAT, "", "");
             case SW: return new BrainOrder(Kind.SWITCH, c.args.trim().toLowerCase(java.util.Locale.US), "");
             case HO: return new BrainOrder(Kind.HANDOVER, c.args.trim().toLowerCase(java.util.Locale.US).replaceAll("[^a-z].*$", ""), "");
