@@ -352,7 +352,7 @@ public final class CampaignStudio {
             if ((why != null || stopped) && !c.items.isEmpty()) {
                 // stopped or cut short with posts already written: they are kept to review, never thrown away
                 c.unwritten = Math.max(c.unwritten, 0);
-                save(app, c);
+                settle(app, c, !shown.isEmpty());
                 chat.add(CampaignChat.STUDIO, "plan", (stopped ? "Planning stopped. " : "Planning ended early (" + why + "). ")
                         + c.items.size() + (c.items.size() == 1 ? " post is" : " posts are") + " written and kept: tap “All posts”"
                         + " to review them. Say “add the missing posts” to write the rest. Nothing was posted.",
@@ -371,7 +371,7 @@ public final class CampaignStudio {
                         stopped ? "“" + title + "” was stopped. Nothing was posted." : why, false);
                 return;
             }
-            save(app, c);
+            settle(app, c, !shown.isEmpty());
             chat.add(CampaignChat.STUDIO, "plan", "Your campaign “" + c.name + "” is planned: " + c.items.size()
                     + " posts over " + c.days + " days" + (c.themes.isEmpty() ? "" : ", themes: " + String.join(", ", c.themes))
                     + (c.unwritten > 0 ? " (" + c.unwritten + (c.unwritten == 1 ? " post" : " posts") + " couldn't be written:"
@@ -426,6 +426,40 @@ public final class CampaignStudio {
             shown.add(it.id);
         }
         save(app, out);
+    }
+
+    /**
+     * The finished plan saved over the campaign as it is on the phone now. Once posts were published the owner may have
+     * edited or taken some out while the pictures were drawn: their version stays, and only the drawn picture goes on a
+     * post whose words on the picture are unchanged.
+     */
+    static void settle(Context app, Campaign c, boolean published) {
+        Campaign stored = published ? CampaignRunner.store(app).get(c.id) : null;
+        if (stored == null) {
+            save(app, c);
+            return;
+        }
+        stored.name = c.name;
+        stored.days = c.days;
+        stored.perDay = c.perDay;
+        stored.unwritten = c.unwritten;
+        stored.brief.lessons = c.brief.lessons;
+        stored.brief.hashtags = c.brief.hashtags;
+        java.util.Map<String, Campaign.Item> drawn = new java.util.HashMap<String, Campaign.Item>();
+        for (Campaign.Item it : c.items) {
+            drawn.put(it.id, it);
+        }
+        for (Campaign.Item it : stored.items) {
+            Campaign.Item d = drawn.get(it.id);
+            if (d != null && it.imagePath.isEmpty() && !d.imagePath.isEmpty() && !it.own
+                    && it.headline.equals(d.headline) && it.line.equals(d.line)) {
+                it.imagePath = d.imagePath;
+                it.imageHtml = d.imageHtml;
+                it.seed = d.seed;
+                it.designed = d.designed;
+            }
+        }
+        save(app, stored);
     }
 
     private static void save(Context app, Campaign c) {
