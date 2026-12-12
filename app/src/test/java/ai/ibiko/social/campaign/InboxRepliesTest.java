@@ -29,6 +29,8 @@ public class InboxRepliesTest {
 
         Campaign c = new Campaign();
         c.replyMode = "simple";
+        assertFalse("a price the brief doesn't give waits for the person", Prospector.sendsAlone(c, got.get(0)));
+        c.brief.offer = "Red velvet cake, \u20a615,000";
         assertTrue(Prospector.sendsAlone(c, got.get(0)));
         assertFalse(Prospector.sendsAlone(c, got.get(1))); // a complaint waits for the person
         assertTrue(Prospector.sendsAlone(c, got.get(2)));

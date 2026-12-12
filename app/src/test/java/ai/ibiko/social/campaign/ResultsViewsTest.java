@@ -44,4 +44,15 @@ public class ResultsViewsTest {
         c.items.add(it);
         assertTrue(again.summary(c, TimeZone.getTimeZone("UTC")), again.summary(c, TimeZone.getTimeZone("UTC")).contains("Seen 540 times"));
     }
+
+    /** A long number joined to "views" (an id, a time) is not a count: the weekly report showed 2,147,483,647 views. */
+    @Test
+    public void longNumbersAreNotViews() {
+        assertEquals(-1, Results.viewsOn("post 17339876543210987 views"));
+        assertEquals(-1, Results.viewsOn("id1733987654321 views"));
+        assertEquals(-1, Results.viewsOn("4B views"));
+        assertEquals(1200, Results.viewsOn("1.2K Views"));
+        assertEquals(2431, Results.viewsOn("2,431 plays"));
+        assertEquals(350, Results.viewsOn("350 impressions"));
+    }
 }

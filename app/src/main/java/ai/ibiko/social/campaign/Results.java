@@ -66,6 +66,10 @@ public final class Results {
                 c.talk = (int) MiniJson.num(m.get("talk"), 0);
                 c.views = (int) MiniJson.num(m.get("views"), 0);
                 c.viewsAt = (long) MiniJson.num(m.get("viewsAt"), 0);
+                if (c.views >= 1_000_000_000) {
+                    c.views = 0; // misread from a long number on the page (an id): read again
+                    c.viewsAt = 0;
+                }
                 if (c.views >= 2024 && c.views <= 2030 && !Boolean.TRUE.equals(m.get("yearChecked"))) {
                     c.views = 0; // misread from a post's date before the year was told apart from views: read again
                     c.viewsAt = 0;
@@ -169,7 +173,7 @@ public final class Results {
     }
 
     private static final Pattern VIEWS = Pattern.compile(
-            "(?i)(\\d[\\d,.]*)\\s*([KMB])?\\s+(views?|impressions?|plays?|people reached|reach(?:ed)?|accounts reached)\\b");
+            "(?i)(?<![\\w.,])(\\d{1,3}(?:[,.]\\d{3})+|\\d{1,10}(?:[.,]\\d{1,2})?)\\s*([KMB])?\\s+(views?|impressions?|plays?|people reached|reach(?:ed)?|accounts reached)\\b");
 
     /**
      * The views a post's own page shows ("1.2K Views", "350 impressions", "2,431 plays"): the first such count on the
@@ -208,7 +212,8 @@ public final class Results {
             } else {
                 v = Double.parseDouble(n.replace(",", ".")) * (unit.equals("K") ? 1e3 : unit.equals("M") ? 1e6 : 1e9);
             }
-            return v > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) Math.round(v);
+            // no post has billions of views: a number that big is an id or a time joined to the word, not a count
+            return v >= 1e9 ? -1 : (int) Math.round(v);
         } catch (NumberFormatException e) {
             return -1;
         }

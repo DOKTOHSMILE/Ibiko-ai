@@ -138,7 +138,13 @@ public final class PostCheck {
         String page = p == Platform.X
                 ? SocialWeb.search(c, Platform.X, "\"" + words(text) + "\"", 9000)
                 : SocialWeb.open(c, "https://m.facebook.com/me", 12000);
-        return seen(page, text, p == Platform.X ? "x" : "facebook");
+        Seen s = seen(page, text, p == Platform.X ? "x" : "facebook");
+        if (p == Platform.X && s.no()) {
+            // X's search shows a new post minutes later, and some accounts' posts not at all: missing from it is not
+            // proof the post didn't go; it stays "posted, not checked yet" and is looked for again later
+            return new Seen(null, null);
+        }
+        return s;
     }
 
     /** Looks after a short wait, and once more if it wasn't there yet. */

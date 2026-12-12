@@ -62,25 +62,36 @@ public final class CampaignStore {
         return false;
     }
 
-    private void load() {
+    /** Reads the file; false when it couldn't be read just now (nothing set aside: a passing error loses nothing). */
+    private boolean load() {
         if (!file.isFile()) {
-            return;
+            return true;
         }
+        byte[] bytes;
         try {
             if (file.length() > 16L * 1024 * 1024) {
                 throw new IOException("too big");
             }
-            Object parsed = MiniJson.parse(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+            bytes = Files.readAllBytes(file.toPath());
+        } catch (IOException e) {
+            return false;
+        }
+        List<Campaign> read = new ArrayList<Campaign>();
+        try {
+            Object parsed = MiniJson.parse(new String(bytes, StandardCharsets.UTF_8));
             for (Object o : MiniJson.list(MiniJson.obj(parsed).get("campaigns"))) {
                 Campaign c = Campaign.of(o);
                 if (!c.id.isEmpty()) {
-                    all.add(c);
+                    read.add(c);
                 }
             }
-        } catch (IOException | RuntimeException e) {
-            all.clear();
-            file.renameTo(new File(file.getPath() + ".unreadable")); // kept for a look, never written over
+        } catch (RuntimeException e) {
+            // really unreadable: set aside under its own name, kept for a look and never written over
+            file.renameTo(aside(file));
+            return true;
         }
+        all.addAll(read);
+        return true;
     }
 
     public synchronized List<Campaign> all() {
@@ -112,9 +123,13 @@ public final class CampaignStore {
     private static final Object WRITE = new Object();
 
     /** The file as it is now: what another store object wrote since this one loaded. */
-    private void fresh() {
+    private void fresh() throws IOException {
+        List<Campaign> before = new ArrayList<Campaign>(all);
         all.clear();
-        load();
+        if (!load()) {
+            all.addAll(before); // the file couldn't be read this moment: never save a list missing the others
+            throw new IOException("The campaigns file couldn't be read just now. Try again.");
+        }
         if (!archive) {
             File dir = file.getParentFile();
             all.removeIf(o -> deleted(dir, o.id));
@@ -193,5 +208,11 @@ public final class CampaignStore {
         root.put("version", 1.0);
         root.put("campaigns", list);
         ai.ibiko.learn.SafeFile.write(file, MiniJson.write(root));
+    }
+
+    /** Where an unreadable file is set aside: "….unreadable", or with the time in it when one is already there. */
+    static File aside(File f) {
+        File a = new File(f.getPath() + ".unreadable");
+        return a.exists() ? new File(f.getPath() + "." + System.currentTimeMillis() + ".unreadable") : a;
     }
 }

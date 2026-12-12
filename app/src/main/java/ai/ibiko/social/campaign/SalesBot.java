@@ -78,7 +78,38 @@ public final class SalesBot {
         if (today && ch.botToday >= MOST_A_DAY) {
             return "ask";
         }
+        if (madeUp(c, ch, d.reply)) {
+            return "ask"; // a price, amount or date the business never gave: the owner sees it before it goes
+        }
         return "simple".equals(c.botMode) && SIMPLE.contains(d.kind) ? "send" : "ask";
+    }
+
+    private static final java.util.regex.Pattern NUMBER = java.util.regex.Pattern.compile("\\d[\\d,.]*\\d|\\d");
+
+    /** True when the reply has a number (a price, a quantity, a date) that neither the brief nor the chat has. */
+    static boolean madeUp(Campaign c, Funnel.Chat ch, String reply) {
+        StringBuilder known = new StringBuilder(c.brief.words());
+        for (String[] e : ch.log) {
+            known.append(' ').append(e[1]);
+        }
+        return madeUp(known, reply);
+    }
+
+    /** True when {@code reply} has a number of two digits or more that {@code known} doesn't. */
+    static boolean madeUp(CharSequence known, String reply) {
+        java.util.Set<String> have = new java.util.HashSet<String>();
+        java.util.regex.Matcher k = NUMBER.matcher(known);
+        while (k.find()) {
+            have.add(k.group().replaceAll("[,.](?=\\d{3}\\b)", "").replace(",", ""));
+        }
+        java.util.regex.Matcher m = NUMBER.matcher(reply == null ? "" : reply);
+        while (m.find()) {
+            String n = m.group().replaceAll("[,.](?=\\d{3}\\b)", "").replace(",", "");
+            if (n.length() > 1 && !have.contains(n)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** One step of the conversation: the draft, and what is to be done with it. */

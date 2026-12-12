@@ -47,7 +47,10 @@ public class CampaignWizardTest {
     @Test
     public void aLocalWhatsAppNumberAndABadLinkAreRefused() {
         CampaignWizard.Draft d = ready();
-        d.whatsapp = "08031234567";
+        d.whatsapp = "08031234567"; // a Nigerian mobile written the local way is taken as +234
+        assertTrue(CampaignWizard.problems(d, Collections.singletonList(facebook())).stream()
+                .noneMatch(p -> p.message.contains("country code")));
+        d.whatsapp = "01 234 5678";
         assertTrue(CampaignWizard.problems(d, Collections.singletonList(facebook())).stream()
                 .anyMatch(p -> p.message.contains("country code")));
         d.whatsapp = "+234 803 123 4567";

@@ -436,11 +436,6 @@ public final class CampaignStudio {
         }
     }
 
-    /**
-     * An instruction from the owner in the campaign's conversation: the studio changes the plan and says what it did.
-     * "Plan it" on a campaign with no plan plans it again. {@code done} runs (on the calling thread's choosing: the
-     * caller posts it) when the answer is in.
-     */
     /** Instructions the owner stopped: their answer is let go and nothing is changed. */
     private static final java.util.Set<String> STOPPED = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
 
@@ -451,6 +446,11 @@ public final class CampaignStudio {
         }
     }
 
+    /**
+     * An instruction from the owner in the campaign's conversation: the studio changes the plan and says what it did.
+     * "Plan it" on a campaign with no plan plans it again. {@code done} runs (on the calling thread's choosing: the
+     * caller posts it) when the answer is in.
+     */
     public static void instruct(final Context ctx, final String campaignId, final String said, final Runnable done) {
         final Context app = ctx.getApplicationContext();
         STOPPED.remove(campaignId);
@@ -458,6 +458,9 @@ public final class CampaignStudio {
         chat.add(CampaignChat.YOU, "text", said, System.currentTimeMillis());
         final Campaign first = CampaignRunner.store(app).get(campaignId);
         if (first == null) {
+            if (done != null) {
+                done.run(); // gone: whoever waits for the answer isn't left waiting minutes for nothing
+            }
             return;
         }
         if (first.items.isEmpty() && first.status == Campaign.Status.DRAFT && CampaignDraft.planning(campaignId) == null) {

@@ -22,7 +22,7 @@ public class WhatsAppTest {
         assertEquals("https://wa.me/message/WFUCNJQPRPFBN1", WhatsApp.link("https://wa.me/message/WFUCNJQPRPFBN1", "hi"));
         assertEquals("https://wa.me/message/ABC", WhatsApp.link("wa.me/message/ABC", null));
         assertTrue(WhatsApp.isLink("https://chat.whatsapp.com/Gx1"));
-        assertNull("no country code: can't guess the country", WhatsApp.link("0803 123 4567", null));
+        assertNull("a local landline: no country can be guessed", WhatsApp.link("01 234 5678", null));
         assertNull(WhatsApp.link("call me maybe", null));
         assertNull(WhatsApp.link("+12", null));
     }
@@ -33,7 +33,7 @@ public class WhatsAppTest {
         assertEquals("Fresh cakes!\n\nChat with us on WhatsApp: " + chat, WhatsApp.withLink("Fresh cakes!", chat, 280));
         assertEquals("Order: " + chat, WhatsApp.withLink("Order: " + chat, chat, 280)); // there already
         String full = new String(new char[270]).replace('\0', 'a');
-        assertEquals("no room on X: left as it is", full, WhatsApp.withLink(full, chat, 280));
+        assertEquals("no room on X: the link goes all the same, the words make room as it posts", full + "\n\nWhatsApp: " + chat, WhatsApp.withLink(full, chat, 280));
         assertEquals("no WhatsApp given", "Hi", WhatsApp.withLink("Hi", "", 280));
     }
 
@@ -47,5 +47,13 @@ public class WhatsAppTest {
         String r = Prospector.cleanKeeping("We'd love to help! " + b.chat() + " or see https://evil.example/x", "x", b.link, b.chat());
         assertTrue(r.contains(b.chat()));
         assertFalse(r.contains("evil.example"));
+    }
+
+    /** A Nigerian number typed the local way works: "0803 123 4567" is wa.me/2348031234567. */
+    @org.junit.Test
+    public void localNigerianNumbers() {
+        org.junit.Assert.assertEquals("https://wa.me/2348031234567", WhatsApp.link("0803 123 4567", ""));
+        org.junit.Assert.assertEquals("08031234567", CampaignCommand.whatsappIn("my WhatsApp is 0803 123 4567"));
+        org.junit.Assert.assertNull(WhatsApp.link("012345678", ""));
     }
 }

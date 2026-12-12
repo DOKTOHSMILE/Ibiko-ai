@@ -21,22 +21,49 @@ public final class LeadStore {
 
     public LeadStore(File dir) {
         this.file = new File(dir, "leads.json");
-        if (file.isFile()) {
-            try {
-                if (file.length() > 16L * 1024 * 1024) {
-                    throw new IOException("too big");
-                }
-                Object parsed = MiniJson.parse(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
-                for (Object o : MiniJson.list(MiniJson.obj(parsed).get("leads"))) {
-                    Lead l = Lead.of(o);
-                    if (!l.id.isEmpty() && !l.url.isEmpty()) {
-                        all.add(l);
-                    }
-                }
-            } catch (IOException | RuntimeException e) {
-                all.clear();
-                file.renameTo(new File(file.getPath() + ".unreadable"));
+        load();
+    }
+
+    /** Every write in the process goes one at a time, each on the file as it is then. */
+    private static final Object WRITE = new Object();
+
+    /** Reads the file again; false when it couldn't be read just now (then nothing is written). */
+    private boolean load() {
+        if (!file.isFile()) {
+            return true;
+        }
+        byte[] bytes;
+        try {
+            if (file.length() > 16L * 1024 * 1024) {
+                throw new IOException("too big");
             }
+            bytes = Files.readAllBytes(file.toPath());
+        } catch (IOException e) {
+            return false;
+        }
+        List<Lead> read = new ArrayList<Lead>();
+        try {
+            Object parsed = MiniJson.parse(new String(bytes, StandardCharsets.UTF_8));
+            for (Object o : MiniJson.list(MiniJson.obj(parsed).get("leads"))) {
+                Lead l = Lead.of(o);
+                if (!l.id.isEmpty() && !l.url.isEmpty()) {
+                    read.add(l);
+                }
+            }
+        } catch (RuntimeException e) {
+            file.renameTo(aside(file));
+            all.clear();
+            return true;
+        }
+        all.clear();
+        all.addAll(read);
+        return true;
+    }
+
+    /** The file as another store object may have left it: what it wrote is kept, not overwritten by an old copy. */
+    private void fresh() throws IOException {
+        if (!load()) {
+            throw new IOException("The leads file couldn't be read just now. Try again.");
         }
     }
 
@@ -76,7 +103,16 @@ public final class LeadStore {
     }
 
     /** Keeps a lead (new, or changed) and saves. */
-    public synchronized void put(Lead lead) throws IOException {
+    public void put(Lead lead) throws IOException {
+        synchronized (WRITE) {
+            synchronized (this) {
+                fresh();
+                putNow(lead);
+            }
+        }
+    }
+
+    private void putNow(Lead lead) throws IOException {
         all.removeIf(o -> o.id.equals(lead.id));
         all.add(lead);
         while (all.size() > MOST) {
@@ -101,7 +137,16 @@ public final class LeadStore {
     }
 
     /** Removes every lead of a deleted campaign. */
-    public synchronized void forget(String campaign) throws IOException {
+    public void forget(String campaign) throws IOException {
+        synchronized (WRITE) {
+            synchronized (this) {
+                fresh();
+                forgetNow(campaign);
+            }
+        }
+    }
+
+    private void forgetNow(String campaign) throws IOException {
         if (all.removeIf(o -> o.campaign.equals(campaign))) {
             save();
         }
@@ -126,5 +171,11 @@ public final class LeadStore {
         root.put("version", 1.0);
         root.put("leads", list);
         ai.ibiko.learn.SafeFile.write(file, MiniJson.write(root));
+    }
+
+    /** Where an unreadable file is set aside: "….unreadable", or with the time in it when one is already there. */
+    static File aside(File f) {
+        File a = new File(f.getPath() + ".unreadable");
+        return a.exists() ? new File(f.getPath() + "." + System.currentTimeMillis() + ".unreadable") : a;
     }
 }

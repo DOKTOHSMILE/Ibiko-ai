@@ -208,7 +208,8 @@ public final class Prospector {
     /** As above, with every link the business owns (its site, its WhatsApp chat link) kept. */
     static String cleanKeeping(String reply, String network, String... ownLinks) {
         String r = reply == null ? "" : reply.trim();
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)\\b(?:https?://|www\\.)\\S+").matcher(r);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                "(?i)\\b(?:https?://|www\\.)\\S+|\\b[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.(?:com|ng|net|org|me|ly|io|co|xyz|link|click|shop|store|info|biz|app|site|online)/\\S*").matcher(r);
         StringBuffer b = new StringBuffer();
         while (m.find()) {
             String link = m.group();
@@ -324,6 +325,9 @@ public final class Prospector {
     public static boolean sendsAlone(Campaign c, Lead l) {
         if (l.kind != Lead.Kind.REPLY) {
             return false;
+        }
+        if (SalesBot.madeUp(c.brief.words() + " " + l.snippet, l.reply)) {
+            return false; // a price or number the business never gave: the person sees it first
         }
         return "all".equals(c.replyMode) || ("simple".equals(c.replyMode) && SIMPLE.contains(l.topic));
     }

@@ -252,7 +252,7 @@ public final class CampaignWizard {
             out.add(new Problem(Step.FACTS, "One of those lines is too long to plan from. Shorten the facts, the hashtags or what it must never say."));
         }
         if (!d.whatsapp.trim().isEmpty() && WhatsApp.link(d.whatsapp, null) == null) {
-            out.add(new Problem(Step.FACTS, "WhatsApp needs a country code (+234…) or a wa.me link. A local number like 0803… can't be used."));
+            out.add(new Problem(Step.FACTS, "WhatsApp needs a country code (+234…) or a wa.me link. A local number other than a Nigerian mobile (0803…) can't be used."));
         }
         if (!linkOk(d.link)) {
             out.add(new Problem(Step.FACTS, "The link should be a normal web address (https://…)."));

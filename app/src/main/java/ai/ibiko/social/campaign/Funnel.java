@@ -170,22 +170,31 @@ public final class Funnel {
 
     private final File file;
     private final List<Chat> chats = new ArrayList<Chat>();
+    /** The file couldn't be read when this opened: saving would write over chats it never saw. */
+    private boolean readFailed;
+    /** Chats kept at once; the oldest finished ones (lost, or a customer) go first. */
+    static final int MOST = 2000;
 
     public Funnel(File dir) {
         this.file = new File(dir, "funnel.json");
+        byte[] bytes = null;
         try {
             if (file.isFile()) {
-                for (Object o : MiniJson.list(MiniJson.parse(new String(java.nio.file.Files.readAllBytes(file.toPath()),
-                        StandardCharsets.UTF_8)))) {
+                bytes = java.nio.file.Files.readAllBytes(file.toPath());
+            }
+        } catch (IOException passing) {
+            readFailed = true; // a passing error: the file stays where it is, and nothing is saved over it
+        }
+        if (bytes != null) {
+            try {
+                for (Object o : MiniJson.list(MiniJson.parse(new String(bytes, StandardCharsets.UTF_8)))) {
                     chats.add(Chat.of(o));
                 }
+            } catch (RuntimeException unreadable) {
+                // starts empty, and the file is kept aside (never over an earlier one): [] is never saved over the chats
+                chats.clear();
+                file.renameTo(CampaignStore.aside(file));
             }
-        } catch (IOException | RuntimeException unreadable) {
-            // starts empty, and the file is kept aside: the next save must not write [] over the sales chats
-            chats.clear();
-            File aside = new File(dir, "funnel.json.unreadable");
-            aside.delete();
-            file.renameTo(aside);
         }
     }
 
@@ -305,16 +314,24 @@ public final class Funnel {
     }
 
     public synchronized void save() throws IOException {
+        if (readFailed) {
+            throw new IOException("The sales chats couldn't be read when Ibiko started; restart it to save them.");
+        }
+        while (chats.size() > MOST) {
+            Chat drop = null;
+            for (Chat c : chats) {
+                boolean done = c.stage == Stage.LOST || c.stage == Stage.CUSTOMER;
+                if (done && (drop == null || c.at < drop.at)) {
+                    drop = c;
+                }
+            }
+            chats.remove(drop != null ? drop : chats.get(0));
+        }
         List<Object> list = new ArrayList<Object>();
         for (Chat c : chats) {
             list.add(c.json());
         }
-        File tmp = new File(file.getPath() + ".tmp");
-        java.nio.file.Files.write(tmp.toPath(), MiniJson.write(list).getBytes(StandardCharsets.UTF_8));
-        if (!tmp.renameTo(file)) {
-            file.delete();
-            tmp.renameTo(file);
-        }
+        ai.ibiko.learn.SafeFile.write(file, MiniJson.write(list)); // whole or not at all
     }
 
     /** A campaign's funnel: {leads found, contacted, chats, interested, customers}. */

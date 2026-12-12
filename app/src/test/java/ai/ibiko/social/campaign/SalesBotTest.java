@@ -61,6 +61,10 @@ public class SalesBotTest {
         ch.botDay = 0;
         ch.botToday = SalesBot.MOST_A_DAY;
         assertEquals("ask", SalesBot.decide(c, ch, price, 1000));
+        ch.botToday = 0;
+        // a price the business never gave isn't sent alone; a price from the brief is
+        assertEquals("ask", SalesBot.decide(c, ch, SalesBot.read("{\"reply\":\"It's 45,000 naira.\",\"kind\":\"price\"}"), 1000));
+        assertTrue(SalesBot.madeUp(c, ch, "Only 9999 left"));
         assertNull(SalesBot.read("not json"));
         assertTrue(SalesBot.read("{\"reply\":\"Let me get the owner\",\"kind\":\"person\"}").handover);
     }
