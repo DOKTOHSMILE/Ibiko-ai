@@ -49,7 +49,7 @@ public final class SetupActivity extends AppCompatActivity {
         page.setPadding(side, Ui.dp(this, 64), side, Ui.dp(this, 32));
         scroll.addView(page);
 
-        TextView mark = Ui.text(this, "D", 24, Ui.ON_CORAL, true);
+        TextView mark = Ui.text(this, "I", 24, Ui.ON_CORAL, true);
         mark.setGravity(Gravity.CENTER);
         mark.setBackground(Ui.round(this, Ui.CORAL, 0, 20));
         page.addView(mark, new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52)));
