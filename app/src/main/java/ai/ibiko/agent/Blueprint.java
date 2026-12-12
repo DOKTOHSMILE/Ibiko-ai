@@ -373,7 +373,7 @@ public final class Blueprint {
         // numbered 1, 2, 3… in order, none twice: a step out of order is a step done before what it needs
         int want = 1;
         for (String[] s : steps) {
-            Matcher n = Pattern.compile("^(\\d+)\\.").matcher(s[1]);
+            Matcher n = Pattern.compile("^(\\d{1,6})\\.").matcher(s[1]);
             if (n.find()) {
                 int got = Integer.parseInt(n.group(1));
                 if (got != want) {

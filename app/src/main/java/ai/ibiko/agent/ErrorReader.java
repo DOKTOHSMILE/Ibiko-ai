@@ -87,11 +87,11 @@ public final class ErrorReader {
                 continue;
             }
             if ((m = JAVAC.matcher(t)).matches() || (m = KOTLINC.matcher(t)).matches() || (m = TSC.matcher(t)).matches()) {
-                out.add(new Problem(kindOf(m.group(3)), m.group(1), Integer.parseInt(m.group(2)), m.group(3) + symbolAfter(lines, i)));
+                out.add(new Problem(kindOf(m.group(3)), m.group(1), lineNo(m.group(2)), m.group(3) + symbolAfter(lines, i)));
                 continue;
             }
             if ((m = NATIVE.matcher(t)).matches() && !m.group(3).startsWith("warning") && !m.group(3).startsWith("note:")) {
-                out.add(new Problem(kindOf(m.group(3)), m.group(1), Integer.parseInt(m.group(2)), m.group(3)));
+                out.add(new Problem(kindOf(m.group(3)), m.group(1), lineNo(m.group(2)), m.group(3)));
                 continue;
             }
             if ((m = RUST_HEAD.matcher(t)).matches() && !t.startsWith("error: could not compile")) {
@@ -101,7 +101,7 @@ public final class ErrorReader {
                     Matcher at = RUST_AT.matcher(lines[j]);
                     if (at.find()) {
                         file = at.group(1);
-                        line = Integer.parseInt(at.group(2));
+                        line = lineNo(at.group(2));
                         break;
                     }
                 }
@@ -112,7 +112,7 @@ public final class ErrorReader {
             }
             if ((m = PY_AT.matcher(l)).find()) {
                 pyFile = m.group(1);
-                pyLine = Integer.parseInt(m.group(2));
+                pyLine = lineNo(m.group(2));
                 continue;
             }
             if (pyFile != null && (m = PY_EXC.matcher(t)).matches()) {
@@ -124,7 +124,7 @@ public final class ErrorReader {
             if ((m = JAVA_AT.matcher(l)).find()) {
                 if (javaFile == null) {
                     javaFile = m.group(1);
-                    javaLine = Integer.parseInt(m.group(2));
+                    javaLine = lineNo(m.group(2));
                     attachWhere(out, javaFile, javaLine);
                 }
                 continue;
@@ -138,7 +138,7 @@ public final class ErrorReader {
             if ((m = NODE_AT.matcher(t)).find() && (t.startsWith("at ") || t.matches("^\\S+:\\d+$") || t.startsWith("/"))) {
                 if (nodeFile == null && !m.group(1).contains("node_modules") && !m.group(1).startsWith("node:")) {
                     nodeFile = m.group(1);
-                    nodeLine = Integer.parseInt(m.group(2));
+                    nodeLine = lineNo(m.group(2));
                     attachWhere(out, nodeFile, nodeLine);
                 }
                 continue;
@@ -179,6 +179,13 @@ public final class ErrorReader {
     }
 
     /** A runtime error's place, from the first frame of its stack: given to the error above it that has none. */
+    private static int lineNo(String digits) {
+        try {
+            return Integer.parseInt(digits);
+        } catch (NumberFormatException e) {
+            return 0; // a line number too long to be real: no line
+        }
+    }
     private static void attachWhere(List<Problem> out, String file, int line) {
         if (!out.isEmpty() && out.get(out.size() - 1).file == null) {
             Problem p = out.remove(out.size() - 1);
