@@ -157,7 +157,7 @@ final class PostGrid {
         pic.setMaxHeight((int) (a.getResources().getDisplayMetrics().heightPixels * 0.5f));
         pic.setContentDescription("The post's picture. Tap to open it full screen.");
         sq.addView(pic, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
-        final TextView drawing = Ui.text(a, it.imagePath.isEmpty() && !it.imageHtml.isEmpty() ? "Drawing the picture…" : "No picture", 13, Ui.SUB, false);
+        final TextView drawing = Ui.text(a, !(new File(it.imagePath).isFile()) && !it.imageHtml.isEmpty() ? "Drawing the picture…" : "No picture", 13, Ui.SUB, false);
         drawing.setGravity(Gravity.CENTER);
         sq.addView(drawing, new FrameLayout.LayoutParams(-1, Ui.dp(a, 160), Gravity.CENTER));
         pic.setOnClickListener(v -> {
