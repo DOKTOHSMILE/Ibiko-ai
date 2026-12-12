@@ -93,11 +93,20 @@ public final class PostingActivity extends Activity {
         }
         final Context app = getApplicationContext();
         new Thread(() -> {
-            final CampaignRunner.OnScreen done;
+            CampaignRunner.OnScreen got;
             try {
-                done = CampaignRunner.postOnScreen(app, camp, item, line -> runOnUiThread(() -> status.setText(line)));
+                got = CampaignRunner.postOnScreen(app, camp, item, line -> runOnUiThread(() -> status.setText(line)));
+            } catch (RuntimeException e) {
+                // a failure on this thread would close the whole app: it is said here instead
+                got = null;
+                final String why = "It didn't go out (" + e.getClass().getSimpleName() + "). Close this and try again.";
+                runOnUiThread(() -> status.setText(why));
             } finally {
                 GOING.remove(camp + "/" + item);
+            }
+            final CampaignRunner.OnScreen done = got;
+            if (done == null) {
+                return;
             }
             runOnUiThread(() -> {
                 status.setText(done.said);

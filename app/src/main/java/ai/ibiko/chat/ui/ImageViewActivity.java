@@ -75,8 +75,12 @@ public final class ImageViewActivity extends AppCompatActivity {
         try {
             return BitmapFactory.decodeFile(f.getAbsolutePath(), o);
         } catch (OutOfMemoryError e) {
-            o.inSampleSize = sample * 2;
-            return BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+            o.inSampleSize = sample * 4;
+            try {
+                return BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+            } catch (OutOfMemoryError again) {
+                return null; // shown as a picture that can't be opened, not a crash
+            }
         }
     }
 }

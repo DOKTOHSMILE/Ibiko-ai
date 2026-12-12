@@ -31,9 +31,19 @@ public class SettingsProfileActivity extends SettingsActivity {
             LinearLayout profile = group("Profile", "Your name and who starts the chat");
             profile.addView(Ui.text(this, "What should Ibiko call you?", 16, Ui.TEXT, false));
             final android.widget.EditText name = Ui.field(this, "Your name", prefs.getString("user_name", ""), false, false);
-            name.setOnFocusChangeListener((v, focused) -> {
-                if (!focused) {
-                    String n = name.getText().toString().trim();
+            // saved as it is typed: leaving with Back never takes the box's focus away first
+            name.addTextChangedListener(new android.text.TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                }
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                }
+
+                @Override
+                public void afterTextChanged(android.text.Editable e) {
+                    String n = e.toString().trim();
                     prefs.edit().putString("user_name", n).putString("given_name", n).apply();
                 }
             });
