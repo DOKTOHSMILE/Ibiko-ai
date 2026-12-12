@@ -77,6 +77,8 @@ public class CampaignControlsTest {
         assertEquals("fb1", copy.accounts.get(0));
         assertEquals("a copy of a copy isn't “(again) (again)”", "Launch (again)", CampaignControls.duplicate(copy, NOW + 6).name);
         assertEquals("the original keeps its posts", 5, c.items.size());
+        c.deletedAt = NOW;
+        assertEquals("a copy of an archived campaign is live", 0, CampaignControls.duplicate(c, NOW + 7).deletedAt);
     }
 
     @Test

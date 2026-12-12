@@ -72,7 +72,7 @@ public final class VideoPlan {
 
     /** The length asked for in seconds (5 to 60, in fives), 30 when none is named. */
     public static int seconds(String said) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)\\b(\\d{1,3})\\s*(?:-\\s*)?(s|sec|secs|second|seconds|min|minute)\\b")
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)\\b(\\d{1,3})\\s*(?:-\\s*)?(s|sec|secs|second|seconds|min|mins|minute|minutes)\\b")
                 .matcher(said == null ? "" : said);
         if (!m.find()) {
             return 30;

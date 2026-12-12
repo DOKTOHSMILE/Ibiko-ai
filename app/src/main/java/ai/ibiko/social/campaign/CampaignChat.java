@@ -44,17 +44,32 @@ public final class CampaignChat {
         this.dir = dir;
         this.id = campaignId;
         this.file = new File(dir, "chat-" + CampaignRunner.safe(campaignId) + ".json");
+        load();
+    }
+
+    /** True while the file couldn't be read (a passing failure): nothing is written over it until it is. */
+    private boolean readFailed;
+
+    private void load() {
+        readFailed = false;
+        all.clear();
         if (!file.isFile()) {
             return;
         }
+        String text;
         try {
-            for (Object o : MiniJson.list(MiniJson.obj(MiniJson.parse(new String(ai.ibiko.learn.SafeFile.read(file),
-                    StandardCharsets.UTF_8))).get("messages"))) {
+            text = new String(ai.ibiko.learn.SafeFile.read(file), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            readFailed = true; // not set aside: the file may be fine, and the next message tries again
+            return;
+        }
+        try {
+            for (Object o : MiniJson.list(MiniJson.obj(MiniJson.parse(text)).get("messages"))) {
                 Map<String, Object> m = MiniJson.obj(o);
                 all.add(new Entry((long) MiniJson.num(m.get("at"), 0), MiniJson.str(m.get("who"), STUDIO),
                         MiniJson.str(m.get("kind"), "text"), MiniJson.str(m.get("text"), "")));
             }
-        } catch (IOException | RuntimeException e) {
+        } catch (RuntimeException e) {
             all.clear();
             file.renameTo(ai.ibiko.learn.SafeFile.aside(file));
         }
@@ -67,6 +82,13 @@ public final class CampaignChat {
     public synchronized void add(String who, String kind, String text, long at) {
         if (text == null || text.trim().isEmpty() || CampaignStore.deleted(dir, id)) {
             return; // a deleted campaign's conversation gets nothing new (a late planning message would bring it back)
+        }
+        if (readFailed) {
+            load();
+            if (readFailed) {
+                all.add(new Entry(at, who, kind, text.trim())); // shown for now, not written: writing would replace
+                return; // the whole conversation with this one message
+            }
         }
         all.add(new Entry(at, who, kind, text.trim()));
         while (all.size() > MOST) {

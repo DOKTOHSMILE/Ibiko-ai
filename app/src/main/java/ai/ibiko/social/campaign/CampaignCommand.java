@@ -462,7 +462,10 @@ public final class CampaignCommand {
             return null;
         }
         java.util.regex.Matcher span = java.util.regex.Pattern.compile(
-                "(?i)\\b(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)\\s*(?:to|until|and|-)\\s*(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)\\b")
+                "(?i)\\b(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)\\s*(?:to|until|and|-)\\s*(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)\\b"
+                        // a count, not hours: "3 to 5 posts a day", "5-7 days", "2 to 3 times"
+                        + "(?!\\s*(?:-\\s*)?(?:posts?|days?|weeks?|months?|times?|hours?|hrs?|minutes?|mins?|videos?|pictures?|photos?"
+                        + "|images?|reels?|tweets?|people|customers|items?|products?|k\\b|%))")
                 .matcher(said);
         if (span.find()) {
             String a = span.group(1), b = span.group(2);

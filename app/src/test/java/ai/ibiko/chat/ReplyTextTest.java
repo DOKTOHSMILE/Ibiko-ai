@@ -39,4 +39,11 @@ public class ReplyTextTest {
         org.junit.Assert.assertEquals("Hi.\nBye.", ReplyText.prepare("Hi. (continued)\nBye. [End]").trim());
         org.junit.Assert.assertEquals("Dear Mum,\n[Your name]", ReplyText.prepare("Dear Mum,\n[Your name]").trim());
     }
+
+    @Test
+    public void inlineCodeAndLinksKeepTheirCapitals() {
+        assertEquals("Use `fmt.Println` to print. See https://x.com/a?Id=1 now",
+                ReplyText.prepare("Use `fmt.Println` to print. See https://x.com/a?Id=1 now"));
+        assertEquals("The logic.\n\nFound it", ReplyText.prepare("The logic.Found it"));
+    }
 }

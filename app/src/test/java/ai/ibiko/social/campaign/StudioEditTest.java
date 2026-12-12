@@ -94,4 +94,45 @@ public class StudioEditTest {
         back.delete();
         assertTrue(new CampaignChat(dir, "c1").all().isEmpty());
     }
+
+    @Test
+    public void namingNetworksTakesOutEveryPostOnTheOthersNotJustTheListedOnes() {
+        Campaign c = new Campaign();
+        c.id = "c2";
+        c.status = Campaign.Status.ACTIVE;
+        c.startAt = 1_800_000_000_000L;
+        String[] nets = {"facebook", "x", "reddit", "telegram"};
+        for (int i = 0; i < 120; i++) {
+            Campaign.Item it = new Campaign.Item();
+            it.id = "c2-" + i;
+            it.network = nets[i % 4];
+            it.account = it.network + "1";
+            it.text = "Post " + i;
+            it.at = c.startAt + i * 3_600_000L;
+            it.state = Campaign.State.PLANNED;
+            c.items.add(it);
+        }
+        List<CampaignPlanner.Seat> seats = Arrays.asList(new CampaignPlanner.Seat("facebook1", "facebook", "Shop"),
+                new CampaignPlanner.Seat("x1", "x", "Shop"), new CampaignPlanner.Seat("reddit1", "reddit", "Shop"),
+                new CampaignPlanner.Seat("telegram1", "telegram", "Shop"));
+        String p = StudioEdit.prompt(c, seats, "only facebook", TimeZone.getTimeZone("UTC"));
+        assertTrue(p.contains("40 more not listed") && p.contains("reddit 30"));
+        StudioEdit.Done d = StudioEdit.apply(c, "{\"reply\":\"Done\",\"only\":[\"Facebook\",\"WhatsApp\",\"Twitter\"]}", seats,
+                TimeZone.getTimeZone("UTC"));
+        assertEquals(60, d.removed);
+        assertEquals(60, c.items.size());
+        for (Campaign.Item it : c.items) {
+            assertTrue(it.network.equals("facebook") || it.network.equals("x"));
+        }
+        assertTrue("a network with no account is said", d.reply.contains("no whatsapp account"));
+    }
+
+    @Test
+    public void aPictureForTheLogoIsToldFromAskingForANewLogo() {
+        assertTrue(StudioEdit.logoAsked("Use this image as logo for all the pictures and videos"));
+        assertTrue(StudioEdit.logoAsked("apply it as our logo"));
+        assertFalse(StudioEdit.logoAsked("design a new logo for me"));
+        assertFalse(StudioEdit.logoAsked("remove the logo"));
+        assertFalse(StudioEdit.logoAsked("make the posts shorter"));
+    }
 }

@@ -29,6 +29,9 @@ public final class CampaignExport {
     public static String fileName(Campaign c) {
         String n = (c.name == null || c.name.trim().isEmpty() ? "campaign" : c.name.trim()).replaceAll("[^A-Za-z0-9]+", "-")
                 .replaceAll("^-|-$", "");
+        if (n.isEmpty()) {
+            n = "campaign"; // a name in other letters only
+        }
         return (n.length() > 40 ? n.substring(0, 40) : n) + "-posts.zip";
     }
 

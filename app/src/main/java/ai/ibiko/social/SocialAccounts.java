@@ -3,7 +3,6 @@ package ai.ibiko.social;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -173,29 +172,60 @@ public final class SocialAccounts {
         save();
     }
 
+    /** True while the file couldn't be read: it is read again (and merged) before anything is written over it. */
+    private boolean readFailed;
+
     private void load() {
         list.clear();
-        try {
-            if (!file.isFile()) {
-                return;
-            }
-            for (String line : new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).split("\n")) {
-                String[] f = line.split("\t");
-                if (f.length < 6) {
-                    continue;
-                }
-                try {
-                    list.add(new Account(f[0], Platform.valueOf(f[1]), f[2], Long.parseLong(f[3]), "1".equals(f[4]), "1".equals(f[5])));
-                } catch (IllegalArgumentException damaged) {
-                    // skipped
-                }
-            }
-        } catch (IOException ignored) {
-            // none
+        List<Account> read = read();
+        if (read == null) {
+            readFailed = true; // a passing failure: shown empty for now, never saved over
+            return;
         }
+        readFailed = false;
+        list.addAll(read);
+    }
+
+    /** The accounts in the file (none when there is no file), or null when it couldn't be read. */
+    private List<Account> read() {
+        List<Account> out = new ArrayList<Account>();
+        if (!file.isFile()) {
+            return out;
+        }
+        String text;
+        try {
+            text = new String(ai.ibiko.learn.SafeFile.read(file), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return null;
+        }
+        for (String line : text.split("\n")) {
+            String[] f = line.split("\t");
+            if (f.length < 6) {
+                continue;
+            }
+            try {
+                out.add(new Account(f[0], Platform.valueOf(f[1]), f[2], Long.parseLong(f[3]), "1".equals(f[4]), "1".equals(f[5])));
+            } catch (IllegalArgumentException damaged) {
+                // skipped
+            }
+        }
+        return out;
     }
 
     private void save() {
+        if (readFailed) {
+            List<Account> onFile = read();
+            if (onFile == null) {
+                return; // still unreadable: kept in memory, and the saved accounts are left as they are
+            }
+            readFailed = false;
+            for (Account a : onFile) {
+                if (get(a.id) == null) {
+                    // a saved account this session never saw: kept, but not in use if the network now has one
+                    list.add(inUse(a.platform) != null ? a.with(false, a.signedIn) : a);
+                }
+            }
+        }
         StringBuilder b = new StringBuilder();
         for (Account a : list) {
             b.append(a.id).append('\t').append(a.platform.name()).append('\t').append(a.label).append('\t').append(a.added)

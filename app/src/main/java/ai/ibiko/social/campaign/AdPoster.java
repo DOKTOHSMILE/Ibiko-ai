@@ -84,7 +84,6 @@ public final class AdPoster {
         return TRADES[TRADES.length - 1];
     }
 
-    /** The brand's own colours when its profile names them (#hex or plain names), else none. */
     /** The colours a brief's ads use: {deep, main, accent, call to act}: the brand's own when it has them, else its trade's. */
     static String[] palette(Campaign.Brief b) {
         Trade t = trade(b);

@@ -401,11 +401,11 @@ public final class SocialPoster {
             return new Result(false, "I couldn't post on " + p.shown + ": the connection dropped, twice. Check your data or"
                     + " Wi-Fi; nothing was posted.");
         }
-        if ("noimage".equals(st)) {
+        if ("noimage".equals(st) || "imgwait".equals(st) || "imgload".equals(st) || "imgcheck".equals(st)) {
             return new Result(false, "I couldn't attach the picture on " + p.shown + ", so I didn't post it.");
         }
         String why = "nobutton".equals(st) ? "its Post button wasn't on the page" : "disabled".equals(st) ? "its Post button stayed greyed out"
-                : "nottyped".equals(st) ? "the words didn't go into its composer" : "its composer didn't open";
+                : "nottyped".equals(st) || "typing".equals(st) || "retyped".equals(st) ? "the words didn't go into its composer" : "its composer didn't open";
         return new Result(false, "I couldn't post on " + p.shown + " myself: " + why + ".");
     }
 
@@ -421,7 +421,9 @@ public final class SocialPoster {
     public static boolean retryable(String stage) {
         return stage == null || stage.isEmpty() || "waiting".equals(stage) || "nottyped".equals(stage) || "nobutton".equals(stage)
                 || "noimage".equals(stage) || "opening".equals(stage) || "typed".equals(stage) || "disabled".equals(stage)
-                || "imgopen".equals(stage) || "imgready".equals(stage) || "imgset".equals(stage) || "imgcheck".equals(stage) || "offline".equals(stage);
+                || "imgopen".equals(stage) || "imgready".equals(stage) || "imgset".equals(stage) || "imgcheck".equals(stage) || "offline".equals(stage)
+                // still getting ready when the time ran out (the words or the picture going in): Post was never pressed
+                || "typing".equals(stage) || "retyped".equals(stage) || "imgwait".equals(stage) || "imgload".equals(stage);
     }
 
     /** What the page showed when a post last didn't go out: its address (no query) and its buttons. Kept on the phone. */

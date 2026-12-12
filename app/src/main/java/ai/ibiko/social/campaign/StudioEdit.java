@@ -22,10 +22,13 @@ public final class StudioEdit {
             + " {\"reply\":\"one or two friendly sentences saying what you changed\",\"edit\":[{\"n\":3,\"text\":\"new words\"}],"
             + "\"add\":[{\"day\":2,\"time\":\"18:30\",\"account\":\"<id>\",\"theme\":\"...\",\"text\":\"...\",\"headline\":\"...\","
             + "\"line\":\"...\",\"design\":{...}}],\"remove\":[5],\"hold\":[2],\"letgo\":[4],"
-            + "\"move\":[{\"n\":6,\"day\":3,\"time\":\"19:00\"}],\"pause\":false,\"resume\":false,\"approve\":false,"
+            + "\"move\":[{\"n\":6,\"day\":3,\"time\":\"19:00\"}],\"only\":[\"facebook\",\"x\"],\"drop\":[\"reddit\"],\"pause\":false,\"resume\":false,\"approve\":false,"
             + "\"settings\":{\"replyMode\":\"simple|ask|all\",\"botMode\":\"simple|ask|off\",\"engage\":true,\"prospect\":true,"
             + "\"autoPitch\":false,\"leadDays\":30,\"posters\":true,\"optimize\":true,\"whatsappShare\":false,\"aiLabel\":false,\"clips\":false,\"music\":\"upbeat|calm|own|none\",\"explainer\":false,\"aiVideo\":false,\"goalTarget\":30,\"goalKind\":\"chats|leads|customers\"},"
             + "\"brief\":{\"tone\":\"...\",\"facts\":\"...\",\"avoid\":\"...\",\"audience\":\"...\",\"offer\":\"...\"}}."
+            + " only keeps the posts still to go out on just these networks and takes out all the others, every one of"
+            + " them, listed or not; drop takes out every post still to go out on these networks (use only or drop, never"
+            + " remove by number, when the owner names networks);"
             + " hold keeps a post off the schedule until let go; letgo puts a held one back; move gives a post a new day and"
             + " time; approve starts a campaign waiting for approval (only when the owner clearly approves); settings change"
             + " how it runs (replyMode: who answers comments, simple ones alone, ask first, or all alone; botMode: the WhatsApp"
@@ -56,6 +59,8 @@ public final class StudioEdit {
         public int edited, added, removed;
         public boolean paused, resumed, approve, started;
         public int held, letGo, moved, settings;
+        /** Networks the owner asked to keep that the campaign has no account on ("whatsapp"). */
+        public final List<String> missing = new ArrayList<String>();
         public final List<Campaign.Item> newItems = new ArrayList<Campaign.Item>();
 
         public boolean changed() {
@@ -152,10 +157,41 @@ public final class StudioEdit {
         if (open.isEmpty()) {
             s.append("(none)\n");
         }
+        if (open.size() > 80) {
+            s.append("(").append(open.size() - 80).append(" more not listed. All ").append(open.size())
+                    .append(" by network: ").append(byNetwork(open)).append(". Use only or drop to change them all.)\n");
+        }
         s.append(howItDid(c, results, zone));
         return s.append("\nThe owner says: ").append(said == null ? "" : said.trim()).toString();
     }
 
+    /**
+     * Whether the owner asks for a picture to become the logo ("use this image as logo", "apply it as our logo"), not
+     * for a logo to be made or taken off.
+     */
+    static boolean logoAsked(String words) {
+        String w = words == null ? "" : words.toLowerCase(java.util.Locale.ROOT);
+        return w.matches("(?s).*\\blogos?\\b.*")
+                && !w.matches("(?s).*\\b(remove|delete|drop|without|no|hide|take off|get rid of)\\b.*\\blogo.*")
+                && !w.matches("(?s).*\\b(design|create|draw|generate)\\b.*\\blogo.*");
+    }
+    /** "facebook 40, x 40, reddit 20". */
+    static String byNetwork(List<Campaign.Item> items) {
+        java.util.Map<String, Integer> n = new java.util.LinkedHashMap<String, Integer>();
+        for (Campaign.Item it : items) {
+            n.merge(it.network, 1, Integer::sum);
+        }
+        StringBuilder b = new StringBuilder();
+        for (java.util.Map.Entry<String, Integer> e : n.entrySet()) {
+            b.append(b.length() == 0 ? "" : ", ").append(e.getKey()).append(' ').append(e.getValue());
+        }
+        return b.toString();
+    }
+    /** A network as the owner or the brain names it ("Twitter", "Facebook"), as the posts keep it ("x", "facebook"). */
+    static String networkName(Object o) {
+        String n = MiniJson.str(o, "").trim().toLowerCase(java.util.Locale.ROOT);
+        return n.equals("twitter") ? "x" : n.equals("fb") ? "facebook" : n.equals("ig") ? "instagram" : n;
+    }
     /**
      * Makes the brain's changes to {@code c}: edits and removals by number among the open posts, additions checked like
      * the planner's (a chosen account, a real day and time), and a pause or resume. Returns what was done; a reply that
@@ -222,6 +258,35 @@ public final class StudioEdit {
                 drop.add(open.get(n - 1).id);
             }
         }
+        // networks named: every post still to go out, not just the ones listed for the brain
+        java.util.Set<String> only = new java.util.HashSet<String>(), off = new java.util.HashSet<String>();
+        for (Object o : MiniJson.list(m.get("only"))) {
+            if (!networkName(o).isEmpty()) {
+                only.add(networkName(o));
+            }
+        }
+        for (Object o : MiniJson.list(m.get("drop"))) {
+            if (!networkName(o).isEmpty()) {
+                off.add(networkName(o));
+            }
+        }
+        java.util.Set<String> seated = new java.util.HashSet<String>();
+        for (CampaignPlanner.Seat s : seats) {
+            seated.add(s.network.toLowerCase(java.util.Locale.ROOT));
+        }
+        for (String n : only) {
+            if (!seated.contains(n)) {
+                d.missing.add(n);
+            }
+        }
+        if (!only.isEmpty() || !off.isEmpty()) {
+            for (Campaign.Item it : open) {
+                String n = it.network.toLowerCase(java.util.Locale.ROOT);
+                if (!only.isEmpty() && !only.contains(n) || off.contains(n)) {
+                    drop.add(it.id);
+                }
+            }
+        }
         if (!drop.isEmpty()) {
             int before = c.items.size();
             c.items.removeIf(it -> drop.contains(it.id));
@@ -273,6 +338,10 @@ public final class StudioEdit {
         }
         if (d.reply.isEmpty()) {
             d.reply = d.changed() ? "Done." : "Nothing needed changing.";
+        }
+        if (!d.missing.isEmpty()) {
+            d.reply += "\n\nThis campaign has no " + String.join(" or ", d.missing) + " account, so nothing can post there yet:"
+                    + " add one to the campaign on its page and new posts can go there too.";
         }
         return d;
     }

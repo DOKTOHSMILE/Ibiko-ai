@@ -44,4 +44,12 @@ public class AdPlanTest {
         assertTrue(b.budget > a.budget);
         assertEquals(10_000, a.budget + b.budget);
     }
+
+    @Test
+    public void aHeadlineALittleTooLongIsCutNotLost() {
+        List<AdPlan.Ad> ads = AdPlan.read("{\"ads\":[{\"network\":\"GOOGLE\",\"headlines\":[\"Fresh birthday cakes delivered in Lekki\"],"
+                + "\"text\":\"Baked fresh.\"}]}", java.util.Arrays.asList(AdPlan.Network.GOOGLE));
+        assertEquals(1, ads.size());
+        org.junit.Assert.assertTrue(ads.get(0).headlines.get(0), ads.get(0).headlines.get(0).length() <= 30);
+    }
 }

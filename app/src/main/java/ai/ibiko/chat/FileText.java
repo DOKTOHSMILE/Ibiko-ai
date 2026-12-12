@@ -143,14 +143,14 @@ public final class FileText {
         StringBuilder b = new StringBuilder();
         for (java.util.Map.Entry<String, String> s : found.entrySet()) {
             b.append(s.getKey().replaceAll(".*/(sheet\\d+)\\.xml", "$1")).append(":\n");
-            java.util.regex.Matcher row = java.util.regex.Pattern.compile("(?s)<row[^>]*>(.*?)</row>").matcher(s.getValue());
+            java.util.regex.Matcher row = java.util.regex.Pattern.compile("(?s)<row\\b[^>]*?(?:/>|>(.*?)</row>)").matcher(s.getValue());
             while (row.find()) {
                 List<String> cells = new ArrayList<String>();
-                java.util.regex.Matcher c = java.util.regex.Pattern.compile("(?s)<c([^>]*)>(.*?)</c>").matcher(row.group(1));
+                java.util.regex.Matcher c = java.util.regex.Pattern.compile("(?s)<c\\b([^>]*?)(?:/>|>(.*?)</c>)").matcher(row.group(1) == null ? "" : row.group(1)); // an empty cell is "<c r=\"A1\"/>"
                 while (c.find()) {
-                    java.util.regex.Matcher v = java.util.regex.Pattern.compile("(?s)<v>(.*?)</v>|<t[^>]*>(.*?)</t>").matcher(c.group(2));
+                    java.util.regex.Matcher v = java.util.regex.Pattern.compile("(?s)<v>(.*?)</v>|<t[^>]*>(.*?)</t>").matcher(c.group(2) == null ? "" : c.group(2));
                     String val = v.find() ? (v.group(1) != null ? v.group(1) : v.group(2)) : "";
-                    if (c.group(1).contains("t=\"s\"")) {
+                    if (c.group(1).contains("t=\"s\"") && !val.isEmpty()) {
                         try {
                             val = shared.get(Integer.parseInt(val.trim()));
                         } catch (RuntimeException ignored) {

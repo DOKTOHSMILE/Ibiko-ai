@@ -100,6 +100,8 @@ public final class CampaignControls {
         copy.items.clear();
         copy.chat = "";
         copy.status = Campaign.Status.DRAFT;
+        copy.deletedAt = 0; // a copy of an archived campaign is a live one
+        copy.tunedAt = 0;
         copy.createdAt = now;
         copy.startAt = now;
         return copy;

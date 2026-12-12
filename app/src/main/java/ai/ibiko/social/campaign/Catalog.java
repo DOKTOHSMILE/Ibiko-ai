@@ -29,22 +29,36 @@ public final class Catalog {
         load();
     }
 
+    /** True while the file couldn't be read (a passing failure): nothing is saved over it until it is. */
+    private boolean readFailed;
+
     private void load() {
+        readFailed = false;
+        all.clear();
         if (!file.isFile()) {
             return;
         }
-        try {
-            if (file.length() > 4L * 1024 * 1024) {
-                throw new IOException("too big");
+        String text = null;
+        if (file.length() <= 4L * 1024 * 1024) {
+            try {
+                text = new String(ai.ibiko.learn.SafeFile.read(file), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                readFailed = true; // not set aside: the products are likely fine, and the next change reads again
+                return;
             }
-            Object parsed = MiniJson.parse(new String(ai.ibiko.learn.SafeFile.read(file), StandardCharsets.UTF_8));
+        }
+        try {
+            if (text == null) {
+                throw new IllegalStateException("too big");
+            }
+            Object parsed = MiniJson.parse(text);
             for (Object o : MiniJson.list(MiniJson.obj(parsed).get("products"))) {
                 Product p = Product.of(o);
                 if (!p.id.isEmpty()) {
                     all.add(p);
                 }
             }
-        } catch (IOException | RuntimeException e) {
+        } catch (RuntimeException e) {
             all.clear();
             file.renameTo(ai.ibiko.learn.SafeFile.aside(file));
         }
@@ -73,6 +87,12 @@ public final class Catalog {
     }
 
     public synchronized void put(Product p) throws IOException {
+        if (readFailed) {
+            load();
+            if (readFailed) {
+                throw new IOException("the catalog couldn't be read just now; try again");
+            }
+        }
         if (p.name.trim().isEmpty()) {
             throw new IOException("a product needs a name");
         }
@@ -85,12 +105,21 @@ public final class Catalog {
     }
 
     public synchronized void remove(String id) throws IOException {
+        if (readFailed) {
+            load();
+            if (readFailed) {
+                throw new IOException("the catalog couldn't be read just now; try again");
+            }
+        }
         all.removeIf(o -> o.id.equals(id));
         photoFile(id).delete();
         save();
     }
 
     private void save() throws IOException {
+        if (readFailed) {
+            throw new IOException("the catalog couldn't be read just now; try again");
+        }
         List<Object> list = new ArrayList<Object>();
         for (Product p : all) {
             list.add(p.json());

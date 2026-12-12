@@ -80,6 +80,9 @@ public final class ChatTitler {
             t = String.join(" ", java.util.Arrays.copyOf(words, 6));
         }
         t = t.replaceAll("[,:;\\-]+$", "");
+        if (t.isEmpty()) {
+            return ""; // a first message of only punctuation ("---") names nothing
+        }
         return t.substring(0, 1).toUpperCase(Locale.ROOT) + t.substring(1);
     }
 }

@@ -36,14 +36,43 @@ public final class WhatsAppChats extends android.service.notification.Notificati
         }
         final android.content.Context app = getApplicationContext();
         final android.app.Notification.Action reply = replyAction(n);
-        // off the main thread: the funnel reads files, and a stall here freezes the whole app
-        new Thread(() -> {
+        // off the main thread (the funnel reads files, and a stall here freezes the whole app), one message at a time:
+        // two handled at once both drafted and sent an answer
+        ONE_AT_A_TIME.execute(() -> {
             Funnel f = CampaignRunner.funnel(app);
             if (Funnel.refIn(message) == null && f.open(who, at) == null) {
                 return; // not a campaign's chat: not read any further, not kept
             }
             handle(app, f, who, message, at, reply);
-        }, "ibiko-whatsapp-chat").start();
+        });
+    }
+
+    private static final java.util.concurrent.ExecutorService ONE_AT_A_TIME = java.util.concurrent.Executors
+            .newSingleThreadExecutor(r -> new Thread(r, "ibiko-whatsapp-chat"));
+
+    /** How long the same words from the same person count as WhatsApp showing that message again, not a new one. */
+    static final long SAME_MESSAGE_MS = 10 * 60_000L;
+
+    /**
+     * True when the chat's last message is the person's, these words, a moment ago: the notification shown again. Once
+     * the business has answered, the same words are a new message.
+     */
+    static boolean again(Funnel.Chat ch, String message, long at) {
+        for (int i = ch.log.size() - 1; i >= 0; i--) {
+            String[] l = ch.log.get(i);
+            if (!"them".equals(l[0])) {
+                return false;
+            }
+            long when;
+            try {
+                when = Long.parseLong(l[2]);
+            } catch (RuntimeException e) {
+                when = 0;
+            }
+            return l[1].replaceAll("\\s+", " ").trim().equals(message.replaceAll("\\s+", " ").trim())
+                    && Math.abs(at - when) < SAME_MESSAGE_MS;
+        }
+        return false;
     }
 
     /** The notification's Reply (the action that takes typed words), or null. */
@@ -67,8 +96,8 @@ public final class WhatsAppChats extends android.service.notification.Notificati
             ch = f.open(who, at);
         } else {
             ch = f.open(who, at);
-            if (ch == null) {
-                return;
+            if (ch == null || again(ch, message, at)) {
+                return; // WhatsApp showed the same message again: already heard (and answered)
             }
             f.said(ch, "them", message, at);
         }

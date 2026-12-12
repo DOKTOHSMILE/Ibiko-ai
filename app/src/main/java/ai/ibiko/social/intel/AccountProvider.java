@@ -77,9 +77,14 @@ public final class AccountProvider implements SocialProvider {
         } else {
             return out; // not a page: a limit or a sign-in note, not posts
         }
-        String platform = labelled.replaceFirst("(?s)^From (\\S+).*", "$1");
+        // the network's name from "From X (…)", which follows any list of post links at the top
+        java.util.regex.Matcher from = java.util.regex.Pattern.compile("(?m)^From (\\S+)").matcher(labelled);
+        String platform = from.find() ? from.group(1) : "";
         for (String line : body.split("\n")) {
             String t = line.trim();
+            if (t.equals("(nothing readable on the page)")) {
+                continue; // the label for an empty page, not a post
+            }
             if (t.length() >= 25 && t.split("\\s+").length >= 4) {
                 out.add(new SocialPost(platform, "", t, "", url, -1, -1, -1, 0));
             }

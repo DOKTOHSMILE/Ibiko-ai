@@ -204,7 +204,6 @@ public final class CampaignPlanner {
         return spread;
     }
 
-    /** Posts written in one call: fewer calls, each still short enough to come back whole. */
     /** Posts written in one call: small, so the first ones are back sooner and the calls run side by side. */
     static final int BATCH = 6;
     /** Calls at once on an API (the phone's own model takes one at a time). */
@@ -490,7 +489,10 @@ public final class CampaignPlanner {
                 continue;
             }
             int most = maxChars(slots.get(n - 1)[0]);
-            if (text.length() > most) {
+            String fitted = "x".equalsIgnoreCase(slots.get(n - 1)[0]) ? CampaignRunner.fitX(text, most) : null;
+            if (fitted != null && fitted.replace("\u2026", "").trim().length() > 0) {
+                text = fitted; // X's own count: a link is 23, and a long link isn't cut off
+            } else if (text.length() > most) {
                 int cut = text.lastIndexOf(' ', most - 1);
                 text = text.substring(0, cut > most / 2 ? cut : most - 1).trim() + "\u2026";
             }
@@ -1052,7 +1054,7 @@ public final class CampaignPlanner {
             return at(start, day, minute, zone);
         }
         TimeZone z = zone == null ? TimeZone.getDefault() : zone;
-        int use = Math.max(fromMin, Math.min(toMin, minute));
+        int use = Math.max(fromMin, Math.min(Math.min(toMin, 24 * 60 - 1), minute)); // a window to midnight ends at 23:59, not tomorrow
         Calendar cal = Calendar.getInstance(z);
         cal.setTimeInMillis(start);
         cal.set(Calendar.HOUR_OF_DAY, 0);

@@ -171,8 +171,17 @@ public final class CampaignArt {
 
     /** Keeps a picked logo (at most 512 on its longest side, as PNG so a clear background stays clear). */
     public static boolean keepLogo(Context c, Campaign.Brief b, String campaignId, android.net.Uri picked) {
+        return keepLogo(c, b, campaignId, android.graphics.ImageDecoder.createSource(c.getContentResolver(), picked));
+    }
+
+    /** Keeps a picture sent in the campaign's chat as its logo. */
+    public static boolean keepLogo(Context c, Campaign.Brief b, String campaignId, File picked) {
+        return picked != null && picked.isFile()
+                && keepLogo(c, b, campaignId, android.graphics.ImageDecoder.createSource(picked));
+    }
+
+    private static boolean keepLogo(Context c, Campaign.Brief b, String campaignId, android.graphics.ImageDecoder.Source src) {
         try {
-            android.graphics.ImageDecoder.Source src = android.graphics.ImageDecoder.createSource(c.getContentResolver(), picked);
             android.graphics.Bitmap bmp = android.graphics.ImageDecoder.decodeBitmap(src, (d, info, s) -> {
                 int most = Math.max(info.getSize().getWidth(), info.getSize().getHeight());
                 if (most > 512) {

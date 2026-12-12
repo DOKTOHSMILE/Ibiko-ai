@@ -185,4 +185,15 @@ public class SocialIntelTest {
         assertEquals("social.search.similar pixel battery", o.arg);
         assertTrue(ai.ibiko.suit.ChatTools.defaults("talk").allowedCodes().contains(ai.ibiko.suit.FunctionCode.SI));
     }
+
+    @Test
+    public void postsFromAPageWithLinksAreNamedByTheirNetwork() {
+        String page = ai.ibiko.social.SocialPage.forModel(ai.ibiko.social.Platform.X, "search",
+                "Loving the new jollof spot in Yaba, the portions are huge https://x.com/ada/status/123");
+        List<SocialPost> posts = AccountProvider.lines(page, "https://x.com/search", 5);
+        assertEquals(1, posts.size());
+        assertEquals("X", posts.get(0).platform);
+        assertTrue(AccountProvider.lines(ai.ibiko.social.SocialPage.forModel(ai.ibiko.social.Platform.X, "search", ""),
+                "u", 5).isEmpty());
+    }
 }

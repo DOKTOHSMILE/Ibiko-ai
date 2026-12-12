@@ -161,6 +161,8 @@ public class PictureAndRepeatsTest {
         assertTrue(ai.ibiko.social.SocialPoster.retryable("waiting"));
         assertTrue(ai.ibiko.social.SocialPoster.retryable("noimage"));
         assertTrue(ai.ibiko.social.SocialPoster.retryable("nottyped"));
+        assertTrue("timed out loading the picture: Post never pressed", ai.ibiko.social.SocialPoster.retryable("imgload"));
+        assertTrue(ai.ibiko.social.SocialPoster.retryable("typing"));
         assertTrue(!ai.ibiko.social.SocialPoster.retryable("clicked"));
         assertTrue(!ai.ibiko.social.SocialPoster.retryable("checking"));
         assertTrue(!ai.ibiko.social.SocialPoster.retryable("done"));

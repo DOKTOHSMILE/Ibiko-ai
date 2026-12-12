@@ -41,4 +41,11 @@ public class ChatTitlerTest {
         assertFalse(book.retitle(s.id, "Something else"));
         assertEquals("My notes", s.title);
     }
+
+    @Test
+    public void aFirstMessageOfOnlyPunctuationHasNoTitle() {
+        ChatBook.Section s = new ChatBook.Section("t", "Chat", "");
+        s.messages.add(new ChatBook.Message("user", "text", "---", ""));
+        assertEquals("", ChatTitler.fallback(s));
+    }
 }

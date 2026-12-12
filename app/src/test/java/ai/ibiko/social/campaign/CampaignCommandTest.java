@@ -126,6 +126,8 @@ public class CampaignCommandTest {
         CampaignCommand.fromChat(spoken, new java.util.LinkedHashMap<String, Object>(), "post between 5 and 9");
         assertEquals(17 * 60, spoken.postFrom);
         assertEquals(21 * 60, spoken.postTo);
+        assertNull("a count is not hours", CampaignCommand.hoursIn("a week of 3 to 5 posts a day for my bakery"));
+        assertNull(CampaignCommand.hoursIn("run it 5-7 days"));
         Campaign evening = new Campaign();
         evening.startAt = c.startAt;
         java.util.Map<String, Object> five = new java.util.LinkedHashMap<String, Object>();

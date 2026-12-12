@@ -138,7 +138,8 @@ public final class ClipMusic {
             long got = 0, want = (long) (seconds * rate);
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
             boolean inputDone = false;
-            while (got < want) {
+            long deadline = System.currentTimeMillis() + 60_000; // a decoder that stops answering doesn't hold the clip forever
+            while (got < want && System.currentTimeMillis() < deadline) {
                 if (!inputDone) {
                     int ix = dec.dequeueInputBuffer(10_000);
                     if (ix >= 0) {

@@ -204,7 +204,6 @@ public final class DesignGen {
         }
     }
 
-    /** One decoration, absolutely placed. */
     /** One decoration, placed clear of the words ({@code zone}: left, top, right, bottom), or partly off the edge. */
     private static String shape(Random r, Palette p, int w, int h, int[] zone, String named) {
         String color = new String[]{p.a1, p.a2, p.a3}[r.nextInt(3)];

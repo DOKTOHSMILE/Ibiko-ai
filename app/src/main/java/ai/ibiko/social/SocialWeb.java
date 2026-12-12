@@ -121,7 +121,7 @@ public final class SocialWeb {
         try {
             File f = cookieFile(c, a.id);
             f.getParentFile().mkdirs();
-            Files.write(f.toPath(), sealed);
+            ai.ibiko.learn.SafeFile.write(f, sealed); // whole or not at all: a half-written sign-in would sign the account out
         } catch (java.io.IOException ignored) {
             // not kept
         }
@@ -274,12 +274,13 @@ public final class SocialWeb {
 
     // ---- reading
 
+    /** Told each page read (set by the app): Ibiko v1 learns language from it. */
+    public static volatile java.util.function.Consumer<String> onRead;
+
     /**
      * Looks something up on one network (or each signed-in one, when {@code only} is null) with the user's accounts:
      * the posts as labelled text for the model, and what couldn't be read, and why.
      */
-    /** Told each page read (set by the app): Ibiko v1 learns language from it. */
-    public static volatile java.util.function.Consumer<String> onRead;
 
     public static String search(Context c, Platform only, String query, int most) {
         SocialAccounts all = accounts(c);
