@@ -100,8 +100,12 @@ public final class AdPlan {
             }
             Ad ad = new Ad(n);
             for (String h : MiniJson.strings(a.get("headlines"))) {
-                String t = h.trim();
-                if (!t.isEmpty() && t.length() <= n.headline && ad.headlines.size() < 15) {
+                String t = h.replaceAll("\\s+", " ").trim();
+                if (t.length() > n.headline) {
+                    // one a little too long is cut at a word, not lost with the whole ad; one with no word break to cut at is left out
+                    t = t.lastIndexOf(' ', n.headline - 2) > n.headline / 2 ? cut(t, n.headline) : "";
+                }
+                if (!t.isEmpty() && !ad.headlines.contains(t) && ad.headlines.size() < 15) {
                     ad.headlines.add(t);
                 }
             }
