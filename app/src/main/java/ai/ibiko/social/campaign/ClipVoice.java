@@ -304,7 +304,9 @@ public final class ClipVoice {
 
     /** As {@link #told} without a voice: each picture held long enough to read its line, over the music. */
     public static File shown(List<File> files, List<String> lines, String mood, long seed, File out) {
-        int[] ms = ClipMaker.even(files.size());
+        // one slide a line (the pictures taken in turn): the call to action, last, is never cut by the picture count
+        int[] ms = new int[Math.max(1, lines.size())];
+        java.util.Arrays.fill(ms, ClipMaker.HOLD_MS);
         return ClipMaker.explainer(files, lines, ms, out, ClipMusic.forClip(mood, null, ClipMaker.seconds(ms), seed));
     }
 }
