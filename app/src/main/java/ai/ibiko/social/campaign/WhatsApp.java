@@ -57,6 +57,9 @@ public final class WhatsApp {
         if (digits.startsWith("00")) {
             digits = digits.substring(2);
         }
+        if (!plus && digits.matches("0[789][01]\\d{8}")) {
+            digits = "234" + digits.substring(1); // a Nigerian mobile number written the local way: 0803… is +234 803…
+        }
         if (!plus && digits.startsWith("0") || digits.length() < 8 || digits.length() > 15) {
             return null; // a local number, or not a phone number
         }

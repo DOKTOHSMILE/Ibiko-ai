@@ -644,7 +644,8 @@ public final class CampaignCommand {
     private static final java.util.regex.Pattern PER_DAY = java.util.regex.Pattern.compile(
             "(?i)\\b(\\d{1,3})\\s*(?:social\\s+)?(?:posts?|post\\s+contents?|contents?|updates?)\\s*(?:(?:a|per|each|every)\\s+day|daily|/\\s*day)");
 
-    private static final java.util.regex.Pattern PHONE = java.util.regex.Pattern.compile("\\+\\d[\\d \\-]{7,16}\\d");
+    private static final java.util.regex.Pattern PHONE = java.util.regex.Pattern.compile(
+            "\\+\\d[\\d \\-]{7,16}\\d|(?<![\\d+])0[789][01][\\d \\-]{8,11}\\d"); // "+234 803…" or the local "0803…"
 
     /** The WhatsApp number in what the owner said (one with its country code, next to the word WhatsApp), or "". */
     static String whatsappIn(String said) {

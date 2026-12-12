@@ -1340,11 +1340,13 @@ public final class CampaignRunner extends BroadcastReceiver {
     /** The words as they go out: the owner's link tagged for their site statistics, and the AI label when set. */
     public static String outgoing(Campaign camp, Campaign.Item it) {
         String text = Funnel.shorten(it.text);
-        if ("x".equals(it.network) && !WhatsApp.hasLink(text)) {
-            // the chat link always goes on X: words make room for it (X counts it as 23 whatever its length)
+        if (!WhatsApp.hasLink(text)) {
+            // the chat link always goes: on X words make room for it (X counts it as 23 whatever its length); elsewhere
+            // when it fits the network (a post planned before the number was given, or with no room then)
             String link = Funnel.link(camp, Funnel.ref(camp, it));
-            if (!link.isEmpty()) {
-                text = text.trim() + "\n\nWhatsApp: " + link;
+            String with = text.trim() + "\n\nWhatsApp: " + link;
+            if (!link.isEmpty() && ("x".equals(it.network) || with.length() <= CampaignPlanner.maxChars(it.network))) {
+                text = with;
             }
         }
         String out = labelled(camp, Utm.tag(text, camp.brief.link, it.network, camp.name));
