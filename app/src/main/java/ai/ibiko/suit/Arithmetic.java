@@ -28,16 +28,37 @@ public final class Arithmetic {
 
     /** The result of an expression in symbols or words, or null when it isn't one (or divides by zero). */
     public static BigDecimal eval(String text) {
+        try {
+            return parse(text);
+        } catch (ArithmeticException ex) {
+            return null;
+        }
+    }
+
+    /** Why an expression has no number for an answer ("1/0", "sqrt(-4)"), or null when it has one or isn't arithmetic. */
+    public static String undefined(String text) {
+        try {
+            parse(text);
+            return null;
+        } catch (ArithmeticException ex) {
+            String m = String.valueOf(ex.getMessage()).toLowerCase(Locale.US);
+            return m.contains("zero") || m.contains("undefined") ? "undefined: nothing can be divided by zero"
+                    : m.contains("negative") ? "not a real number: a negative number has no real square root" : null;
+        }
+    }
+
+    private static BigDecimal parse(String text) {
         String e = normalise(text);
         // the parser recurses on each bracket and sign: thousands of "(" or "-" overflowed the stack and closed the app
-        if (e == null || e.isEmpty() || e.length() > MOST || !e.matches(".*\\d.*") || !e.matches("[0-9.+\\-*/^()%r ]+")) {
+        if (e == null || e.isEmpty() || e.length() > MOST || !e.matches(".*\\d.*") || !e.matches("[0-9.+\\-*/^()%r! ]+")
+                || e.matches(".*\\d\\s+\\.?\\d.*")) { // "1 2 3 4" is four numbers, not 1234
             return null;
         }
         try {
             Arithmetic p = new Arithmetic(e.replace(" ", ""));
             BigDecimal v = p.sum();
             return p.at == p.s.length() ? v : null;
-        } catch (ArithmeticException | NumberFormatException | IndexOutOfBoundsException | StackOverflowError ex) {
+        } catch (NumberFormatException | IndexOutOfBoundsException | StackOverflowError ex) {
             return null;
         }
     }
@@ -47,8 +68,12 @@ public final class Arithmetic {
         String m = message == null ? "" : message.trim().toLowerCase(Locale.US)
                 .replaceAll("^(hey|please|pls|so)[,\\s]+", "")
                 .replaceAll("^(what('?s| is)|calculate|compute|work out|how much is|solve|evaluate)\\s+", "")
-                .replaceAll("[?!.=\\s]+$", "").trim();
-        return eval(m) == null ? null : m;
+                .replaceAll("[?.=\\s]+$", "").trim();
+        if (eval(m) != null || undefined(m) != null) {
+            return m; // "5!" is a factorial
+        }
+        m = m.replaceAll("[?!.=\\s]+$", "").trim(); // "what's 2 + 2!" is said with feeling
+        return eval(m) != null || undefined(m) != null ? m : null;
     }
 
     /** The result as a person writes it: no trailing zeros, no exponent, thousands kept plain. */
@@ -56,8 +81,17 @@ public final class Arithmetic {
         if (v == null) {
             return "";
         }
+        BigDecimal x = v.stripTrailingZeros();
+        if (x.precision() <= 40 && x.scale() <= 20 && x.scale() >= -40) {
+            return x.scale() < 0 ? x.setScale(0).toPlainString() : x.toPlainString(); // exact, every digit
+        }
         BigDecimal r = v.round(new MathContext(16, RoundingMode.HALF_EVEN)).stripTrailingZeros();
-        return r.scale() < 0 ? r.setScale(0).toPlainString() : r.toPlainString();
+        if (r.precision() - r.scale() > 22 || r.precision() - r.scale() < -8) {
+            // too long to write out: shown as about so-much times ten to a power, not as if every digit were known
+            return "about " + r.unscaledValue().toString().replaceFirst("^(-?\\d)(\\d*)$", "$1.$2").replaceFirst("\\.$", "")
+                    + " × 10^" + (r.precision() - r.scale() - 1);
+        }
+        return "about " + (r.scale() < 0 ? r.setScale(0).toPlainString() : r.toPlainString());
     }
 
     /** Words and symbols into one form: "fifteen percent of 2,400" becomes "15%*2400". */
@@ -68,6 +102,7 @@ public final class Arithmetic {
         String t = " " + text.toLowerCase(Locale.US).replace('×', '*').replace('÷', '/').replace('−', '-') + " ";
         t = t.replaceAll("(\\d),(\\d{3})", "$1$2").replaceAll("(\\d),(\\d{3})", "$1$2");
         t = numberWords(t);
+        t = t.replaceAll("\\b(\\d+)\\s*factorial\\b|\\bfactorial\\s*(?:of\\s*)?(\\d+)\\b", " $1$2! ");
         t = t.replaceAll("\\bsquare root of\\b", " r ").replaceAll("\\bsqrt\\b", " r ").replaceAll("√", " r ");
         t = t.replaceAll("\\b(\\d+(?:\\.\\d+)?)\\s*(percent|per cent|%)\\s*of\\b", " $1%* ");
         t = t.replaceAll("\\b(percent|per cent)\\b", "%");
@@ -115,7 +150,7 @@ public final class Arithmetic {
         while (at < s.length() && (s.charAt(at) == '+' || s.charAt(at) == '-')) {
             char op = s.charAt(at++);
             BigDecimal r = product();
-            v = op == '+' ? v.add(r, MC) : v.subtract(r, MC);
+            v = op == '+' ? v.add(r) : v.subtract(r); // exact: 34 digits rounded big sums
         }
         return v;
     }
@@ -127,7 +162,7 @@ public final class Arithmetic {
             char op = s.charAt(at++);
             BigDecimal r = power();
             if (op == '*') {
-                v = v.multiply(r, MC);
+                v = r.precision() + v.precision() > 2000 ? v.multiply(r, MC) : v.multiply(r);
             } else if (op == '/') {
                 v = v.divide(r, MC);
             } else {
@@ -172,6 +207,17 @@ public final class Arithmetic {
             return v.sqrt(MC);
         }
         BigDecimal v = atom();
+        while (at < s.length() && s.charAt(at) == '!') { // "5!" is 120
+            at++;
+            if (v.signum() < 0 || v.stripTrailingZeros().scale() > 0 || v.compareTo(BigDecimal.valueOf(300)) > 0) {
+                throw new NumberFormatException("a factorial of a whole number up to 300");
+            }
+            BigDecimal f = BigDecimal.ONE;
+            for (int i = 2; i <= v.intValue(); i++) {
+                f = f.multiply(BigDecimal.valueOf(i));
+            }
+            v = f;
+        }
         // "15%" followed by "*" (from "of") or at the end is a percent; "7 % 3" with a number after is a remainder
         if (at < s.length() && s.charAt(at) == '%' && (at + 1 == s.length() || s.charAt(at + 1) == '*' || s.charAt(at + 1) == ')')) {
             at++;

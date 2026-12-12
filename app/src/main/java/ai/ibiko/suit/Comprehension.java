@@ -76,7 +76,8 @@ public final class Comprehension {
         String math = null, value = null;
         if (asked != null) {
             math = asked;
-            value = Arithmetic.show(Arithmetic.eval(asked));
+            java.math.BigDecimal v = Arithmetic.eval(asked);
+            value = v != null ? Arithmetic.show(v) : Arithmetic.undefined(asked); // "1/0" is undefined, said so
         } else {
             // arithmetic inside a longer message ("I have 12 boxes of 24, how many?" is left to the model)
             Matcher m = Pattern.compile("(\\d[\\d,.]*\\s*[-+*/x×÷^]\\s*[\\d(][\\d,.()\\s+*/x×÷^-]*)").matcher(t);

@@ -1,0 +1,55 @@
+package ai.ibiko.suit;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import ai.ibiko.ibiko1.cognition.Reasoning;
+import org.junit.Test;
+
+public class ArithmeticAuditTest {
+    @Test
+    public void bracketsAreNotPutRight() {
+        assertTrue(Reasoning.checkWorking("3 * (4 + 5) = 27").isEmpty());
+        assertTrue(Reasoning.checkWorking("(2 + 3) * 4 = 20").isEmpty());
+        assertEquals("3 * (4 + 5) = 27", Reasoning.repairWorking("3 * (4 + 5) = 27"));
+        assertEquals(1, Reasoning.checkWorking("2 + 3 = 6").size()); // still checks plain working
+    }
+
+    @Test
+    public void spacedDigitsAreNotOneNumber() {
+        assertNull(Arithmetic.eval("1 2 3 4"));
+        assertEquals("27", Arithmetic.show(Arithmetic.eval("3 * (4 + 5)")));
+    }
+
+    @Test
+    public void factorials() {
+        assertEquals("5!", Arithmetic.asked("what is 5!"));
+        assertEquals("120", Arithmetic.show(Arithmetic.eval("5!")));
+        assertEquals("120", Arithmetic.show(Arithmetic.eval("5 factorial")));
+        assertEquals("720", Arithmetic.show(Arithmetic.eval("factorial of 6")));
+    }
+
+    @Test
+    public void divideByZeroIsSaid() {
+        assertEquals("1/0", Arithmetic.asked("what is 1/0?"));
+        assertTrue(Arithmetic.undefined("1/0").startsWith("undefined"));
+        assertTrue(Arithmetic.undefined("sqrt -4").startsWith("not a real number"));
+        assertNull(Arithmetic.undefined("2+2"));
+    }
+
+    @Test
+    public void bigResultsAreExactOrMarked() {
+        assertTrue(Arithmetic.show(Arithmetic.eval("123456789012345678901234567890 * 987654321098765432109876543210")).startsWith("about 1.219"));
+        assertEquals("1219326311370217952237463801111263526900",
+                Arithmetic.show(Arithmetic.eval("12345678901234567890 * 98765432109876543210")));
+        assertTrue(Arithmetic.show(Arithmetic.eval("1/3")).startsWith("about 0.333"));
+    }
+
+    @Test
+    public void deepBracketsDoNotCrash() {
+        String deep = new String(new char[3000]).replace("\0", "(") + "x";
+        assertNull(ai.ibiko.ibiko1.formulas.Algebra.reply("expand " + deep));
+        assertNull(ai.ibiko.ibiko1.formulas.Calculus.reply("differentiate " + deep));
+    }
+}

@@ -83,7 +83,7 @@ public final class Calculus {
 
     /** Ibiko's answer to a calculus question on a polynomial, with the working; null when it isn't one. */
     public static String reply(String message) {
-        if (message == null || message.length() > 1500) {
+        if (message == null || Algebra.deep(message) || message.length() > 1500) {
             return null;
         }
         String m = Algebra.spoken(message.trim()).replace('−', '-');

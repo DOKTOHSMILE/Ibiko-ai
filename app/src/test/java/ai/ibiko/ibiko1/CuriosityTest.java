@@ -65,6 +65,9 @@ public class CuriosityTest {
         assertTrue(Curiosity.movesOn(g, "What is the capital of Togo?"));
         assertTrue(Curiosity.movesOn(g, "write me a poem"));
         assertTrue(!Curiosity.movesOn(g, "Aliko Dangote"));
+        assertTrue(Curiosity.movesOn(g, "1e400 * 10"));
+        assertTrue(Curiosity.movesOn(g, "12 x 7"));
+        assertTrue(!Curiosity.movesOn(g, "42"));
         assertNull(Curiosity.open("Sing for me", 0L));
     }
 

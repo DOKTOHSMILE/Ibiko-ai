@@ -843,8 +843,21 @@ public final class Algebra {
             + "for (?:which|what) values? of)\\b.*");
 
     /** Ibiko's answer to a message that asks for algebra, with the working; null when it isn't algebra it can do. */
+    /** Brackets nested past 40 deep: the reader recurses on each, and thousands overflowed the stack. */
+    static boolean deep(String s) {
+        int d = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            d += c == '(' || c == '[' || c == '{' ? 1 : c == ')' || c == ']' || c == '}' ? -1 : 0;
+            if (d > 40) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static String reply(String message) {
-        if (message == null || message.length() > 2000) {
+        if (message == null || deep(message) || message.length() > 2000) {
             return null;
         }
         String m = spoken(message.trim());
@@ -1573,7 +1586,7 @@ public final class Algebra {
      * discriminant; Vieta's α + β = −b/a, αβ = c/a for conditions on the roots), or said plainly when it can't be.
      */
     public static String parts(String message) {
-        if (message == null || message.length() > 8000) {
+        if (message == null || deep(message) || message.length() > 8000) {
             return null;
         }
         String m = message.replace("\r", "");
