@@ -91,7 +91,7 @@ public class CampaignsDashboardTest {
         byText(root, "Running · 1").performClick();
         ShadowLooper.idleMainLooper();
         root = c.get().getWindow().getDecorView();
-        View card = (View) byText(root, "Gas week").getParent().getParent();
+        View card = cardOf(root, "Gas week"); // the name is in the week's report above too: the card is the clickable one
         card.performClick();
         android.content.Intent next = Shadows.shadowOf(c.get()).getNextStartedActivity();
         assertEquals("a card opens the campaign's page: its posts and results", CampaignActivity.class.getName(),
@@ -124,6 +124,24 @@ public class CampaignsDashboardTest {
         d.pause().stop().destroy();
         CampaignRunner.store(app).remove("r1");
         CampaignRunner.store(app).remove("p1");
+    }
+
+    /** The clickable campaign card holding a TextView that reads {@code name}. */
+    private static View cardOf(View v, String name) {
+        if (v instanceof android.widget.TextView && name.contentEquals(((android.widget.TextView) v).getText())
+                && v.getParent() instanceof View && ((View) v.getParent()).getParent() instanceof View
+                && ((View) ((View) v.getParent()).getParent()).isClickable()) {
+            return (View) ((View) v.getParent()).getParent();
+        }
+        if (v instanceof android.view.ViewGroup) {
+            for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) {
+                View f = cardOf(((android.view.ViewGroup) v).getChildAt(i), name);
+                if (f != null) {
+                    return f;
+                }
+            }
+        }
+        return null;
     }
 
     private static View byDescription(View v, String part) {
