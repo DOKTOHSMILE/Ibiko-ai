@@ -149,7 +149,7 @@ public final class WordProblems {
      * of milk at 800"), and the change from a payment when one is given ("I paid ₦150,000").
      */
     static String basket(String m, String low) {
-        if (low.matches("(?s).*\\b(%|percent|interest|break[- ]?even|km|miles?|per hour)\\b.*")) {
+        if (low.matches("(?s).*\\b(%|percent|interest|break[- ]?even|km|miles?|per hour|sold|sell|sells|selling|profit|loss|margin|markup)\\b.*")) {
             return null; // the other problems read those
         }
         String cur = currency(m);
@@ -159,6 +159,9 @@ public final class WordProblems {
         int lines = 0;
         while (x.find()) {
             String item = x.group(2).trim();
+            if (item.matches("(?i).*\\b(naira|ngn|dollars?|pounds?|euros?|and|it|them|then|was|were|is|are)\\b.*")) {
+                return null; // "50000 naira and sold it for 65000" is a price, not 50,000 things bought
+            }
             if (item.matches("(?i)(years?|months?|weeks?|days?|hours?|minutes?|seconds?|times|percent|people|persons)")) {
                 return null; // "5 years at 10%" is not shopping
             }

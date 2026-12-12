@@ -88,5 +88,7 @@ public class ArithmeticAuditTest {
         r = ai.ibiko.ibiko1.formulas.WordProblems.reply("I bought 3 bags of rice at ₦45,000 each and 2 tins of milk at ₦800 each. I paid ₦150,000, what is my change?");
         assertTrue(r, r.contains("₦136,600") && r.contains("₦13,400"));
         assertNull(ai.ibiko.ibiko1.formulas.WordProblems.reply("I lived there for 5 years at 10% interest"));
+        String p = ai.ibiko.ibiko1.formulas.WordProblems.reply("I bought a phone for 50000 naira and sold it for 65000. How much profit did I make?");
+        assertTrue(String.valueOf(p), p == null || p.contains("15,000"));
     }
 }
