@@ -183,8 +183,24 @@ public final class AttachmentReader {
             throw new IOException("the picture couldn't be read");
         }
         float scale = Math.min(1f, side / (float) Math.max(bmp.getWidth(), bmp.getHeight()));
+        // a camera photo is often stored sideways with a tag saying how to turn it: turned here, so the model sees it upright
+        android.graphics.Matrix turn = new android.graphics.Matrix();
+        int degrees = rotation(c, uri);
+        if (degrees != 0) {
+            turn.postRotate(degrees);
+        }
         if (scale < 1f) {
-            bmp = Bitmap.createScaledBitmap(bmp, Math.round(bmp.getWidth() * scale), Math.round(bmp.getHeight() * scale), true);
+            turn.postScale(scale, scale);
+        }
+        if (!turn.isIdentity()) {
+            bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), turn, true);
+        }
+        if (bmp.hasAlpha()) {
+            // a clear background goes white, not black, in a JPEG
+            Bitmap flat = Bitmap.createBitmap(bmp.getWidth(), bmp.getHeight(), Bitmap.Config.ARGB_8888);
+            flat.eraseColor(0xFFFFFFFF);
+            new android.graphics.Canvas(flat).drawBitmap(bmp, 0, 0, null);
+            bmp = flat;
         }
         File dir = new File(c.getFilesDir(), "attachments");
         dir.mkdirs();
@@ -193,6 +209,30 @@ public final class AttachmentReader {
             bmp.compress(Bitmap.CompressFormat.JPEG, 85, o2);
         }
         return new ComposerAttachments.Item("image", name, out.getAbsolutePath(), null);
+    }
+
+    /** How far a photo's own tag says to turn it (0, 90, 180 or 270), 0 when it says nothing. */
+    static int rotation(Context c, Uri uri) {
+        try (InputStream in = c.getContentResolver().openInputStream(uri)) {
+            if (in == null) {
+                return 0;
+            }
+            switch (new android.media.ExifInterface(in).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,
+                    android.media.ExifInterface.ORIENTATION_NORMAL)) {
+                case android.media.ExifInterface.ORIENTATION_ROTATE_90:
+                case android.media.ExifInterface.ORIENTATION_TRANSPOSE:
+                    return 90;
+                case android.media.ExifInterface.ORIENTATION_ROTATE_180:
+                    return 180;
+                case android.media.ExifInterface.ORIENTATION_ROTATE_270:
+                case android.media.ExifInterface.ORIENTATION_TRANSVERSE:
+                    return 270;
+                default:
+                    return 0;
+            }
+        } catch (IOException | RuntimeException e) {
+            return 0; // no tag to read: as it is
+        }
     }
 
     private static String name(Context c, Uri uri) {

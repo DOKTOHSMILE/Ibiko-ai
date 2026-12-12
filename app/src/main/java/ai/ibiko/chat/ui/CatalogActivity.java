@@ -281,6 +281,16 @@ public final class CatalogActivity extends AppCompatActivity {
                 b.recycle();
                 b = s;
             }
+            int turn = AttachmentReader.rotation(this, uri); // a phone photo stored sideways is kept upright
+            if (turn != 0) {
+                android.graphics.Matrix m = new android.graphics.Matrix();
+                m.postRotate(turn);
+                Bitmap r = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+                if (r != b) {
+                    b.recycle();
+                    b = r;
+                }
+            }
             try (FileOutputStream fo = new FileOutputStream(out)) {
                 b.compress(Bitmap.CompressFormat.JPEG, 85, fo);
             }

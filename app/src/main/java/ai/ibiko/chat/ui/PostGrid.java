@@ -157,7 +157,7 @@ final class PostGrid {
         pic.setMaxHeight((int) (a.getResources().getDisplayMetrics().heightPixels * 0.5f));
         pic.setContentDescription("The post's picture. Tap to open it full screen.");
         sq.addView(pic, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
-        final TextView drawing = Ui.text(a, it.imagePath.isEmpty() && !it.imageHtml.isEmpty() ? "Drawing the picture…" : "No picture", 13, Ui.SUB, false);
+        final TextView drawing = Ui.text(a, !(new File(it.imagePath).isFile()) && !it.imageHtml.isEmpty() ? "Drawing the picture…" : "No picture", 13, Ui.SUB, false);
         drawing.setGravity(Gravity.CENTER);
         sq.addView(drawing, new FrameLayout.LayoutParams(-1, Ui.dp(a, 160), Gravity.CENTER));
         pic.setOnClickListener(v -> {
@@ -217,7 +217,9 @@ final class PostGrid {
             });
             acts.addView(go, new LinearLayout.LayoutParams(0, -2, 1f));
         }
-        if (it.state == Campaign.State.FAILED && !it.handoff) {
+        // a deleted campaign's posts are its history: an edit here saved it back among the live campaigns, to post again
+        final boolean live = c.deletedAt == 0;
+        if (live && it.state == Campaign.State.FAILED && !it.handoff) {
             TextView again = Ui.button(a, "Post it on screen", true);
             again.setOnClickListener(v -> {
                 if (sheet[0] != null) {
@@ -227,15 +229,19 @@ final class PostGrid {
             });
             acts.addView(again, gapped(a, acts));
         }
-        TextView more = Ui.button(a, "Edit, share…", false);
-        more.setOnClickListener(v -> {
-            if (sheet[0] != null) {
-                sheet[0].dismiss();
-            }
-            PostActions.menu(a, c, it, redraw);
-        });
-        acts.addView(more, gapped(a, acts));
-        box.addView(acts, Ui.wide(a, 14));
+        if (live) {
+            TextView more = Ui.button(a, "Edit, share…", false);
+            more.setOnClickListener(v -> {
+                if (sheet[0] != null) {
+                    sheet[0].dismiss();
+                }
+                PostActions.menu(a, c, it, redraw);
+            });
+            acts.addView(more, gapped(a, acts));
+        }
+        if (acts.getChildCount() > 0) {
+            box.addView(acts, Ui.wide(a, 14));
+        }
         android.widget.ScrollView scroll = new android.widget.ScrollView(a); // a long post scrolls; the sheet stays on screen
         scroll.addView(box);
         sheet[0] = BottomSheet.showView(a, "Post", scroll);

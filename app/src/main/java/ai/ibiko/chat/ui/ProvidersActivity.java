@@ -783,6 +783,10 @@ public final class ProvidersActivity extends AppCompatActivity {
             return;
         }
         final RemoteBrain brain = store.brain(p);
+        if (brain == null) {
+            status.setText("Can't test: not set up."); // as Check all says: a null brain crashed the test's thread
+            return;
+        }
         status.setText("Testing…");
         new Thread(() -> {
             java.util.List<String[]> turns = new java.util.ArrayList<String[]>();

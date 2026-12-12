@@ -105,6 +105,9 @@ public final class TerminalActivity extends AppCompatActivity {
     public static final float DEFAULT_SP = 10f;
     private TextView ctrlKey;
     private TextView altKey;
+    /** The full terminal's own CTRL and ALT: the line shell's are on another row, and each pair is painted with the other. */
+    private TextView fullCtrlKey;
+    private TextView fullAltKey;
     /** The full terminal, when the phone opens a terminal device. */
     private TermView term;
     private TermSession full;
@@ -399,10 +402,10 @@ public final class TerminalActivity extends AppCompatActivity {
             pressable(key, label);
             row.addView(key, new LinearLayout.LayoutParams(0, -2, 1f));
             if ("CTRL".equals(label)) {
-                ctrlKey = key;
+                fullCtrlKey = key; // not ctrlKey: that is the line shell's, which this used to replace
             }
             if ("ALT".equals(label)) {
-                altKey = key;
+                fullAltKey = key;
             }
         }
         return row;
@@ -608,8 +611,15 @@ public final class TerminalActivity extends AppCompatActivity {
         if (key == null) {
             return;
         }
-        key.setTextColor(on ? 0xFF111111 : 0xFFB0B0B0);
-        key.setBackgroundColor(on ? 0xFFB0B0B0 : 0xFF111111);
+        // CTRL (or ALT) is on two rows: the line shell's and the full terminal's; both show the one state
+        TextView twin = key == ctrlKey ? fullCtrlKey : key == fullCtrlKey ? ctrlKey : key == altKey ? fullAltKey
+                : key == fullAltKey ? altKey : null;
+        for (TextView k : new TextView[]{key, twin}) {
+            if (k != null) {
+                k.setTextColor(on ? 0xFF111111 : 0xFFB0B0B0);
+                k.setBackgroundColor(on ? 0xFFB0B0B0 : 0xFF111111);
+            }
+        }
     }
 
     private void modified(char ch) {

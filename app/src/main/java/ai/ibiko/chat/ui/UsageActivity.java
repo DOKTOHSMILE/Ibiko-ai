@@ -306,25 +306,30 @@ public final class UsageActivity extends AppCompatActivity {
         if (request != PICK_ADAPTER || result != RESULT_OK || data == null || data.getData() == null) {
             return;
         }
-        String said;
-        java.io.File tmp = new java.io.File(getCacheDir(), "adapter-in.gguf");
-        try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
-            if (in == null) {
-                throw new java.io.IOException("the file couldn't be opened");
+        final android.net.Uri picked = data.getData();
+        final java.io.File model = ModelHub.get(this).model.file();
+        android.widget.Toast.makeText(this, "Installing the adapter\u2026", android.widget.Toast.LENGTH_SHORT).show();
+        // copied off the screen's thread: an adapter is tens of megabytes, and copying it here froze the screen
+        new Thread(() -> {
+            String said;
+            java.io.File tmp = new java.io.File(getCacheDir(), "adapter-in.gguf");
+            try (java.io.InputStream in = getContentResolver().openInputStream(picked)) {
+                if (in == null) {
+                    throw new java.io.IOException("the file couldn't be opened");
+                }
+                java.nio.file.Files.copy(in, tmp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                said = ai.ibiko.llm.Adapters.install(model, tmp)
+                        ? "Adapter installed for " + model.getName() + ": used from the model's next start. Hold the button to take it back."
+                        : "That isn't a GGUF adapter.";
+            } catch (java.io.IOException | RuntimeException e) {
+                said = "Couldn't install it: " + e.getMessage();
+            } finally {
+                tmp.delete();
             }
-            java.nio.file.Files.copy(in, tmp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            java.io.File model = ModelHub.get(this).model.file();
-            said = ai.ibiko.llm.Adapters.install(model, tmp)
-                    ? "Adapter installed for " + model.getName() + ": used from the model's next start. Hold the button to take it back."
-                    : "That isn't a GGUF adapter.";
-        } catch (java.io.IOException | RuntimeException e) {
-            said = "Couldn't install it: " + e.getMessage();
-        } finally {
-            tmp.delete();
-        }
-        android.widget.Toast.makeText(this, said, android.widget.Toast.LENGTH_LONG).show();
+            final String s = said;
+            runOnUiThread(() -> android.widget.Toast.makeText(getApplicationContext(), s, android.widget.Toast.LENGTH_LONG).show());
+        }, "ibiko-adapter").start();
     }
-
     /** Saves the training file to Downloads/Ibiko. */
     private void exportLearning(ai.ibiko.learn.LearningLog ll) {
         if (ll.count() == 0 && ai.ibiko.ibiko1.Store.knowledge(new java.io.File(getFilesDir(), "brain")).confirmed().isEmpty()) {
