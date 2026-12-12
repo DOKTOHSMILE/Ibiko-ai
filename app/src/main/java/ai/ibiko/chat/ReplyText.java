@@ -96,11 +96,24 @@ public final class ReplyText {
         }
         // a cut-off stream joined as "logic.Found": a sentence end then a capital is a new sentence
         if (!ready.contains("```")) {
-            ready = ready.replaceAll("([a-z][.!?])([A-Z])", "$1\n\n$2");
+            ready = splitJoined(ready);
         }
         return dropRepeat(ready);
     }
 
+    /**
+     * "logic.Found" becomes two paragraphs, but not inside inline code ({@code fmt.Println}) or a web address
+     * ({@code page?Id=1}), whose capitals are their own.
+     */
+    static String splitJoined(String text) {
+        StringBuilder out = new StringBuilder(text.length());
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("`[^`\\n]*`|\\S*://\\S*|[^`\\s]+|\\s+|`").matcher(text);
+        while (m.find()) {
+            String t = m.group();
+            out.append(t.startsWith("`") || t.contains("://") ? t : t.replaceAll("([a-z][.!?])([A-Z])", "$1\n\n$2"));
+        }
+        return out.toString();
+    }
     /**
      * A reply that says itself twice ("A B C D A B C D…", the second copy often cut off): only the first copy is
      * kept. The paragraphs from the repeat on must match the opening ones in order (the last may be cut short).
