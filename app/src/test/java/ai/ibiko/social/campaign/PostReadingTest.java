@@ -54,4 +54,14 @@ public class PostReadingTest {
         assertTrue(CampaignPlanner.posts("Sorry, I can't help with that.", slots(2)).isEmpty());
         assertTrue(CampaignPlanner.posts(null, slots(2)).isEmpty());
     }
+
+    @Test
+    public void anXPostWithALongLinkKeepsItsLink() {
+        List<String[]> x = new java.util.ArrayList<String[]>();
+        x.add(new String[] {"x", "theme", "angle"});
+        String link = "https://example.com/" + "a".repeat(200);
+        String text = "Fresh cakes every morning. Order yours today " + link;
+        Map<Integer, String[]> got = CampaignPlanner.posts("{\"posts\":[{\"n\":1,\"text\":\"" + text + "\"}]}", x);
+        assertTrue(got.get(0)[0], got.get(0)[0].contains(link));
+    }
 }
