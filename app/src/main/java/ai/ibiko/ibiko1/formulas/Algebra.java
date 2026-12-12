@@ -427,7 +427,11 @@ public final class Algebra {
                 while (at < s.length() && (Character.isDigit(s.charAt(at)) || s.charAt(at) == '.')) {
                     at++;
                 }
-                return Poly.constant(Q.parse(s.substring(start, at)));
+                String number = s.substring(start, at);
+                if (number.indexOf('.') != number.lastIndexOf('.') || number.equals(".")) {
+                    throw new NotAlgebra("not a number: " + number); // "192.168.1.1"
+                }
+                return Poly.constant(Q.parse(number));
             }
             if (Character.isLetter(c)) {
                 at++;
@@ -1476,7 +1480,11 @@ public final class Algebra {
                 while (at < s.length() && (Character.isDigit(s.charAt(at)) || s.charAt(at) == '.')) {
                     at++;
                 }
-                base = Frac.of(Poly.constant(Q.parse(s.substring(start, at))));
+                String number = s.substring(start, at);
+                if (number.indexOf('.') != number.lastIndexOf('.')) {
+                    throw new NotAlgebra("not a number: " + number);
+                }
+                base = Frac.of(Poly.constant(Q.parse(number)));
             } else if (c == 'A' || c == 'B') {
                 at++;
                 base = Frac.of(Poly.letter(c));
