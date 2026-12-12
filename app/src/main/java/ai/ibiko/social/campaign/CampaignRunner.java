@@ -575,6 +575,16 @@ public final class CampaignRunner extends BroadcastReceiver {
      * one already out is not (it would be doubled). Off the main thread.
      */
     public static OnScreen postOnScreen(Context c, String campaignId, String itemId, java.util.function.Consumer<String> step) {
+        if (RUNNING.get()) {
+            step.accept("Waiting for the posts going out now\u2026");
+        }
+        // the same lock as a timed run: a run started as the app opened can't put this post out at the same moment
+        synchronized (CampaignRunner.class) {
+            return postOnScreenNow(c, campaignId, itemId, step);
+        }
+    }
+
+    private static OnScreen postOnScreenNow(Context c, String campaignId, String itemId, java.util.function.Consumer<String> step) {
         Campaign camp = campaignId == null ? null : store(c).get(campaignId);
         Campaign.Item it = camp == null ? null : item(camp, itemId);
         if (it == null) {
@@ -780,7 +790,6 @@ public final class CampaignRunner extends BroadcastReceiver {
         return out;
     }
 
-    /** Deletes a campaign with its leads and results; posts already out stay on the networks. */
     /** Deleted campaigns whose history is kept. */
     public static CampaignStore archive(Context c) {
         return CampaignStore.archive(new File(c.getFilesDir(), "campaigns"));
@@ -1116,8 +1125,6 @@ public final class CampaignRunner extends BroadcastReceiver {
         return null;
     }
 
-    /** A post's files as posted: made into one short video when the campaign asks for videos, else as they are. */
-    /** {@link #clipped}, for a post the person shares from its app (WhatsApp Status, Telegram…): the video goes too. */
     /**
      * The post's video as it will go out, made now (and kept, so posting reuses it): for a preview before it posts.
      * Null when the post isn't a video, or it couldn't be made. Off the main thread: making one takes a while.
@@ -1330,21 +1337,45 @@ public final class CampaignRunner extends BroadcastReceiver {
     /** The line an AI-made post ends with when the campaign asks for it. */
     static final String AI_LABEL = "(Made with AI)";
 
-    /** The words as posted: with the AI line at the end when the campaign asks for it. */
     /** The words as they go out: the owner's link tagged for their site statistics, and the AI label when set. */
     public static String outgoing(Campaign camp, Campaign.Item it) {
-        String out = labelled(camp, Utm.tag(Funnel.shorten(it.text), camp.brief.link, it.network, camp.name));
+        String text = Funnel.shorten(it.text);
+        if ("x".equals(it.network) && !WhatsApp.hasLink(text)) {
+            // the chat link always goes on X: words make room for it (X counts it as 23 whatever its length)
+            String link = Funnel.link(camp, Funnel.ref(camp, it));
+            if (!link.isEmpty()) {
+                text = text.trim() + "\n\nWhatsApp: " + link;
+            }
+        }
+        String out = labelled(camp, Utm.tag(text, camp.brief.link, it.network, camp.name));
         return "x".equals(it.network) ? fitX(out, X_MOST) : out;
     }
 
     static final int X_MOST = 280;
 
-    /** X's count: each link is 23 characters, whatever its length. */
+    /** A link as X sees one (with or without https://), counted as 23 characters whatever its length. */
+    private static final java.util.regex.Pattern X_LINK = java.util.regex.Pattern.compile(
+            "(?i)\\b(?:https?://\\S+|(?:wa\\.me|chat\\.whatsapp\\.com|t\\.me|bit\\.ly)/\\S+|[a-z0-9-]+\\.(?:com|ng|net|org|co|io|shop|store)(?:/\\S*)?)");
+
+    /**
+     * X's own count: each link 23, and every character outside X's light ranges (Latin, common punctuation) 2: an
+     * emoji, ✅ ✨ ⭐, the naira sign, a bullet, the "…". Over 280 by X's count, its Post button stays greyed out.
+     */
     static int xLength(String text) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://\\S+").matcher(text);
-        int n = text.length();
+        java.util.regex.Matcher m = X_LINK.matcher(text);
+        StringBuilder rest = new StringBuilder();
+        int at = 0, n = 0;
         while (m.find()) {
-            n += 23 - m.group().length();
+            rest.append(text, at, m.start());
+            n += 23;
+            at = m.end();
+        }
+        rest.append(text.substring(at));
+        for (int i = 0; i < rest.length(); ) {
+            int cp = rest.codePointAt(i);
+            i += Character.charCount(cp);
+            boolean light = cp <= 4351 || cp >= 8192 && cp <= 8205 || cp >= 8208 && cp <= 8223 || cp >= 8242 && cp <= 8247;
+            n += light ? 1 : 2;
         }
         return n;
     }
@@ -1368,7 +1399,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         while (!words.isEmpty() && xLength(String.join(" ", words) + "\u2026" + (tail.isEmpty() ? "" : "\n\n" + tail)) > most) {
             int drop = -1;
             for (int i = words.size() - 1; i >= 0 && drop < 0; i--) {
-                if (!words.get(i).matches("(?s).*https?://.*")) {
+                if (!words.get(i).matches("(?s).*(https?://|wa\\.me/|chat\\.whatsapp\\.com/).*") && !words.get(i).endsWith("WhatsApp:")) {
                     drop = i;
                 }
             }
@@ -1409,7 +1440,6 @@ public final class CampaignRunner extends BroadcastReceiver {
         return both;
     }
 
-    /** Pauses or resumes a campaign. */
     /** Networks that take no post without a picture or video. */
     public static boolean needsPictureOn(String network) {
         return needsPicture(network);
@@ -1461,6 +1491,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         return true;
     }
 
+    /** Pauses or resumes a campaign. */
     public static void setRunning(Context c, String id, boolean running) {
         CampaignStore store = store(c);
         Campaign camp = store.get(id);

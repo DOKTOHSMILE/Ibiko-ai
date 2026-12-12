@@ -94,8 +94,16 @@ public final class WhatsApp {
         if (p.length() + add.length() <= most) {
             return p + add;
         }
+        if (most == 280) {
+            return p + "\n\nWhatsApp: " + chat; // X: counted as 23 there, and the words make room when it goes out
+        }
         String shortAdd = "\n\nWhatsApp: " + chat;
         return p.length() + shortAdd.length() <= most ? p + shortAdd : p;
+    }
+
+    /** True when the post already has a WhatsApp chat link in it. */
+    public static boolean hasLink(String p) {
+        return containsLink(p == null ? "" : p);
     }
 
     private static boolean containsLink(String p) {

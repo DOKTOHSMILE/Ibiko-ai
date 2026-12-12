@@ -33,7 +33,7 @@ public class WhatsAppTest {
         assertEquals("Fresh cakes!\n\nChat with us on WhatsApp: " + chat, WhatsApp.withLink("Fresh cakes!", chat, 280));
         assertEquals("Order: " + chat, WhatsApp.withLink("Order: " + chat, chat, 280)); // there already
         String full = new String(new char[270]).replace('\0', 'a');
-        assertEquals("no room on X: left as it is", full, WhatsApp.withLink(full, chat, 280));
+        assertEquals("no room on X: the link goes all the same, the words make room as it posts", full + "\n\nWhatsApp: " + chat, WhatsApp.withLink(full, chat, 280));
         assertEquals("no WhatsApp given", "Hi", WhatsApp.withLink("Hi", "", 280));
     }
 
