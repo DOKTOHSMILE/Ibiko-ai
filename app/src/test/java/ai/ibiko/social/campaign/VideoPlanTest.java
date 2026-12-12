@@ -47,6 +47,8 @@ public class VideoPlanTest {
         assertEquals(30, VideoPlan.seconds("a video for my bakery"));
         assertEquals(15, VideoPlan.seconds("a 15 second ad"));
         assertEquals(60, VideoPlan.seconds("a 1 minute ad"));
+        assertEquals(60, VideoPlan.seconds("a 2 minutes ad"));
+        assertEquals(60, VideoPlan.seconds("a 1 min video, 2 mins max"));
         assertEquals(60, VideoPlan.seconds("a 90s ad"));
         assertEquals(1920, (int) (Integer) VideoPlan.format("for youtube")[1]);
         assertEquals(1920, (int) (Integer) VideoPlan.format("youtube shorts")[2]);

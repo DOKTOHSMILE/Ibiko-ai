@@ -219,6 +219,9 @@ public final class ClipVoice {
                 double secs = (len / (double) chans) / rate;
                 return raw(parts, chans, rate, secs);
             }
+            if (size < 0 || size > all.length) {
+                return null; // a chunk that claims no size or more than the file: not a readable WAV (it looped forever)
+            }
             pos += 8 + size + (size & 1);
         }
         return null;
