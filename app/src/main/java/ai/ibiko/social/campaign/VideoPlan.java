@@ -26,6 +26,8 @@ public final class VideoPlan {
     static final int SHORTEST = 3, LONGEST = 10, MOST_SECONDS = 60, MOST_SCENES = 12;
     /** How long a transition into the next scene takes. */
     public static final float BLEND = 0.6f;
+    /** How long the opening brand sting holds before the first scene clears through. */
+    public static final float STING = 0.8f;
 
     /** One scene. */
     public static final class Scene {
@@ -38,6 +40,10 @@ public final class VideoPlan {
     public String title = "", concept = "", mood = "upbeat", style = "", cta = "";
     /** The post's words this storyboard was written for ({@link #fingerprint}); "" when it is for no post. */
     public String of = "";
+    /** True when the brain directed it (its scenes' pictures are made from their descriptions). */
+    public boolean directed;
+    /** A scene picture that is one of the post's own photos: "own:" and the photo's path. */
+    public static final String OWN = "own:";
     public int width = 1080, height = 1920;
     public final List<Scene> scenes = new ArrayList<Scene>();
 
@@ -141,6 +147,7 @@ public final class VideoPlan {
         end.text = p.cta;
         end.voice = b.business.isEmpty() ? "" : (p.cta.isEmpty() ? "Get in touch with " : p.cta + " with ") + b.business + " today.";
         p.scenes.add(end);
+        p.directed = true;
         return p;
     }
 
@@ -250,6 +257,76 @@ public final class VideoPlan {
         return p;
     }
 
+    // ---- editing, scene by scene -----------------------------------------------------------------------------------
+
+    /** The scenes the owner can edit: all but the end card. */
+    public int editable() {
+        int n = 0;
+        for (Scene sc : scenes) {
+            n += sc.endCard ? 0 : 1;
+        }
+        return n;
+    }
+
+    /** Moves scene i one place earlier; false when it can't move (the first, or the end card). */
+    public boolean earlier(int i) {
+        if (i <= 0 || i >= scenes.size() || scenes.get(i).endCard) {
+            return false;
+        }
+        scenes.add(i - 1, scenes.remove(i));
+        return true;
+    }
+
+    /** Takes scene i out; false for the end card or the last scene left. */
+    public boolean remove(int i) {
+        if (i < 0 || i >= scenes.size() || scenes.get(i).endCard || editable() <= 1) {
+            return false;
+        }
+        scenes.remove(i);
+        return true;
+    }
+
+    /** A copy of scene i after it (its picture, camera and words), for the owner to change; false for the end card. */
+    public boolean duplicate(int i) {
+        if (i < 0 || i >= scenes.size() || scenes.get(i).endCard || editable() >= MOST_SCENES - 1) {
+            return false;
+        }
+        Scene a = scenes.get(i), b = new Scene();
+        b.seconds = a.seconds;
+        b.picture = a.picture;
+        b.camera = CAMERAS[(java.util.Arrays.asList(CAMERAS).indexOf(a.camera) + 1) % CAMERAS.length];
+        b.text = "";
+        b.voice = "";
+        b.transition = a.transition;
+        b.motion = a.motion;
+        scenes.add(i + 1, b);
+        return true;
+    }
+
+    /** Sets a scene's words on screen (at most six), narrator's line or camera, checked against the brief. */
+    public void set(int i, String what, String value, Campaign.Brief b) {
+        Scene sc = scenes.get(i);
+        String v = value == null ? "" : value.replaceAll("\\s+", " ").trim();
+        if ("text".equals(what)) {
+            sc.text = AdDirector.honest(words(v.length() > 60 ? v.substring(0, 60) : v, 6), b);
+            if (sc.endCard) {
+                cta = sc.text;
+            }
+        } else if ("voice".equals(what)) {
+            sc.voice = AdDirector.honest(v.length() > 200 ? v.substring(0, 200) : v, b);
+        } else if ("camera".equals(what)) {
+            sc.camera = pick(v, CAMERAS, sc.camera);
+        } else if ("seconds".equals(what)) {
+            try {
+                sc.seconds = Math.max(SHORTEST, Math.min(LONGEST, Integer.parseInt(v)));
+            } catch (NumberFormatException ignored) {
+                // left as it was
+            }
+        } else if ("picture".equals(what)) {
+            sc.picture = v;
+        }
+    }
+
     /** The storyboard as JSON, to keep with a post. */
     public String json() {
         Map<String, Object> m = new java.util.LinkedHashMap<String, Object>();
@@ -259,6 +336,7 @@ public final class VideoPlan {
         m.put("style", style);
         m.put("cta", cta);
         m.put("of", of);
+        m.put("directed", directed);
         m.put("width", width);
         m.put("height", height);
         List<Object> list = new ArrayList<Object>();
@@ -292,6 +370,7 @@ public final class VideoPlan {
             p.style = MiniJson.str(m.get("style"), "");
             p.cta = MiniJson.str(m.get("cta"), "");
             p.of = MiniJson.str(m.get("of"), "");
+            p.directed = !m.containsKey("directed") || Boolean.TRUE.equals(m.get("directed"));
             p.width = (int) MiniJson.num(m.get("width"), 1080);
             p.height = (int) MiniJson.num(m.get("height"), 1920);
             for (Object o : MiniJson.list(m.get("scenes"))) {

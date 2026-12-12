@@ -24,14 +24,14 @@ public final class StudioEdit {
             + "\"line\":\"...\",\"design\":{...}}],\"remove\":[5],\"hold\":[2],\"letgo\":[4],"
             + "\"move\":[{\"n\":6,\"day\":3,\"time\":\"19:00\"}],\"pause\":false,\"resume\":false,\"approve\":false,"
             + "\"settings\":{\"replyMode\":\"simple|ask|all\",\"botMode\":\"simple|ask|off\",\"engage\":true,\"prospect\":true,"
-            + "\"autoPitch\":false,\"leadDays\":30,\"posters\":true,\"optimize\":true,\"whatsappShare\":false,\"aiLabel\":false,\"clips\":false,\"music\":\"upbeat|calm|own|none\",\"explainer\":false,\"goalTarget\":30,\"goalKind\":\"chats|leads|customers\"},"
+            + "\"autoPitch\":false,\"leadDays\":30,\"posters\":true,\"optimize\":true,\"whatsappShare\":false,\"aiLabel\":false,\"clips\":false,\"music\":\"upbeat|calm|own|none\",\"explainer\":false,\"aiVideo\":false,\"goalTarget\":30,\"goalKind\":\"chats|leads|customers\"},"
             + "\"brief\":{\"tone\":\"...\",\"facts\":\"...\",\"avoid\":\"...\",\"audience\":\"...\",\"offer\":\"...\"}}."
             + " hold keeps a post off the schedule until let go; letgo puts a held one back; move gives a post a new day and"
             + " time; approve starts a campaign waiting for approval (only when the owner clearly approves); settings change"
             + " how it runs (replyMode: who answers comments, simple ones alone, ask first, or all alone; botMode: the WhatsApp"
             + " sales assistant; autoPitch: send lead replies without asking; leadDays: leads only from posts of the last this many days, 0 for any age; posters: pictures as advertising posters (brand, headline, benefits, call to act, contacts) or false for plain cards; goalTarget and goalKind: the goal as a number; aiLabel: end posts with a made-with-AI line; clips: post each"
             + " post as a short video made from its pictures, for when the owner wants videos or reels; music: what plays under those videos, own being a song they sent; explainer: the videos become narrated"
-            + " presentations, each line of the post a captioned slide read aloud);"
+            + " presentations, each line of the post a captioned slide read aloud; aiVideo: each video scene animated by an AI video model, which the provider charges per clip, only when the owner asks for it);"
             + " brief changes the business facts the posts may state. " + DesignGen.HOW
             + " Leave out any part you don't use. If they only"
             + " ask a question, answer it in reply and change nothing. Asked how the campaign or its posts did, answer from"
@@ -337,6 +337,10 @@ public final class StudioEdit {
         if (m.get("explainer") instanceof Boolean && (Boolean) m.get("explainer") != c.explainer) {
             c.explainer = (Boolean) m.get("explainer");
             c.clips = c.clips || c.explainer; // an explainer is a video
+            n++;
+        }
+        if (m.get("aiVideo") instanceof Boolean && (Boolean) m.get("aiVideo") != c.aiVideo) {
+            c.aiVideo = (Boolean) m.get("aiVideo");
             n++;
         }
         if (m.get("clips") instanceof Boolean && (Boolean) m.get("clips") != c.clips) {

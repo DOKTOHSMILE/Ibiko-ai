@@ -50,6 +50,26 @@ final class PostActions {
     }
 
     static final String EVERY_SIZE = "Save it in every size (feed, story, banner, thumbnail, flyer)";
+    static final String SCENES = "Edit the video's scenes";
+    static final String EVERY_VIDEO = "Save the video in every size (vertical, landscape, feed, square)";
+
+    /** The post's video made in every format and saved to the gallery. Off the main thread: it takes a while. */
+    static void everyVideo(final Activity a, final Campaign c, final Campaign.Item it) {
+        Toast.makeText(a, "Making the video in " + ai.ibiko.social.campaign.VideoPlan.FORMATS.length + " sizes. This takes a few minutes\u2026",
+                Toast.LENGTH_LONG).show();
+        final android.content.Context app = a.getApplicationContext();
+        new Thread(() -> {
+            int saved = 0;
+            for (java.io.File f : CampaignRunner.videoSizes(app, c, it)) {
+                if (PostShareActivity.videoToGallery(app, f)) {
+                    saved++;
+                }
+            }
+            final int n = saved;
+            a.runOnUiThread(() -> Toast.makeText(a, n == 0 ? "The videos couldn't be made. Try again."
+                    : n + " videos saved to your gallery (Movies).", Toast.LENGTH_LONG).show());
+        }, "ibiko-every-video").start();
+    }
 
     /** The post's poster drawn for every platform's size and saved to the gallery. Off the main thread. */
     static void everySize(final Activity a, final Campaign c, final Campaign.Item it) {
@@ -85,6 +105,12 @@ final class PostActions {
         if (c.posters && !it.own) {
             labels.add(EVERY_SIZE);
         }
+        if (CampaignRunner.isVideo(c, it) && !it.own) {
+            if (planned) {
+                labels.add(SCENES);
+            }
+            labels.add(EVERY_VIDEO);
+        }
         if (planned) {
             labels.add("Edit the words");
             labels.add("Change the date and time");
@@ -115,6 +141,14 @@ final class PostActions {
                     }
                     if (l.startsWith(MAKE_AS)) {
                         chooseFormat(a, c, it, redraw);
+                        return;
+                    }
+                    if (l.equals(SCENES)) {
+                        StoryboardEditor.open(a, c, it, redraw);
+                        return;
+                    }
+                    if (l.equals(EVERY_VIDEO)) {
+                        everyVideo(a, c, it);
                         return;
                     }
                     if (l.equals(EVERY_SIZE)) {

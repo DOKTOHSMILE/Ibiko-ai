@@ -61,6 +61,10 @@ final class AdvertTurn {
                 Campaign.Item it = new Campaign.Item();
                 it.seed = System.nanoTime();
                 AdPoster.Art art = new AdPoster.Art();
+                java.io.File logo = ai.ibiko.social.campaign.CampaignArt.logo(a, c);
+                if (logo != null) {
+                    art.logo = address(logo).replace("image/jpeg", "image/png");
+                }
                 if (plan != null) {
                     it.headline = plan.headline;
                     it.line = plan.line;

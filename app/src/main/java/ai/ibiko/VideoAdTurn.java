@@ -33,6 +33,7 @@ final class VideoAdTurn {
             String said;
             try {
                 Campaign c = new Campaign();
+                c.id = "advert";
                 Brand saved = AdvertTurn.business(ai.ibiko.social.campaign.CampaignRunner.brands(a).all(), what);
                 if (saved != null) {
                     saved.into(c.brief);
@@ -70,10 +71,18 @@ final class VideoAdTurn {
                         }
                         pictures.add(f);
                     }
+                    // animated by an AI video model when the ask says so (they charge per clip)
+                    boolean ai = what.matches("(?is).*\\b(ai video|ai-animated|animate[ds]?|sora|veo|video model)\\b.*");
+                    StringBuilder why = new StringBuilder();
+                    List<File> clips = ai ? VideoStudio.animate(a, plan, pictures, dir, "advert-" + System.currentTimeMillis(), why) : null;
+                    int moving = 0;
+                    for (File f : clips == null ? new ArrayList<File>() : clips) {
+                        moving += f == null ? 0 : 1;
+                    }
                     File voices = new File(a.getCacheDir(), "video-voice-" + System.nanoTime());
                     voices.mkdirs();
-                    file = VideoStudio.make(a, plan, pictures, VideoStudio.Card.of(c.brief), voices,
-                            new File(dir, "advert-" + System.currentTimeMillis() + ".mp4"));
+                    file = VideoStudio.make(a, plan, pictures, clips, VideoStudio.Card.of(a, c), voices,
+                            new File(dir, "advert-" + System.currentTimeMillis() + ".mp4"), plan.mood, null, System.nanoTime());
                     File[] left = voices.listFiles();
                     for (File f : left == null ? new File[0] : left) {
                         f.delete();
@@ -84,6 +93,8 @@ final class VideoAdTurn {
                             + (local ? "the on-device brain" : "the API brain") + (plan.concept.isEmpty() ? "." : ": " + plan.concept)
                             + (made > 0 ? " Pictures by the picture model: " + made + "." : sources.isEmpty()
                             ? " For real pictures in each scene, add an OpenAI or Gemini key in AI providers." : "")
+                            + (moving > 0 ? " Scenes animated by the AI video model: " + moving + "." : ai ? " The AI video model couldn't animate them ("
+                            + why + "), so the camera moves them." : " Say \"animate it with AI video\" to have Sora or Veo animate each scene (they charge per clip).")
                             + (saved == null ? " Save your business profile in Campaigns and the end card carries your name and contacts, exactly." : "");
                 }
             } catch (RuntimeException e) {

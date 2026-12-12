@@ -63,6 +63,8 @@ public final class CampaignWizard {
         public String goalKind = "chats";
         public String format = Campaign.FORMAT_PICTURE;
         public boolean explainer;
+        /** Animate each video scene with an AI video model. */
+        public boolean aiVideo;
         public String music = "upbeat";
         public boolean engage = true, prospect = true, optimize = true, aiLabel, whatsappShare;
         /** Save the business for the next campaign when this one isn't already a saved business. */
@@ -357,6 +359,7 @@ public final class CampaignWizard {
         String fmt = format(d);
         c.textOnly = Campaign.FORMAT_TEXT.equals(fmt);
         c.explainer = d.explainer && !c.textOnly;
+        c.aiVideo = d.aiVideo && !c.textOnly;
         c.clips = Campaign.FORMAT_VIDEO.equals(fmt) || c.explainer;
         String music = d.music == null ? "" : d.music.trim().toLowerCase(Locale.US);
         c.music = "calm".equals(music) || "none".equals(music) ? music : "upbeat";

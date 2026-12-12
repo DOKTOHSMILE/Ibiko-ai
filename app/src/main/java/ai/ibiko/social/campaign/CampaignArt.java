@@ -148,7 +148,48 @@ public final class CampaignArt {
             a.hero = h == null ? "" : ART + h.getName();
         }
         a.tiles.addAll(tiles(c, camp, 3));
+        File logo = logo(c, camp);
+        if (logo != null) {
+            a.logo = address(logo);
+        }
         return a;
+    }
+
+    /** Where a business's logo is kept: with its saved profile when it has one, else with the campaign. */
+    public static File logoFile(Context c, Campaign.Brief b, String campaignId) {
+        if (b.brandId != null && !b.brandId.isEmpty()) {
+            return new File(new File(c.getFilesDir(), "brands"), CampaignRunner.safe(b.brandId) + "-logo.png");
+        }
+        return new File(new File(new File(c.getFilesDir(), "campaigns"), CampaignRunner.safe(campaignId == null ? "" : campaignId)), "logo.png");
+    }
+
+    /** The business's logo when one was added, else null. */
+    public static File logo(Context c, Campaign camp) {
+        File f = logoFile(c, camp.brief, camp.id);
+        return f.isFile() && f.length() > 0 ? f : null;
+    }
+
+    /** Keeps a picked logo (at most 512 on its longest side, as PNG so a clear background stays clear). */
+    public static boolean keepLogo(Context c, Campaign.Brief b, String campaignId, android.net.Uri picked) {
+        try {
+            android.graphics.ImageDecoder.Source src = android.graphics.ImageDecoder.createSource(c.getContentResolver(), picked);
+            android.graphics.Bitmap bmp = android.graphics.ImageDecoder.decodeBitmap(src, (d, info, s) -> {
+                int most = Math.max(info.getSize().getWidth(), info.getSize().getHeight());
+                if (most > 512) {
+                    d.setTargetSize(info.getSize().getWidth() * 512 / most, info.getSize().getHeight() * 512 / most);
+                }
+                d.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+            });
+            File out = logoFile(c, b, campaignId);
+            out.getParentFile().mkdirs();
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(out)) {
+                return bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+            } finally {
+                bmp.recycle();
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            return false;
+        }
     }
 
     /** How a poster names one of the campaign's photos; {@link #inline} puts the photo in when it is drawn. */
