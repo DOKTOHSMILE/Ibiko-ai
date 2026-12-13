@@ -105,15 +105,32 @@ public final class SocialPoster {
         t.append(']');
         return "(function(net,text,tags,comment,image){var d=window.__dv||(window.__dv={stage:0,ti:0,typed:false,tries:0,missed:[]});"
                 + "function vis(e){return e&&e.getBoundingClientRect&&e.getBoundingClientRect().height>0;}"
-                + "function q(s){var a=document.querySelectorAll(s);for(var i=0;i<a.length;i++)if(vis(a[i]))return a[i];return null;}"
-                + "function byText(re){var sets=['[role=button],button','div[aria-label]','span'];"
-                + "for(var s=0;s<sets.length;s++){var a=document.querySelectorAll(sets[s]);"
-                + "for(var i=0;i<a.length;i++){var t=(a[i].getAttribute('aria-label')||a[i].innerText||'').trim();"
-                + "if(t.length<40&&re.test(t)&&vis(a[i]))return a[i];}}return null;}"
+                // the composer (and its Photos row) can sit in a shadow root; a query on the document misses it
+                + "function all(sel){var out=[],seen=[];function walk(root){if(!root||seen.indexOf(root)>=0)return;seen.push(root);"
+                + "try{var a=root.querySelectorAll(sel);for(var i=0;i<a.length;i++)out.push(a[i]);"
+                + "var n=root.querySelectorAll('*');for(var j=0;j<n.length;j++)if(n[j].shadowRoot)walk(n[j].shadowRoot);}catch(e){}}"
+                + "walk(document);return out;}"
+                + "function q(s){var a=all(s);for(var i=0;i<a.length;i++)if(vis(a[i]))return a[i];return null;}"
+                // last match in a set wins: the open composer is after the feed. divs are included because Facebook's
+                // "Photos" row is a div, not a button
+                + "function byText(re){var sets=['[role=button],button,a','[aria-label]','div,span,li'];"
+                + "for(var s=0;s<sets.length;s++){var a=all(sets[s]),best=null;"
+                + "for(var i=0;i<a.length;i++){var raw=(a[i].getAttribute('aria-label')||a[i].innerText||'').replace(/\\s+/g,' ').trim();"
+                + "if(raw&&raw.length<80&&re.test(raw)&&vis(a[i]))best=a[i];}if(best)return best;}return null;}"
+                + "function row(el){var e=el;for(var n=0;n<4&&e&&e.parentElement;n++){var p=e.parentElement;"
+                + "var role=p.getAttribute&&(p.getAttribute('role')||'');"
+                + "if(role=='button'||p.tagName=='BUTTON'||p.tagName=='A')return p;"
+                + "var pt=(p.innerText||'').replace(/\\s+/g,' ').trim();var et=(e.innerText||'').replace(/\\s+/g,' ').trim();"
+                + "if(pt.length>et.length+16)break;e=p;}return e;}"
                 + "function box(){var b=d.box;if(b&&b.isConnected&&vis(b)){if(!head||has(b)||!anyHas())return b;d.box=null;}"
                 + "b=q('[data-testid=tweetTextarea_0]')"
                 + "||(comment?(q('[aria-label*=omment][contenteditable=true]')||q('textarea[name=comment_text]')||q('textarea[aria-label*=omment]')):null)"
-                + "||q('div[contenteditable=true][role=textbox]')||q('textarea[name=xc_message]')||q('textarea');"
+                + "||q('div[contenteditable=true][role=textbox]')||q('[contenteditable=true][aria-label*=\"mind\" i]')"
+                + "||q('textarea[aria-label*=\"mind\" i],textarea[placeholder*=\"mind\" i]')||q('[data-lexical-editor]')"
+                + "||q('textarea[name=xc_message]')||q('div[contenteditable=true]')||q('textarea');"
+                + "if(!b){var nodes=all('[contenteditable=true],textarea,[role=textbox]');"
+                + "for(var i=0;i<nodes.length;i++){var lab=(nodes[i].getAttribute('aria-label')||nodes[i].getAttribute('placeholder')||'');"
+                + "if(/what.?s on your mind|write something|create a post/i.test(lab)){b=nodes[i];break;}}}"
                 + "if(b)d.box=b;return b;}"
                 + "function said(b){return b?((b.tagName=='TEXTAREA'?b.value:b.innerText)||'').trim():'';}"
                 // compared without spacing, case or punctuation: the composer may change line breaks, quotes or emoji
@@ -122,7 +139,7 @@ public final class SocialPoster {
                 + "function has(b){return !head||norm(said(b)).indexOf(head)>=0;}"
                 // the words anywhere in the composer: Facebook redraws it after a picture or a link preview, and the box
                 // found then can be another (a caption field) while the words sit in the first one
-                + "function anyHas(){if(!head)return true;var a=document.querySelectorAll('[contenteditable=true],textarea');"
+                + "function anyHas(){if(!head)return true;var a=all('[contenteditable=true],textarea,[role=textbox]');"
                 + "for(var i=0;i<a.length;i++)if(vis(a[i])&&has(a[i]))return true;return false;}"
                 // puts the words in (a tag adds to them); in an editor box tried three ways, stopping as soon as the words show:
                 // typing at the caret, a paste (Facebook's editor takes this when it ignores typing), an input event
@@ -144,7 +161,8 @@ public final class SocialPoster {
                 + "var arr=new Uint8Array(bin.length);for(var k=0;k<bin.length;k++)arr[k]=bin.charCodeAt(k);return arr;}"
                 + "if(/login|checkpoint/.test(location.href))return 'signedout';"
                 // the picture's preview in the composer (a blob or a data image, or its Remove button)
-                + "function pic(){return !!document.querySelector('[data-testid=attachments] img,[data-testid=attachments] video,img[src^=\\\"blob:\\\"],video[src^=\\\"blob:\\\"],[aria-label*=emove][role=button],img[src^=\\\"data:image/jpeg\\\"]');}"
+                + "function pic(){if(d.field&&d.field.files&&d.field.files.length)return true;"
+                + "return all('[data-testid=attachments] img,[data-testid=attachments] video,img[src^=\\\"blob:\\\"],video[src^=\\\"blob:\\\"],[aria-label*=emove][role=button],img[src^=\\\"data:image/jpeg\\\"]').length>0;}"
                 + "if(d.stage==0){var b=box();"
                 + "if(!b&&net=='facebook'&&!comment){var o=byText(/what.?s on your mind|write something/i);if(o){o.click();return 'opening';}}"
                 + "if(!b&&comment){var c=byText(/^(comment|write a comment.*|reply)$/i);if(c){c.click();return 'opening';}}"
@@ -160,24 +178,38 @@ public final class SocialPoster {
                 // added, and words typed before can be lost or doubled
                 + "function att(){"
                 + "if(!d.img){var vid=/^video/.test(window.__dvtype||'');"
-                + "var inp=document.querySelector(vid?'input[type=file][accept*=video]':'input[type=file][accept*=image]')||document.querySelector('input[type=file]');"
-                + "if(!inp&&net=='facebook'){var ph=byText(/^(photo|photo\\/video|photos?|add photos?(\\/videos?)?)$/i);"
-                + "if(ph&&!d.opened){d.opened=1;ph.click();return 'imgopen';}}"
-                + "if(!inp){d.it=(d.it||0)+1;return d.it>10?'noimage':'imgwait';}"
+                + "var sel=vid?'input[type=file][accept*=video]':'input[type=file][accept*=image]';"
+                + "var found=all(sel);if(!found.length)found=all('input[type=file]');var inp=found.length?found[0]:null;"
+                + "if(!inp&&net=='facebook'){var ph=byText(/^(photos?|photo\\/?videos?|photos?\\/videos?|add photos?(?:\\/videos?)?|add photo\\/video|media)$/i);"
+                + "if(ph&&(d.opened||0)<3){d.opened=(d.opened||0)+1;row(ph).click();return 'imgopen';}}"
+                + "if(!inp){d.it=(d.it||0)+1;return d.it>12?'noimage':'imgwait';}"
                 // every picture of the post at once (window.__dvimgs), else the one picture: one file field takes them all
                 + "try{var L=window.__dvimgs||[{d:window.__dvimg,t:window.__dvtype,n:window.__dvname}];var dt=new DataTransfer();"
                 + "for(var j=0;j<L.length;j++){var arr=u8(L[j].d);if(!arr)return 'noimage';"
                 + "dt.items.add(new File([arr],L[j].n||('post'+j+'.jpg'),{type:L[j].t||'image/jpeg'}));}"
                 + "if(L.length>1)inp.multiple=true;"
+                + "var tracker=inp._valueTracker;if(tracker)tracker.setValue('');"
                 + "inp.files=dt.files;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));"
-                + "d.img=1;return 'imgset';}catch(e){return 'noimage';}}"
+                + "d.img=1;d.field=inp;return 'imgset';}catch(e){return 'noimage';}}"
                 + "if(pic()){d.img=2;return 'imgready';}"
+                // the file was set but Facebook drew no preview yet: the words can still go in. If the field stayed
+                // empty, one click asks the phone's file chooser, which this app answers with the picture
+                + "if(d.field&&d.field.files&&d.field.files.length&&(d.pt||0)>3){d.img=2;return 'imgready';}"
+                + "if(!d.picked){d.picked=1;try{if(d.field)d.field.click();}catch(e){}return 'imgopen';}"
                 + "d.pt=(d.pt||0)+1;return d.pt>14?'noimage':'imgload';}"
                 + "if(d.stage==2&&image&&d.img!==2)return att();"
                 // the box can be redrawn empty (Facebook does, after a picture is added): the words go in again, never doubled
                 + "if(d.stage==2){var b2=box();if(b2&&!anyHas()){if((d.rt=(d.rt||0)+1)<=4){put(b2,text,false);return 'retyped';}return 'nottyped';}"
-                + "var btn=q('[data-testid=tweetButton]')||q('[data-testid=tweetButtonInline]')"
-                + "||byText(comment?/^(comment|post|reply|send)$/i:/^(post|share now|publish)$/i);"
+                // the wide blue Post, not the grey one in the header (that one stays disabled until the words are in)
+                + "function press(){var re=comment?/^(comment|post|reply|send)$/i:/^(post|share now|publish)$/i;"
+                + "var nodes=all('[role=button],button,a,div,span'),grey=null,best=null;"
+                + "for(var i=0;i<nodes.length;i++){var raw=(nodes[i].getAttribute('aria-label')||nodes[i].innerText||'').replace(/\\s+/g,' ').trim();"
+                + "if(!raw||raw.length>20||!re.test(raw)||!vis(nodes[i]))continue;"
+                + "var off=nodes[i].getAttribute('aria-disabled')=='true'||nodes[i].disabled;"
+                + "if(off){if(!grey)grey=nodes[i];}"
+                + "else if(!best||nodes[i].getBoundingClientRect().width>best.getBoundingClientRect().width)best=nodes[i];}"
+                + "return best||grey||byText(re);}"
+                + "var btn=q('[data-testid=tweetButton]')||q('[data-testid=tweetButtonInline]')||press();"
                 // the picture must still be there when Post is pressed (a redraw can drop it): a few looks, then another way in
                 + "if(image&&!pic()){d.gone=(d.gone||0)+1;return d.gone>6?'noimage':'imgcheck';}"
                 + "if(!btn)return 'nobutton';if(btn.getAttribute('aria-disabled')=='true'||btn.disabled)return 'disabled';"
@@ -361,6 +393,8 @@ public final class SocialPoster {
         String st = "waiting";
         boolean waited = false;
         lastSeen = "";
+        chooserFiles = pics;
+        try {
         for (int i = 0; i < pages.length; i++) {
             st = attempt(c, p, pages[i], js, setImage);
             if ("offline".equals(st) && !waited) {
@@ -378,6 +412,9 @@ public final class SocialPoster {
             if (!retryable(st)) {
                 break;
             }
+        }
+        } finally {
+            chooserFiles = null;
         }
         if ("done".equals(st)) {
             lim.record(a.id, kind, System.currentTimeMillis()); // a reply counts as a comment, not a post
@@ -441,6 +478,45 @@ public final class SocialPoster {
         return TICK_MS;
     }
 
+    /** Pictures the page's file chooser is answered with, while a post is being made. */
+    static volatile java.util.List<java.io.File> chooserFiles;
+
+    /** Copies the post's pictures into the share folder and hands the page content URIs it can read. */
+    static android.net.Uri[] chooserUris(Context app) {
+        java.util.List<java.io.File> files = chooserFiles;
+        if (files == null || files.isEmpty()) {
+            return null;
+        }
+        java.io.File dir = new java.io.File(app.getCacheDir(), "share");
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            return null;
+        }
+        java.util.List<android.net.Uri> uris = new java.util.ArrayList<android.net.Uri>();
+        int n = 0;
+        for (java.io.File f : files) {
+            if (f == null || !f.isFile()) {
+                continue;
+            }
+            String ext = extension(f);
+            java.io.File to = new java.io.File(dir, "posting-" + (n++) + "." + ext);
+            try {
+                java.nio.file.Files.copy(f.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                android.net.Uri u = androidx.core.content.FileProvider.getUriForFile(app, "ai.ibiko.files", to);
+                for (String pkg : new String[]{app.getPackageName(), "com.google.android.webview", "com.android.chrome"}) {
+                    try {
+                        app.grantUriPermission(pkg, u, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    } catch (RuntimeException ignored) {
+                        // that package isn't here; the WebView still reads it as this app
+                    }
+                }
+                uris.add(u);
+            } catch (Exception ignored) {
+                // this picture can't be handed over; the script's own file field is the other way
+            }
+        }
+        return uris.isEmpty() ? null : uris.toArray(new android.net.Uri[0]);
+    }
+
     /** What the page showed when a post last didn't go out: its address (no query) and its buttons. Kept on the phone. */
     static volatile String lastSeen = "";
 
@@ -468,9 +544,23 @@ public final class SocialPoster {
                 s.setJavaScriptEnabled(true);
                 s.setDomStorageEnabled(true);
                 s.setAllowFileAccess(false);
-                s.setAllowContentAccess(false);
+                s.setAllowContentAccess(true);
                 s.setUserAgentString(SocialWeb.userAgent(app));
                 CookieManager.getInstance().setAcceptCookie(true);
+                w.setWebChromeClient(new android.webkit.WebChromeClient() {
+                    @Override
+                    public boolean onShowFileChooser(WebView view, android.webkit.ValueCallback<android.net.Uri[]> cb,
+                            android.webkit.WebChromeClient.FileChooserParams params) {
+                        android.net.Uri[] uris = null;
+                        try {
+                            uris = chooserUris(app);
+                        } catch (RuntimeException ignored) {
+                            uris = null;
+                        }
+                        cb.onReceiveValue(uris);
+                        return true;
+                    }
+                });
                 if (onScreen != null) {
                     onScreen.removeAllViews();
                     onScreen.addView(w, new android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT,

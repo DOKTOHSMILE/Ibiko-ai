@@ -302,8 +302,32 @@ public final class CampaignRoom {
                     "Deleted. Its posts that already went out stay on the networks; nothing else will go out."), null));
             return true;
         }
-        if (low.matches("(?:show(?: me)?|list|see)(?: the| all the| all)? posts|the posts|posts")) {
-            a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, posts(c)), null);
+        if (ai.ibiko.social.campaign.CampaignControls.postNowAsked(low)) {
+            ai.ibiko.social.campaign.Campaign.Item it = ai.ibiko.social.campaign.CampaignControls.next(c);
+            if (it == null) {
+                a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, "There's no post waiting to go out."), null);
+                return true;
+            }
+            a.startActivity(ai.ibiko.chat.ui.PostingActivity.intent(a, id, it.id));
+            a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, "Posting the next one now on " + network(it.network)
+                    + ". You'll see the picture and the words go in, then Post."), null);
+            return true;
+        }
+        if (ai.ibiko.social.campaign.CampaignControls.contentAsked(low)
+                || low.matches("(?:show(?: me)?|list|see)(?: the| all the| all)? posts|the posts|posts")) {
+            final String page = a.chats.current() == null ? null : a.chats.current().id;
+            a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, ai.ibiko.social.campaign.CampaignControls.listing(c)), () -> {
+                for (String path : ai.ibiko.social.campaign.CampaignControls.pictures(c, 12)) {
+                    a.chats.addTo(page, "assistant", "image", path, agent);
+                }
+                if (a.chatPane != null) {
+                    a.chatPane.show();
+                }
+            });
+            return true;
+        }
+        if (ai.ibiko.social.campaign.CampaignControls.howAsked(low)) {
+            a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, today(c)), null);
             return true;
         }
         if (low.matches("(?:open|show)(?: the)? (?:campaign|dashboard|campaign dashboard|campaign settings|settings)|campaign settings|dashboard")) {
@@ -380,28 +404,30 @@ public final class CampaignRoom {
                 + " posts out.";
     }
 
-    /** The campaign's posts, newest plans last: when, where, what, and the link of each that went out. */
-    static String posts(Campaign c) {
-        if (c.items.isEmpty()) {
-            return "No posts yet: the plan isn't made. Tell me about the campaign and I'll plan it.";
-        }
-        java.text.SimpleDateFormat when = new java.text.SimpleDateFormat("EEE d MMM, h:mm a", Locale.US);
-        StringBuilder b = new StringBuilder(state(c)).append("\n");
+    /** Where the campaign stands today, from the counts kept, not from a guess. */
+    private String today(Campaign c) {
         long now = System.currentTimeMillis();
-        boolean comingShown = false;
+        java.util.TimeZone zone = java.util.TimeZone.getDefault();
+        ai.ibiko.social.campaign.TodaySummary s = ai.ibiko.social.campaign.TodaySummary.of(
+                CampaignRunner.store(a).all(), now, zone);
+        ai.ibiko.social.campaign.Results results = CampaignRunner.results(a);
+        long views = 0, reactions = 0, talk = 0;
         for (Campaign.Item it : c.items) {
-            if (!comingShown && it.state != Campaign.State.POSTED && it.at >= now) {
-                b.append("\nComing up:");
-                comingShown = true;
+            if (it.state != Campaign.State.POSTED || results == null) {
+                continue;
             }
-            String text = it.text == null ? "" : it.text.replaceAll("\\s+", " ").trim();
-            b.append("\n• ").append(when.format(new java.util.Date(it.at))).append(" · ").append(it.network).append(" · ")
-                    .append(it.state.name().toLowerCase(Locale.ROOT)).append(": ").append(text.length() > 140 ? text.substring(0, 140) + "…" : text);
-            if (it.url != null && !it.url.isEmpty()) {
-                b.append("\n  [Open the post on ").append(network(it.network)).append("](").append(it.url).append(")");
+            ai.ibiko.social.campaign.Results.Count n = results.of(it.id);
+            if (n != null) {
+                views += n.views;
+                reactions += n.reactions;
+                talk += n.talk;
             }
         }
-        return b.append("\n[buttons: How is it doing? | Open the campaign]").toString();
+        java.text.DateFormat time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT);
+        String next = s.next > 0 ? " Next up: " + time.format(new java.util.Date(s.next))
+                + (s.nextNetwork.isEmpty() ? "" : " on " + CampaignRunner.shown(s.nextNetwork)) + "." : "";
+        return s.line() + ". " + views + " views, " + reactions + " reactions, " + talk
+                + " comments or shares." + next + "\n[buttons: Show the posts | Post the next post now | Open the campaign]";
     }
 
     private static String network(String n) {

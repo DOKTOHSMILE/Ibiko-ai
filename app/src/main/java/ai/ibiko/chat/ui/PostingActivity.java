@@ -81,7 +81,13 @@ public final class PostingActivity extends Activity {
     protected void onResume() {
         super.onResume();
         PostWindow.attach(frame);
-        PostWindow.watch(st -> showSteps(PostWindow.done(st)));
+        PostWindow.watch(st -> {
+            showSteps(PostWindow.done(st));
+            String line = PostWindow.saying(st);
+            if (line != null) {
+                status.setText(line);
+            }
+        });
         if (running) {
             return;
         }
