@@ -113,15 +113,20 @@ public final class SocialPoster {
                 + "function q(s){var a=all(s);for(var i=0;i<a.length;i++)if(vis(a[i]))return a[i];return null;}"
                 // last match in a set wins: the open composer is after the feed. divs are included because Facebook's
                 // "Photos" row is a div, not a button
-                + "function byText(re){var sets=['[role=button],button,a','[aria-label]','div,span,li'];"
-                + "for(var s=0;s<sets.length;s++){var a=all(sets[s]),best=null;"
+                + "function byText(re){var sets=['[role=button],button,a','[aria-label]','div,span,li'];var best=null,bestTop=-1e9;"
+                + "for(var s=0;s<sets.length;s++){var a=all(sets[s]);"
                 + "for(var i=0;i<a.length;i++){var raw=(a[i].getAttribute('aria-label')||a[i].innerText||'').replace(/\\s+/g,' ').trim();"
-                + "if(raw&&raw.length<80&&re.test(raw)&&vis(a[i]))best=a[i];}if(best)return best;}return null;}"
+                + "if(!raw||raw.length>=80||!re.test(raw)||!vis(a[i]))continue;var top=a[i].getBoundingClientRect().top;"
+                + "if(top>=bestTop){best=a[i];bestTop=top;}}}return best;}"
                 + "function row(el){var e=el;for(var n=0;n<4&&e&&e.parentElement;n++){var p=e.parentElement;"
                 + "var role=p.getAttribute&&(p.getAttribute('role')||'');"
                 + "if(role=='button'||p.tagName=='BUTTON'||p.tagName=='A')return p;"
                 + "var pt=(p.innerText||'').replace(/\\s+/g,' ').trim();var et=(e.innerText||'').replace(/\\s+/g,' ').trim();"
                 + "if(pt.length>et.length+16)break;e=p;}return e;}"
+                // a real finger, not a script click: Facebook ignores a click that isn't one, so the picture chooser never opens
+                + "function point(el){if(!el||!el.getBoundingClientRect)return '';var r=el.getBoundingClientRect();"
+                + "if(r.width<2||r.height<2)return '';return Math.round(r.left+r.width/2)+','+Math.round(r.top+Math.min(22,r.height/2));}"
+                + "function photoRow(){return byText(/^(photos?|photo\\/?videos?|photos?\\/videos?|add photos?(?:\\/videos?)?|add photo\\/video|media)$/i);}"
                 + "function box(){var b=d.box;if(b&&b.isConnected&&vis(b)){if(!head||has(b)||!anyHas())return b;d.box=null;}"
                 + "b=q('[data-testid=tweetTextarea_0]')"
                 + "||(comment?(q('[aria-label*=omment][contenteditable=true]')||q('textarea[name=comment_text]')||q('textarea[aria-label*=omment]')):null)"
@@ -161,8 +166,7 @@ public final class SocialPoster {
                 + "var arr=new Uint8Array(bin.length);for(var k=0;k<bin.length;k++)arr[k]=bin.charCodeAt(k);return arr;}"
                 + "if(/login|checkpoint/.test(location.href))return 'signedout';"
                 // the picture's preview in the composer (a blob or a data image, or its Remove button)
-                + "function pic(){if(d.field&&d.field.files&&d.field.files.length)return true;"
-                + "return all('[data-testid=attachments] img,[data-testid=attachments] video,img[src^=\\\"blob:\\\"],video[src^=\\\"blob:\\\"],[aria-label*=emove][role=button],img[src^=\\\"data:image/jpeg\\\"]').length>0;}"
+                + "function pic(){return all('[data-testid=attachments] img,[data-testid=attachments] video,img[src^=\\\"blob:\\\"],video[src^=\\\"blob:\\\"],[aria-label*=emove][role=button],img[src^=\\\"data:image/jpeg\\\"]').length>0;}"
                 + "if(d.stage==0){var b=box();"
                 + "if(!b&&net=='facebook'&&!comment){var o=byText(/what.?s on your mind|write something/i);if(o){o.click();return 'opening';}}"
                 + "if(!b&&comment){var c=byText(/^(comment|write a comment.*|reply)$/i);if(c){c.click();return 'opening';}}"
@@ -180,8 +184,8 @@ public final class SocialPoster {
                 + "if(!d.img){var vid=/^video/.test(window.__dvtype||'');"
                 + "var sel=vid?'input[type=file][accept*=video]':'input[type=file][accept*=image]';"
                 + "var found=all(sel);if(!found.length)found=all('input[type=file]');var inp=found.length?found[0]:null;"
-                + "if(!inp&&net=='facebook'){var ph=byText(/^(photos?|photo\\/?videos?|photos?\\/videos?|add photos?(?:\\/videos?)?|add photo\\/video|media)$/i);"
-                + "if(ph&&(d.opened||0)<3){d.opened=(d.opened||0)+1;row(ph).click();return 'imgopen';}}"
+                + "if(!inp&&net=='facebook'){var ph=photoRow();"
+                + "if(ph&&(d.opened||0)<4){d.opened=(d.opened||0)+1;var xy=point(row(ph));if(xy)return 'tap:'+xy;row(ph).click();return 'imgopen';}}"
                 + "if(!inp){d.it=(d.it||0)+1;return d.it>12?'noimage':'imgwait';}"
                 // every picture of the post at once (window.__dvimgs), else the one picture: one file field takes them all
                 + "try{var L=window.__dvimgs||[{d:window.__dvimg,t:window.__dvtype,n:window.__dvname}];var dt=new DataTransfer();"
@@ -190,16 +194,23 @@ public final class SocialPoster {
                 + "if(L.length>1)inp.multiple=true;"
                 + "var tracker=inp._valueTracker;if(tracker)tracker.setValue('');"
                 + "inp.files=dt.files;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));"
-                + "d.img=1;d.field=inp;return 'imgset';}catch(e){return 'noimage';}}"
+                + "d.img=1;d.field=inp;return 'imgset';}catch(e){d.field=null;}"
+                + "var phE=photoRow();if(phE&&(d.opened||0)<4){d.opened=(d.opened||0)+1;var xyE=point(row(phE));if(xyE)return 'tap:'+xyE;}"
+                + "return 'noimage';}"
                 + "if(pic()){d.img=2;return 'imgready';}"
                 // the file was set but Facebook drew no preview yet: the words can still go in. If the field stayed
                 // empty, one click asks the phone's file chooser, which this app answers with the picture
                 + "if(d.field&&d.field.files&&d.field.files.length&&(d.pt||0)>3){d.img=2;return 'imgready';}"
-                + "if(!d.picked){d.picked=1;try{if(d.field)d.field.click();}catch(e){}return 'imgopen';}"
+                + "if(!d.picked){d.picked=1;var ph2=photoRow();var xy2=ph2?point(row(ph2)):'';if(xy2)return 'tap:'+xy2;"
+                + "try{if(d.field)d.field.click();}catch(e){}return 'imgopen';}"
                 + "d.pt=(d.pt||0)+1;return d.pt>14?'noimage':'imgload';}"
                 + "if(d.stage==2&&image&&d.img!==2)return att();"
                 // the box can be redrawn empty (Facebook does, after a picture is added): the words go in again, never doubled
                 + "if(d.stage==2){var b2=box();if(b2&&!anyHas()){if((d.rt=(d.rt||0)+1)<=4){put(b2,text,false);return 'retyped';}return 'nottyped';}"
+                // mbasic is a real form: the file set above goes out with the words, with no React composer in the way
+                + "var classic=q('textarea[name=xc_message]');"
+                + "if(classic&&classic.form&&(!image||(d.field&&d.field.files&&d.field.files.length))){if(!has(classic))put(classic,text,false);"
+                + "classic.form.submit();d.stage=3;return 'clicked';}"
                 // the wide blue Post, not the grey one in the header (that one stays disabled until the words are in)
                 + "function press(){var re=comment?/^(comment|post|reply|send)$/i:/^(post|share now|publish)$/i;"
                 + "var nodes=all('[role=button],button,a,div,span'),grey=null,best=null;"
@@ -456,7 +467,7 @@ public final class SocialPoster {
         if (p == Platform.X) {
             return new String[]{composeUrl(p, text), "https://x.com/compose/post"};
         }
-        return new String[]{composeUrl(p, text), "https://m.facebook.com/home.php"};
+        return new String[]{composeUrl(p, text), "https://mbasic.facebook.com/", "https://m.facebook.com/home.php"};
     }
 
     /** A stage at which Post was never pressed: the page didn't do its part, and another start may do better. */
@@ -525,6 +536,33 @@ public final class SocialPoster {
             + "if(t&&t.length<40&&b.indexOf(t)<0)b.push(t);}"
             + "return location.host+location.pathname+' | '+(document.title||'').slice(0,60)+' | buttons: '+b.join(', ');})()";
 
+    /** A real tap on the page, in the view's own pixels. A script click never opens Facebook's picture chooser. */
+    static void finger(WebView w, String xy) {
+        int comma = xy == null ? -1 : xy.indexOf(',');
+        if (w == null || comma <= 0) {
+            return;
+        }
+        try {
+            float x = Float.parseFloat(xy.substring(0, comma).trim());
+            float y = Float.parseFloat(xy.substring(comma + 1).trim());
+            float scale = w.getScale();
+            if (scale < 0.5f) {
+                scale = w.getResources().getDisplayMetrics().density;
+            }
+            x *= scale;
+            y *= scale;
+            long t = android.os.SystemClock.uptimeMillis();
+            android.view.MotionEvent down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+            android.view.MotionEvent up = android.view.MotionEvent.obtain(t, t + 60, android.view.MotionEvent.ACTION_UP, x, y, 0);
+            w.dispatchTouchEvent(down);
+            w.dispatchTouchEvent(up);
+            down.recycle();
+            up.recycle();
+        } catch (RuntimeException ignored) {
+            // a bad point is skipped; the next look tries another way to put the picture in
+        }
+    }
+
     /** One go at the page from {@code url}: the steps run until done, signed out, no picture or the time is up. */
     private static String attempt(Context c, Platform p, String url, String js, String setImage) {
         final String[] missed = {""};
@@ -588,6 +626,14 @@ public final class SocialPoster {
                     void steps() {
                         w.evaluateJavascript(js, value -> {
                             String st = value == null ? "" : value.replace("\"", "");
+                            if (st.startsWith("tap:")) {
+                                // the page asked for a real finger (its picture row ignores a script click)
+                                stage[0] = "imgopen";
+                                PostWindow.report("imgopen");
+                                finger(w, st.substring(4));
+                                main.postDelayed(this, 800);
+                                return;
+                            }
                             stage[0] = st;
                             PostWindow.report(st);
                             boolean before = !"clicked".equals(st) && !"checking".equals(st) && !"done".equals(st);

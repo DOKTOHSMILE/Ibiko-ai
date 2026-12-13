@@ -259,6 +259,15 @@ final class LearningRoom {
                     + " Settings › Ibiko v1 and learning, or ask me to start a learning conversation."), null);
             return true;
         }
+        // campaign orders are not questions for the API model: answered here, so nothing is "kept as unsure"
+        if (ai.ibiko.social.campaign.CampaignControls.postNowAsked(said)
+                || ai.ibiko.social.campaign.CampaignControls.contentAsked(said)
+                || ai.ibiko.social.campaign.CampaignControls.howAsked(said)) {
+            quietSince = System.currentTimeMillis();
+            if (a.campaignRoom.direct(said)) {
+                return true;
+            }
+        }
         // "Ibiko, what did you learn about Lake Chad?": Ibiko answers, through the same way; each new line decides
         // again, so the next message goes back to the chat's own brain
         brainForTurn = said.matches("(?is)^\\s*@?ibiko\\b[\\s,:;!-]+\\S.*") ? "ibiko" : null;

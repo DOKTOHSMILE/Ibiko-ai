@@ -303,28 +303,11 @@ public final class CampaignRoom {
             return true;
         }
         if (ai.ibiko.social.campaign.CampaignControls.postNowAsked(low)) {
-            ai.ibiko.social.campaign.Campaign.Item it = ai.ibiko.social.campaign.CampaignControls.next(c);
-            if (it == null) {
-                a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, "There's no post waiting to go out."), null);
-                return true;
-            }
-            a.startActivity(ai.ibiko.chat.ui.PostingActivity.intent(a, id, it.id));
-            a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, "Posting the next one now on " + network(it.network)
-                    + ". You'll see the picture and the words go in, then Post."), null);
-            return true;
+            return postNow(c, agent);
         }
         if (ai.ibiko.social.campaign.CampaignControls.contentAsked(low)
                 || low.matches("(?:show(?: me)?|list|see)(?: the| all the| all)? posts|the posts|posts")) {
-            final String page = a.chats.current() == null ? null : a.chats.current().id;
-            a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, ai.ibiko.social.campaign.CampaignControls.listing(c)), () -> {
-                for (String path : ai.ibiko.social.campaign.CampaignControls.pictures(c, 12)) {
-                    a.chats.addTo(page, "assistant", "image", path, agent);
-                }
-                if (a.chatPane != null) {
-                    a.chatPane.show();
-                }
-            });
-            return true;
+            return showContent(c, agent);
         }
         if (ai.ibiko.social.campaign.CampaignControls.howAsked(low)) {
             a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, today(c)), null);
@@ -402,6 +385,69 @@ public final class CampaignRoom {
         }
         return (c.name == null ? "The campaign" : c.name) + " is " + c.status.name().toLowerCase(Locale.ROOT) + ": " + posted + " of " + c.items.size()
                 + " posts out.";
+    }
+
+    /**
+     * "Post the next post now", "show me the content and the media", "how did my campaigns do today?" from a chat that
+     * isn't the campaign's own (the Learning chat). Done here, so the API model never answers them. False when it isn't
+     * one of those.
+     */
+    boolean direct(String text) {
+        if (text == null) {
+            return false;
+        }
+        String low = text.trim().toLowerCase(Locale.ROOT).replaceAll("[.!?]+$", "");
+        boolean post = ai.ibiko.social.campaign.CampaignControls.postNowAsked(low);
+        boolean content = ai.ibiko.social.campaign.CampaignControls.contentAsked(low);
+        boolean how = ai.ibiko.social.campaign.CampaignControls.howAsked(low);
+        if (!post && !content && !how) {
+            return false;
+        }
+        String id = onScreen();
+        Campaign c = id == null ? null : CampaignRunner.store(a).get(id);
+        if (c == null) {
+            c = ai.ibiko.social.campaign.CampaignControls.theOne(CampaignRunner.store(a).all());
+        }
+        final String agent = a.stage == null ? "ibiko" : a.stage.agent();
+        if (c == null) {
+            a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, "Which campaign? Open it, or leave only one running."), null);
+            return true;
+        }
+        if (post) {
+            return postNow(c, agent);
+        }
+        if (content) {
+            return showContent(c, agent);
+        }
+        a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, today(c)), null);
+        return true;
+    }
+
+    /** Opens the posting screen on the next post that is still waiting. */
+    private boolean postNow(Campaign c, String agent) {
+        ai.ibiko.social.campaign.Campaign.Item it = ai.ibiko.social.campaign.CampaignControls.next(c);
+        if (it == null) {
+            a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, "There's no post waiting to go out."), null);
+            return true;
+        }
+        a.startActivity(ai.ibiko.chat.ui.PostingActivity.intent(a, c.id, it.id));
+        a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, "Posting the next one now on " + network(it.network)
+                + ". You'll see the picture and the words go in, then Post."), null);
+        return true;
+    }
+
+    /** The posts' words, then the pictures that are actually saved with them. */
+    private boolean showContent(Campaign c, String agent) {
+        final String page = a.chats.current() == null ? null : a.chats.current().id;
+        a.play(ai.ibiko.turn.LocalTurn.speakAs(agent, ai.ibiko.social.campaign.CampaignControls.listing(c)), () -> {
+            for (String path : ai.ibiko.social.campaign.CampaignControls.pictures(c, 12)) {
+                a.chats.addTo(page, "assistant", "image", path, agent);
+            }
+            if (a.chatPane != null) {
+                a.chatPane.show();
+            }
+        });
+        return true;
     }
 
     /** Where the campaign stands today, from the counts kept, not from a guess. */

@@ -163,6 +163,9 @@ public final class CampaignCommand {
             }
             return CampaignControls.listing(live);
         }
+        if (CampaignControls.howAsked(said)) {
+            return digest(app, said);
+        }
         Map<String, Object> m = CampaignPlanner.json(brain.ask(SYSTEM, prompt(all, brands, nets, away(app, said),
                 song.isEmpty() ? said : said + "\n(They also sent a song in this chat.)", images.size(), earlier), 1500));
         if (m == null) {
