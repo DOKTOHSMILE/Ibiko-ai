@@ -142,6 +142,30 @@ public final class CampaignCommand {
             }
         }
         images = pictures;
+        if (CampaignControls.postNowAsked(said)) {
+            Campaign live = CampaignControls.theOne(all);
+            if (live == null) {
+                return "Which campaign should I post from? " + names(all);
+            }
+            Campaign.Item it = CampaignControls.next(live);
+            if (it == null) {
+                return "There's no post waiting to go out" + (live.name == null || live.name.isEmpty() ? "." : " on " + live.name + ".");
+            }
+            android.content.Intent open = ai.ibiko.chat.ui.PostingActivity.intent(app, live.id, it.id);
+            open.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            app.startActivity(open);
+            return "Posting the next one now on " + CampaignRunner.shown(it.network) + ". You'll see the picture and the words go in, then Post.";
+        }
+        if (CampaignControls.contentAsked(said)) {
+            Campaign live = CampaignControls.theOne(all);
+            if (live == null) {
+                return "Which campaign? " + names(all);
+            }
+            return CampaignControls.listing(live);
+        }
+        if (CampaignControls.howAsked(said)) {
+            return digest(app, said);
+        }
         Map<String, Object> m = CampaignPlanner.json(brain.ask(SYSTEM, prompt(all, brands, nets, away(app, said),
                 song.isEmpty() ? said : said + "\n(They also sent a song in this chat.)", images.size(), earlier), 1500));
         if (m == null) {

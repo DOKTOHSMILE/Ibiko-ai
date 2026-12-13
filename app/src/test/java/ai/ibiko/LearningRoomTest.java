@@ -78,4 +78,14 @@ public class LearningRoomTest {
         assertEquals("ibiko", c.get().brainPick());
         c.pause().stop().destroy();
     }
+
+    @Test
+    public void aCampaignOrderIsNotAFactToKeep() {
+        assertFalse(LearningRoom.worthKeeping("Post the next post now"));
+        assertFalse(LearningRoom.worthKeeping("Show me the content and the media"));
+        assertFalse(LearningRoom.worthKeeping("How did my campaigns do today?"));
+        assertTrue(LearningRoom.worthKeeping("Where is Lake Chad?"));
+        assertTrue(LearningRoom.knowledge("Where is Lake Chad?"));
+        assertFalse(LearningRoom.knowledge("Post the next post now"));
+    }
 }

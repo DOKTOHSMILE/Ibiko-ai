@@ -152,4 +152,123 @@ public final class CampaignControls {
     static String when(long at) {
         return new SimpleDateFormat("EEE d MMM, HH:mm", Locale.getDefault()).format(new Date(at));
     }
+
+    /** "Post the next post now": the next planned post should go out, not have its time moved. */
+    public static boolean postNowAsked(String text) {
+        String t = norm(text);
+        return t.matches("(?:please |can you |could you )?(?:post|send|publish|put)(?: the| my)? next(?: post| one)?(?: out)? now")
+                || t.matches("(?:please )?(?:post|send|publish) (?:it|this|the next one) now")
+                || t.matches("post now")
+                || t.matches("(?:please )?(?:post|send|publish) the next(?: post| one)?");
+    }
+
+    /** "Show me the content and the media": the posts' words and pictures, not a claim that they are already listed. */
+    public static boolean contentAsked(String text) {
+        String t = norm(text);
+        if (t.matches("(?:show(?: me)?|list|see)(?: the| all(?: the)?)? posts|the posts|posts")) {
+            return true;
+        }
+        boolean show = t.matches("(?s).*(show|see|list|give|display|open).*");
+        if (!show || t.matches("(?s).*\\b(how|why|when)\\b.*")) {
+            return false;
+        }
+        return t.matches("(?s).*(content|media|posts).*")
+                || t.matches("(?:show(?: me)?|see|list)(?: me)? the (?:pictures|photos|media|content)(?: and the (?:pictures|photos|media|content))?");
+    }
+
+    /** "How did my campaigns do today?": a count, not a lesson and not a change to the plan. */
+    public static boolean howAsked(String text) {
+        String t = norm(text);
+        // "how are my campaigns doing?" stays a campaign report (it names them). This is only today's count, or the
+        // campaign's own "how is it doing?"
+        return t.matches("(?s).*how did\\b.*\\b(today|campaigns?)\\b.*")
+                || t.matches("(?s).*how (?:are|is|have)\\b.*\\btoday\\b.*")
+                || t.matches("(?s).*how.s it (going|doing).*")
+                || t.equals("how is it doing")
+                || t.matches("(?s)^status\\b.*");
+    }
+
+    /**
+     * The one campaign a bare order means: the only one that is running, or the only one there is. Null when naming
+     * one would be a guess (two are running).
+     */
+    public static Campaign theOne(List<Campaign> all) {
+        Campaign running = null;
+        int live = 0;
+        Campaign only = null;
+        for (Campaign c : all) {
+            if (c.deletedAt != 0) {
+                continue;
+            }
+            live++;
+            only = c;
+            if (c.status == Campaign.Status.ACTIVE) {
+                if (running != null) {
+                    return null;
+                }
+                running = c;
+            }
+        }
+        return running != null ? running : live == 1 ? only : null;
+    }
+
+    /** The posts as the chat should show them: when, where, the words, and whether a picture is saved with each. */
+    public static String listing(Campaign c) {
+        if (c == null || c.items.isEmpty()) {
+            return "No posts yet: the plan isn't made. Tell me about the campaign and I'll plan it.";
+        }
+        StringBuilder b = new StringBuilder();
+        b.append(c.name == null || c.name.isEmpty() ? "Campaign" : c.name).append("\n").append(c.progress()).append("\n");
+        List<Campaign.Item> all = new ArrayList<Campaign.Item>(c.items);
+        all.sort((x, y) -> Long.compare(x.at, y.at));
+        int shown = 0;
+        boolean comingShown = false;
+        long now = System.currentTimeMillis();
+        for (Campaign.Item it : all) {
+            if (shown == 24) {
+                b.append("\n… and ").append(all.size() - shown).append(" more. Open the campaign to see every post.\n");
+                break;
+            }
+            shown++;
+            if (!comingShown && it.state != Campaign.State.POSTED && it.at >= now) {
+                b.append("\nComing up:");
+                comingShown = true;
+            }
+            b.append("\n— ").append(when(it.at)).append(" · ").append(network(it)).append(" · ").append(state(it.state));
+            if (it.theme != null && !it.theme.trim().isEmpty()) {
+                b.append(" · ").append(it.theme.trim());
+            }
+            b.append("\n").append(it.text == null ? "" : it.text.trim());
+            boolean file = it.imagePath != null && !it.imagePath.isEmpty();
+            b.append(file ? "\n(picture with this post)" : "\n(no picture saved with this post yet)");
+            if (it.url != null && !it.url.isEmpty()) {
+                b.append("\n[Open the post on ").append(network(it)).append("](").append(it.url).append(")");
+            }
+            b.append("\n");
+        }
+        return b.toString().trim();
+    }
+
+    /** Picture files actually on disk, earliest post first, at most {@code most}. */
+    public static List<String> pictures(Campaign c, int most) {
+        List<String> out = new ArrayList<String>();
+        if (c == null || most <= 0) {
+            return out;
+        }
+        List<Campaign.Item> all = new ArrayList<Campaign.Item>(c.items);
+        all.sort((x, y) -> Long.compare(x.at, y.at));
+        for (Campaign.Item it : all) {
+            if (it.imagePath != null && !it.imagePath.isEmpty() && new java.io.File(it.imagePath).isFile()) {
+                out.add(it.imagePath);
+                if (out.size() >= most) {
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String norm(String text) {
+        return text == null ? "" : text.trim().toLowerCase(Locale.ROOT).replaceAll("[.!?]+$", "").replaceAll("\\s+", " ");
+    }
 }

@@ -1,6 +1,7 @@
 package ai.ibiko.social.campaign;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -97,5 +98,24 @@ public class CampaignControlsTest {
         assertNull(CampaignControls.postNextNow(c, NOW));
         assertNull(CampaignControls.skipNext(c));
         assertEquals(0, CampaignControls.retryFailed(c, NOW));
+    }
+
+    @Test
+    public void postNowShowsThePostsAndDoesNotMoveThem() {
+        assertTrue(CampaignControls.postNowAsked("Post the next post now"));
+        assertTrue(CampaignControls.postNowAsked("please post the next one now."));
+        assertFalse(CampaignControls.postNowAsked("move the Friday post to 6pm"));
+        assertTrue(CampaignControls.contentAsked("Show me the content and the media"));
+        assertTrue(CampaignControls.contentAsked("show the posts"));
+        assertFalse(CampaignControls.contentAsked("How did my campaigns do today?"));
+        assertTrue(CampaignControls.howAsked("How did my campaigns do today?"));
+        assertTrue(CampaignControls.howAsked("How is it doing?"));
+        assertFalse(CampaignControls.howAsked("Show me the content and the media"));
+        Campaign c = campaign();
+        String listed = CampaignControls.listing(c);
+        assertTrue(listed, listed.contains("Post number 0 about affordable apps"));
+        assertTrue(listed, listed.contains("no picture saved"));
+        c.items.get(0).imagePath = "/tmp/does-not-exist.jpg";
+        assertTrue(CampaignControls.pictures(c, 4).isEmpty());
     }
 }

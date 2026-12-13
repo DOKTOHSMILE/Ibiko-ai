@@ -199,9 +199,10 @@ final class LearningRoom {
             final String question = q.body.trim(), said = ai.ibiko.chat.ReplyButtons.split(answer.toString()).text.trim();
             final String about = askedAbout;
             askedAbout = null;
-            if (question.matches("(?is)^\\s*@?ibiko\\b.*")) {
+            if (question.matches("(?is)^\\s*@?ibiko\\b.*") || !worthKeeping(question)
+                    || (a.prefs.getString("chat_campaign_" + id, null) != null && !knowledge(question))) {
                 i = j - 1;
-                continue; // Ibiko answered that one itself
+                continue; // Ibiko answered, a campaign order, or this chat is a campaign's: not a fact to keep
             }
             learner.execute(() -> {
                 String verdict = LearningTalk.notAnAnswer(said) ? "Not kept: that isn't an answer, so there's nothing to learn from it."
@@ -258,6 +259,15 @@ final class LearningRoom {
                     + " Settings › Ibiko v1 and learning, or ask me to start a learning conversation."), null);
             return true;
         }
+        // campaign orders are not questions for the API model: answered here, so nothing is "kept as unsure"
+        if (ai.ibiko.social.campaign.CampaignControls.postNowAsked(said)
+                || ai.ibiko.social.campaign.CampaignControls.contentAsked(said)
+                || ai.ibiko.social.campaign.CampaignControls.howAsked(said)) {
+            quietSince = System.currentTimeMillis();
+            if (a.campaignRoom.direct(said)) {
+                return true;
+            }
+        }
         // "Ibiko, what did you learn about Lake Chad?": Ibiko answers, through the same way; each new line decides
         // again, so the next message goes back to the chat's own brain
         brainForTurn = said.matches("(?is)^\\s*@?ibiko\\b[\\s,:;!-]+\\S.*") ? "ibiko" : null;
@@ -291,6 +301,31 @@ final class LearningRoom {
     /** Ibiko's own notes on the Learning chat (what it kept, the welcome): not part of an answer. */
     static boolean ours(String body) {
         return body != null && (body.startsWith("Ibiko: ") || body.startsWith("This is the Learning chat."));
+    }
+
+    /**
+     * Whether this turn is a fact to check and keep. Campaign orders ("post the next post now", "show me the content
+     * and the media", "how did my campaigns do today?") are not lessons; keeping them writes "Kept as unsure" under a
+     * reply that was never new knowledge.
+     */
+    static boolean worthKeeping(String question) {
+        String t = question == null ? "" : question.trim();
+        if (t.isEmpty()) {
+            return false;
+        }
+        if (ai.ibiko.social.campaign.CampaignControls.postNowAsked(t)
+                || ai.ibiko.social.campaign.CampaignControls.contentAsked(t)
+                || ai.ibiko.social.campaign.CampaignControls.howAsked(t)) {
+            return false;
+        }
+        String low = t.toLowerCase(Locale.ROOT);
+        return !low.matches("(?s).*(campaigns?|post the next|post now|go out now).*");
+    }
+
+    /** A real question ("where is Lake Chad?"), not an order about a campaign. */
+    static boolean knowledge(String question) {
+        String t = question == null ? "" : question.trim().toLowerCase(Locale.ROOT);
+        return t.matches("(?s).*(what is|who is|where is|why is|why does|tell me about|explain|define|capital of).*");
     }
 
     private String teacher() {

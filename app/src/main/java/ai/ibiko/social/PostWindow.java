@@ -72,4 +72,21 @@ public final class PostWindow {
                 return 3; // the picture and the words are in; tags or Post next
         }
     }
+
+    /** What to say while a stage is under way, or null to leave the line that is already there. */
+    public static String saying(String stage) {
+        String s = stage == null ? "" : stage;
+        switch (s) {
+            case "imgopen": case "imgwait": case "imgset": case "imgload": case "imgcheck":
+                return "Adding the picture…";
+            case "imgready": case "typing": case "retyped": case "typed": case "tagging": case "tagsdone":
+                return "Putting the words in…";
+            case "clicked": case "checking":
+                return "Pressing Post…";
+            case "done":
+                return "Posted.";
+            default:
+                return null;
+        }
+    }
 }
