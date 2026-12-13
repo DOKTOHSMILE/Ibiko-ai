@@ -179,8 +179,13 @@ public final class CampaignControls {
     /** "How did my campaigns do today?": a count, not a lesson and not a change to the plan. */
     public static boolean howAsked(String text) {
         String t = norm(text);
-        return t.matches("(?s).*(how (?:did|are|is|have)|how.s).*(campaigns?|today|going|doing)\\b.*")
-                || t.matches("(?s)^status\\b.*") || t.equals("how is it doing");
+        // "how are my campaigns doing?" stays a campaign report (it names them). This is only today's count, or the
+        // campaign's own "how is it doing?"
+        return t.matches("(?s).*how did\\b.*\\b(today|campaigns?)\\b.*")
+                || t.matches("(?s).*how (?:are|is|have)\\b.*\\btoday\\b.*")
+                || t.matches("(?s).*how.s it (going|doing).*")
+                || t.equals("how is it doing")
+                || t.matches("(?s)^status\\b.*");
     }
 
     /**
@@ -217,19 +222,29 @@ public final class CampaignControls {
         List<Campaign.Item> all = new ArrayList<Campaign.Item>(c.items);
         all.sort((x, y) -> Long.compare(x.at, y.at));
         int shown = 0;
+        boolean comingShown = false;
+        long now = System.currentTimeMillis();
         for (Campaign.Item it : all) {
             if (shown == 24) {
                 b.append("\n… and ").append(all.size() - shown).append(" more. Open the campaign to see every post.\n");
                 break;
             }
             shown++;
+            if (!comingShown && it.state != Campaign.State.POSTED && it.at >= now) {
+                b.append("\nComing up:");
+                comingShown = true;
+            }
             b.append("\n— ").append(when(it.at)).append(" · ").append(network(it)).append(" · ").append(state(it.state));
             if (it.theme != null && !it.theme.trim().isEmpty()) {
                 b.append(" · ").append(it.theme.trim());
             }
             b.append("\n").append(it.text == null ? "" : it.text.trim());
             boolean file = it.imagePath != null && !it.imagePath.isEmpty();
-            b.append(file ? "\n(picture with this post)\n" : "\n(no picture saved with this post yet)\n");
+            b.append(file ? "\n(picture with this post)" : "\n(no picture saved with this post yet)");
+            if (it.url != null && !it.url.isEmpty()) {
+                b.append("\n[Open the post on ").append(network(it)).append("](").append(it.url).append(")");
+            }
+            b.append("\n");
         }
         return b.toString().trim();
     }
