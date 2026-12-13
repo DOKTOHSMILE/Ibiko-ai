@@ -139,7 +139,7 @@ public final class MeshService extends Service {
         long now = System.currentTimeMillis();
         BackupOffers.shared.keep(f, toId, now);
         if (!m.offerBackup(toId, f.getName(), f.length(), now)) {
-            BackupOffers.shared.expire(Long.MAX_VALUE);
+            BackupOffers.shared.drop(f.getName());
             return toName + " isn't connected to this Ibiko.";
         }
         return "Sealed " + what + " for " + toName + ". On " + toName + ", open Settings \u203A Data \u203A Receive a backup"

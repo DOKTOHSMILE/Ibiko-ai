@@ -117,7 +117,9 @@ public final class CloneFolder {
             + "  if [ \"$skip\" = 1 ]; then skip=0; continue; fi\n"
             + "  case \"$a\" in\n"
             + "    clone) continue ;;\n"
-            + "    --branch|--depth|--origin|--reference|--config|--template|--separate-git-dir|--jobs|-b|-c|-j|-o) skip=1; continue ;;\n"
+            + "    --config=*|--template=*|--separate-git-dir=*|--reference=*) continue ;;\n"
+            + "    --config|--template|--separate-git-dir|--reference|-c) skip=1; continue ;;\n"
+            + "    --branch|--depth|--origin|--jobs|-b|-j|-o) skip=1; continue ;;\n"
             + "    -*) continue ;;\n"
             + "    *) [ -z \"$url\" ] && url=$a ;;\n"
             + "  esac\n"
@@ -130,11 +132,15 @@ public final class CloneFolder {
             + "list=/tmp/ibiko-git-$$\n"
             + ": > \"$list\"\n"
             + "skip=0\n"
+            + "drop=0\n"
             + "seen=0\n"
             + "for a in \"$@\"; do\n"
+            + "  if [ \"$drop\" = 1 ]; then drop=0; continue; fi\n"
             + "  if [ \"$skip\" = 1 ]; then printf '%s\\n' \"$a\" >> \"$list\"; skip=0; continue; fi\n"
             + "  case \"$a\" in\n"
-            + "    --branch|--depth|--origin|--reference|--config|--template|--separate-git-dir|--jobs|-b|-c|-j|-o)\n"
+            + "    --config=*|--template=*|--separate-git-dir=*|--reference=*) continue ;;\n"
+            + "    --config|--template|--separate-git-dir|--reference|-c) drop=1; continue ;;\n"
+            + "    --branch|--depth|--origin|--jobs|-b|-j|-o)\n"
             + "      printf '%s\\n' \"$a\" >> \"$list\"; skip=1; continue ;;\n"
             + "    -*) printf '%s\\n' \"$a\" >> \"$list\"; continue ;;\n"
             + "    clone) printf '%s\\n' \"$a\" >> \"$list\"; continue ;;\n"
@@ -178,9 +184,14 @@ public final class CloneFolder {
         for (int i = 0; i < bits.length; i++) {
             String bit = bits[i];
             if (bit.startsWith("-") && !bit.equals("-")) {
+                if (droppedFlag(bit)) {
+                    if (!bit.contains("=") && i + 1 < bits.length) {
+                        i++;
+                    }
+                    continue;
+                }
                 flags.add(bit);
-                if (bit.matches("(?i)--(branch|depth|origin|reference|config|template|separate-git-dir|jobs)")
-                        || bit.matches("(?i)-[bcjo]")) {
+                if (bit.matches("(?i)--(branch|depth|origin|jobs)") || bit.matches("(?i)-[bjo]")) {
                     if (i + 1 < bits.length) {
                         flags.add(bits[++i]);
                     }
@@ -194,9 +205,6 @@ public final class CloneFolder {
         }
         String url = words.get(0).replaceAll("^['\"]|['\"]$", "");
         String dest = GUEST + "/" + nameOf(url);
-        if (args.contains(dest)) {
-            return args;
-        }
         StringBuilder b = new StringBuilder();
         for (String f : flags) {
             b.append(' ').append(f);
@@ -204,6 +212,13 @@ public final class CloneFolder {
         // the address goes back into a shell script: quoted, so "repo;rm -rf ~" is one odd address, not a second command
         b.append(' ').append(Guest.quote(url)).append(' ').append(dest);
         return b.toString();
+    }
+
+    /** Flags that can point git outside the repos folder, or inject config. Not forwarded. */
+    private static boolean droppedFlag(String bit) {
+        String b = bit.toLowerCase(Locale.US);
+        return b.equals("-c") || b.startsWith("--config") || b.startsWith("--template")
+                || b.startsWith("--separate-git-dir") || b.startsWith("--reference");
     }
 
     private static boolean isProgress(String t) {

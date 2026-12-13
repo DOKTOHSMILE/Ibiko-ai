@@ -291,12 +291,22 @@ public final class CatalogActivity extends AppCompatActivity {
                     b = r;
                 }
             }
-            try (FileOutputStream fo = new FileOutputStream(out)) {
-                b.compress(Bitmap.CompressFormat.JPEG, 85, fo);
+            File part = new File(out.getParentFile(), out.getName() + ".part");
+            try (FileOutputStream fo = new FileOutputStream(part)) {
+                if (!b.compress(Bitmap.CompressFormat.JPEG, 85, fo)) {
+                    part.delete();
+                    return false;
+                }
+                fo.getFD().sync();
             }
             b.recycle();
-            return out.length() > 0;
+            if (part.length() == 0 || !part.renameTo(out)) {
+                part.delete();
+                return false;
+            }
+            return true;
         } catch (IOException | RuntimeException e) {
+            new File(out.getParentFile(), out.getName() + ".part").delete();
             return false;
         }
     }

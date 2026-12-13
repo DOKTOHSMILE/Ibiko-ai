@@ -103,6 +103,15 @@ public final class TarGz {
                 if (parent != null) {
                     parent.mkdirs();
                 }
+                // a symlink of this name must be replaced, not followed: FileOutputStream would write the target
+                if (Files.isSymbolicLink(out.toPath())) {
+                    Files.delete(out.toPath());
+                }
+                if (!inside(dest, out.getParentFile())) {
+                    skip(in, size);
+                    skipPad(in, size);
+                    continue;
+                }
                 try (FileOutputStream o = new FileOutputStream(out)) {
                     copy(in, o, size);
                 }
@@ -118,7 +127,11 @@ public final class TarGz {
             skipPad(in, size);
         }
         for (String[] link : later) {
-            copyLink(dest, new File(link[0]), link[1]);
+            File linked = new File(link[0]);
+            if (!inside(dest, linked.getParentFile())) {
+                continue;
+            }
+            copyLink(dest, linked, link[1]);
         }
     }
 
@@ -131,7 +144,7 @@ public final class TarGz {
                 target = beside;
             }
         }
-        if (!target.isFile()) {
+        if (!target.isFile() || !inside(dest, target)) {
             return false;
         }
         Files.deleteIfExists(out.toPath());

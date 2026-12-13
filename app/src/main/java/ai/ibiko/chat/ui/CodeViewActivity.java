@@ -230,9 +230,15 @@ public final class CodeViewActivity extends AppCompatActivity {
 
     private void shareFile() {
         try {
-            String name = file != null ? file.getName() : "ibiko." + (lang == null || lang.isEmpty() ? "txt" : lang);
-            File out = new File(new File(getCacheDir(), "code-share"), name.replaceAll("^view-\\d+", "ibiko"));
-            out.getParentFile().mkdirs();
+            String raw = file != null ? file.getName()
+                    : "ibiko." + (lang == null || lang.isEmpty() ? "txt" : lang);
+            String name = oneSegment(raw);
+            File dir = new File(getCacheDir(), "code-share");
+            dir.mkdirs();
+            File out = new File(dir, name);
+            if (!out.getCanonicalPath().startsWith(dir.getCanonicalPath() + File.separator)) {
+                throw new java.io.IOException("bad name");
+            }
             if (file != null) {
                 Files.copy(file.toPath(), out.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             } else {
@@ -248,6 +254,20 @@ public final class CodeViewActivity extends AppCompatActivity {
         } catch (Exception e) {
             Toast.makeText(this, "Couldn't share it.", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    /** One safe file name: no slash, no "..", only letters, digits, dot, underscore and dash. */
+    static String oneSegment(String raw) {
+        String name = raw == null ? "" : raw;
+        int slash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+        if (slash >= 0) {
+            name = name.substring(slash + 1);
+        }
+        name = name.replaceAll("^view-\\d+", "ibiko").replaceAll("[^A-Za-z0-9._-]", "");
+        if (name.isEmpty() || ".".equals(name) || "..".equals(name)) {
+            return "ibiko.txt";
+        }
+        return name;
     }
 
     @Override

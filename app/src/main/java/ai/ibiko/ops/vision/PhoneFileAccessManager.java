@@ -38,13 +38,13 @@ public final class PhoneFileAccessManager {
             return out;
         }
         String q = query == null ? "" : query.toLowerCase(Locale.US);
-        walk(root, 0, q, out);
+        walk(root, root, 0, q, out);
         out.sort(Comparator.comparingInt((ImageFile i) -> i.score).reversed());
         return out;
     }
 
     public byte[] readSmall(File file, int maxBytes) {
-        if (file == null || !file.isFile()) {
+        if (file == null || !file.isFile() || java.nio.file.Files.isSymbolicLink(file.toPath())) {
             return null;
         }
         // only what is kept is read: the whole file first (a video of gigabytes) ran out of memory
@@ -60,7 +60,7 @@ public final class PhoneFileAccessManager {
         }
     }
 
-    private void walk(File dir, int depth, String query, List<ImageFile> out) {
+    private void walk(File root, File dir, int depth, String query, List<ImageFile> out) {
         if (depth > maxDepth || out.size() >= maxFiles) {
             return;
         }
@@ -72,14 +72,27 @@ public final class PhoneFileAccessManager {
             if (out.size() >= maxFiles) {
                 return;
             }
+            if (java.nio.file.Files.isSymbolicLink(f.toPath())) {
+                continue; // a link may name a picture and point outside the folder the owner allowed
+            }
             if (f.isDirectory()) {
-                // a linked folder may lead out of the folder the owner allowed
-                if (!f.getName().startsWith(".") && !java.nio.file.Files.isSymbolicLink(f.toPath())) {
-                    walk(f, depth + 1, query, out);
+                if (!f.getName().startsWith(".")) {
+                    walk(root, f, depth + 1, query, out);
                 }
-            } else if (isImageName(f.getName())) {
+            } else if (isImageName(f.getName()) && under(root, f)) {
                 out.add(new ImageFile(f, score(f.getName(), query)));
             }
+        }
+    }
+
+    /** Whether {@code f}, with links followed, is still {@code root} or inside it. */
+    private static boolean under(File root, File f) {
+        try {
+            String base = root.getCanonicalPath();
+            String at = f.getCanonicalPath();
+            return at.equals(base) || at.startsWith(base + File.separator);
+        } catch (IOException e) {
+            return false;
         }
     }
 

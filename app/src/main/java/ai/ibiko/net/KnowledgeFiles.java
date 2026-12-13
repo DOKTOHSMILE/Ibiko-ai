@@ -6,6 +6,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Properties;
@@ -74,7 +76,17 @@ public final class KnowledgeFiles {
      * file, and the version is newer than the one installed. True when it was installed.
      */
     public synchronized boolean install(String path, int version, String sha256, byte[] bytes) {
-        if (!allowed(path) || bytes == null || bytes.length == 0 || bytes.length > MOST || version <= version(path)
+        Properties have = load();
+        if (versionsUnreadable) {
+            return false; // don't treat a broken versions file as "nothing installed" and overwrite it
+        }
+        int current = 0;
+        try {
+            current = Integer.parseInt(have.getProperty(path, "0"));
+        } catch (NumberFormatException e) {
+            current = 0;
+        }
+        if (!allowed(path) || bytes == null || bytes.length == 0 || bytes.length > MOST || version <= current
                 || sha256 == null || !sha256.equalsIgnoreCase(sha256(bytes))) {
             return false;
         }
@@ -91,20 +103,18 @@ public final class KnowledgeFiles {
             tmp.delete();
             return false;
         }
-        if (!tmp.renameTo(target)) {
-            target.delete();
-            if (!tmp.renameTo(target)) {
-                tmp.delete();
-                return false;
-            }
+        if (!replace(tmp, target)) {
+            tmp.delete();
+            return false;
         }
         // the other form of the same file goes: a plain update must not be shadowed by an older coded one, and back
         String other = path.endsWith(".ibk") ? path.substring(0, path.length() - 4) : path + ".ibk";
         new File(dir, other).delete();
-        Properties p = load();
-        p.setProperty(path, String.valueOf(version));
-        p.remove(other);
-        save(p);
+        have.setProperty(path, String.valueOf(version));
+        have.remove(other);
+        if (!save(have)) {
+            return false;
+        }
         return true;
     }
 
@@ -113,8 +123,11 @@ public final class KnowledgeFiles {
         if (!allowed(path)) {
             return;
         }
-        new File(dir, path).delete();
         Properties p = load();
+        if (versionsUnreadable) {
+            return;
+        }
+        new File(dir, path).delete();
         p.remove(path);
         save(p);
     }
@@ -124,32 +137,53 @@ public final class KnowledgeFiles {
         return load().size();
     }
 
+    private boolean versionsUnreadable;
+
     private Properties load() {
+        versionsUnreadable = false;
         Properties p = new Properties();
         if (versions.isFile()) {
             try (InputStream in = new FileInputStream(versions)) {
                 p.load(in);
             } catch (IOException ignored) {
-                // unreadable: treated as nothing installed, the files are read again on the next install
+                versionsUnreadable = true; // leave the file: an empty map must not be written over it
             }
         }
         return p;
     }
 
-    private void save(Properties p) {
+    /** Replaces {@code target} only after {@code tmp} is fully written. A failed move leaves {@code target} as it was. */
+    private static boolean replace(File tmp, File target) {
+        try {
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } catch (IOException atomic) {
+            try {
+                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                return true;
+            } catch (IOException e) {
+                return false;
+            }
+        }
+    }
+
+    private boolean save(Properties p) {
         if (!dir.isDirectory() && !dir.mkdirs()) {
-            return;
+            return false;
         }
         File tmp = new File(dir, "versions.properties.part");
         try (FileOutputStream out = new FileOutputStream(tmp)) {
             p.store(out, "knowledge files replaced on this phone: path=version");
+            out.getFD().sync();
         } catch (IOException e) {
-            return;
+            tmp.delete();
+            return false;
         }
-        if (!tmp.renameTo(versions)) {
-            versions.delete();
-            tmp.renameTo(versions);
+        if (!replace(tmp, versions)) {
+            tmp.delete();
+            return false;
         }
+        return true;
     }
 
     public static String sha256(byte[] b) {

@@ -55,9 +55,7 @@ public final class HandCheck {
             all.add(entry(campaign, item, now));
             prefs(c).edit().putStringSet(KEY, all).apply();
         }
-        it.shared = true; // not offered again while it is looked for
-        it.result = "You shared it yourself. Ibiko is checking your profile for it (within 5 minutes).";
-        CampaignRunner.keep(c, campaign, it);
+        // not marked shared, and not called posted, until the profile check actually finds it
         arm(c, now + EVERY_MS);
     }
 

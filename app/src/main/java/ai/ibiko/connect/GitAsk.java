@@ -43,8 +43,18 @@ public final class GitAsk {
      */
     public static String prefix() {
         return "export GIT_ASKPASS=" + ASK + " GIT_TERMINAL_PROMPT=0"
-                + " GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0=" + CRED
-                + " GH_TOKEN=\"$(cat " + TOKEN_FILE + " 2>/dev/null)\"\n";
+                + " GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0=" + CRED + "\n";
+    }
+
+    /**
+     * {@code gh} on PATH. The token is set only for that process, so a later {@code echo $GH_TOKEN} in the same
+     * shell prints nothing. The real {@code gh} stays {@code /usr/bin/gh}.
+     */
+    public static String gh() {
+        return "#!/bin/sh\n"
+                + "if [ ! -x /usr/bin/gh ]; then echo \"gh is not installed in Linux yet\" >&2; exit 127; fi\n"
+                + "export GH_TOKEN=\"$(cat " + TOKEN_FILE + " 2>/dev/null)\"\n"
+                + "exec /usr/bin/gh \"$@\"\n";
     }
 
     /** The ask-pass program: the username git asks for, then the token, and nothing else. */
@@ -93,6 +103,7 @@ public final class GitAsk {
         bin.mkdirs();
         writeExec(new File(bin, "ibiko-git-ask"), script());
         writeExec(new File(bin, "ibiko-git-cred"), cred());
+        writeExec(new File(bin, "gh"), gh());
         File etc = new File(rootfs, "etc");
         etc.mkdirs();
         File secret = new File(etc, "ibiko-git-token");

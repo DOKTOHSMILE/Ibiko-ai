@@ -31,14 +31,48 @@ public final class CampaignCalendar {
         return "ibiko://run?campaign=" + Uri.encode(campaignId);
     }
 
+    /** The same link with this phone's run key, so only a calendar event Ibiko wrote can post. */
+    public static String link(Context c, String campaignId) {
+        return link(campaignId) + "&k=" + Uri.encode(key(c));
+    }
+
+    /** True when {@code u} carries the key this phone put on its own calendar links. */
+    public static boolean keyed(Context c, Uri u) {
+        if (c == null || u == null) {
+            return false;
+        }
+        String k = u.getQueryParameter("k");
+        return k != null && !k.isEmpty() && k.equals(key(c));
+    }
+
+    static String key(Context c) {
+        android.content.SharedPreferences p = c.getSharedPreferences("campaigns", Context.MODE_PRIVATE);
+        String k = p.getString("run_key", "");
+        if (k == null || k.isEmpty()) {
+            byte[] b = new byte[16];
+            new java.security.SecureRandom().nextBytes(b);
+            StringBuilder s = new StringBuilder();
+            for (byte x : b) {
+                s.append(String.format("%02x", x & 0xff));
+            }
+            k = s.toString();
+            p.edit().putString("run_key", k).apply();
+        }
+        return k;
+    }
+
     static String title(Campaign c, Campaign.Item it) {
         String net = it.network == null || it.network.isEmpty() ? "Post" : it.network;
         return "Ibiko: " + net + " post · " + (c.name.isEmpty() ? "campaign" : c.name);
     }
 
     static String description(Campaign c, Campaign.Item it) {
+        return description(c, it, link(c.id));
+    }
+
+    static String description(Campaign c, Campaign.Item it, String open) {
         return CampaignRunner.firstWords(it.text == null ? "" : it.text, 30)
-                + "\n\nIbiko posts this at its time. If it hasn't gone out, open Ibiko: " + link(c.id)
+                + "\n\nIbiko posts this at its time. If it hasn't gone out, open Ibiko: " + open
                 + "\n\n" + mark(c.id);
     }
 
@@ -78,7 +112,7 @@ public final class CampaignCalendar {
                 ContentValues v = new ContentValues();
                 v.put(CalendarContract.Events.CALENDAR_ID, cal);
                 v.put(CalendarContract.Events.TITLE, title(c, it));
-                v.put(CalendarContract.Events.DESCRIPTION, description(c, it));
+                v.put(CalendarContract.Events.DESCRIPTION, description(c, it, link(ctx, c.id)));
                 v.put(CalendarContract.Events.DTSTART, it.at);
                 v.put(CalendarContract.Events.DTEND, it.at + LENGTH_MS);
                 v.put(CalendarContract.Events.EVENT_TIMEZONE, java.util.TimeZone.getDefault().getID());

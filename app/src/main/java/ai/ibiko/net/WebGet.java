@@ -124,16 +124,30 @@ public final class WebGet {
      * and a failure says why ("404", "the site didn't answer"). Blocking; call off the main thread.
      */
     /**
-     * Whether a redirect stays on the site the cookies belong to: the same host, one under it, or the bare site of a
-     * www./m./mobile. host. Never another parent ({@code mail.example.com} cookies don't go to {@code example.com}).
+     * Whether a redirect stays on the site the cookies belong to: the same host, a host under that exact host, or the
+     * bare name after one leading www./m./mobile. is taken off both sides. A sibling such as {@code evil.facebook.com}
+     * is not the bare site of {@code www.facebook.com}. Never a parent ({@code mail.example.com} cookies don't go to
+     * {@code example.com}).
      */
     static boolean sameSite(String host, String to) {
         if (host == null || to == null) {
             return false;
         }
         String h = host.toLowerCase(java.util.Locale.ROOT), t = to.toLowerCase(java.util.Locale.ROOT);
-        String base = h.replaceFirst("^(www|m|mobile)\\.(?=[^.]+\\.[^.]+)", "");
-        return t.equals(h) || t.endsWith("." + h) || t.equals(base) || t.endsWith("." + base);
+        if (t.equals(h) || t.endsWith("." + h)) {
+            return true;
+        }
+        String bare = bareHost(h);
+        String tBare = bareHost(t);
+        if (bare.equals(h) && tBare.equals(t)) {
+            return false;
+        }
+        return t.equals(bare) || tBare.equals(bare);
+    }
+
+    /** {@code www.facebook.com}, {@code m.facebook.com} and {@code mobile.facebook.com} are {@code facebook.com}. */
+    private static String bareHost(String host) {
+        return host.replaceFirst("^(www|m|mobile)\\.(?=[^.]+\\.[^.]+)", "");
     }
 
     public static Page page(String url, int timeoutMs, int maxBytes) {

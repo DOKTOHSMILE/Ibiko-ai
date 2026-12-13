@@ -1,5 +1,6 @@
 package ai.ibiko.linux;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -49,5 +50,24 @@ public class TarEscapeTest {
         assertFalse("nothing written through the link", new File(outside, "planted.txt").exists());
         assertFalse("no outside file copied in", new File(dest, "copied.txt").exists());
         assertTrue(new File(dest, "ok.txt").isFile());
+    }
+
+    @Test
+    public void aFileDoesNotFollowASymlinkOfTheSameName() throws Exception {
+        File top = Files.createTempDirectory("tar").toFile();
+        File outside = new File(top, "outside");
+        outside.mkdirs();
+        File secret = new File(outside, "secret.txt");
+        Files.write(secret.toPath(), "keys".getBytes(StandardCharsets.UTF_8));
+        File dest = new File(top, "rootfs");
+        ByteArrayOutputStream tar = new ByteArrayOutputStream();
+        header(tar, "evil", '2', secret.getAbsolutePath(), new byte[0]);
+        header(tar, "evil", '0', null, "pwned".getBytes(StandardCharsets.UTF_8));
+        tar.write(new byte[1024]);
+        TarGz.untar(new ByteArrayInputStream(tar.toByteArray()), dest);
+        assertEquals("the outside file was not overwritten", "keys",
+                new String(Files.readAllBytes(secret.toPath()), StandardCharsets.UTF_8));
+        assertFalse(Files.isSymbolicLink(new File(dest, "evil").toPath()));
+        assertEquals("pwned", new String(Files.readAllBytes(new File(dest, "evil").toPath()), StandardCharsets.UTF_8));
     }
 }

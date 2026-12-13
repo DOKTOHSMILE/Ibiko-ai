@@ -30,6 +30,9 @@ import ai.ibiko.social.campaign.WhatsApp;
 public final class PostShareActivity extends Activity {
     static final String CAMPAIGN = "campaign", ITEM = "item", TO = "to";
     private static final String CHANNEL_WA = "campaign_whatsapp", CHANNEL_DUE = "campaign_share";
+    private static final int SHARE = 41;
+    private String lookCampaign, lookItem;
+    private boolean sharing;
 
     /** The apps for each place a post can be handed to, the first installed one used. */
     static String[] apps(String to) {
@@ -82,10 +85,9 @@ public final class PostShareActivity extends Activity {
             final String text = it == null ? null : CampaignRunner.outgoing(camp, withNetwork(it, to));
             if (it != null && it.handoff && to.equals(it.network)) {
                 CampaignRunner.shared(app, campId, itemId, false); // tapped: not offered again as missed
-            } else if (it != null && to.equals(it.network) && it.state == Campaign.State.FAILED) {
-                // a post Ibiko couldn't put out, shared by hand: looked for on the profile, then marked posted
-                ai.ibiko.social.campaign.HandCheck.sharedByHand(app, campId, itemId);
             }
+            final boolean look = it != null && !it.handoff && to.equals(it.network) && it.state == Campaign.State.FAILED
+                    && it.account != null && !it.account.isEmpty();
             runOnUiThread(() -> {
                 if (text == null) {
                     Toast.makeText(this, "That post is no longer in the campaign.", Toast.LENGTH_SHORT).show();
@@ -95,8 +97,14 @@ public final class PostShareActivity extends Activity {
                 java.util.List<String> was = "whatsapp".equals(to) ? WhatsApp.installed(getPackageManager())
                         : java.util.Collections.<String>emptyList();
                 if (was.size() < 2) {
-                    share(this, to, text, picture, all, null);
-                    finish();
+                    if (look) {
+                        lookCampaign = campId;
+                        lookItem = itemId;
+                    }
+                    share(this, to, text, picture, all, null, look ? SHARE : 0);
+                    if (!look) {
+                        finish();
+                    }
                     return;
                 }
                 if (isFinishing() || isDestroyed()) {
@@ -109,8 +117,22 @@ public final class PostShareActivity extends Activity {
                 }
                 new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                         .setTitle("Share with")
-                        .setItems(names, (d, which) -> share(this, to, text, picture, all, was.get(which)))
-                        .setOnDismissListener(d -> finish())
+                        .setItems(names, (d, which) -> {
+                            if (look) {
+                                lookCampaign = campId;
+                                lookItem = itemId;
+                            }
+                            sharing = true;
+                            share(this, to, text, picture, all, was.get(which), look ? SHARE : 0);
+                            if (!look) {
+                                finish();
+                            }
+                        })
+                        .setOnDismissListener(d -> {
+                            if (!sharing) {
+                                finish();
+                            }
+                        })
                         .show();
             });
         }, "ibiko-post-share").start();
@@ -134,11 +156,15 @@ public final class PostShareActivity extends Activity {
 
     /** The same with every picture of the post: several go as one share (an Instagram carousel, a gallery post). */
     static void share(Activity a, String to, String text, File picture, java.util.List<File> all) {
-        share(a, to, text, picture, all, null);
+        share(a, to, text, picture, all, null, 0);
     }
 
     /** The same through the app {@code chosen} (a package) when given: WhatsApp or WhatsApp Business. */
     static void share(Activity a, String to, String text, File picture, java.util.List<File> all, String chosen) {
+        share(a, to, text, picture, all, chosen, 0);
+    }
+
+    static void share(Activity a, String to, String text, File picture, java.util.List<File> all, String chosen, int request) {
         if (all.size() > 1) {
             java.util.ArrayList<Uri> uris = new java.util.ArrayList<Uri>();
             for (File f : all) {
@@ -166,13 +192,13 @@ public final class PostShareActivity extends Activity {
             if (pkg != null) {
                 many.setPackage(pkg);
                 try {
-                    a.startActivity(many);
+                    launch(a, many, request);
                     return;
                 } catch (RuntimeException notInstalled) {
                     many.setPackage(null);
                 }
             }
-            a.startActivity(Intent.createChooser(many, "Share the post"));
+            launch(a, Intent.createChooser(many, "Share the post"), request);
             return;
         }
         if (picture != null && picture.isFile() && !ai.ibiko.social.SocialPoster.isVideo(picture) && toGallery(a, picture)) {
@@ -198,14 +224,34 @@ public final class PostShareActivity extends Activity {
         String app = chosen != null ? chosen : installed(a.getPackageManager(), apps(to));
         try {
             if (app != null) {
-                a.startActivity(send.setPackage(app));
+                launch(a, send.setPackage(app), request);
             } else {
                 Toast.makeText(a, CampaignRunner.shown(to) + " isn't on this phone: pick where to share it.", Toast.LENGTH_SHORT).show();
-                a.startActivity(Intent.createChooser(send, "Share the post"));
+                launch(a, Intent.createChooser(send, "Share the post"), request);
             }
         } catch (ActivityNotFoundException e) {
             Toast.makeText(a, "Nothing on this phone can share it.", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private static void launch(Activity a, Intent intent, int request) {
+        if (request > 0) {
+            a.startActivityForResult(intent, request);
+        } else {
+            a.startActivity(intent);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != SHARE) {
+            return;
+        }
+        if (result == RESULT_OK && lookCampaign != null && lookItem != null) {
+            ai.ibiko.social.campaign.HandCheck.sharedByHand(getApplicationContext(), lookCampaign, lookItem);
+        }
+        finish();
     }
 
     /** A video saved to the phone's gallery (Movies/Ibiko). True when it is there. */
