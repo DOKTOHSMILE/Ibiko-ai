@@ -121,11 +121,14 @@ public final class Prospector {
         return out;
     }
 
-    static String leadPrompt(Campaign.Brief brief, String network, List<Found> posts) {
+    static String leadPrompt(Campaign.Brief brief, String network, List<Found> posts, long now) {
         StringBuilder s = new StringBuilder(brief.words()).append("\n\nPublic ").append(network).append(" posts:\n");
+        long clock = now > 0 ? now : System.currentTimeMillis();
         for (int i = 0; i < posts.size(); i++) {
             Found f = posts.get(i);
-            s.append(i + 1).append(". ").append(f.posted > 0 ? "(posted " + PostAge.shown(f.posted, System.currentTimeMillis()) + ") " : "")
+            // the same clock that decided the post was in range, not the wall clock (a test or a delayed run
+            // would otherwise tell the brain a different age than the one that was kept)
+            s.append(i + 1).append(". ").append(f.posted > 0 ? "(posted " + PostAge.shown(f.posted, clock) + ") " : "")
                     .append(f.snippet.replace('\n', ' ')).append('\n');
         }
         s.append("\nFor each post whose author needs what the business offers, give its number, a fit from 0 to 1, why in a")
@@ -264,7 +267,7 @@ public final class Prospector {
                 if (fresh.isEmpty()) {
                     continue;
                 }
-                for (Lead l : picks(brain.ask(LEAD_SYSTEM, leadPrompt(c.brief, seat.network, fresh), 2500), "leads", fresh,
+                for (Lead l : picks(brain.ask(LEAD_SYSTEM, leadPrompt(c.brief, seat.network, fresh, now), 2500), "leads", fresh,
                         c.brief, seat.network, true)) {
                     l.id = c.id + "-L" + now + "-" + out.size();
                     l.campaign = c.id;
