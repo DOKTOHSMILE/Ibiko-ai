@@ -17,5 +17,6 @@ public class RedirectCookieTest {
         assertFalse(WebGet.sameSite("www.facebook.com", "com"));
         assertFalse("a parent site", WebGet.sameSite("mail.example.com", "example.com"));
         assertTrue(WebGet.sameSite("m.facebook.com", "www.facebook.com"));
+        assertFalse("a sibling is not this site", WebGet.sameSite("www.facebook.com", "evil.facebook.com"));
     }
 }

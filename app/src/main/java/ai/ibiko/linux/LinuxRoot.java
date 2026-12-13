@@ -79,25 +79,49 @@ public final class LinuxRoot {
         File gz = new File(c.getCacheDir(), "alpine-minirootfs.tar.gz");
         say(progress, "Downloading Alpine Linux…");
         download(ROOTFS_URL, gz, progress, ROOTFS_SHA256);
-        if (rootfs.exists()) {
-            deleteTree(rootfs);
+        File parent = rootfs.getParentFile();
+        if (parent == null || !parent.isDirectory() && !parent.mkdirs()) {
+            throw new IOException("Linux has nowhere to be installed.");
         }
-        rootfs.mkdirs();
+        File stage = new File(parent, "alpine.staging");
+        if (stage.exists()) {
+            deleteTree(stage);
+        }
+        stage.mkdirs();
         say(progress, "Unpacking Linux…");
         try (InputStream in = new FileInputStream(gz)) {
-            TarGz.extract(in, rootfs);
+            TarGz.extract(in, stage);
         }
         gz.delete();
-        if (!ready(rootfs)) {
+        if (!ready(stage)) {
+            deleteTree(stage);
             throw new IOException("Linux unpacked, but its shell is missing.");
         }
-        File bin = new File(rootfs, "usr/local/bin");
+        File bin = new File(stage, "usr/local/bin");
         bin.mkdirs();
         File pkg = new File(bin, "pkg");
-        write(new File(bin, "pkg"), ProotCommand.PKG);
+        write(pkg, ProotCommand.PKG);
         pkg.setExecutable(true, false);
-        write(new File(rootfs, "etc/apk/repositories"), repositories());
-        write(stamp, RELEASE + "\n");
+        write(new File(stage, "etc/apk/repositories"), repositories());
+        write(new File(stage, "etc/ibiko-release"), RELEASE + "\n");
+        File old = new File(parent, "alpine.old");
+        if (old.exists()) {
+            deleteTree(old);
+        }
+        if (rootfs.exists() && !rootfs.renameTo(old)) {
+            deleteTree(stage);
+            throw new IOException("Linux couldn't be replaced. The installed one was left as it is.");
+        }
+        if (!stage.renameTo(rootfs)) {
+            if (old.exists()) {
+                old.renameTo(rootfs);
+            }
+            deleteTree(stage);
+            throw new IOException("Linux couldn't be moved into place. The installed one was left as it is.");
+        }
+        if (old.exists()) {
+            deleteTree(old);
+        }
         refreshDns(c);
         say(progress, "Linux is ready.");
     }
@@ -258,19 +282,22 @@ public final class LinuxRoot {
                     + ". Try again: it carries on where it stopped.", false);
             throw e;
         }
-        ai.ibiko.net.Transfers.end("linux", what, to.getName(), true);
         String got = sha256(tmp);
         if (!got.equals(sha256)) {
             tmp.delete();
+            ai.ibiko.net.Transfers.end("linux", what, "The download of " + to.getName() + " was not the expected file.", false);
             throw new IOException("The download of " + to.getName() + " was not the expected file (checksum " + got.substring(0, 12)
                     + "\u2026). Nothing was installed. Try again on another network.");
         }
         if (to.exists() && !to.delete()) {
+            ai.ibiko.net.Transfers.end("linux", what, "Couldn't replace " + to.getName(), false);
             throw new IOException("Couldn't replace " + to.getName());
         }
         if (!tmp.renameTo(to)) {
+            ai.ibiko.net.Transfers.end("linux", what, "Couldn't save " + to.getName(), false);
             throw new IOException("Couldn't save " + to.getName());
         }
+        ai.ibiko.net.Transfers.end("linux", what, to.getName(), true);
     }
 
     private static void write(File file, String text) throws IOException {

@@ -51,8 +51,13 @@ public final class Resume {
         }
         int code = c.getResponseCode();
         if (code == 416 && from > 0) {
-            // nothing left to send: the part is the whole file
+            String range = c.getHeaderField("Content-Range");
             c.disconnect();
+            long total = rangeTotal(range);
+            // a short part is not the whole file: only a total we have already reached counts as complete
+            if (total >= 0 && from < total) {
+                throw new IOException("The server said the file ended, but only " + from + " of " + total + " bytes are here.");
+            }
             info[0] = 0;
             info[1] = 1;
             return new java.io.ByteArrayInputStream(new byte[0]);
@@ -65,6 +70,26 @@ public final class Resume {
         info[1] = code == HttpURLConnection.HTTP_PARTIAL ? 1 : 0;
         return c.getInputStream();
     };
+
+    /** The total in {@code Content-Range: bytes a-b/TOTAL}, or -1 when the header doesn't say. */
+    static long rangeTotal(String range) {
+        if (range == null) {
+            return -1;
+        }
+        int slash = range.lastIndexOf('/');
+        if (slash < 0 || slash + 1 >= range.length()) {
+            return -1;
+        }
+        String n = range.substring(slash + 1).trim();
+        if (n.isEmpty() || "*".equals(n)) {
+            return -1;
+        }
+        try {
+            return Long.parseLong(n);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
 
     /**
      * Downloads {@code url} into {@code part}, carrying on from what is already there. Returns when the whole file is

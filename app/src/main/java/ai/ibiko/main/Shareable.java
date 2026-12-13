@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 
 /**
  * The only way a file of Ibiko's leaves the app: a copy in the cache's share folder, handed out by the FileProvider,
@@ -42,14 +43,23 @@ public final class Shareable {
         return f == null ? null : uri(c, f);
     }
 
-    /** A web link, or an address already in a share folder: opened as it is. */
+    /** A web link, or a copy already in this app's share folder. Not intent:, javascript:, or another app's content address. */
     static boolean passesAsIs(Uri u) {
         String scheme = u.getScheme();
-        if ("content".equals(scheme)) {
-            String p = u.getPath();
-            return !AUTHORITY.equals(u.getAuthority()) || p == null || !(p.startsWith("/files/") || p.startsWith("/cache/"));
+        if (scheme == null) {
+            return false;
         }
-        return scheme != null && !"file".equals(scheme);
+        if ("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme)) {
+            return true;
+        }
+        if ("intent".equalsIgnoreCase(scheme) || "javascript".equalsIgnoreCase(scheme) || "file".equalsIgnoreCase(scheme)) {
+            return false;
+        }
+        if (!"content".equals(scheme) || !AUTHORITY.equals(u.getAuthority())) {
+            return false;
+        }
+        String p = u.getPath();
+        return p != null && !p.startsWith("/files/") && !p.startsWith("/cache/");
     }
 
     /** The app's own file an artifact address names, or null when it is gone or outside the app's folders. */
@@ -65,10 +75,26 @@ public final class Shareable {
                 f = new File(c.getCacheDir(), p.substring(7));
             }
         }
-        if (f == null || !f.isFile() || !inside(f, c.getFilesDir()) && !inside(f, c.getCacheDir())) {
+        if (f == null || !f.isFile() || sealed(c, f) || !inside(f, c.getFilesDir()) && !inside(f, c.getCacheDir())) {
             return null;
         }
         return f;
+    }
+
+    /** The Linux root and key files are never named, even from inside the app's folders. */
+    private static boolean sealed(Context c, File f) {
+        try {
+            String path = f.getCanonicalPath();
+            String files = c.getFilesDir().getCanonicalPath();
+            String linux = files + File.separator + "linux";
+            if (path.equals(linux) || path.startsWith(linux + File.separator)) {
+                return true;
+            }
+            String name = f.getName().toLowerCase(Locale.US);
+            return name.endsWith(".key") || name.contains("id_rsa") || "ibiko-git-token".equals(name);
+        } catch (IOException e) {
+            return true;
+        }
     }
 
     private static boolean inside(File f, File dir) {
@@ -86,6 +112,9 @@ public final class Shareable {
         }
         File root = new File(c.getCacheDir(), DIR);
         try {
+            if (sealed(c, f)) {
+                return null;
+            }
             if (f.getCanonicalPath().startsWith(root.getCanonicalPath() + File.separator)) {
                 return f;
             }

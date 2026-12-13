@@ -10,14 +10,35 @@ public final class ChatCapture {
 
     private final StringBuilder hold = new StringBuilder();
     private final StringBuilder out = new StringBuilder();
+    private final String token;
     private boolean began, done;
     private int exit;
     private String cwd;
 
+    public ChatCapture() {
+        this("");
+    }
+
+    /** {@code token} must be on the begin and status lines. Empty keeps the old markers (tests, and a hand-fed stream). */
+    public ChatCapture(String token) {
+        this.token = token == null ? "" : token;
+    }
+
     /** The script chat's command is run from. {@code shown} is the prompt and command, drawn over the typed line. */
     public static String script(String command, String shown) {
+        return script(command, shown, "");
+    }
+
+    /**
+     * The same script with a token on both markers. A command that happens to print {@code IBIKO_STATUS:} does not end
+     * the capture. The token is still in the script file, so this stops an accidental line, not a command that reads it.
+     */
+    public static String script(String command, String shown, String token) {
+        String mark = token == null ? "" : token;
+        String begin = BEGIN + mark;
+        String status = Guest.MARK + "${__dvs}__$(pwd)" + (mark.isEmpty() ? "" : " " + mark);
         return "printf '\\033[1A\\r\\033[2K%s\\n' " + Guest.quote(shown == null ? "" : shown) + "\n"
-                + "echo " + BEGIN + "\n"
+                + "echo " + begin + "\n"
                 // no pager and no keyboard for a command chat runs: it must print and finish on its own
                 + "__dvp=${PAGER-}; __dvg=${GIT_PAGER-}; export PAGER=cat GIT_PAGER=cat\n"
                 + "eval " + Guest.quote(command) + " </dev/null\n"
@@ -25,7 +46,7 @@ public final class ChatCapture {
                 + "PAGER=$__dvp; GIT_PAGER=$__dvg\n"
                 + "[ -n \"$PAGER\" ] || unset PAGER\n"
                 + "[ -n \"$GIT_PAGER\" ] || unset GIT_PAGER\n"
-                + "echo \"" + Guest.MARK + "${__dvs}__$(pwd)\"\n";
+                + "echo \"" + status + "\"\n";
     }
 
     /** More of the stream. Returns the part the screen should show. */
@@ -58,9 +79,23 @@ public final class ChatCapture {
             String line = hold.substring(at, nl).replace("\r", "");
             hold.delete(0, nl + 1);
             if (!began) {
+                if (!token.isEmpty() && !line.equals(BEGIN + token)) {
+                    show.append(line).append('\n');
+                    continue;
+                }
                 began = true;
             } else {
-                Guest.Answer a = Guest.marker(line, "/root");
+                String status = line;
+                if (!token.isEmpty()) {
+                    String tail = " " + token;
+                    if (!line.endsWith(tail)) {
+                        show.append(line).append('\n');
+                        out.append(line).append('\n');
+                        continue;
+                    }
+                    status = line.substring(0, line.length() - tail.length());
+                }
+                Guest.Answer a = Guest.marker(status, "/root");
                 exit = a.exit;
                 cwd = a.cwd;
                 done = true;

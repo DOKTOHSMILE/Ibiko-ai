@@ -289,12 +289,13 @@ public final class TermSession {
             String first = command.trim();
             int nl = first.indexOf('\n');
             String shown = prompt + (nl < 0 ? first : first.substring(0, nl) + " …");
+            String token = new java.math.BigInteger(128, new java.security.SecureRandom()).toString(16);
             try {
-                Files.write(new File(rootfs, "root/.dv").toPath(), ChatCapture.script(command, shown).getBytes(StandardCharsets.UTF_8));
+                Files.write(new File(rootfs, "root/.dv").toPath(), ChatCapture.script(command, shown, token).getBytes(StandardCharsets.UTF_8));
             } catch (IOException e) {
                 return null;
             }
-            mine = new ChatCapture();
+            mine = new ChatCapture(token);
             chat = mine;
             write(" . ~/.dv\r");
             long until = System.currentTimeMillis() + waitMs;

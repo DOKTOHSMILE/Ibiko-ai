@@ -106,12 +106,15 @@ public final class SocialPoster {
         return "(function(net,text,tags,comment,image){var d=window.__dv||(window.__dv={stage:0,ti:0,typed:false,tries:0,missed:[]});"
                 + "function vis(e){return e&&e.getBoundingClientRect&&e.getBoundingClientRect().height>0;}"
                 + "function q(s){var a=document.querySelectorAll(s);for(var i=0;i<a.length;i++)if(vis(a[i]))return a[i];return null;}"
-                + "function byText(re){var a=document.querySelectorAll('[role=button],button,div[aria-label],span');"
+                + "function byText(re){var sets=['[role=button],button','div[aria-label]','span'];"
+                + "for(var s=0;s<sets.length;s++){var a=document.querySelectorAll(sets[s]);"
                 + "for(var i=0;i<a.length;i++){var t=(a[i].getAttribute('aria-label')||a[i].innerText||'').trim();"
-                + "if(t.length<40&&re.test(t)&&vis(a[i]))return a[i];}return null;}"
-                + "function box(){return q('[data-testid=tweetTextarea_0]')"
+                + "if(t.length<40&&re.test(t)&&vis(a[i]))return a[i];}}return null;}"
+                + "function box(){var b=d.box;if(b&&b.isConnected&&vis(b)){if(!head||has(b)||!anyHas())return b;d.box=null;}"
+                + "b=q('[data-testid=tweetTextarea_0]')"
                 + "||(comment?(q('[aria-label*=omment][contenteditable=true]')||q('textarea[name=comment_text]')||q('textarea[aria-label*=omment]')):null)"
-                + "||q('div[contenteditable=true][role=textbox]')||q('textarea[name=xc_message]')||q('textarea');}"
+                + "||q('div[contenteditable=true][role=textbox]')||q('textarea[name=xc_message]')||q('textarea');"
+                + "if(b)d.box=b;return b;}"
                 + "function said(b){return b?((b.tagName=='TEXTAREA'?b.value:b.innerText)||'').trim():'';}"
                 // compared without spacing, case or punctuation: the composer may change line breaks, quotes or emoji
                 + "function norm(x){return (x||'').toLowerCase().replace(/[^a-z0-9]+/g,'');}"
@@ -136,6 +139,9 @@ public final class SocialPoster {
                 + "paste();if(ok())return;"
                 + "try{b.dispatchEvent(new InputEvent('beforeinput',{inputType:'insertText',data:s,bubbles:true,cancelable:true}));}catch(e){}if(ok())return;"
                 + "if(!add&&said(b)==''){b.innerText=s;b.dispatchEvent(new InputEvent('input',{inputType:'insertText',data:s,bubbles:true}));}}"
+                + "function u8(b64){var bin=atob(b64||'');if(!bin.length)return null;"
+                + "if(Uint8Array.from)return Uint8Array.from(bin,function(ch){return ch.charCodeAt(0);});"
+                + "var arr=new Uint8Array(bin.length);for(var k=0;k<bin.length;k++)arr[k]=bin.charCodeAt(k);return arr;}"
                 + "if(/login|checkpoint/.test(location.href))return 'signedout';"
                 // the picture's preview in the composer (a blob or a data image, or its Remove button)
                 + "function pic(){return !!document.querySelector('[data-testid=attachments] img,[data-testid=attachments] video,img[src^=\\\"blob:\\\"],video[src^=\\\"blob:\\\"],[aria-label*=emove][role=button],img[src^=\\\"data:image/jpeg\\\"]');}"
@@ -160,8 +166,7 @@ public final class SocialPoster {
                 + "if(!inp){d.it=(d.it||0)+1;return d.it>10?'noimage':'imgwait';}"
                 // every picture of the post at once (window.__dvimgs), else the one picture: one file field takes them all
                 + "try{var L=window.__dvimgs||[{d:window.__dvimg,t:window.__dvtype,n:window.__dvname}];var dt=new DataTransfer();"
-                + "for(var j=0;j<L.length;j++){var bin=atob(L[j].d||'');if(!bin.length)return 'noimage';var arr=new Uint8Array(bin.length);"
-                + "for(var k=0;k<bin.length;k++)arr[k]=bin.charCodeAt(k);"
+                + "for(var j=0;j<L.length;j++){var arr=u8(L[j].d);if(!arr)return 'noimage';"
                 + "dt.items.add(new File([arr],L[j].n||('post'+j+'.jpg'),{type:L[j].t||'image/jpeg'}));}"
                 + "if(L.length>1)inp.multiple=true;"
                 + "inp.files=dt.files;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));"
@@ -426,6 +431,16 @@ public final class SocialPoster {
                 || "typing".equals(stage) || "retyped".equals(stage) || "imgwait".equals(stage) || "imgload".equals(stage);
     }
 
+    /** How soon to look again. A step that just changed the page is checked quickly; a wait is not. */
+    static long pace(String stage) {
+        if ("opening".equals(stage) || "typing".equals(stage) || "retyped".equals(stage) || "typed".equals(stage)
+                || "imgopen".equals(stage) || "imgset".equals(stage) || "tagged".equals(stage) || "clicked".equals(stage)
+                || "tagging".equals(stage)) {
+            return 400;
+        }
+        return TICK_MS;
+    }
+
     /** What the page showed when a post last didn't go out: its address (no query) and its buttons. Kept on the phone. */
     static volatile String lastSeen = "";
 
@@ -480,19 +495,7 @@ public final class SocialPoster {
                 });
                 final long until = System.currentTimeMillis() + POST_MS;
                 Runnable tick = new Runnable() {
-                    @Override
-                    public void run() {
-                        if (done.getCount() == 0) {
-                            return;
-                        }
-                        if (setImage != null) {
-                            // the page forgets it on every load: put again when missing, before the steps run (in order)
-                            w.evaluateJavascript("!!window.__dvimg", has -> {
-                                if (!"true".equals(has)) {
-                                    w.evaluateJavascript(setImage, null);
-                                }
-                            });
-                        }
+                    void steps() {
                         w.evaluateJavascript(js, value -> {
                             String st = value == null ? "" : value.replace("\"", "");
                             stage[0] = st;
@@ -516,9 +519,28 @@ public final class SocialPoster {
                                     });
                                 });
                             } else {
-                                main.postDelayed(this, TICK_MS);
+                                main.postDelayed(this, pace(st));
                             }
                         });
+                    }
+
+                    @Override
+                    public void run() {
+                        if (done.getCount() == 0) {
+                            return;
+                        }
+                        if (setImage != null) {
+                            // the picture is on the page before the steps run, so the first tick is not wasted
+                            w.evaluateJavascript("!!window.__dvimg", has -> {
+                                if (!"true".equals(has)) {
+                                    w.evaluateJavascript(setImage, v -> steps());
+                                } else {
+                                    steps();
+                                }
+                            });
+                        } else {
+                            steps();
+                        }
                     }
                 };
                 w.loadUrl(url);

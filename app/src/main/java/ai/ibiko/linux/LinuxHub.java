@@ -144,13 +144,8 @@ public final class LinuxHub {
         }
     }
 
-    private static boolean githubSignedIn(android.content.Context c) {
-        try {
-            return new ai.ibiko.connect.ConnectorStore(c).ready(ai.ibiko.connect.ConnectorStore.Kind.GITHUB);
-        } catch (RuntimeException e) {
-            return true; // unknown: leave it
-        }
-    }
+    /** How many commands currently have the GitHub token planted in Alpine. */
+    private static final java.util.concurrent.atomic.AtomicInteger GIT_HELD = new java.util.concurrent.atomic.AtomicInteger();
 
     /**
      * The one way every part of the app runs a Linux command: chat, Ibiko, the task system. It is always the same
@@ -183,41 +178,51 @@ public final class LinuxHub {
             command = CloneFolder.settle() + "\n" + CloneFolder.place(command);
             String placed = where == null ? command : GuestPath.at(where, command);
             String token = gitToken(c, placed);
-            if (token == null && !githubSignedIn(c)) {
-                ai.ibiko.connect.GitAsk.forget(LinuxRoot.root(c)); // signed out: the token left in Linux is removed
+            if (token == null && GIT_HELD.get() == 0) {
+                ai.ibiko.connect.GitAsk.forget(LinuxRoot.root(c)); // not a remote git command: the token does not stay
             }
-            if (token != null) {
-                try {
-                    ai.ibiko.connect.GitAsk.install(LinuxRoot.root(c), token);
-                } catch (Exception ignored) {
-                    token = null; // no ask-pass: a public repository still clones, a private one says so
+            boolean planted = false;
+            try {
+                if (token != null) {
+                    try {
+                        ai.ibiko.connect.GitAsk.install(LinuxRoot.root(c), token);
+                        planted = true;
+                        GIT_HELD.incrementAndGet();
+                    } catch (Exception ignored) {
+                        token = null; // no ask-pass: a public repository still clones, a private one says so
+                    }
                 }
-            }
-            if (token != null) {
-                placed = ai.ibiko.connect.GitAsk.prefix() + placed;
-            }
-            if (where != null && ai.ibiko.main.ChatSpace.chatOf(where) != null) {
-                // a chat's command: its own Alpine run with only that chat's folder as /workspace, so it can't see,
-                // change or delete another chat's files (the shared terminal sees every chat)
-                LinuxEngine.Result own = AlpineRun.run(c, placed, where);
-                if (own != null) {
-                    return finish(own.text, token, placed);
+                if (token != null) {
+                    placed = ai.ibiko.connect.GitAsk.prefix() + placed;
                 }
-                // never handed to the shared shell instead: it sees every chat's folder
-                return "(the command couldn't start in this chat's own Linux; nothing else ran it)";
-            }
-            String shared = ask(c, placed);
-            if (shared != null) {
-                return finish(shared, token, placed);
-            }
-            // a program is running in the terminal: the same Alpine, its own shell for this one command
-            String script = where == null ? LinuxCwd.script(LinuxRoot.root(c), command) : placed;
-            if (token != null && script != null && !script.startsWith("export GIT_ASKPASS=")) {
-                script = ai.ibiko.connect.GitAsk.prefix() + script;
-            }
-            LinuxEngine.Result alone = AlpineRun.run(c, script, where == null ? linux : where);
-            if (alone != null) {
-                return finish(alone.text, token, script == null ? placed : script);
+                if (where != null && ai.ibiko.main.ChatSpace.chatOf(where) != null) {
+                    // a chat's command: its own Alpine run with only that chat's folder as /workspace, so it can't see,
+                    // change or delete another chat's files (the shared terminal sees every chat)
+                    LinuxEngine.Result own = AlpineRun.run(c, placed, where);
+                    if (own != null) {
+                        return finish(own.text, token, placed);
+                    }
+                    // never handed to the shared shell instead: it sees every chat's folder
+                    return "(the command couldn't start in this chat's own Linux; nothing else ran it)";
+                }
+                String shared = ask(c, placed);
+                if (shared != null) {
+                    return finish(shared, token, placed);
+                }
+                // a program is running in the terminal: the same Alpine, its own shell for this one command
+                String script = where == null ? LinuxCwd.script(LinuxRoot.root(c), command) : placed;
+                if (token != null && script != null && !script.startsWith("export GIT_ASKPASS=")) {
+                    script = ai.ibiko.connect.GitAsk.prefix() + script;
+                }
+                LinuxEngine.Result alone = AlpineRun.run(c, script, where == null ? linux : where);
+                if (alone != null) {
+                    return finish(alone.text, token, script == null ? placed : script);
+                }
+            } finally {
+                if (planted) {
+                    ai.ibiko.connect.GitAsk.forget(LinuxRoot.root(c));
+                    GIT_HELD.decrementAndGet();
+                }
             }
         }
         LinuxEngine.Result own = LinuxEngine.run(command, where == null ? linux : where, null);

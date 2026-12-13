@@ -69,6 +69,17 @@ public final class BackupOffers {
         out.put(file.getName(), new Out(file, forId, now + KEEP_MS));
     }
 
+    /** Drops one sealed file (the offer that could not be sent). Other backups stay. */
+    public synchronized void drop(String name) {
+        if (name == null) {
+            return;
+        }
+        Out o = out.remove(name);
+        if (o != null && o.file != null) {
+            o.file.delete();
+        }
+    }
+
     /** The file, only for the Ibiko it was sealed for and only within the hour. */
     public synchronized File find(String name, String askerId, long now) {
         Out o = out.get(name);

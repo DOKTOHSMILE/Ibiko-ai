@@ -312,9 +312,24 @@ public final class LearningLog {
     }
 
     private void dropOldestHalf() throws IOException {
-        List<String> all = lines();
-        List<String> keep = all.subList(all.size() / 2, all.size());
-        CodeLog.write(file, new ArrayList<String>(keep));
+        if (!file.isFile() || file.length() == 0) {
+            return;
+        }
+        List<String> all;
+        try {
+            all = CodeLog.lines(file);
+        } catch (IOException e) {
+            return; // unreadable, or kept with another word order: do not replace the file
+        }
+        // a non-empty file that yielded nothing is not an empty log. Writing that would wipe it.
+        if (all.isEmpty()) {
+            return;
+        }
+        List<String> keep = new ArrayList<String>(all.subList(all.size() / 2, all.size()));
+        if (keep.isEmpty()) {
+            return;
+        }
+        CodeLog.write(file, keep);
     }
 
     private static final Set<String> SMALL = new HashSet<String>(java.util.Arrays.asList("the", "a", "an", "is", "are", "of",

@@ -18,7 +18,8 @@ public final class RunNowActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Intent in = getIntent();
-        if (in == null || !in.getBooleanExtra(FROM_ALARM, false)) {
+        boolean fromAlarm = in != null && in.getBooleanExtra(FROM_ALARM, false);
+        if (!fromAlarm && ai.ibiko.social.campaign.CampaignCalendar.keyed(this, in == null ? null : in.getData())) {
             ai.ibiko.social.campaign.CampaignRunner.kick(this);
         }
         String id = campaign(in == null ? null : in.getData());

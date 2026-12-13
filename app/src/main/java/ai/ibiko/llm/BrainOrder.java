@@ -345,7 +345,7 @@ public final class BrainOrder {
             return null;
         }
         java.util.regex.Matcher search = java.util.regex.Pattern.compile(
-                "^(?:please )?(?:search|look up|lookup|fetch|get|find)(?: me)?(?: (?:a|an|the))?(?: (?:photo|photograph|picture|image))?(?: (?:of|for|if))?(?: (?:a|an|the))? (.+)$")
+                "^(?:please )?(?:search|look up|lookup|fetch|get|find)(?: me)?(?: (?:a|an|the))? (?:photo|photograph|picture|image)(?: (?:of|for))?(?: (?:a|an|the))? (.+)$")
                 .matcher(t);
         if (search.matches()) {
             return tidyPicture(search.group(1));
