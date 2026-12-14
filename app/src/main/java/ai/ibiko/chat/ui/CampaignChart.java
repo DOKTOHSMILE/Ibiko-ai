@@ -1,10 +1,19 @@
 package ai.ibiko.chat.ui;
 
 import android.content.Context;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RectF;
 import android.view.View;
+
+import com.github.mikephil.charting.charts.CombinedChart;
+import com.github.mikephil.charting.components.XAxis;
+import com.github.mikephil.charting.components.YAxis;
+import com.github.mikephil.charting.data.BarData;
+import com.github.mikephil.charting.data.BarDataSet;
+import com.github.mikephil.charting.data.BarEntry;
+import com.github.mikephil.charting.data.CombinedData;
+import com.github.mikephil.charting.data.Entry;
+import com.github.mikephil.charting.data.LineData;
+import com.github.mikephil.charting.data.LineDataSet;
+import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -16,11 +25,15 @@ import ai.ibiko.social.campaign.Campaign;
 import ai.ibiko.social.campaign.Results;
 
 /**
- * A campaign's numbers as pictures: posts each day (out, still to go, didn't go out) and what people did with them each
- * day (views, reactions, comments and shares), plus the same by network. Drawn here, nothing to load.
+ * A campaign's numbers as charts (MPAndroidChart): posts each day (out, still to go, didn't go out) as stacked bars,
+ * and what people did with them each day (reactions and comments as stacked bars, views as a line on its own axis),
+ * plus the same by network. Pinch to zoom, drag to scroll, tap a bar for its numbers.
  */
-public final class CampaignChart extends View {
+public final class CampaignChart {
     static final int OUT = 0xFF2E9E5B, PLANNED = 0x669E9E9E, FAILED = 0xFFD64545, REACT = 0xFF3F7EE8, TALK = 0xFFF0A030;
+
+    private CampaignChart() {
+    }
 
     /** One day's (or one network's) numbers. */
     static final class Row {
@@ -73,103 +86,83 @@ public final class CampaignChart extends View {
         }
     }
 
-    private final List<Row> rows;
-    private final boolean people;
-    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-    /** {@code people}: what people did; else the posts themselves. */
-    CampaignChart(Context ctx, List<Row> rows, boolean people) {
-        super(ctx);
-        this.rows = rows;
-        this.people = people;
+    /** The chart for these rows: {@code people}, what people did; else the posts themselves. */
+    static CombinedChart chart(Context ctx, List<Row> rows, boolean people) {
+        CombinedChart ch = new CombinedChart(ctx);
+        List<String> labels = new ArrayList<String>();
+        List<BarEntry> bars = new ArrayList<BarEntry>();
+        List<Entry> views = new ArrayList<Entry>();
         StringBuilder d = new StringBuilder(people ? "What people did, " : "Posts, ");
-        for (Row r : rows) {
+        for (int i = 0; i < rows.size(); i++) {
+            Row r = rows.get(i);
+            labels.add(r.label);
+            bars.add(new BarEntry(i, people ? new float[]{r.reactions, r.talk} : new float[]{r.out, r.planned, r.failed}));
+            views.add(new Entry(i, r.views));
             d.append(r.label).append(": ").append(people ? r.views + " views, " + r.reactions + " reactions, " + r.talk + " comments"
                     : r.out + " out, " + r.planned + " to go, " + r.failed + " didn't go out").append("; ");
         }
-        setContentDescription(d.toString());
+        ch.setContentDescription(d.toString());
+        BarDataSet set = new BarDataSet(bars, "");
+        set.setColors(people ? new int[]{REACT, TALK} : new int[]{OUT, PLANNED, FAILED});
+        set.setStackLabels(people ? new String[]{"Reactions", "Comments & shares"} : new String[]{"Out", "To go", "Didn't go out"});
+        set.setDrawValues(false);
+        set.setAxisDependency(YAxis.AxisDependency.LEFT);
+        BarData bd = new BarData(set);
+        bd.setBarWidth(0.6f);
+        CombinedData data = new CombinedData();
+        data.setData(bd);
+        boolean anyViews = false;
+        for (Row r : rows) {
+            anyViews |= r.views > 0;
+        }
+        if (people && anyViews) {
+            LineDataSet line = new LineDataSet(views, "Views");
+            line.setColor(Ui.TEXT);
+            line.setCircleColor(Ui.TEXT);
+            line.setCircleRadius(2.5f);
+            line.setLineWidth(2f);
+            line.setDrawValues(false);
+            line.setAxisDependency(YAxis.AxisDependency.RIGHT);
+            data.setData(new LineData(line));
+        }
+        ch.setDrawOrder(new CombinedChart.DrawOrder[]{CombinedChart.DrawOrder.BAR, CombinedChart.DrawOrder.LINE});
+        ch.setData(data);
+        ch.getDescription().setEnabled(false);
+        ch.setNoDataText("Nothing to show yet");
+        ch.setNoDataTextColor(Ui.SUB);
+        ch.setDrawGridBackground(false);
+        ch.setScaleYEnabled(false); // pinch widens the days, the counts stay readable
+        ch.setDoubleTapToZoomEnabled(false);
+        ch.getLegend().setTextColor(Ui.SUB);
+        ch.getLegend().setWordWrapEnabled(true);
+        XAxis x = ch.getXAxis();
+        x.setPosition(XAxis.XAxisPosition.BOTTOM);
+        x.setValueFormatter(new IndexAxisValueFormatter(labels));
+        x.setGranularity(1f);
+        x.setAxisMinimum(-0.5f);
+        x.setAxisMaximum(rows.size() - 0.5f);
+        x.setDrawGridLines(false);
+        x.setTextColor(Ui.SUB);
+        x.setLabelCount(Math.min(rows.size(), 7));
+        YAxis left = ch.getAxisLeft();
+        left.setAxisMinimum(0f);
+        left.setGranularity(1f);
+        left.setTextColor(Ui.SUB);
+        left.setGridColor(0x22888888);
+        YAxis right = ch.getAxisRight();
+        right.setEnabled(people && anyViews);
+        right.setAxisMinimum(0f);
+        right.setTextColor(Ui.SUB);
+        right.setDrawGridLines(false);
+        if (rows.size() > 10) {
+            ch.setVisibleXRangeMaximum(10f); // a long campaign scrolls, its newest days in view
+            ch.moveViewToX(rows.size());
+        }
+        ch.setMinimumHeight(Ui.dp(ctx, 200));
+        return ch;
     }
 
-    @Override
-    protected void onMeasure(int w, int h) {
-        setMeasuredDimension(MeasureSpec.getSize(w), Ui.dp(getContext(), 170));
-    }
-
-    @Override
-    protected void onDraw(Canvas cv) {
-        int n = Math.max(1, rows.size());
-        Context ctx = getContext();
-        // room kept for each part, so nothing is drawn over anything else: the caption on top, a gap under it for the
-        // views line's dots, the bars, a gap, then the day labels at the bottom
-        float side = Ui.dp(ctx, 4), caption = Ui.dp(ctx, 16), headroom = Ui.dp(ctx, 8), gap = Ui.dp(ctx, 6);
-        p.setTextSize(Ui.dp(ctx, 10));
-        Paint.FontMetrics fm = p.getFontMetrics();
-        float textH = fm.descent - fm.ascent;
-        float w = getWidth() - 2 * side, h = getHeight();
-        float top = caption + headroom, labelH = textH + gap;
-        float chartH = Math.max(1, h - labelH - top);
-        int max = 1;
-        for (Row r : rows) {
-            max = Math.max(max, people ? r.reactions + r.talk : r.out + r.planned + r.failed);
-        }
-        int maxViews = 1;
-        for (Row r : rows) {
-            maxViews = Math.max(maxViews, r.views);
-        }
-        float slot = w / n, bar = Math.max(Ui.dp(ctx, 3), Math.min(slot * 0.6f, Ui.dp(ctx, 28)));
-        // labels: as many as fit side by side with space between them, measured, never on top of each other
-        float widest = 0;
-        for (Row r : rows) {
-            widest = Math.max(widest, p.measureText(r.label));
-        }
-        float need = widest + Ui.dp(ctx, 8);
-        int every = Math.max(1, (int) Math.ceil(need / Math.max(1f, slot)));
-        float radius = Math.min(Ui.dp(ctx, 4), bar / 2);
-        float prevX = -1, prevY = -1;
-        float base = top + chartH;
-        for (int i = 0; i < rows.size(); i++) {
-            Row r = rows.get(i);
-            float cx = side + slot * i + slot / 2, x0 = cx - bar / 2;
-            int[] parts = people ? new int[]{r.reactions, r.talk} : new int[]{r.out, r.planned, r.failed};
-            int[] colors = people ? new int[]{REACT, TALK} : new int[]{OUT, PLANNED, FAILED};
-            float y = base;
-            p.setStyle(Paint.Style.FILL);
-            for (int k = 0; k < parts.length; k++) {
-                if (parts[k] <= 0) {
-                    continue;
-                }
-                float hh = chartH * parts[k] / max;
-                p.setColor(colors[k]);
-                cv.drawRoundRect(new RectF(x0, y - hh, x0 + bar, y), radius, radius, p);
-                y -= hh;
-            }
-            if (people && r.views > 0) {
-                // views on their own scale: a line across the days, kept inside the chart's own area
-                float vy = top + chartH - chartH * r.views / maxViews;
-                p.setColor(Ui.TEXT);
-                if (prevX >= 0) {
-                    p.setStrokeWidth(Ui.dp(ctx, 1.5f));
-                    cv.drawLine(prevX, prevY, cx, vy, p);
-                }
-                cv.drawCircle(cx, vy, Ui.dp(ctx, 3), p);
-                prevX = cx;
-                prevY = vy;
-            }
-            if (i % every == 0) {
-                p.setColor(Ui.SUB);
-                p.setTextAlign(Paint.Align.CENTER);
-                float half = p.measureText(r.label) / 2;
-                float lx = Math.max(half, Math.min(getWidth() - half, cx)); // the first and last stay inside the card
-                cv.drawText(r.label, lx, h - fm.descent, p);
-            }
-        }
-        p.setColor(Ui.SUB);
-        p.setTextAlign(Paint.Align.LEFT);
-        String head = people ? "most " + max + (maxViews > 1 ? " \u00B7 views up to " + maxViews : "") : "most " + max + " a day";
-        cv.drawText(head, side, -fm.ascent, p);
-    }
-
-    /** A titled card with the chart and its key. */
+    /** A titled card with the chart; the chart's own legend is its key. */
     static View card(Context ctx, String title, List<Row> rows, boolean people) {
         android.widget.LinearLayout card = new android.widget.LinearLayout(ctx);
         card.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -177,24 +170,7 @@ public final class CampaignChart extends View {
         int pad = Ui.dp(ctx, 14);
         card.setPadding(pad, pad, pad, pad);
         card.addView(Ui.text(ctx, title, 13, Ui.SUB, true));
-        card.addView(new CampaignChart(ctx, rows, people), Ui.wide(ctx, 10));
-        // the key as one text that wraps between its entries (never inside one) on a narrow screen, not a row that
-        // runs off the card
-        String[] names = people ? new String[]{"Reactions", "Comments & shares", "Views (line)"} : new String[]{"Out", "To go", "Didn't go out"};
-        int[] colors = people ? new int[]{REACT, TALK, Ui.TEXT} : new int[]{OUT, PLANNED, FAILED};
-        android.text.SpannableStringBuilder words = new android.text.SpannableStringBuilder();
-        for (int i = 0; i < names.length; i++) {
-            if (i > 0) {
-                words.append("    ");
-            }
-            int at = words.length();
-            words.append("\u25A0\u00A0").append(names[i].replace(' ', '\u00A0'));
-            words.setSpan(new android.text.style.ForegroundColorSpan(colors[i]), at, at + 1, 0);
-        }
-        android.widget.TextView key = Ui.text(ctx, "", 12, Ui.SUB, false);
-        key.setText(words);
-        key.setLineSpacing(Ui.dp(ctx, 4), 1f);
-        card.addView(key, Ui.wide(ctx, 10));
+        card.addView(chart(ctx, rows, people), new android.widget.LinearLayout.LayoutParams(-1, Ui.dp(ctx, 220)));
         return card;
     }
 }
