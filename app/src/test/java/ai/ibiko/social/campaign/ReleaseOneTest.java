@@ -100,6 +100,27 @@ public class ReleaseOneTest {
         assertEquals("", CampaignPlanner.language("playful"));
     }
 
+    @Test
+    public void replyDraftUsesRealProductsAndNeverSends() {
+        Brand b = new Brand();
+        b.name = "Ada Shoes";
+        b.voice = "Pidgin";
+        Product p = new Product();
+        p.id = "p1";
+        p.name = "Loafers";
+        p.price = "\u20A618,000";
+        List<Product> ps = new ArrayList<Product>();
+        ps.add(p);
+        String pr = ReplyDraft.prompt(b, ps, "", "How much be the loafers?");
+        assertTrue(pr, pr.contains("Loafers, \u20A618,000"));
+        assertTrue(pr, pr.contains("How much be the loafers?"));
+        assertTrue(ReplyDraft.system(b).contains("Pidgin"));
+        SalesBot.Draft d = ReplyDraft.draft((sys, ask, t) -> "{\"reply\":\"Na \u20A618,000 o\",\"kind\":\"price\",\"handover\":false}",
+                b, ps, "p1", "How much?");
+        assertEquals("Na \u20A618,000 o", d.reply);
+        assertEquals(null, ReplyDraft.draft((sys, ask, t) -> "x", b, ps, "", ""));
+    }
+
     private static Campaign.Item item(Campaign.State s, long planned, long posted) {
         Campaign.Item it = new Campaign.Item();
         it.state = s;

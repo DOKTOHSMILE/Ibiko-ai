@@ -63,6 +63,11 @@ public final class CampaignRunner extends BroadcastReceiver {
         return new Brand.Store(new File(c.getFilesDir(), "brands"));
     }
 
+    /** The sales the owner tapped Sold for. */
+    public static Sales sales(Context c) {
+        return new Sales(new File(c.getFilesDir(), "sales.json"));
+    }
+
     /** The business's products and their photos. */
     public static Catalog catalog(Context c) {
         return new Catalog(new File(c.getFilesDir(), "catalog"));

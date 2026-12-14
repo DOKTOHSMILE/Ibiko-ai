@@ -28,6 +28,8 @@ public class SettingsSocialActivity extends SettingsActivity {
         g.addView(link("Social accounts", "Sign in to Facebook, X, Instagram, Reddit, Telegram; limits used today",
                 SocialActivity.class), Ui.wide(this, 4));
         g.addView(link("Campaigns", "Every campaign, its posts, calendar and leads", CampaignsActivity.class), Ui.wide(this, 10));
+        g.addView(link("Home", "Your goal and sales, what needs a tap, today's posts; Sold, reply drafts, stop everything",
+                HomeActivity.class), Ui.wide(this, 10));
         g.addView(link("Today", "What goes out today, and late posts", TodayActivity.class), Ui.wide(this, 10));
         g.addView(link("Products", "What the business sells, with photos and prices", CatalogActivity.class), Ui.wide(this, 10));
         g.addView(action("Media library", "Every picture and video across campaigns", () ->

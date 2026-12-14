@@ -2285,6 +2285,13 @@ public final class ChatPane extends LinearLayout {
      * people the campaigns found are a tap away, never buried in a settings screen.
      */
     private void leadsRow(final Activity act, LinearLayout parent, int need) {
+        TextView home = drawerRow("Home", R.drawable.ic_calendar, false);
+        home.setTag("drawer_home");
+        home.setOnClickListener(v -> {
+            closeDrawer();
+            act.startActivity(new android.content.Intent(act, ai.ibiko.chat.ui.HomeActivity.class));
+        });
+        parent.addView(home);
         TextView today = drawerRow("Today", R.drawable.ic_calendar, false);
         today.setTag("drawer_today");
         today.setOnClickListener(v -> {
