@@ -477,7 +477,9 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
             try {
                 String words = outgoing(camp, it);
-                r = SocialPoster.post(c, net, words, null, null, clipped(c, camp, it, pictures(picture, it)));
+                // text only means words only: no drawn picture and no stored photos ride along
+                r = SocialPoster.post(c, net, words, null, null, textOnly ? new java.util.ArrayList<File>()
+                        : clipped(c, camp, it, pictures(picture, it)));
                 if (r.posted) {
                     seen = PostCheck.verify(c, net, words); // pressing Post is not proof: it is looked for
                 }
@@ -1429,6 +1431,11 @@ public final class CampaignRunner extends BroadcastReceiver {
     /** Networks that take no post without a picture or video. */
     public static boolean needsPictureOn(String network) {
         return needsPicture(network);
+    }
+
+    /** False for a text-only post: no picture is drawn, shown or attached (the person's own picture still goes). */
+    public static boolean showsPicture(Campaign camp, Campaign.Item it) {
+        return it.own || !Campaign.FORMAT_TEXT.equals(camp.formatOf(it)) || needsPicture(it.network);
     }
 
     static boolean needsPicture(String network) {

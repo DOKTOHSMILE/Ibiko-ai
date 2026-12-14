@@ -618,6 +618,10 @@ public final class CampaignsActivity extends AppCompatActivity {
                 String from = next.handoff || a == null ? CampaignRunner.shown(next.network) : a.label + " (" + a.platform.shown + ")";
                 card.addView(Ui.text(this, "Next: " + day.format(new java.util.Date(next.at)) + ", " + time.format(new java.util.Date(next.at))
                         + " on " + from, 14, Ui.TEXT, false), Ui.wide(this, 8));
+                String why = CampaignBoard.waitingWhy(c);
+                if (why != null) {
+                    card.addView(Ui.text(this, "Held back: " + why, 13, Ui.AMBER, false), Ui.wide(this, 4));
+                }
             }
             int reactions = 0, talk = 0;
             for (Campaign.Item it : c.items) {
