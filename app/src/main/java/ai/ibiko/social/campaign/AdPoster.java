@@ -208,12 +208,37 @@ public final class AdPoster {
     public static String make(Campaign c, Campaign.Item it, String photo, int w, int h) {
         Art a = new Art();
         a.hero = photo == null ? "" : photo;
+        a.price = priceOf(c, it);
         return make(c, it, a, w, h);
+    }
+
+    /** The real price of the product a post shows, as the catalog has it ("" when it shows none or has no price). */
+    static String priceOf(Campaign c, Campaign.Item it) {
+        if (c == null || it == null || it.product.isEmpty()) {
+            return "";
+        }
+        for (Product p : c.products) {
+            if (p.id.equals(it.product)) {
+                return naira(p.price);
+            }
+        }
+        return "";
+    }
+
+    /** A price as people read it: a bare number gets the naira sign and commas ("18000" is ₦18,000); else as typed. */
+    static String naira(String price) {
+        String p = price == null ? "" : price.trim();
+        if (p.matches("\\d{1,12}")) {
+            return "\u20A6" + String.format(Locale.ROOT, "%,d", Long.parseLong(p));
+        }
+        return p.length() > 24 ? "" : p;
     }
 
     /** The pictures a poster may use beyond its words: the main photo, and photos with a caption for the tiles. */
     public static final class Art {
         public String hero = "";
+        /** The product's real price, shown in a badge ("" for none): never made up, always the catalog's. */
+        public String price = "";
         /** The business's own logo (an address), shown in place of its initials; "" for none. */
         public String logo = "";
         /** {address, caption}: each a photo of something the brief says (a product, a benefit). */
@@ -471,6 +496,13 @@ public final class AdPoster {
                 .append("\"><div style=\"font-size:32px;font-weight:800\">").append(name).append("</div>")
                 .append(site.isEmpty() ? "" : "<div style=\"font-size:24px;font-weight:600;color:" + main + "\">" + DesignGen.esc(site) + "</div>")
                 .append("</div></div>");
+        if (!art.price.isEmpty()) {
+            int d = Math.max(150, Math.min(w, h) / 5);
+            s.append("<div class='abs sans' style=\"top:").append(d / 4).append("px;right:").append(d / 4).append("px;min-width:").append(d)
+                    .append("px;height:").append(d).append("px;padding:0 ").append(d / 6).append("px;border-radius:").append(d / 2)
+                    .append("px;background:").append(accent).append(";color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:")
+                    .append(Math.max(28, d / 4)).append("px;box-shadow:0 8px 24px rgba(0,0,0,.25)\">").append(DesignGen.esc(art.price)).append("</div>");
+        }
         return s.append("</body></html>").toString();
     }
 

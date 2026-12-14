@@ -256,6 +256,23 @@ public final class CampaignPlanner {
         }
     }
 
+    /**
+     * The language line for a tone that names one: Nigerian Pidgin, or Nigerian English (naira prices, local
+     * phrasing); "" otherwise. Prices always stay exactly as the brief gives them.
+     */
+    static String language(String tone) {
+        String t = tone == null ? "" : tone.toLowerCase(java.util.Locale.ROOT);
+        if (t.contains("pidgin")) {
+            return " Write every post in Nigerian Pidgin (easy to read, warm, never mocking), keeping prices, names and"
+                    + " links exactly as given.";
+        }
+        if (t.contains("nigerian")) {
+            return " Write in Nigerian English, the way customers in Nigeria talk to a shop they trust; prices in naira"
+                    + " exactly as given.";
+        }
+        return "";
+    }
+
     /** The request for a batch of posts: each slot's network, theme and angle, numbered. */
     static String postsPrompt(Campaign.Brief brief, List<String[]> slots) {
         StringBuilder s = new StringBuilder(brief.words()).append("\n\nWrite these posts (number, network, theme, angle):\n");
@@ -268,6 +285,7 @@ public final class CampaignPlanner {
                 .append(brief.link.isEmpty() ? "" : " and the link")
                 .append(brief.chat().isEmpty() ? "" : "; where it fits, invite people to chat on WhatsApp with the WhatsApp chat link exactly as given")
                 .append("; no two alike in opening or format.")
+                .append(language(brief.tone))
                 .append(" For each also a picture headline (3 to 6 punchy words, no business name) and a short line under it"
                         + " (at most 9 words) that adds to the headline, not repeats it.\n")
                 // no design written out per post: the formula designs each picture fresh (no two alike), so the
@@ -622,6 +640,10 @@ public final class CampaignPlanner {
             java.util.concurrent.ExecutorService pool) {
         List<java.util.concurrent.Future<String>> asked = new ArrayList<java.util.concurrent.Future<String>>();
         for (final Campaign.Item it : c.items) {
+            if (!it.product.isEmpty()) {
+                asked.add(java.util.concurrent.CompletableFuture.completedFuture("")); // a product post keeps its real photo
+                continue;
+            }
             final String ask = designBrief(c, it);
             asked.add(pool.submit(() -> CampaignImage.page(brain.ask(ai.ibiko.design.HtmlDraw.system(CampaignImage.SIDE, CampaignImage.SIDE)
                     + " " + ai.ibiko.design.HtmlDraw.FOR_POSTS, ask, 5000))));
@@ -699,10 +721,16 @@ public final class CampaignPlanner {
 
     /** A post's picture for its campaign: an advertising poster when the campaign makes posters, else a card. */
     public static String picture(Campaign c, Campaign.Item it, String photo) {
-        if (c != null && c.posters) {
+        if (c != null && (c.posters || realPhoto(it, photo))) {
+            // a product's own photo always goes on the poster layout as it is, with its real price: never redrawn
             return AdPoster.make(c, it, photo, CampaignImage.SIDE, CampaignImage.SIDE);
         }
         return picture(it, photo);
+    }
+
+    /** The post shows a catalog product and its real photo is on hand: the photo is placed, never redrawn. */
+    static boolean realPhoto(Campaign.Item it, String photo) {
+        return it != null && !it.product.isEmpty() && photo != null && !photo.isEmpty();
     }
 
     /** A post's picture from its words, the model's design and its seed ({@code photo}: a product photo, or ""). */

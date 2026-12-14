@@ -72,6 +72,34 @@ public class ReleaseOneTest {
         assertEquals(9, back.postedAt);
     }
 
+    @Test
+    public void productPostersShowTheRealPhotoAndPrice() {
+        Campaign c = new Campaign();
+        Product p = new Product();
+        p.id = "shoe";
+        p.name = "Leather loafers";
+        p.price = "18000";
+        c.products.add(p);
+        Campaign.Item it = new Campaign.Item();
+        it.product = "shoe";
+        it.headline = "Step out sharp";
+        it.seed = 7;
+        assertEquals("\u20A618,000", AdPoster.priceOf(c, it));
+        assertEquals("\u20A65,000 only", AdPoster.naira("\u20A65,000 only"));
+        String html = CampaignPlanner.picture(c, it, "file:///photo.jpg");
+        assertTrue(html.contains("file:///photo.jpg"));
+        assertTrue(html.contains("\u20A618,000"));
+        assertTrue(CampaignPlanner.realPhoto(it, "file:///photo.jpg"));
+        assertFalse(CampaignPlanner.realPhoto(new Campaign.Item(), "file:///photo.jpg"));
+    }
+
+    @Test
+    public void pidginToneWritesInPidgin() {
+        assertTrue(CampaignPlanner.language("Friendly, in Pidgin").contains("Nigerian Pidgin"));
+        assertTrue(CampaignPlanner.language("Nigerian English").contains("Nigerian English"));
+        assertEquals("", CampaignPlanner.language("playful"));
+    }
+
     private static Campaign.Item item(Campaign.State s, long planned, long posted) {
         Campaign.Item it = new Campaign.Item();
         it.state = s;
