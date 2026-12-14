@@ -52,6 +52,15 @@ public class CampaignChartTest {
             rows.add(r);
         }
         android.content.Context ctx = org.robolectric.RuntimeEnvironment.getApplication();
+        for (boolean curves : new boolean[]{false, true}) {
+            for (boolean people : new boolean[]{false, true}) {
+                android.view.View c = CampaignChart.chart(ctx, rows, people, curves);
+                c.measure(android.view.View.MeasureSpec.makeMeasureSpec(300, android.view.View.MeasureSpec.EXACTLY),
+                        android.view.View.MeasureSpec.makeMeasureSpec(400, android.view.View.MeasureSpec.EXACTLY));
+                c.layout(0, 0, 300, 400);
+                c.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(300, 400, android.graphics.Bitmap.Config.ARGB_8888)));
+            }
+        }
         for (boolean people : new boolean[]{false, true}) {
             android.view.View v = CampaignChart.card(ctx, "Chart", rows, people);
             v.measure(android.view.View.MeasureSpec.makeMeasureSpec(300, android.view.View.MeasureSpec.EXACTLY),

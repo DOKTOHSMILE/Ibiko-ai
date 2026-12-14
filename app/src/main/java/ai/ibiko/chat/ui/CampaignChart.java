@@ -32,6 +32,9 @@ import ai.ibiko.social.campaign.Results;
 public final class CampaignChart {
     static final int OUT = 0xFF2E9E5B, PLANNED = 0x669E9E9E, FAILED = 0xFFD64545, REACT = 0xFF3F7EE8, TALK = 0xFFF0A030;
 
+    /** The owner's choice of chart, kept: curved lines, or stacked bars (false). */
+    static final String CURVES = "campaign_chart_curves";
+
     private CampaignChart() {
     }
 
@@ -86,8 +89,34 @@ public final class CampaignChart {
         }
     }
 
-    /** The chart for these rows: {@code people}, what people did; else the posts themselves. */
+    /** A curved line with a light fill under it, for one series. */
+    private static LineDataSet curve(List<Entry> points, String name, int color, YAxis.AxisDependency axis) {
+        LineDataSet line = new LineDataSet(points, name);
+        line.setMode(LineDataSet.Mode.CUBIC_BEZIER);
+        line.setCubicIntensity(0.2f);
+        line.setColor(color);
+        line.setCircleColor(color);
+        line.setCircleRadius(2.5f);
+        line.setDrawCircleHole(false);
+        line.setLineWidth(2.2f);
+        line.setDrawFilled(true);
+        line.setFillColor(color);
+        line.setFillAlpha(40);
+        line.setDrawValues(false);
+        line.setAxisDependency(axis);
+        return line;
+    }
+
+    /** The chart for these rows as stacked bars. */
     static CombinedChart chart(Context ctx, List<Row> rows, boolean people) {
+        return chart(ctx, rows, people, false);
+    }
+
+    /**
+     * The chart for these rows: {@code people}, what people did; else the posts themselves. {@code curves}: each series
+     * a curved line with a light fill, in place of stacked bars.
+     */
+    static CombinedChart chart(Context ctx, List<Row> rows, boolean people, boolean curves) {
         CombinedChart ch = new CombinedChart(ctx);
         List<String> labels = new ArrayList<String>();
         List<BarEntry> bars = new ArrayList<BarEntry>();
@@ -110,20 +139,31 @@ public final class CampaignChart {
         BarData bd = new BarData(set);
         bd.setBarWidth(0.6f);
         CombinedData data = new CombinedData();
-        data.setData(bd);
         boolean anyViews = false;
         for (Row r : rows) {
             anyViews |= r.views > 0;
         }
+        LineData lines = new LineData();
+        if (curves) {
+            String[] names = people ? new String[]{"Reactions", "Comments & shares"} : new String[]{"Out", "To go", "Didn't go out"};
+            int[] colors = people ? new int[]{REACT, TALK} : new int[]{OUT, 0xFF9E9E9E, FAILED};
+            for (int k = 0; k < names.length; k++) {
+                List<Entry> pts = new ArrayList<Entry>();
+                for (int i = 0; i < rows.size(); i++) {
+                    Row r = rows.get(i);
+                    int v = people ? (k == 0 ? r.reactions : r.talk) : (k == 0 ? r.out : k == 1 ? r.planned : r.failed);
+                    pts.add(new Entry(i, v));
+                }
+                lines.addDataSet(curve(pts, names[k], colors[k], YAxis.AxisDependency.LEFT));
+            }
+        } else {
+            data.setData(bd);
+        }
         if (people && anyViews) {
-            LineDataSet line = new LineDataSet(views, "Views");
-            line.setColor(Ui.TEXT);
-            line.setCircleColor(Ui.TEXT);
-            line.setCircleRadius(2.5f);
-            line.setLineWidth(2f);
-            line.setDrawValues(false);
-            line.setAxisDependency(YAxis.AxisDependency.RIGHT);
-            data.setData(new LineData(line));
+            lines.addDataSet(curve(views, "Views", Ui.TEXT, YAxis.AxisDependency.RIGHT));
+        }
+        if (lines.getDataSetCount() > 0) {
+            data.setData(lines);
         }
         ch.setDrawOrder(new CombinedChart.DrawOrder[]{CombinedChart.DrawOrder.BAR, CombinedChart.DrawOrder.LINE});
         ch.setData(data);
@@ -169,8 +209,28 @@ public final class CampaignChart {
         card.setBackground(Ui.round(ctx, Ui.SURFACE, 0, 18));
         int pad = Ui.dp(ctx, 14);
         card.setPadding(pad, pad, pad, pad);
-        card.addView(Ui.text(ctx, title, 13, Ui.SUB, true));
-        card.addView(chart(ctx, rows, people), new android.widget.LinearLayout.LayoutParams(-1, Ui.dp(ctx, 220)));
+        android.widget.LinearLayout head = new android.widget.LinearLayout(ctx);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        head.addView(Ui.text(ctx, title, 13, Ui.SUB, true), new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
+        final android.content.SharedPreferences prefs = ctx.getSharedPreferences("ibiko", Context.MODE_PRIVATE);
+        final boolean[] curves = {prefs.getBoolean(CURVES, false)};
+        final android.widget.TextView flip = Ui.text(ctx, curves[0] ? "Stacked bars" : "Curved lines", 13, Ui.ACCENT, true);
+        int fp = Ui.dp(ctx, 8);
+        flip.setPadding(fp, fp, fp, fp);
+        flip.setContentDescription("Show as " + flip.getText());
+        head.addView(flip);
+        card.addView(head);
+        final android.widget.FrameLayout holder = new android.widget.FrameLayout(ctx);
+        holder.addView(chart(ctx, rows, people, curves[0]));
+        card.addView(holder, new android.widget.LinearLayout.LayoutParams(-1, Ui.dp(ctx, 220)));
+        flip.setOnClickListener(v -> {
+            curves[0] = !curves[0];
+            prefs.edit().putBoolean(CURVES, curves[0]).apply(); // every chart keeps the owner's choice
+            flip.setText(curves[0] ? "Stacked bars" : "Curved lines");
+            flip.setContentDescription("Show as " + flip.getText());
+            holder.removeAllViews();
+            holder.addView(chart(ctx, rows, people, curves[0]));
+        });
         return card;
     }
 }
