@@ -411,6 +411,9 @@ public final class CampaignRunner extends BroadcastReceiver {
 
     /** Posts one item from its own account and records what happened. */
     static void postOne(Context c, Campaign camp, Campaign.Item it, long now) {
+        if (it.firstAt == 0) {
+            it.firstAt = it.at; // its planned time, kept when it waits or is retried (the on-time report)
+        }
         String whose = it.handoff ? "share:" + it.network : it.account;
         if (repeat(c, camp, it, whose, now)) {
             return;
@@ -431,6 +434,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             ai.ibiko.chat.ui.PostShareActivity.offerDue(c, camp, it);
             posted(c).add(whose, it.text, it.headline, now);
             it.state = Campaign.State.POSTED;
+            it.postedAt = now;
             it.result = "Offered to you to share on " + shown(it.network) + " (you tap Share)";
             return;
         }
@@ -476,6 +480,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             if (s.ok) {
                 posted(c).add(a.id, it.text, it.headline, now);
                 it.state = Campaign.State.POSTED;
+                it.postedAt = now;
                 it.checked = 1;
                 it.url = s.url;
                 it.result = "Posted through the " + net.shown + " API: " + s.url;
@@ -507,6 +512,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
         }
         if (r.posted) {
+            it.postedAt = now;
             posted(c).add(a.id, it.text, it.headline, now); // pressed Post: never put out again on this account
             checked(c, camp, it, seen, a.label, net.shown, r.said);
             return;
@@ -532,7 +538,38 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
             return;
         }
+        if (ladder(it, r.said, now)) {
+            return;
+        }
         fail(c, camp, it, r.said);
+    }
+
+    /** The waits before each retry of a post that failed for a passing reason: 5, 30 and 120 minutes. */
+    static final long[] LADDER_MS = {5 * 60_000L, 30 * 60_000L, 120 * 60_000L};
+
+    /** A failure that may pass by itself (the network or its API couldn't be reached, a server error, a time-out). */
+    static boolean passing(String why) {
+        return why != null && why.matches("(?is).*(couldn't be reached|timed? ?out|HTTP 5\\d\\d|temporar|try again later"
+                + "|service unavailable|internal server error|SocketTimeout|UnknownHost|ConnectException).*");
+    }
+
+    /**
+     * A post that failed for a passing reason waits and is tried again, up to {@link #LADDER_MS} times; it then fails
+     * for good with the reason. Whether it was put back to wait.
+     */
+    static boolean ladder(Campaign.Item it, String why, long now) {
+        if (!passing(why) || it.tries >= LADDER_MS.length) {
+            return false;
+        }
+        if (it.firstAt == 0) {
+            it.firstAt = it.at;
+        }
+        long wait = LADDER_MS[it.tries];
+        it.tries++;
+        it.at = now + wait;
+        it.result = "waiting: try " + (it.tries + 1) + " of " + (LADDER_MS.length + 1) + " in " + (wait / 60_000L)
+                + " minutes (" + why + ")";
+        return true;
     }
 
     private static final String SEEN = "campaigns_seen_at";
@@ -971,7 +1008,9 @@ public final class CampaignRunner extends BroadcastReceiver {
     private static void fail(Context c, Campaign camp, Campaign.Item it, String why) {
         it.state = Campaign.State.FAILED;
         it.result = why;
-        tell(c, it.id.hashCode(), camp.name + ": a post didn't go out", why + "\n\n" + it.text);
+        String fix = Fix.hint(why);
+        tell(c, it.id.hashCode(), camp.name + ": a post didn't go out", why + (fix.isEmpty() ? "" : "\n\nTo fix: " + fix)
+                + "\n\n" + it.text);
     }
 
     /** Sets the alarm for the next due post of a running campaign ({@code soonest}, when set, if that is sooner). */
@@ -995,6 +1034,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             am.cancel(fire);
             return;
         }
+        PostWorker.keep(c); // WorkManager's 15-minute look, should the alarm be dropped
         alarm(am, Math.max(first, System.currentTimeMillis() + 5_000), fire);
     }
 

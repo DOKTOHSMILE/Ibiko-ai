@@ -184,6 +184,12 @@ public final class Campaign {
         public String format = "";
         /** The owner chose to post this one again (not saved): a store write may turn POSTED back into PLANNED. */
         public transient boolean repost;
+        /** Tries after a passing failure (the network couldn't be reached): retried at 5, 30 and 120 minutes. */
+        public int tries;
+        /** When it was first planned to go out (kept when it waits or is retried), for the on-time report; 0 unknown. */
+        public long firstAt;
+        /** When it went out (0: not yet, or before this was kept). */
+        public long postedAt;
 
         Map<String, Object> json() {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -217,6 +223,9 @@ public final class Campaign {
             m.put("rewrite", rewrite);
             m.put("format", format);
             m.put("photos", new ArrayList<Object>(photos));
+            m.put("tries", (double) tries);
+            m.put("firstAt", (double) firstAt);
+            m.put("postedAt", (double) postedAt);
             return m;
         }
 
@@ -248,6 +257,9 @@ public final class Campaign {
             i.handoff = Boolean.TRUE.equals(m.get("handoff"));
             i.checked = (int) MiniJson.num(m.get("checked"), 0);
             i.url = MiniJson.str(m.get("url"), "");
+            i.tries = (int) MiniJson.num(m.get("tries"), 0);
+            i.firstAt = (long) MiniJson.num(m.get("firstAt"), 0);
+            i.postedAt = (long) MiniJson.num(m.get("postedAt"), 0);
             i.own = Boolean.TRUE.equals(m.get("own"));
             i.shared = Boolean.TRUE.equals(m.get("shared"));
             i.style = MiniJson.str(m.get("style"), "");
