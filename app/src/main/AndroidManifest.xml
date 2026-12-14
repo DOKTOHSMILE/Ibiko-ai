@@ -162,6 +162,10 @@
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
         <activity
+            android:name=".chat.ui.SettingsSocialActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Ibiko" />
+        <activity
             android:name=".chat.ui.SettingsWorkActivity"
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />

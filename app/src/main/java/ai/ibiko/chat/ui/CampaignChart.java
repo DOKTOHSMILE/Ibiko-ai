@@ -1,10 +1,19 @@
 package ai.ibiko.chat.ui;
 
 import android.content.Context;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RectF;
 import android.view.View;
+
+import com.github.mikephil.charting.charts.CombinedChart;
+import com.github.mikephil.charting.components.XAxis;
+import com.github.mikephil.charting.components.YAxis;
+import com.github.mikephil.charting.data.BarData;
+import com.github.mikephil.charting.data.BarDataSet;
+import com.github.mikephil.charting.data.BarEntry;
+import com.github.mikephil.charting.data.CombinedData;
+import com.github.mikephil.charting.data.Entry;
+import com.github.mikephil.charting.data.LineData;
+import com.github.mikephil.charting.data.LineDataSet;
+import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -16,11 +25,18 @@ import ai.ibiko.social.campaign.Campaign;
 import ai.ibiko.social.campaign.Results;
 
 /**
- * A campaign's numbers as pictures: posts each day (out, still to go, didn't go out) and what people did with them each
- * day (views, reactions, comments and shares), plus the same by network. Drawn here, nothing to load.
+ * A campaign's numbers as charts (MPAndroidChart): posts each day (out, still to go, didn't go out) as stacked bars,
+ * and what people did with them each day (reactions and comments as stacked bars, views as a line on its own axis),
+ * plus the same by network. Pinch to zoom, drag to scroll, tap a bar for its numbers.
  */
-public final class CampaignChart extends View {
+public final class CampaignChart {
     static final int OUT = 0xFF2E9E5B, PLANNED = 0x669E9E9E, FAILED = 0xFFD64545, REACT = 0xFF3F7EE8, TALK = 0xFFF0A030;
+
+    /** The owner's choice of chart, kept: curved lines, or stacked bars (false). */
+    static final String CURVES = "campaign_chart_curves";
+
+    private CampaignChart() {
+    }
 
     /** One day's (or one network's) numbers. */
     static final class Row {
@@ -73,128 +89,148 @@ public final class CampaignChart extends View {
         }
     }
 
-    private final List<Row> rows;
-    private final boolean people;
-    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** A curved line with a light fill under it, for one series. */
+    private static LineDataSet curve(List<Entry> points, String name, int color, YAxis.AxisDependency axis) {
+        LineDataSet line = new LineDataSet(points, name);
+        line.setMode(LineDataSet.Mode.CUBIC_BEZIER);
+        line.setCubicIntensity(0.2f);
+        line.setColor(color);
+        line.setCircleColor(color);
+        line.setCircleRadius(2.5f);
+        line.setDrawCircleHole(false);
+        line.setLineWidth(2.2f);
+        line.setDrawFilled(true);
+        line.setFillColor(color);
+        line.setFillAlpha(40);
+        line.setDrawValues(false);
+        line.setAxisDependency(axis);
+        return line;
+    }
 
-    /** {@code people}: what people did; else the posts themselves. */
-    CampaignChart(Context ctx, List<Row> rows, boolean people) {
-        super(ctx);
-        this.rows = rows;
-        this.people = people;
+    /** The chart for these rows as stacked bars. */
+    static CombinedChart chart(Context ctx, List<Row> rows, boolean people) {
+        return chart(ctx, rows, people, false);
+    }
+
+    /**
+     * The chart for these rows: {@code people}, what people did; else the posts themselves. {@code curves}: each series
+     * a curved line with a light fill, in place of stacked bars.
+     */
+    static CombinedChart chart(Context ctx, List<Row> rows, boolean people, boolean curves) {
+        CombinedChart ch = new CombinedChart(ctx);
+        List<String> labels = new ArrayList<String>();
+        List<BarEntry> bars = new ArrayList<BarEntry>();
+        List<Entry> views = new ArrayList<Entry>();
         StringBuilder d = new StringBuilder(people ? "What people did, " : "Posts, ");
-        for (Row r : rows) {
+        for (int i = 0; i < rows.size(); i++) {
+            Row r = rows.get(i);
+            labels.add(r.label);
+            bars.add(new BarEntry(i, people ? new float[]{r.reactions, r.talk} : new float[]{r.out, r.planned, r.failed}));
+            views.add(new Entry(i, r.views));
             d.append(r.label).append(": ").append(people ? r.views + " views, " + r.reactions + " reactions, " + r.talk + " comments"
                     : r.out + " out, " + r.planned + " to go, " + r.failed + " didn't go out").append("; ");
         }
-        setContentDescription(d.toString());
-    }
-
-    @Override
-    protected void onMeasure(int w, int h) {
-        setMeasuredDimension(MeasureSpec.getSize(w), Ui.dp(getContext(), 170));
-    }
-
-    @Override
-    protected void onDraw(Canvas cv) {
-        int n = Math.max(1, rows.size());
-        Context ctx = getContext();
-        // room kept for each part, so nothing is drawn over anything else: the caption on top, a gap under it for the
-        // views line's dots, the bars, a gap, then the day labels at the bottom
-        float side = Ui.dp(ctx, 4), caption = Ui.dp(ctx, 16), headroom = Ui.dp(ctx, 8), gap = Ui.dp(ctx, 6);
-        p.setTextSize(Ui.dp(ctx, 10));
-        Paint.FontMetrics fm = p.getFontMetrics();
-        float textH = fm.descent - fm.ascent;
-        float w = getWidth() - 2 * side, h = getHeight();
-        float top = caption + headroom, labelH = textH + gap;
-        float chartH = Math.max(1, h - labelH - top);
-        int max = 1;
+        ch.setContentDescription(d.toString());
+        BarDataSet set = new BarDataSet(bars, "");
+        set.setColors(people ? new int[]{REACT, TALK} : new int[]{OUT, PLANNED, FAILED});
+        set.setStackLabels(people ? new String[]{"Reactions", "Comments & shares"} : new String[]{"Out", "To go", "Didn't go out"});
+        set.setDrawValues(false);
+        set.setAxisDependency(YAxis.AxisDependency.LEFT);
+        BarData bd = new BarData(set);
+        bd.setBarWidth(0.6f);
+        CombinedData data = new CombinedData();
+        boolean anyViews = false;
         for (Row r : rows) {
-            max = Math.max(max, people ? r.reactions + r.talk : r.out + r.planned + r.failed);
+            anyViews |= r.views > 0;
         }
-        int maxViews = 1;
-        for (Row r : rows) {
-            maxViews = Math.max(maxViews, r.views);
-        }
-        float slot = w / n, bar = Math.max(Ui.dp(ctx, 3), Math.min(slot * 0.6f, Ui.dp(ctx, 28)));
-        // labels: as many as fit side by side with space between them, measured, never on top of each other
-        float widest = 0;
-        for (Row r : rows) {
-            widest = Math.max(widest, p.measureText(r.label));
-        }
-        float need = widest + Ui.dp(ctx, 8);
-        int every = Math.max(1, (int) Math.ceil(need / Math.max(1f, slot)));
-        float radius = Math.min(Ui.dp(ctx, 4), bar / 2);
-        float prevX = -1, prevY = -1;
-        float base = top + chartH;
-        for (int i = 0; i < rows.size(); i++) {
-            Row r = rows.get(i);
-            float cx = side + slot * i + slot / 2, x0 = cx - bar / 2;
-            int[] parts = people ? new int[]{r.reactions, r.talk} : new int[]{r.out, r.planned, r.failed};
-            int[] colors = people ? new int[]{REACT, TALK} : new int[]{OUT, PLANNED, FAILED};
-            float y = base;
-            p.setStyle(Paint.Style.FILL);
-            for (int k = 0; k < parts.length; k++) {
-                if (parts[k] <= 0) {
-                    continue;
+        LineData lines = new LineData();
+        if (curves) {
+            String[] names = people ? new String[]{"Reactions", "Comments & shares"} : new String[]{"Out", "To go", "Didn't go out"};
+            int[] colors = people ? new int[]{REACT, TALK} : new int[]{OUT, 0xFF9E9E9E, FAILED};
+            for (int k = 0; k < names.length; k++) {
+                List<Entry> pts = new ArrayList<Entry>();
+                for (int i = 0; i < rows.size(); i++) {
+                    Row r = rows.get(i);
+                    int v = people ? (k == 0 ? r.reactions : r.talk) : (k == 0 ? r.out : k == 1 ? r.planned : r.failed);
+                    pts.add(new Entry(i, v));
                 }
-                float hh = chartH * parts[k] / max;
-                p.setColor(colors[k]);
-                cv.drawRoundRect(new RectF(x0, y - hh, x0 + bar, y), radius, radius, p);
-                y -= hh;
+                lines.addDataSet(curve(pts, names[k], colors[k], YAxis.AxisDependency.LEFT));
             }
-            if (people && r.views > 0) {
-                // views on their own scale: a line across the days, kept inside the chart's own area
-                float vy = top + chartH - chartH * r.views / maxViews;
-                p.setColor(Ui.TEXT);
-                if (prevX >= 0) {
-                    p.setStrokeWidth(Ui.dp(ctx, 1.5f));
-                    cv.drawLine(prevX, prevY, cx, vy, p);
-                }
-                cv.drawCircle(cx, vy, Ui.dp(ctx, 3), p);
-                prevX = cx;
-                prevY = vy;
-            }
-            if (i % every == 0) {
-                p.setColor(Ui.SUB);
-                p.setTextAlign(Paint.Align.CENTER);
-                float half = p.measureText(r.label) / 2;
-                float lx = Math.max(half, Math.min(getWidth() - half, cx)); // the first and last stay inside the card
-                cv.drawText(r.label, lx, h - fm.descent, p);
-            }
+        } else {
+            data.setData(bd);
         }
-        p.setColor(Ui.SUB);
-        p.setTextAlign(Paint.Align.LEFT);
-        String head = people ? "most " + max + (maxViews > 1 ? " \u00B7 views up to " + maxViews : "") : "most " + max + " a day";
-        cv.drawText(head, side, -fm.ascent, p);
+        if (people && anyViews) {
+            lines.addDataSet(curve(views, "Views", Ui.TEXT, YAxis.AxisDependency.RIGHT));
+        }
+        if (lines.getDataSetCount() > 0) {
+            data.setData(lines);
+        }
+        ch.setDrawOrder(new CombinedChart.DrawOrder[]{CombinedChart.DrawOrder.BAR, CombinedChart.DrawOrder.LINE});
+        ch.setData(data);
+        ch.getDescription().setEnabled(false);
+        ch.setNoDataText("Nothing to show yet");
+        ch.setNoDataTextColor(Ui.SUB);
+        ch.setDrawGridBackground(false);
+        ch.setScaleYEnabled(false); // pinch widens the days, the counts stay readable
+        ch.setDoubleTapToZoomEnabled(false);
+        ch.getLegend().setTextColor(Ui.SUB);
+        ch.getLegend().setWordWrapEnabled(true);
+        XAxis x = ch.getXAxis();
+        x.setPosition(XAxis.XAxisPosition.BOTTOM);
+        x.setValueFormatter(new IndexAxisValueFormatter(labels));
+        x.setGranularity(1f);
+        x.setAxisMinimum(-0.5f);
+        x.setAxisMaximum(rows.size() - 0.5f);
+        x.setDrawGridLines(false);
+        x.setTextColor(Ui.SUB);
+        x.setLabelCount(Math.min(rows.size(), 7));
+        YAxis left = ch.getAxisLeft();
+        left.setAxisMinimum(0f);
+        left.setGranularity(1f);
+        left.setTextColor(Ui.SUB);
+        left.setGridColor(0x22888888);
+        YAxis right = ch.getAxisRight();
+        right.setEnabled(people && anyViews);
+        right.setAxisMinimum(0f);
+        right.setTextColor(Ui.SUB);
+        right.setDrawGridLines(false);
+        if (rows.size() > 10) {
+            ch.setVisibleXRangeMaximum(10f); // a long campaign scrolls, its newest days in view
+            ch.moveViewToX(rows.size());
+        }
+        ch.setMinimumHeight(Ui.dp(ctx, 200));
+        return ch;
     }
 
-    /** A titled card with the chart and its key. */
+    /** A titled card with the chart; the chart's own legend is its key. */
     static View card(Context ctx, String title, List<Row> rows, boolean people) {
         android.widget.LinearLayout card = new android.widget.LinearLayout(ctx);
         card.setOrientation(android.widget.LinearLayout.VERTICAL);
         card.setBackground(Ui.round(ctx, Ui.SURFACE, 0, 18));
         int pad = Ui.dp(ctx, 14);
         card.setPadding(pad, pad, pad, pad);
-        card.addView(Ui.text(ctx, title, 13, Ui.SUB, true));
-        card.addView(new CampaignChart(ctx, rows, people), Ui.wide(ctx, 10));
-        // the key as one text that wraps between its entries (never inside one) on a narrow screen, not a row that
-        // runs off the card
-        String[] names = people ? new String[]{"Reactions", "Comments & shares", "Views (line)"} : new String[]{"Out", "To go", "Didn't go out"};
-        int[] colors = people ? new int[]{REACT, TALK, Ui.TEXT} : new int[]{OUT, PLANNED, FAILED};
-        android.text.SpannableStringBuilder words = new android.text.SpannableStringBuilder();
-        for (int i = 0; i < names.length; i++) {
-            if (i > 0) {
-                words.append("    ");
-            }
-            int at = words.length();
-            words.append("\u25A0\u00A0").append(names[i].replace(' ', '\u00A0'));
-            words.setSpan(new android.text.style.ForegroundColorSpan(colors[i]), at, at + 1, 0);
-        }
-        android.widget.TextView key = Ui.text(ctx, "", 12, Ui.SUB, false);
-        key.setText(words);
-        key.setLineSpacing(Ui.dp(ctx, 4), 1f);
-        card.addView(key, Ui.wide(ctx, 10));
+        android.widget.LinearLayout head = new android.widget.LinearLayout(ctx);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        head.addView(Ui.text(ctx, title, 13, Ui.SUB, true), new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
+        final android.content.SharedPreferences prefs = ctx.getSharedPreferences("ibiko", Context.MODE_PRIVATE);
+        final boolean[] curves = {prefs.getBoolean(CURVES, false)};
+        final android.widget.TextView flip = Ui.text(ctx, curves[0] ? "Stacked bars" : "Curved lines", 13, Ui.ACCENT, true);
+        int fp = Ui.dp(ctx, 8);
+        flip.setPadding(fp, fp, fp, fp);
+        flip.setContentDescription("Show as " + flip.getText());
+        head.addView(flip);
+        card.addView(head);
+        final android.widget.FrameLayout holder = new android.widget.FrameLayout(ctx);
+        holder.addView(chart(ctx, rows, people, curves[0]));
+        card.addView(holder, new android.widget.LinearLayout.LayoutParams(-1, Ui.dp(ctx, 220)));
+        flip.setOnClickListener(v -> {
+            curves[0] = !curves[0];
+            prefs.edit().putBoolean(CURVES, curves[0]).apply(); // every chart keeps the owner's choice
+            flip.setText(curves[0] ? "Stacked bars" : "Curved lines");
+            flip.setContentDescription("Show as " + flip.getText());
+            holder.removeAllViews();
+            holder.addView(chart(ctx, rows, people, curves[0]));
+        });
         return card;
     }
 }
