@@ -217,7 +217,7 @@ public final class AdPoster {
         if (c == null || it == null || it.product.isEmpty()) {
             return "";
         }
-        for (Product p : c.products) {
+        for (Product p : c.brief.products) {
             if (p.id.equals(it.product)) {
                 return naira(p.price);
             }

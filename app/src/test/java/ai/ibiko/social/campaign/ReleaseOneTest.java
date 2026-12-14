@@ -79,7 +79,7 @@ public class ReleaseOneTest {
         p.id = "shoe";
         p.name = "Leather loafers";
         p.price = "18000";
-        c.products.add(p);
+        c.brief.products.add(p);
         Campaign.Item it = new Campaign.Item();
         it.product = "shoe";
         it.headline = "Step out sharp";
