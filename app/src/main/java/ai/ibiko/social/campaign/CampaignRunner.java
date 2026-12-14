@@ -605,6 +605,9 @@ public final class CampaignRunner extends BroadcastReceiver {
         }
     }
 
+    /** The note on a post the owner chose to put out again: the repeat guard lets it through once. */
+    public static final String AGAIN_NOTE = "Going out again, as you asked.";
+
     /**
      * Strict about repeats: the same words already out on this account (within the window, from any campaign) are not
      * posted again: the post is skipped and says when it went. The same picture headline with new words gets a headline
@@ -613,7 +616,7 @@ public final class CampaignRunner extends BroadcastReceiver {
      */
     static boolean repeat(Context c, Campaign camp, Campaign.Item it, String whose, long now) {
         PostedLog log = posted(c);
-        long same = log.sameWords(whose, it.text, now);
+        long same = AGAIN_NOTE.equals(it.result) ? 0 : log.sameWords(whose, it.text, now); // the owner asked for it
         if (same > 0) {
             it.state = Campaign.State.SKIPPED;
             it.result = "Not posted: the same post already went out on this account on "

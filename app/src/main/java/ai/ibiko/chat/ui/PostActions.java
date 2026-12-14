@@ -121,6 +121,12 @@ final class PostActions {
                 labels.add("Remove the added photos");
             }
         }
+        if (!it.url.isEmpty()) {
+            labels.add("View the post on " + CampaignRunner.shown(it.network));
+        }
+        if ((it.state == Campaign.State.POSTED || it.state == Campaign.State.SKIPPED) && !it.handoff) {
+            labels.add("Post it again");
+        }
         if (it.state == Campaign.State.FAILED) {
             labels.add("Try posting it again");
             labels.add("I posted it myself"); // marked posted: not brought up again
@@ -186,7 +192,13 @@ final class PostActions {
                         it.shared = true;
                         it.result = "You posted it yourself.";
                         save(a, c, redraw);
-                    } else if (l.equals("Try posting it again")) {
+                    } else if (l.startsWith("View the post on ")) {
+                        try {
+                            a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(it.url)));
+                        } catch (RuntimeException ignored) {
+                            // no browser
+                        }
+                    } else if (l.equals("Try posting it again") || l.equals("Post it again")) {
                         again(a, c, it, redraw);
                     } else if (l.startsWith("Share to WhatsApp")) {
                         a.startActivity(PostShareActivity.intent(a, c.id, it.id, "whatsapp"));
@@ -204,8 +216,9 @@ final class PostActions {
     static void again(final Activity a, final Campaign c, final Campaign.Item it, final Runnable redraw) {
         Runnable again = () -> {
             it.repost = it.state == Campaign.State.POSTED; // the owner's own choice: the store lets it go again
+            boolean was = it.state == Campaign.State.POSTED || it.state == Campaign.State.SKIPPED;
             it.state = Campaign.State.PLANNED; // it goes out at the next run
-            it.result = "";
+            it.result = was ? CampaignRunner.AGAIN_NOTE : "";
             it.checked = 0;
             it.at = Math.max(it.at, System.currentTimeMillis());
             save(a, c, redraw);
