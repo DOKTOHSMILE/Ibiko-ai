@@ -13,9 +13,9 @@ public final class Legal {
     }
 
     /** Who provides Ibiko, as the policies name them. */
-    public static final String OWNER = "Ibiko's developer";
+    public static final String OWNER = "Capital Oracle Projects";
     /** How users reach them about privacy or the terms. */
-    public static final String CONTACT = "the support contact on Ibiko's download page";
+    public static final String CONTACT = "08114242536 (from outside Nigeria, +234 811 424 2536)";
     /** The law the terms are under. */
     public static final String COUNTRY = "the Federal Republic of Nigeria";
     /** When this version of the policies took effect. */

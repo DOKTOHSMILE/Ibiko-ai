@@ -19,6 +19,8 @@ public class LegalTest {
             String page = Legal.fill(asset(n));
             assertFalse(n + " has a detail left unfilled", page.contains("{{"));
             assertTrue(page.contains(Legal.DATE));
+            assertTrue(page.contains("Capital Oracle Projects"));
+            assertTrue(page.contains("08114242536"));
         }
     }
 
