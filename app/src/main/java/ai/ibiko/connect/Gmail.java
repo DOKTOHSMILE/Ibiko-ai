@@ -278,7 +278,7 @@ public final class Gmail {
                 throw new IOException("Gmail closed the connection");
             }
             StringBuilder whole = new StringBuilder(l);
-            Matcher lit = Pattern.compile("\\{(\\d+)\\}$").matcher(l);
+            Matcher lit = Pattern.compile("\\{(\\d{1,9})\\}$").matcher(l);
             while (lit.find()) {
                 int n = Integer.parseInt(lit.group(1));
                 literals.add(bytes(n));
@@ -287,7 +287,7 @@ public final class Gmail {
                     break;
                 }
                 whole.append(" ").append(rest);
-                lit = Pattern.compile("\\{(\\d+)\\}$").matcher(rest);
+                lit = Pattern.compile("\\{(\\d{1,9})\\}$").matcher(rest);
             }
             String done = whole.toString();
             if (done.startsWith(t + " ")) {

@@ -288,7 +288,7 @@ public final class MeasuredDesign {
     private static final Pattern SIZE = Pattern.compile(
             "(-?\\d+(?:\\.\\d+)?)\\s*([a-z'\"]*)\\s*(?:x|×|by|\\*)\\s*(-?\\d+(?:\\.\\d+)?)\\s*([a-z'\"]*)\\s*(?:x|×|by|\\*)\\s*(-?\\d+(?:\\.\\d+)?)\\s*([a-z'\"]*)");
     private static final Pattern AT = Pattern.compile("at\\s*\\(?\\s*(-?\\d+(?:\\.\\d+)?)\\s*([a-z'\"]*)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)\\s*([a-z'\"]*)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)\\s*([a-z'\"]*)");
-    private static final Pattern REPEAT = Pattern.compile("repeat\\s+(\\d+)\\s*(?:times)?\\s*(?:every|spaced|at)\\s+(-?\\d+(?:\\.\\d+)?)\\s*([a-z'\"]*?)\\s*(?:along|on)\\s*([xz])");
+    private static final Pattern REPEAT = Pattern.compile("repeat\\s+(\\d{1,4})\\s*(?:times)?\\s*(?:every|spaced|at)\\s+(-?\\d+(?:\\.\\d+)?)\\s*([a-z'\"]*?)\\s*(?:along|on)\\s*([xz])");
     private static final Pattern TURN = Pattern.compile("(?:turn|turned|rotate|rotated|yaw)\\s*(-?\\d+(?:\\.\\d+)?)");
 
     /** The parts in the lines (units converted to metres, repeats expanded), with the problems found in them. */
@@ -418,7 +418,7 @@ public final class MeasuredDesign {
     }
 
     private static final Pattern BARE = Pattern.compile("^[\\s|]*\\(?\\s*(-?\\d+(?:\\.\\d+)?)\\s*([a-z'\"]*)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)\\s*([a-z'\"]*)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)\\s*([a-z'\"]*)");
-    private static final Pattern SPREAD = Pattern.compile("(?:repeat|x|×)\\s*(\\d+)(?!\\s*(?:every|spaced))\\b|\\b(\\d+) of them\\b");
+    private static final Pattern SPREAD = Pattern.compile("(?:repeat|x|×)\\s*(\\d{1,4})(?!\\s*(?:every|spaced))\\b|\\b(\\d{1,4}) of them\\b");
     private static final Pattern OFFSET = Pattern.compile("(-?\\d+(?:\\.\\d+)?)\\s*([a-z'\"]*)\\s+(up|high|above|off the ground|from the ground|from the floor|left|right|forward|forwards|back|backward|backwards|in front|behind)\\b");
 
     /** Where a part goes, worked out: its centre x and z, its bottom y, its footprint, and the face it lies along. */
