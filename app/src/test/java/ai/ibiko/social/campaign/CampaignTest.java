@@ -105,6 +105,8 @@ public class CampaignTest {
         c.perDay = 2;
         // counted from several threads at once (the planner asks for batches side by side): an atomic count
         final java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        // each post its own words: one time slot is shared by both accounts now, so batch-local numbers would repeat
+        final java.util.concurrent.atomic.AtomicInteger written = new java.util.concurrent.atomic.AtomicInteger();
         CampaignPlanner.Brain brain = (system, prompt, tokens) -> {
             calls.incrementAndGet();
             if (prompt.contains("Plan its strategy as JSON")) {
@@ -120,7 +122,7 @@ public class CampaignTest {
             for (String l : prompt.split("\n")) {
                 if (l.matches("^\\d+\\. .*")) {
                     n++;
-                    posts.append(n > 1 ? "," : "").append("{\"n\":").append(n).append(",\"text\":\"Post ").append(n)
+                    posts.append(n > 1 ? "," : "").append("{\"n\":").append(n).append(",\"text\":\"Post ").append(written.incrementAndGet())
                             .append(" with plenty of words in it\",\"headline\":\"H\",\"line\":\"L\"}");
                 }
             }
