@@ -215,6 +215,8 @@ public final class CampaignsActivity extends AppCompatActivity {
         quick.addView(chip("Today", false, v -> startActivity(new Intent(this, TodayActivity.class))), marginStart(8));
         quick.addView(chip("Calendar", false, v -> startActivity(new Intent(this, CalendarActivity.class))), marginStart(8));
         quick.addView(chip("Products", false, v -> startActivity(new Intent(this, CatalogActivity.class))), marginStart(8));
+        quick.addView(chip("Media", false, v -> startActivity(LibraryActivity.intent(this, LibraryActivity.MEDIA))), marginStart(8));
+        quick.addView(chip("Results", false, v -> startActivity(LibraryActivity.intent(this, LibraryActivity.RESULTS))), marginStart(8));
         final int leadCount = waitingLeads;
         quick.addView(chip(leadCount > 0 ? "Leads · " + leadCount : "Leads", false,
                 v -> startActivity(SocialActivity.leads(this, null))), marginStart(8));
