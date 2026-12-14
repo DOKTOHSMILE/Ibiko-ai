@@ -109,7 +109,6 @@ public final class CampaignRunner extends BroadcastReceiver {
         // posting waits for pages and for each post to show (minutes): it runs on its own thread, and the alarm's
         // broadcast is let go at once rather than held open for all of it (which froze the app on a long run)
         safety(app, System.currentTimeMillis() + SAFETY_MS);
-        openToPost(app);
         new Thread(() -> {
             // kept alive for the run: the phone stays awake, and Ibiko's one running notification (where Android
             // allows it from here) keeps the app from being closed mid-post
@@ -249,26 +248,11 @@ public final class CampaignRunner extends BroadcastReceiver {
         arm(c, more ? now + GAP_MS : 0);
     }
 
-    /** The setting: a due post brings Ibiko on screen by itself (needs "Display over other apps"). */
-    public static final String OPEN_TO_POST = "open_to_post";
-
     /**
-     * When the person turned it on and allowed it: Ibiko comes on screen as posts fall due, so the phone can't pause it
-     * mid-post. Only when a post is actually due.
+     * The setting: the network's page is drawn in an invisible window that lets every touch through (needs "Display
+     * over other apps"), so composers that never open in a hidden page work, and Ibiko never comes on screen.
      */
-    static void openToPost(Context app) {
-        try {
-            if (!app.getSharedPreferences("ibiko", Context.MODE_PRIVATE).getBoolean(OPEN_TO_POST, false)
-                    || !android.provider.Settings.canDrawOverlays(app)
-                    || overdue(store(app).all(), System.currentTimeMillis()) == 0) {
-                return;
-            }
-            app.startActivity(new Intent(app, ai.ibiko.chat.ui.RunNowActivity.class)
-                    .putExtra(ai.ibiko.chat.ui.RunNowActivity.FROM_ALARM, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (RuntimeException ignored) {
-            // not allowed after all: the run goes on in the background
-        }
-    }
+    public static final String OPEN_TO_POST = "open_to_post";
 
     /** Runs now: the due posts go (as when their alarm comes). */
     public static void kick(Context c) {

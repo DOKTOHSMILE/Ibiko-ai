@@ -571,10 +571,13 @@ public final class SocialPoster {
         final CountDownLatch done = new CountDownLatch(1);
         final String[] stage = {"waiting"};
         final WebView[] holder = new WebView[1];
+        final android.view.ViewGroup[] ghost = new android.view.ViewGroup[1];
         final boolean[] dropped = {false};
         main.post(() -> {
             try {
                 android.view.ViewGroup onScreen = PostWindow.frame();
+                // not on the posting screen: an invisible window, where allowed, so the page runs as if seen
+                ghost[0] = onScreen == null ? PostWindow.ghost(app) : null;
                 // on the posting screen when it is open (the page drawn and run as the person would see it), else hidden
                 WebView w = new WebView(onScreen != null ? onScreen.getContext() : app);
                 holder[0] = w;
@@ -602,6 +605,9 @@ public final class SocialPoster {
                 if (onScreen != null) {
                     onScreen.removeAllViews();
                     onScreen.addView(w, new android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+                } else if (ghost[0] != null) {
+                    ghost[0].addView(w, new android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                             android.view.ViewGroup.LayoutParams.MATCH_PARENT));
                 } else {
                     w.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
@@ -698,6 +704,10 @@ public final class SocialPoster {
                     ((android.view.ViewGroup) holder[0].getParent()).removeView(holder[0]);
                 }
                 holder[0].destroy();
+            }
+            if (ghost[0] != null) {
+                PostWindow.unghost(app, ghost[0]);
+                ghost[0] = null;
             }
         });
         CookieManager.getInstance().flush();

@@ -36,6 +36,52 @@ public final class PostWindow {
         return frame != null;
     }
 
+    /**
+     * An invisible window over the screen for a background post, or null when the person hasn't allowed it. The page is
+     * drawn and run as if on screen (composers that wait to be seen open), but it is fully see-through and takes no
+     * touch or key, so the person carries on in whatever app they are using. Main thread.
+     */
+    static ViewGroup ghost(android.content.Context app) {
+        try {
+            if (!app.getSharedPreferences("ibiko", android.content.Context.MODE_PRIVATE)
+                    .getBoolean(ai.ibiko.social.campaign.CampaignRunner.OPEN_TO_POST, false)
+                    || !android.provider.Settings.canDrawOverlays(app)) {
+                return null;
+            }
+            android.view.WindowManager wm = app.getSystemService(android.view.WindowManager.class);
+            if (wm == null) {
+                return null;
+            }
+            android.util.DisplayMetrics dm = app.getResources().getDisplayMetrics();
+            android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(
+                    Math.max(720, dm.widthPixels), Math.max(1280, dm.heightPixels),
+                    android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                            | android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    android.graphics.PixelFormat.TRANSLUCENT);
+            lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+            lp.alpha = 0f; // nothing shows, and Android lets touches pass an overlay this clear
+            android.widget.FrameLayout host = new android.widget.FrameLayout(app);
+            wm.addView(host, lp);
+            return host;
+        } catch (RuntimeException e) {
+            return null; // not allowed after all: a hidden page, as before
+        }
+    }
+
+    /** Takes the invisible window away. Main thread. */
+    static void unghost(android.content.Context app, ViewGroup host) {
+        try {
+            android.view.WindowManager wm = app.getSystemService(android.view.WindowManager.class);
+            if (wm != null && host != null) {
+                wm.removeViewImmediate(host);
+            }
+        } catch (RuntimeException ignored) {
+            // already gone
+        }
+    }
+
     private static volatile java.util.function.Consumer<String> watcher;
 
     /** The posting screen follows each stage of the page (main thread); null to stop. */
