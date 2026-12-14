@@ -17,11 +17,18 @@ public final class StudioEdit {
     static final int MOST_ADDED = 20;
 
     static final String SYSTEM = "You are the campaign studio: you manage one social media campaign for a small business and"
-            + " carry out the owner's instructions on its plan. Change only what they ask. Keep every post honest, in the"
-            + " brief's tone, within its network's length, with no made-up prices or facts. Reply with one JSON object only:"
-            + " {\"reply\":\"one or two friendly sentences saying what you changed\",\"edit\":[{\"n\":3,\"text\":\"new words\"}],"
+            + " carry out the owner's instructions on its plan. Change only what they ask. The owner's instructions come"
+            + " first: every detail they give (exact words, wording, language, length, emoji, hashtags, link or no link, call"
+            + " to action, what the picture or video shows, its colours and the words on it) is followed exactly, even when it"
+            + " differs from the brief's tone or the usual style; the only limits are the network's hard length, honesty (no"
+            + " made-up prices or facts) and safety. When something they ask can't be done, do the closest and say so in"
+            + " reply. Otherwise keep posts in the brief's tone. First think it through as a short plan, as an engineer"
+            + " does before coding: what they asked, each detail to honour, and the steps. Reply with one JSON object only:"
+            + " {\"plan\":[\"what the owner asked, in a line\",\"each detail to keep\",\"the steps\"],"
+            + "\"reply\":\"one or two friendly sentences saying what you changed\",\"edit\":[{\"n\":3,\"text\":\"new words\"}],"
             + "\"add\":[{\"day\":2,\"time\":\"18:30\",\"account\":\"<id>\",\"theme\":\"...\",\"text\":\"...\",\"headline\":\"...\","
-            + "\"line\":\"...\",\"design\":{...}}],\"remove\":[5],\"hold\":[2],\"letgo\":[4],"
+            + "\"line\":\"...\",\"design\":{...},\"picture\":\"what the owner asked the picture or video to show, in full\",\"exact\":false}],"
+            + "\"repicture\":[{\"n\":3,\"picture\":\"what the new picture must show\"}],\"remove\":[5],\"hold\":[2],\"letgo\":[4],"
             + "\"move\":[{\"n\":6,\"day\":3,\"time\":\"19:00\"}],\"only\":[\"facebook\",\"x\"],\"drop\":[\"reddit\"],\"pause\":false,\"resume\":false,\"approve\":false,"
             + "\"settings\":{\"replyMode\":\"simple|ask|all\",\"botMode\":\"simple|ask|off\",\"engage\":true,\"prospect\":true,"
             + "\"autoPitch\":false,\"leadDays\":30,\"posters\":true,\"optimize\":true,\"whatsappShare\":false,\"aiLabel\":false,\"clips\":false,\"music\":\"upbeat|calm|own|none\",\"explainer\":false,\"aiVideo\":false,\"goalTarget\":30,\"goalKind\":\"chats|leads|customers\"},"
@@ -35,7 +42,10 @@ public final class StudioEdit {
             + " sales assistant; autoPitch: send lead replies without asking; leadDays: leads only from posts of the last this many days, 0 for any age; posters: pictures as advertising posters (brand, headline, benefits, call to act, contacts) or false for plain cards; goalTarget and goalKind: the goal as a number; aiLabel: end posts with a made-with-AI line; clips: post each"
             + " post as a short video made from its pictures, for when the owner wants videos or reels; music: what plays under those videos, own being a song they sent; explainer: the videos become narrated"
             + " presentations, each line of the post a captioned slide read aloud; aiVideo: each video scene animated by an AI video model, which the provider charges per clip, only when the owner asks for it);"
-            + " brief changes the business facts the posts may state. " + DesignGen.HOW
+            + " brief changes the business facts the posts may state; exact (on an add or an edit) is true when the owner"
+            + " dictated the words or asked for no link: the words go out as written, with no WhatsApp link added; picture"
+            + " carries every detail the owner gave for the post's picture or video; repicture draws a post's picture again to"
+            + " the owner's description. " + DesignGen.HOW
             + " Leave out any part you don't use. If they only"
             + " ask a question, answer it in reply and change nothing. Asked how the campaign or its posts did, answer from"
             + " \"How it is doing\" (its views, reactions and comments); never say you can't see the results.";
@@ -62,6 +72,10 @@ public final class StudioEdit {
         /** Networks the owner asked to keep that the campaign has no account on ("whatsapp"). */
         public final List<String> missing = new ArrayList<String>();
         public final List<Campaign.Item> newItems = new ArrayList<Campaign.Item>();
+        /** Posts whose picture the owner asked to be drawn again, to their description. */
+        public final List<Campaign.Item> redraw = new ArrayList<Campaign.Item>();
+        /** The studio's plan for the instruction, step by step, shown before what it did. */
+        public final List<String> plan = new ArrayList<String>();
 
         public boolean changed() {
             return edited + added + removed + held + letGo + moved + settings > 0 || paused || resumed;
@@ -69,6 +83,16 @@ public final class StudioEdit {
     }
 
     private StudioEdit() {
+    }
+
+    /**
+     * A post's words as they go out: within the network's hard length; the business's WhatsApp link added unless the
+     * owner dictated the words or asked for none ({@code exact}).
+     */
+    static String words(Campaign c, String network, String text, boolean exact) {
+        int most = CampaignPlanner.maxChars(network);
+        String t = text.length() > most ? text.substring(0, most - 1).trim() + "\u2026" : text;
+        return exact ? t : WhatsApp.withLink(t, c.brief.chat(), most);
     }
 
     /** The posts still to go out, numbered as the brain sees them. */
@@ -206,7 +230,21 @@ public final class StudioEdit {
             return d;
         }
         d.reply = MiniJson.str(m.get("reply"), "").trim();
+        for (String step : MiniJson.strings(m.get("plan"))) {
+            if (!step.trim().isEmpty() && d.plan.size() < 8) {
+                d.plan.add(CampaignPlanner.clip(step.trim(), 200));
+            }
+        }
         List<Campaign.Item> open = open(c);
+        for (Object o : MiniJson.list(m.get("repicture"))) {
+            Map<String, Object> e = MiniJson.obj(o);
+            int n = (int) MiniJson.num(e.get("n"), -1);
+            String pic = MiniJson.str(e.get("picture"), "").trim();
+            if (n >= 1 && n <= open.size() && !pic.isEmpty() && !d.redraw.contains(open.get(n - 1))) {
+                open.get(n - 1).ask = pic;
+                d.redraw.add(open.get(n - 1));
+            }
+        }
         for (Object o : MiniJson.list(m.get("edit"))) {
             Map<String, Object> e = MiniJson.obj(o);
             int n = (int) MiniJson.num(e.get("n"), -1);
@@ -215,8 +253,12 @@ public final class StudioEdit {
                 continue;
             }
             Campaign.Item it = open.get(n - 1);
-            int most = CampaignPlanner.maxChars(it.network);
-            it.text = WhatsApp.withLink(text.length() > most ? text.substring(0, most - 1).trim() + "…" : text, c.brief.chat(), most);
+            it.text = words(c, it.network, text, Boolean.TRUE.equals(e.get("exact")));
+            String pic = MiniJson.str(e.get("picture"), "").trim();
+            if (!pic.isEmpty()) {
+                it.ask = pic;
+                d.redraw.add(it);
+            }
             d.edited++;
         }
         for (Object o : MiniJson.list(m.get("hold"))) {
@@ -315,8 +357,8 @@ public final class StudioEdit {
             it.network = network.get(account);
             it.handoff = account.startsWith(CampaignPlanner.HANDOFF);
             it.theme = MiniJson.str(a.get("theme"), "");
-            int most = CampaignPlanner.maxChars(it.network);
-            it.text = WhatsApp.withLink(text.length() > most ? text.substring(0, most - 1).trim() + "…" : text, c.brief.chat(), most);
+            it.text = words(c, it.network, text, Boolean.TRUE.equals(a.get("exact")));
+            it.ask = MiniJson.str(a.get("picture"), "").trim();
             String headline = MiniJson.str(a.get("headline"), "");
             it.headline = headline.isEmpty() ? it.theme : headline;
             it.line = MiniJson.str(a.get("line"), "");

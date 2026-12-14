@@ -568,7 +568,23 @@ public final class CampaignStudio {
                 for (Campaign.Item it : d.newItems) {
                     newPicture(app, now, it); // each added post's own picture, designed by the model
                 }
-                StringBuilder what = new StringBuilder(d.reply);
+                for (Campaign.Item it : d.redraw) {
+                    if (!d.newItems.contains(it)) {
+                        newPicture(app, now, it); // drawn again to what the owner described
+                    }
+                }
+                if (!d.redraw.isEmpty()) {
+                    save(app, now);
+                }
+                StringBuilder what = new StringBuilder();
+                if (!d.plan.isEmpty()) {
+                    what.append("Plan:");
+                    for (int i = 0; i < d.plan.size(); i++) {
+                        what.append("\n").append(i + 1).append(". ").append(d.plan.get(i));
+                    }
+                    what.append("\n\n");
+                }
+                what.append(d.reply);
                 if (d.changed() || d.started) {
                     what.append("\n\n").append(summary(d));
                 }

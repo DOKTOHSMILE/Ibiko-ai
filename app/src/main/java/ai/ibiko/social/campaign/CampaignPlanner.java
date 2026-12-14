@@ -678,7 +678,11 @@ public final class CampaignPlanner {
     public static String designBrief(Campaign c, Campaign.Item it) {
         String words = it.text.replaceAll("\\s+", " ").trim();
         StringBuilder s = new StringBuilder("Design the picture for this ").append(CampaignRunner.shown(it.network))
-                .append(" post.\nHeadline on the picture: ").append(it.headline)
+                .append(" post.\n");
+        if (!it.ask.isEmpty()) {
+            s.append("THE OWNER ASKED FOR THIS PICTURE (follow every detail; it overrides the rest): ").append(it.ask).append('\n');
+        }
+        s.append("Headline on the picture: ").append(it.headline)
                 .append("\nLine under it: ").append(it.line)
                 .append("\nTheme: ").append(it.theme)
                 .append("\nWhat the business does: ").append(c.brief.offer.isEmpty() ? c.brief.business : c.brief.offer)

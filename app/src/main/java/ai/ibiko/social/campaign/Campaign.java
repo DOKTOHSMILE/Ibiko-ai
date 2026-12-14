@@ -153,6 +153,8 @@ public final class Campaign {
         public State state = State.PLANNED;
         /** The picture's words, the model's design for it, and the seed its fresh design is drawn from. */
         public String headline = "", line = "", design = "";
+        /** What the owner asked this post's picture or video to show, in their words ("" when they didn't say). */
+        public String ask = "";
         /** The storyboard the brain directed for the video ({@link VideoPlan#json}), or "" for one Ibiko writes from the post. */
         public String story = "";
         public long seed;
@@ -199,6 +201,7 @@ public final class Campaign {
             m.put("headline", headline);
             m.put("line", line);
             m.put("design", design);
+            m.put("ask", ask);
             if (!story.isEmpty()) {
                 m.put("story", story);
             }
@@ -234,6 +237,7 @@ public final class Campaign {
             i.headline = MiniJson.str(m.get("headline"), "");
             i.line = MiniJson.str(m.get("line"), "");
             i.design = MiniJson.str(m.get("design"), "");
+            i.ask = MiniJson.str(m.get("ask"), "");
             i.story = MiniJson.str(m.get("story"), "");
             i.designed = Boolean.TRUE.equals(m.get("designed"));
             try {
