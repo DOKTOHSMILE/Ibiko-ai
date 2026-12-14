@@ -74,6 +74,57 @@ public final class ApiPoster {
         return p == Platform.X && has(c, X_TOKEN);
     }
 
+    /**
+     * Whether the saved keys work, in words, without posting anything: the Page's name for Facebook, the account's
+     * handle for X. Off the main thread.
+     */
+    public static String check(android.content.Context c) {
+        StringBuilder out = new StringBuilder();
+        try {
+            if (has(c, FB_TOKEN) && !page(c).isEmpty()) {
+                String[] r = get(GRAPH + enc(page(c)) + "?fields=name&access_token=" + enc(token(c, FB_TOKEN)), null);
+                Map<String, Object> m = json(r[1]);
+                String name = MiniJson.str(m.get("name"), "");
+                out.append(r[0].startsWith("2") && !name.isEmpty() ? "Facebook: works, posting as the Page \u201C" + name + "\u201D."
+                        : "Facebook: " + facebookSaid(r[0], r[1]).why);
+            } else {
+                out.append("Facebook: no Page ID and token saved.");
+            }
+        } catch (IOException | RuntimeException e) {
+            out.append("Facebook: couldn't be reached.");
+        }
+        out.append('\n');
+        try {
+            if (has(c, X_TOKEN)) {
+                String[] r = get(X_API + "users/me", "Bearer " + token(c, X_TOKEN));
+                String user = MiniJson.str(MiniJson.obj(json(r[1]).get("data")).get("username"), "");
+                out.append(r[0].startsWith("2") && !user.isEmpty() ? "X: works, posting as @" + user + "."
+                        : xSaid(r[0], r[1]).why);
+            } else {
+                out.append("X: no token saved.");
+            }
+        } catch (IOException | RuntimeException e) {
+            out.append("X: couldn't be reached.");
+        }
+        return out.toString();
+    }
+
+    private static String[] get(String url, String auth) throws IOException {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            h.setConnectTimeout(20_000);
+            h.setReadTimeout(30_000);
+            if (auth != null) {
+                h.setRequestProperty("Authorization", auth);
+            }
+            int code = h.getResponseCode();
+            InputStream in = code >= 400 ? h.getErrorStream() : h.getInputStream();
+            return new String[]{String.valueOf(code), in == null ? "" : read(in)};
+        } finally {
+            h.disconnect();
+        }
+    }
+
     /** Posts the words, with the picture when given. Off the main thread. */
     public static Sent post(android.content.Context c, Platform p, String words, File picture) {
         try {
