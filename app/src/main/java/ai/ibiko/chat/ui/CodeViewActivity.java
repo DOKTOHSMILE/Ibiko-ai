@@ -100,7 +100,7 @@ public final class CodeViewActivity extends AppCompatActivity {
         }
         final String small = code;
         final File from = file;
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             final BigText.Lines read = from != null ? BigText.read(from) : BigText.of(small);
             runOnUiThread(() -> show(read));
         }, "ibiko-code-view").start();

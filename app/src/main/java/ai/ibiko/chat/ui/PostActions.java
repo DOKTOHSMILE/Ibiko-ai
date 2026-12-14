@@ -58,7 +58,7 @@ final class PostActions {
         Toast.makeText(a, "Making the video in " + ai.ibiko.social.campaign.VideoPlan.FORMATS.length + " sizes. This takes a few minutes\u2026",
                 Toast.LENGTH_LONG).show();
         final android.content.Context app = a.getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             int saved = 0;
             for (java.io.File f : CampaignRunner.videoSizes(app, c, it)) {
                 if (PostShareActivity.videoToGallery(app, f)) {
@@ -75,7 +75,7 @@ final class PostActions {
     static void everySize(final Activity a, final Campaign c, final Campaign.Item it) {
         Toast.makeText(a, "Drawing " + ai.ibiko.social.campaign.AdPoster.SIZES.length + " sizes\u2026", Toast.LENGTH_SHORT).show();
         final android.content.Context app = a.getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             int saved = 0;
             ai.ibiko.social.campaign.AdPoster.Art art = ai.ibiko.social.campaign.CampaignArt.art(app, c, it);
             java.io.File dir = new java.io.File(new java.io.File(new java.io.File(app.getFilesDir(), "campaigns"), ai.ibiko.social.campaign.Catalog.safe(c.id)), "sizes");
@@ -176,7 +176,7 @@ final class PostActions {
                     } else if (l.equals("New picture")) {
                         Toast.makeText(a, "Designing a fresh picture\u2026", Toast.LENGTH_SHORT).show();
                         final android.content.Context app = a.getApplicationContext();
-                        new Thread(() -> {
+                        ai.ibiko.Background.job(() -> {
                             java.io.File made = ai.ibiko.social.campaign.CampaignStudio.newPicture(app, c, it);
                             a.runOnUiThread(() -> {
                                 if (made == null) {

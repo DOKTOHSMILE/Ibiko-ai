@@ -71,7 +71,7 @@ public class SettingsLearningActivity extends SettingsActivity {
             fillTaught();
             android.view.View forget = Ui.button(this, "Forget what it was taught from files", false);
             forget.setOnClickListener(v -> confirm("Forget every answer taught from a training file? What you confirmed in the chat stays.", () ->
-                    new Thread(() -> {
+                    ai.ibiko.Background.job(() -> {
                         ai.ibiko.ibiko1.Taught.of(brainDir()).clear();
                         runOnUiThread(this::fillTaught);
                     }, "ibiko-taught").start()));
@@ -100,7 +100,7 @@ public class SettingsLearningActivity extends SettingsActivity {
                     Ui.wide(this, 6));
             android.view.View clear = Ui.button(this, "Remove imported knowledge", false);
             clear.setOnClickListener(v -> confirm("Remove every imported dataset? What Ibiko v1 learned from you stays.", () ->
-                    new Thread(() -> {
+                    ai.ibiko.Background.job(() -> {
                         store().clearImported();
                         runOnUiThread(this::fillKnowledge);
                     }, "ibiko-knowledge").start()));
@@ -120,7 +120,7 @@ public class SettingsLearningActivity extends SettingsActivity {
         if (taughtSummary == null) {
             return;
         }
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             ai.ibiko.ibiko1.Taught t = ai.ibiko.ibiko1.Taught.of(brainDir());
             int n = t.size();
             int[] made = t.vectorsMade();
@@ -137,7 +137,7 @@ public class SettingsLearningActivity extends SettingsActivity {
     private void teachFrom(final android.net.Uri uri) {
         final android.content.Context app = getApplicationContext();
         final ProgressShown shown = progress("Teaching Ibiko v1");
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             long size = -1;
             try (android.database.Cursor c = app.getContentResolver().query(uri,
                     new String[]{android.provider.OpenableColumns.SIZE}, null, null, null)) {

@@ -55,7 +55,7 @@ final class PhoneActs {
                 final String task = order.kind == ai.ibiko.llm.BrainOrder.Kind.UNZIP ? "unzip the zip file" : "find the zip file";
                 final java.util.List<java.io.File> roots = a.shellRoots();
                 final java.io.File home = new java.io.File(a.getFilesDir(), "shell");
-                new Thread(() -> { // a big zip never freezes the screen
+                ai.ibiko.Background.job(() -> { // a big zip never freezes the screen
                     String report;
                     try {
                         report = ai.ibiko.ops.shell.LocalShell.run(task, roots, home);

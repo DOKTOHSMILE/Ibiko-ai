@@ -186,7 +186,7 @@ final class WritingTurns {
         final ai.ibiko.llm.TaskSize.Tier strong = ai.ibiko.llm.TaskSize.Tier.STRONG;
         final int room = Math.max(1500, ai.ibiko.chat.Tuning.CHAT_TOKENS.get(a.prefs) * 4);
         final String system = "You are " + a.labelOf(mode) + ", writing for the user. You plan a piece before you write it.";
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             a.activity("Drawing the plan: the outline");
             String outline = a.model.task(system, ai.ibiko.agent.WritingPlan.outlinePrompt(task), room, piece -> a.alive(id), strong);
             if (outline == null || !a.alive(id)) {

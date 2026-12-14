@@ -253,7 +253,7 @@ final class ModelMenu {
             fetch.setEnabled(false);
             status.setVisibility(android.view.View.VISIBLE);
             status.setText("Asking " + p.title + " for its models\u2026");
-            new Thread(() -> {
+            ai.ibiko.Background.job(() -> {
                 java.util.List<String> got = null;
                 String why = null;
                 try {

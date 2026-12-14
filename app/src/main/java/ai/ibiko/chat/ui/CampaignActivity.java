@@ -568,7 +568,7 @@ public final class CampaignActivity extends AppCompatActivity {
             return;
         }
         final android.content.Context app = getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             boolean ok = ai.ibiko.social.campaign.CampaignArt.keepLogo(app, c.brief, c.id, uri);
             runOnUiThread(() -> {
                 android.widget.Toast.makeText(this, ok ? "Logo added: it goes on the posters and videos made from now."
@@ -677,7 +677,7 @@ public final class CampaignActivity extends AppCompatActivity {
 
     private void putInCalendar(final String campaignId, final boolean on) {
         final android.content.Context app = getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             int n = ai.ibiko.social.campaign.CampaignRunner.setCalendar(app, campaignId, on);
             runOnUiThread(() -> {
                 String said = !on ? "Its posts are out of your calendar."
@@ -696,7 +696,7 @@ public final class CampaignActivity extends AppCompatActivity {
     private void download(final Campaign c) {
         android.widget.Toast.makeText(this, "Making the zip\u2026", android.widget.Toast.LENGTH_SHORT).show();
         final android.content.Context app = getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             java.io.File out = new java.io.File(new java.io.File(app.getFilesDir(), "exports"),
                     ai.ibiko.social.campaign.CampaignExport.fileName(c));
             int pics = -1;

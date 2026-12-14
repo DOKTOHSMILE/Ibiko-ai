@@ -1294,7 +1294,7 @@ public final class ChatBook {
             final File files = file == null ? null : file.getParentFile();
             final String group = found.group;
             if (files != null && group != null) {
-                new Thread(() -> ai.ibiko.main.ChatSpace.delete(files, group), "ibiko-forget-chat").start();
+                ai.ibiko.Background.job(() -> ai.ibiko.main.ChatSpace.delete(files, group), "ibiko-forget-chat").start();
             }
         }
         if (found.id.equals(currentId)) {

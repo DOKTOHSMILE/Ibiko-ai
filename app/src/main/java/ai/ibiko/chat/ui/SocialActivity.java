@@ -572,7 +572,7 @@ public final class SocialActivity extends AppCompatActivity {
                 .setPositiveButton("Send", (d, w) -> {
                     l.reply = reply.getText().toString().trim();
                     android.widget.Toast.makeText(this, "Sending…", android.widget.Toast.LENGTH_SHORT).show();
-                    new Thread(() -> {
+                    ai.ibiko.Background.job(() -> {
                         ai.ibiko.social.SocialPoster.Result r = ai.ibiko.social.campaign.LeadSender.send(getApplicationContext(), l);
                         runOnUiThread(() -> {
                             android.widget.Toast.makeText(this, r.said, android.widget.Toast.LENGTH_LONG).show();

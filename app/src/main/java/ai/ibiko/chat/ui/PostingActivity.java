@@ -98,7 +98,7 @@ public final class PostingActivity extends Activity {
             return;
         }
         final Context app = getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             CampaignRunner.OnScreen got;
             try {
                 got = CampaignRunner.postOnScreen(app, camp, item, line -> runOnUiThread(() -> status.setText(line)));

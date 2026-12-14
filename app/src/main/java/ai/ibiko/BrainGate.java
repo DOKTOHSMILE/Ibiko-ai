@@ -65,7 +65,7 @@ final class BrainGate {
         a.noteUser(text);
         final String agent = a.stage == null ? "ibiko" : a.stage.agent();
         final android.content.Context app = a.getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             String said;
             try {
                 long now = System.currentTimeMillis();

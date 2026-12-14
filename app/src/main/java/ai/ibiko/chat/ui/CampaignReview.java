@@ -141,7 +141,7 @@ public final class CampaignReview {
         }
         android.widget.Toast.makeText(a, "Starting “" + c.name + "”: drawing its pictures…", android.widget.Toast.LENGTH_LONG).show();
         final android.content.Context app = a.getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             String why = CampaignRunner.start(app, c);
             a.runOnUiThread(() -> {
                 android.widget.Toast.makeText(a, why == null ? "“" + c.name + "” is running: " + c.progress() : why,
