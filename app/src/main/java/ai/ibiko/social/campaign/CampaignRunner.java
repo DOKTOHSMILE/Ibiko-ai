@@ -466,6 +466,23 @@ public final class CampaignRunner extends BroadcastReceiver {
             fail(c, camp, it, "its picture couldn't be drawn on this phone");
             return;
         }
+        String viaApi = "";
+        if (ai.ibiko.social.ApiPoster.ready(c, net)) {
+            // the network's official API first (as Buffer and Meta Business Suite post): nothing on screen, and the
+            // network hands back the post's own link; refused, the web page below posts it as before
+            java.util.List<File> pics = textOnly ? new java.util.ArrayList<File>() : clipped(c, camp, it, pictures(picture, it));
+            ai.ibiko.social.ApiPoster.Sent s = ai.ibiko.social.ApiPoster.post(c, net, outgoing(camp, it),
+                    pics.isEmpty() ? null : pics.get(0));
+            if (s.ok) {
+                posted(c).add(a.id, it.text, it.headline, now);
+                it.state = Campaign.State.POSTED;
+                it.checked = 1;
+                it.url = s.url;
+                it.result = "Posted through the " + net.shown + " API: " + s.url;
+                return;
+            }
+            viaApi = " (The " + net.shown + " API didn't take it first: " + s.why + ")";
+        }
         SocialPoster.Result r;
         PostCheck.Seen seen = null;
         synchronized (SocialWeb.SWITCH) { // switch, post, switch back: nothing else posts or switches meanwhile
@@ -493,6 +510,9 @@ public final class CampaignRunner extends BroadcastReceiver {
             posted(c).add(a.id, it.text, it.headline, now); // pressed Post: never put out again on this account
             checked(c, camp, it, seen, a.label, net.shown, r.said);
             return;
+        }
+        if (!viaApi.isEmpty()) {
+            r = SocialPoster.Result.failed(r.said + viaApi);
         }
         if (r.said.startsWith("Not posted:")) {
             it.at = now + LIMIT_WAIT_MS; // a daily or hourly limit: later, not failed

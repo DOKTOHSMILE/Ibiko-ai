@@ -552,7 +552,9 @@ public final class SocialActivity extends AppCompatActivity {
         box.setOrientation(LinearLayout.VERTICAL);
         int p = Ui.dp(this, 20);
         box.setPadding(p, Ui.dp(this, 8), p, 0);
-        box.addView(Ui.text(this, "Their post", 13, Ui.SUB, false));
+        box.addView(Ui.text(this, "Their post" + (l.mood.isEmpty() ? "" : " \u00B7 " + l.mood
+                + ("negative".equals(l.mood) ? ": a complaint or upset, answer with care" : "")), 13,
+                "negative".equals(l.mood) ? Ui.AMBER : Ui.SUB, false));
         box.addView(Ui.text(this, l.snippet, 14, Ui.TEXT, false), Ui.wide(this, 4));
         box.addView(Ui.text(this, "Your reply, under their post", 13, Ui.SUB, false), Ui.wide(this, 14));
         final android.widget.EditText reply = Ui.field(this, "Reply", l.reply, false, true);

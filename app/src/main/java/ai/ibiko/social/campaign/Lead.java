@@ -36,6 +36,8 @@ public final class Lead {
     public String note = "";
     /** For a reply: what the comment was (thanks, price, availability, order, question, complaint, other). */
     public String topic = "";
+    /** How the post or comment reads: "positive", "neutral" or "negative" ("" when not judged). */
+    public String mood = "";
 
     Map<String, Object> json() {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -59,6 +61,7 @@ public final class Lead {
         m.put("remindedAt", (double) remindedAt);
         m.put("note", note);
         m.put("topic", topic);
+        m.put("mood", mood);
         return m;
     }
 
@@ -93,6 +96,7 @@ public final class Lead {
             l.state = State.DISMISSED; // a value this build doesn't know: never sent by itself
         }
         l.topic = MiniJson.str(m.get("topic"), "");
+        l.mood = MiniJson.str(m.get("mood"), "");
         return l;
     }
 

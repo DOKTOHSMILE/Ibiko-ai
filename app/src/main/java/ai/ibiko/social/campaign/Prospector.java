@@ -138,7 +138,8 @@ public final class Prospector {
                 .append(" characters)")
                 .append(brief.chat().isEmpty() ? "" : "; a reply may end with the WhatsApp chat link, exactly as given, so they can order in one tap")
                 .append(". Leave out every post that doesn't truly fit.\n")
-                .append("JSON: {\"leads\":[{\"n\":1,\"fit\":0.8,\"why\":\"asks for a cake baker in Lagos\",\"reply\":\"...\"}]}");
+                .append("Give each its mood: \"positive\", \"neutral\" or \"negative\" (a complaint or an angry post).\n")
+                .append("JSON: {\"leads\":[{\"n\":1,\"fit\":0.8,\"mood\":\"neutral\",\"why\":\"asks for a cake baker in Lagos\",\"reply\":\"...\"}]}");
         return s.toString();
     }
 
@@ -151,7 +152,8 @@ public final class Prospector {
         s.append("\nFor each that is a person's comment or question that deserves an answer, give its number, the answer")
                 .append(" (at most 260 characters) and what it was: \"thanks\", \"price\", \"availability\", \"order\" (how to buy),")
                 .append(" \"question\" (anything else asked), \"complaint\" or \"other\". Leave out the rest.")
-                .append("\nJSON: {\"replies\":[{\"n\":1,\"reply\":\"...\",\"kind\":\"price\"}]}");
+                .append(" Give each its mood: \"positive\", \"neutral\" or \"negative\".")
+                .append("\nJSON: {\"replies\":[{\"n\":1,\"reply\":\"...\",\"kind\":\"price\",\"mood\":\"neutral\"}]}");
         return s.toString();
     }
 
@@ -190,6 +192,7 @@ public final class Prospector {
             Lead l = new Lead();
             l.kind = leads ? Lead.Kind.LEAD : Lead.Kind.REPLY;
             l.topic = leads ? "" : topic(MiniJson.str(p.get("kind"), ""));
+            l.mood = mood(MiniJson.str(p.get("mood"), ""));
             l.url = posts.get(n - 1).url;
             l.snippet = posts.get(n - 1).snippet;
             l.posted = posts.get(n - 1).posted;
@@ -322,6 +325,12 @@ public final class Prospector {
     /** The kinds a reply may answer alone when the campaign allows simple ones. */
     static final java.util.Set<String> SIMPLE = new java.util.HashSet<String>(java.util.Arrays.asList("thanks", "price",
             "availability", "order"));
+
+    /** "positive", "neutral" or "negative"; anything else is "" (not judged). */
+    static String mood(String said) {
+        String m = said == null ? "" : said.trim().toLowerCase(java.util.Locale.ROOT);
+        return m.equals("positive") || m.equals("neutral") || m.equals("negative") ? m : "";
+    }
 
     static String topic(String kind) {
         String k = kind == null ? "" : kind.trim().toLowerCase(java.util.Locale.ROOT);
