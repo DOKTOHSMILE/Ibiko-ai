@@ -133,6 +133,9 @@ public final class CampaignRoom {
             return;
         }
         String page = a.prefs.getString(PAGE + campaignId, null);
+        if (LearningRoom.isLearning(a.prefs, page)) {
+            page = null; // an earlier version put the campaign in the Learning chat: it gets its own now
+        }
         if (section(page) == null) {
             ChatBook.Section s = a.chats.openOwn(c.name == null || c.name.trim().isEmpty() ? "Campaign" : c.name.trim(), "ibiko", false);
             page = s.id;
@@ -163,6 +166,10 @@ public final class CampaignRoom {
      */
     void adopt(String campaignId, String chatId) {
         if (campaignId == null || chatId == null || a.prefs == null) {
+            return;
+        }
+        if (LearningRoom.isLearning(a.prefs, chatId)) {
+            open(campaignId); // asked in the Learning chat: the campaign gets its own chat, the Learning chat stays for learning
             return;
         }
         a.prefs.edit().putString(PAGE + campaignId, chatId).putString(PURPOSE + chatId, campaignId)

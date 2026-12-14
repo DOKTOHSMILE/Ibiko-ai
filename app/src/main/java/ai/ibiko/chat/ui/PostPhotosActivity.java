@@ -69,7 +69,7 @@ public final class PostPhotosActivity extends Activity {
         }
         Toast.makeText(this, "Adding " + picked.size() + (picked.size() == 1 ? " photo…" : " photos…"), Toast.LENGTH_SHORT).show();
         finish();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             String said;
             try {
                 said = add(app, campaignId, itemId, CampaignMedia.bring(app, campaignId, picked));

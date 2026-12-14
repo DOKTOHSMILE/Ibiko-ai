@@ -87,7 +87,7 @@ public final class DirectCommands {
             host.cancelModel();
             host.ask(text);
         }, host.remoteModel() ? WAIT_API_MS : WAIT_PHONE_MS);
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             host.holdReply(true);
             String reply;
             try {

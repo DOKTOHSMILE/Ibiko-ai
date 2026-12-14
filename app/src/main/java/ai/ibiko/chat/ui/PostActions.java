@@ -58,7 +58,7 @@ final class PostActions {
         Toast.makeText(a, "Making the video in " + ai.ibiko.social.campaign.VideoPlan.FORMATS.length + " sizes. This takes a few minutes\u2026",
                 Toast.LENGTH_LONG).show();
         final android.content.Context app = a.getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             int saved = 0;
             for (java.io.File f : CampaignRunner.videoSizes(app, c, it)) {
                 if (PostShareActivity.videoToGallery(app, f)) {
@@ -75,7 +75,7 @@ final class PostActions {
     static void everySize(final Activity a, final Campaign c, final Campaign.Item it) {
         Toast.makeText(a, "Drawing " + ai.ibiko.social.campaign.AdPoster.SIZES.length + " sizes\u2026", Toast.LENGTH_SHORT).show();
         final android.content.Context app = a.getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             int saved = 0;
             ai.ibiko.social.campaign.AdPoster.Art art = ai.ibiko.social.campaign.CampaignArt.art(app, c, it);
             java.io.File dir = new java.io.File(new java.io.File(new java.io.File(app.getFilesDir(), "campaigns"), ai.ibiko.social.campaign.Catalog.safe(c.id)), "sizes");
@@ -176,7 +176,7 @@ final class PostActions {
                     } else if (l.equals("New picture")) {
                         Toast.makeText(a, "Designing a fresh picture\u2026", Toast.LENGTH_SHORT).show();
                         final android.content.Context app = a.getApplicationContext();
-                        new Thread(() -> {
+                        ai.ibiko.Background.job(() -> {
                             java.io.File made = ai.ibiko.social.campaign.CampaignStudio.newPicture(app, c, it);
                             a.runOnUiThread(() -> {
                                 if (made == null) {
@@ -224,6 +224,31 @@ final class PostActions {
             save(a, c, redraw);
             CampaignRunner.arm(a, 0);
         };
+        boolean repost = it.state == Campaign.State.POSTED || it.state == Campaign.State.SKIPPED;
+        if (repost && it.checked != -1) {
+            // the same words twice look like spam to Facebook and X: new words for the same message, unless kept
+            new androidx.appcompat.app.AlertDialog.Builder(a)
+                    .setTitle("Post it again")
+                    .setMessage("New words for the same message stop Facebook and X from treating it as a copy.")
+                    .setPositiveButton("Reword it", (d2, w2) -> {
+                        Toast.makeText(a, "Rewording\u2026", Toast.LENGTH_SHORT).show();
+                        final android.content.Context app = a.getApplicationContext();
+                        ai.ibiko.Background.run("ibiko-reword", () -> {
+                            final String t = ai.ibiko.social.campaign.CampaignStudio.reworded(app, c, it);
+                            a.runOnUiThread(() -> {
+                                if (t == null) {
+                                    Toast.makeText(a, "It couldn't be reworded; it goes out with its words.", Toast.LENGTH_LONG).show();
+                                } else {
+                                    it.text = t;
+                                }
+                                again.run();
+                            });
+                        });
+                    })
+                    .setNegativeButton("Same words", (d2, w2) -> again.run())
+                    .show();
+            return;
+        }
         if (it.checked == -1) {
             new androidx.appcompat.app.AlertDialog.Builder(a)
                     .setMessage("Ibiko pressed Post on this one before but couldn't find it on your profile."

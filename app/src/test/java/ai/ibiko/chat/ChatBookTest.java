@@ -118,6 +118,16 @@ public class ChatBookTest {
     }
 
     @org.junit.Test
+    public void aNewChatNeverTakesTheLearningChat() throws Exception {
+        java.io.File f = java.nio.file.Files.createTempFile("chats", ".json").toFile();
+        f.delete();
+        ChatBook b = new ChatBook(f);
+        ChatBook.Section learning = b.openOwn("Learning", "ibiko", false); // empty, with its own job
+        ChatBook.Section fresh = b.fresh("ibiko");
+        org.junit.Assert.assertNotEquals("a new chat is its own, not the Learning chat", learning.id, fresh.id);
+    }
+
+    @org.junit.Test
     public void chatsGoIntoProjectsAndProjectsAreKept() throws Exception {
         java.io.File f = java.nio.file.Files.createTempFile("chats", ".json").toFile();
         f.delete();

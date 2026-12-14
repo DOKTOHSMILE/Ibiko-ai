@@ -878,7 +878,7 @@ public final class TerminalActivity extends AppCompatActivity {
         }
         final long began = System.currentTimeMillis();
         final long budget = CommandWait.ms(line);
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             long seen = 0;
             long deadline = began + budget;
             boolean ended = false;
@@ -1233,7 +1233,7 @@ public final class TerminalActivity extends AppCompatActivity {
         final String text = log.toString();
         final java.util.ArrayList<String> past = new java.util.ArrayList<String>(history);
         final long mine = KEPT.incrementAndGet();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             synchronized (KEPT) {
                 if (mine != KEPT.get()) {
                     return; // a newer save has started

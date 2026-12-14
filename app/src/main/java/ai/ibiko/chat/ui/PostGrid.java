@@ -122,7 +122,7 @@ final class PostGrid {
         if (path == null || path.isEmpty() || !new File(path).isFile()) {
             return;
         }
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
             BitmapFactory.decodeFile(path, o);
@@ -175,7 +175,7 @@ final class PostGrid {
             thumb(a, pic, drawing, it.imagePath, 1080);
         } else if (!it.imageHtml.isEmpty()) {
             final android.content.Context app = a.getApplicationContext();
-            new Thread(() -> {
+            ai.ibiko.Background.job(() -> {
                 File f = CampaignRunner.pictureOf(app, c, it); // drawn now, kept for the post
                 a.runOnUiThread(() -> {
                     if (f != null) {
@@ -193,6 +193,16 @@ final class PostGrid {
         TextView words = Ui.text(a, it.text, 15, Ui.TEXT, false);
         words.setTextIsSelectable(true);
         box.addView(words, Ui.wide(a, 8));
+        final String code = it.code();
+        TextView id = Ui.text(a, "Post ID " + code + " \u00B7 tap to copy", 12, Ui.SUB, false);
+        id.setOnClickListener(v -> {
+            android.content.ClipboardManager cb = a.getSystemService(android.content.ClipboardManager.class);
+            if (cb != null) {
+                cb.setPrimaryClip(android.content.ClipData.newPlainText("Post ID", code));
+                android.widget.Toast.makeText(a, code + " copied", android.widget.Toast.LENGTH_SHORT).show();
+            }
+        });
+        box.addView(id, Ui.wide(a, 6));
         if (it.state == Campaign.State.POSTED && !it.handoff) {
             Results.Count n = results.of(it.id);
             box.addView(Ui.text(a, n.reactions + (n.reactions == 1 ? " reaction" : " reactions") + " · " + n.talk
@@ -262,7 +272,7 @@ final class PostGrid {
         button.setEnabled(false);
         button.setText("Making the video\u2026 (up to a minute)");
         final android.content.Context app = a.getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             File f;
             try {
                 f = CampaignRunner.videoOf(app, c, it);

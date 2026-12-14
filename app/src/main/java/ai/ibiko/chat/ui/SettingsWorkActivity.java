@@ -45,7 +45,8 @@ public class SettingsWorkActivity extends SettingsActivity {
     private void officialApis() {
         LinearLayout g = group("Post through official APIs", "Most reliable: posts go out without opening the site,"
                 + " and each post's exact link is saved");
-        g.addView(Ui.text(this, "Facebook Page: in Meta for Developers make an app, add Pages API, then get a Page"
+        g.addView(Ui.text(this, "Facebook posts only to a Page, not a personal profile. 1) At business.facebook.com make a business"
+                + " portfolio and add your Page to it. 2) In Meta for Developers make an app (choose that portfolio), add Pages API, then get a Page"
                 + " access token with pages_manage_posts and pages_read_engagement (Graph API Explorer, then exchange it"
                 + " for a long-lived token). X: in the X developer portal make an app with Read and write, then an OAuth"
                 + " 2.0 user token with tweet.write, users.read and media.write. Leave a token box empty to keep the one"
@@ -68,6 +69,22 @@ public class SettingsWorkActivity extends SettingsActivity {
                     android.widget.Toast.LENGTH_SHORT).show();
         });
         g.addView(save, Ui.wide(this, 10));
+        TextView test = Ui.button(this, "Check the keys", false);
+        test.setOnClickListener(v -> {
+            test.setEnabled(false);
+            test.setText("Checking\u2026");
+            final android.content.Context app = getApplicationContext();
+            ai.ibiko.Background.run("ibiko-api-check", () -> {
+                final String said = ai.ibiko.social.ApiPoster.check(app);
+                runOnUiThread(() -> {
+                    test.setEnabled(true);
+                    test.setText("Check the keys");
+                    new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Official APIs").setMessage(said)
+                            .setPositiveButton("OK", null).show();
+                });
+            });
+        });
+        g.addView(test, Ui.wide(this, 6));
         TextView clear = Ui.button(this, "Remove the saved tokens", false);
         clear.setOnClickListener(v -> {
             ai.ibiko.social.ApiPoster.save(this, page.getText().toString(), "", "");

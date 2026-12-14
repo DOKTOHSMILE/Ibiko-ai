@@ -45,7 +45,7 @@ public final class AutoCorrect {
             return text;
         }
         if (!ai.ibiko.learn.WordBook.ready()) {
-            new Thread(ai.ibiko.learn.WordBook::ensure, "ibiko-words").start(); // ready for the next message
+            ai.ibiko.Background.job(ai.ibiko.learn.WordBook::ensure, "ibiko-words").start(); // ready for the next message
             return text;
         }
         final ai.ibiko.learn.OwnWords mine = own();
@@ -55,7 +55,7 @@ public final class AutoCorrect {
         lastFixes = null;
         ai.ibiko.learn.TypoFix.Result r = ai.ibiko.learn.TypoFix.fix(text, ai.ibiko.learn.TypoFix.DEVICE, mine.own(), model);
         final String read = r.text;
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             mine.heard(text, ai.ibiko.learn.TypoFix.DEVICE);
             if (before != null) {
                 model.keptFixes(before);
@@ -77,7 +77,7 @@ public final class AutoCorrect {
                 if (lastFixes == fixes) {
                     lastFixes = null; // undone, not accepted
                 }
-                new Thread(() -> model.undid(fixes), "ibiko-typing").start(); // never this fix again
+                ai.ibiko.Background.job(() -> model.undid(fixes), "ibiko-typing").start(); // never this fix again
                 a.note("Kept. I won't change " + (fixes.size() == 1 ? "“" + fixes.get(0)[0] + "”" : "those words") + " again.");
             });
         }

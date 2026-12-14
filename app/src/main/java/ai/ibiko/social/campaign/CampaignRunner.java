@@ -78,7 +78,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         final Context app = c.getApplicationContext();
         if (intent != null && Digest.ACTION.equals(intent.getAction())) {
             final PendingResult pending = goAsync();
-            new Thread(() -> {
+            ai.ibiko.Background.job(() -> {
                 try {
                     Digest.send(app); // the day's summary
                 } catch (RuntimeException ignored) {

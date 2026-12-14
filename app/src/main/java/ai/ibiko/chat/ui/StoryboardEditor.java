@@ -149,7 +149,7 @@ final class StoryboardEditor {
     private static void replan(final Activity a, final Campaign c, final Campaign.Item it, final Runnable redraw) {
         Toast.makeText(a, "Asking the brain for a new storyboard…", Toast.LENGTH_SHORT).show();
         final android.content.Context app = a.getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             boolean ok = ai.ibiko.social.campaign.CampaignStudio.redirect(app, c, it);
             a.runOnUiThread(() -> {
                 if (!ok) {

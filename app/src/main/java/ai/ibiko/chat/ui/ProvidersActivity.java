@@ -304,7 +304,7 @@ public final class ProvidersActivity extends AppCompatActivity {
                 checked.put(p, "Can't check: not set up");
                 continue;
             }
-            new Thread(() -> {
+            ai.ibiko.Background.job(() -> {
                 java.util.List<String[]> turns = new java.util.ArrayList<String[]>();
                 turns.add(new String[]{"user", "Reply with the single word OK."});
                 long began = System.currentTimeMillis();
@@ -495,7 +495,7 @@ public final class ProvidersActivity extends AppCompatActivity {
             fetchRow.setEnabled(false);
             fetchStatus.setVisibility(View.VISIBLE);
             fetchStatus.setText("Asking " + p.title + " for its models\u2026");
-            new Thread(() -> {
+            ai.ibiko.Background.job(() -> {
                 java.util.List<String> got = null;
                 String why = null;
                 try {
@@ -788,7 +788,7 @@ public final class ProvidersActivity extends AppCompatActivity {
             return;
         }
         status.setText("Testing…");
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             java.util.List<String[]> turns = new java.util.ArrayList<String[]>();
             turns.add(new String[]{"user", "Reply with the single word OK."});
             final String answer = brain.chat("You are a connection test.", turns, 16, 0.2f, null);

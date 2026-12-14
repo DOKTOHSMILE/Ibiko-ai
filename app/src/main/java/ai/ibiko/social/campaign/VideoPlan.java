@@ -179,7 +179,8 @@ public final class VideoPlan {
     public static String askFor(Campaign c, Campaign.Item it) {
         String words = it.text.replaceAll("\\s+", " ").trim();
         String said = "A video for this post. Headline: " + it.headline + ". Line: " + it.line + ". Theme: " + it.theme
-                + ". The post: " + (words.length() > 500 ? words.substring(0, 500) : words);
+                + ". The post: " + (words.length() > 500 ? words.substring(0, 500) : words)
+                + (it.ask.isEmpty() ? "" : ". THE OWNER ASKED FOR (follow every detail; it overrides the rest): " + it.ask);
         return ask(c.brief, said, POST_SECONDS, formatFor(it.network));
     }
 

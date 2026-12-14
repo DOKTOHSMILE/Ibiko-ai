@@ -461,7 +461,7 @@ public final class MeshService extends Service {
         Mesh m = mesh;
         if (m != null && m.tunnels instanceof MeshTunnel) {
             final MeshTunnel t = (MeshTunnel) m.tunnels;
-            new Thread(t::stop, "ibiko-tunnel-stop").start();
+            ai.ibiko.Background.job(t::stop, "ibiko-tunnel-stop").start();
         }
     }
 

@@ -1247,7 +1247,7 @@ public final class ChatPane extends LinearLayout {
             LayoutParams lp = new LayoutParams(dp(80), dp(80));
             lp.setMarginEnd(dp(8));
             row.addView(pic, lp);
-            new Thread(() -> {
+            ai.ibiko.Background.job(() -> {
                 java.io.File f = pictureFile(app, campaign, index);
                 final android.graphics.Bitmap b = f == null ? null : small(f);
                 post(() -> {
@@ -2087,7 +2087,7 @@ public final class ChatPane extends LinearLayout {
             fallback = ai.ibiko.chat.ChatTitler.fallback(page);
         }
         final android.content.Context app = getContext().getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             String t = "";
             try {
                 ai.ibiko.social.campaign.CampaignPlanner.Brain brain = ai.ibiko.social.campaign.CampaignStudio.brain(app);
@@ -3819,7 +3819,7 @@ public final class ChatPane extends LinearLayout {
     /** A deleted chat's folder (its repositories, memories and pictures) and its kept work go with it, off the main thread. */
     private void deleteFilesOf(final String group, final List<String> pages) {
         final java.io.File files = getContext().getFilesDir();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             ai.ibiko.main.ChatSpace.delete(files, group);
             for (String page : pages) {
                 java.io.File[] kept = files.listFiles((dir, name) -> name.startsWith("agent-") && name.endsWith("-"

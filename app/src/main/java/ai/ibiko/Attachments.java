@@ -80,7 +80,7 @@ final class Attachments {
      */
     void attachWork(final java.util.List<String> changed, final long since) {
         final java.io.File workspace = a.chatSpace();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             final String work = ai.ibiko.chat.ui.WorkChips.capture(a, workspace, changed, since);
             if (work != null) {
                 a.handler.post(() -> {
@@ -180,7 +180,7 @@ final class Attachments {
 
     void attachPicked(final android.net.Uri uri) {
         a.note("Attaching\u2026");
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             ai.ibiko.chat.ui.ComposerAttachments.Item item;
             String why = null;
             try {

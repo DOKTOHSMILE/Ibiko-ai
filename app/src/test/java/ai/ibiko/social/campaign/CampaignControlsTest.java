@@ -107,6 +107,11 @@ public class CampaignControlsTest {
         assertFalse(CampaignControls.postNowAsked("move the Friday post to 6pm"));
         assertTrue(CampaignControls.contentAsked("Show me the content and the media"));
         assertTrue(CampaignControls.contentAsked("show the posts"));
+        assertTrue(CampaignControls.contentAsked("Show me the list of post"));
+        assertTrue(CampaignControls.contentAsked("show me my post"));
+        assertTrue(CampaignControls.contentAsked("show me the pictures"));
+        assertFalse("a change goes to the studio", CampaignControls.contentAsked("give post 3 a new picture"));
+        assertFalse(CampaignControls.contentAsked("make the pictures brighter and show the logo"));
         assertFalse(CampaignControls.contentAsked("How did my campaigns do today?"));
         assertTrue(CampaignControls.howAsked("How did my campaigns do today?"));
         assertTrue(CampaignControls.howAsked("How is it doing?"));

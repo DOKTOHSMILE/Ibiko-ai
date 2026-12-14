@@ -69,7 +69,7 @@ final class SocialCampaigns {
         working = true;
         lastRound = now;
         final android.content.Context ctx = a.getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             try {
                 ai.ibiko.social.campaign.LeadSender.remind(ctx, System.currentTimeMillis());
                 int found = 0;

@@ -169,10 +169,13 @@ public final class CampaignControls {
             return true;
         }
         boolean show = t.matches("(?s).*(show|see|list|give|display|open).*");
-        if (!show || t.matches("(?s).*\\b(how|why|when)\\b.*")) {
+        if (!show || t.matches("(?s).*\\b(how|why|when)\\b.*")
+                || t.matches("(?s).*\\b(new|change|make|create|write|redraw|draw|add|edit|remove|replace|generate|design|better)\\b.*")) {
+            // an order to make or change something goes to the studio, not a listing
             return false;
         }
-        return t.matches("(?s).*(content|media|posts).*")
+        // "the list of post", "my post", "the pictures": singular, plural and the media words, never a post to write
+        return t.matches("(?s).*\\b(content|media|posts|list of posts?|(?:my|the|all|each|every) posts?|pictures|photos|images|videos|clips)\\b.*")
                 || t.matches("(?:show(?: me)?|see|list)(?: me)? the (?:pictures|photos|media|content)(?: and the (?:pictures|photos|media|content))?");
     }
 

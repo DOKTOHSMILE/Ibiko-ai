@@ -239,7 +239,7 @@ public final class CatalogActivity extends AppCompatActivity {
         }
         final Uri uri = data.getData();
         final File out = new File(getCacheDir(), "product-" + editing.id + ".jpg");
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             boolean ok = shrink(uri, out);
             runOnUiThread(() -> {
                 if (!ok) {
