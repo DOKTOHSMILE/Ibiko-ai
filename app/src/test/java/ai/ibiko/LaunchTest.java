@@ -1292,7 +1292,7 @@ public class LaunchTest {
         org.junit.Assert.assertEquals(android.view.View.GONE, fold.getVisibility());
         a.findViewById(ai.ibiko.R.id.btnCampaignsMore).performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-        String[] order = { "drawer_today", "drawer_leads", "drawer_products", "drawer_accounts", "drawer_all_campaigns" };
+        String[] order = { "drawer_home", "drawer_today", "drawer_leads", "drawer_products", "drawer_accounts", "drawer_all_campaigns" };
         int last = -1;
         for (String tag : order) {
             android.view.View v = fold.findViewWithTag(tag);

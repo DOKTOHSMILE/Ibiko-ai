@@ -8,6 +8,10 @@ import android.widget.TextView;
  * APIs or the web page), and how the charts look. Its own screen and layout (activity_settings_social.xml).
  */
 public class SettingsSocialActivity extends SettingsActivity {
+    /** The photo picked for the test post, then posted (registered before the screen starts, as Android requires). */
+    private final androidx.activity.result.ActivityResultLauncher<String> pickTestPhoto =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.GetContent(), this::testPost);
+    private TextView testLine;
     @Override
     protected int layoutRes() {
         return ai.ibiko.R.layout.activity_settings_social;
@@ -24,12 +28,32 @@ public class SettingsSocialActivity extends SettingsActivity {
         g.addView(link("Social accounts", "Sign in to Facebook, X, Instagram, Reddit, Telegram; limits used today",
                 SocialActivity.class), Ui.wide(this, 4));
         g.addView(link("Campaigns", "Every campaign, its posts, calendar and leads", CampaignsActivity.class), Ui.wide(this, 10));
+        g.addView(link("Home", "Your goal and sales, what needs a tap, today's posts; Sold, reply drafts, stop everything",
+                HomeActivity.class), Ui.wide(this, 10));
         g.addView(link("Today", "What goes out today, and late posts", TodayActivity.class), Ui.wide(this, 10));
         g.addView(link("Products", "What the business sells, with photos and prices", CatalogActivity.class), Ui.wide(this, 10));
         g.addView(action("Media library", "Every picture and video across campaigns", () ->
                 startActivity(LibraryActivity.intent(this, LibraryActivity.MEDIA))), Ui.wide(this, 10));
         g.addView(action("Post results", "Every post that went out, best first, with its link", () ->
                 startActivity(LibraryActivity.intent(this, LibraryActivity.RESULTS))), Ui.wide(this, 10));
+        g.addView(action("On-time report", "Of the posts due in the last 14 days: how many went out, failed or waited,"
+                + " and how late. For the tester trial; share it with whoever runs it", () -> {
+            final android.content.Context app = getApplicationContext();
+            ai.ibiko.Background.run("ibiko-on-time", () -> {
+                long now = System.currentTimeMillis();
+                final String said = ai.ibiko.social.campaign.OnTime.of(ai.ibiko.social.campaign.CampaignRunner.store(app).all(),
+                        now - 14L * 24 * 3600_000L, now).words(14);
+                runOnUiThread(() -> new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("On-time report").setMessage(said)
+                        .setPositiveButton("Share", (d, w) -> {
+                            try {
+                                startActivity(android.content.Intent.createChooser(new android.content.Intent(android.content.Intent.ACTION_SEND)
+                                        .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "Ibiko on-time report\n" + said), "Share"));
+                            } catch (RuntimeException ignored) {
+                                // no app to share with
+                            }
+                        }).setNegativeButton("Close", null).show());
+            });
+        }), Ui.wide(this, 10));
         LinearLayout look = group("Charts", "How campaign numbers are drawn");
         look.addView(toggle("Curved lines", "Off: stacked bars. Each chart can also switch with its own button.",
                 CampaignChart.CURVES, false, null));
@@ -102,6 +126,103 @@ public class SettingsSocialActivity extends SettingsActivity {
             android.widget.Toast.makeText(this, "Removed. Campaigns post through the web pages.", android.widget.Toast.LENGTH_SHORT).show();
         });
         g.addView(clear, Ui.wide(this, 6));
+        testPostGroup();
+    }
+
+    /**
+     * Step 0: one real post on the owner's own Page through the API, with a photo they pick and the WhatsApp link,
+     * and the post's link kept so they can open it and see it is really there.
+     */
+    private void testPostGroup() {
+        LinearLayout g = group("Send a test post", "Proves posting works: one real post with your photo and WhatsApp link"
+                + " goes to your Facebook Page through the official API, and its link is kept here");
+        testLine = Ui.text(this, lastTest(), 13, Ui.SUB, false);
+        g.addView(testLine, Ui.wide(this, 6));
+        TextView send = Ui.button(this, "Pick a photo and post it", true);
+        send.setOnClickListener(v -> {
+            if (!ai.ibiko.social.ApiPoster.ready(this, ai.ibiko.social.Platform.FACEBOOK)) {
+                android.widget.Toast.makeText(this, "Save your Facebook Page ID and Page token above first.",
+                        android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            pickTestPhoto.launch("image/*");
+        });
+        g.addView(send, Ui.wide(this, 8));
+        TextView open = Ui.button(this, "Open the test post", false);
+        open.setOnClickListener(v -> {
+            String url = getSharedPreferences(ai.ibiko.social.campaign.TestPost.PREFS, MODE_PRIVATE)
+                    .getString(ai.ibiko.social.campaign.TestPost.URL, "");
+            if (url.isEmpty()) {
+                android.widget.Toast.makeText(this, "No test post yet.", android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
+            try {
+                startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+            } catch (RuntimeException e) {
+                android.widget.Toast.makeText(this, url, android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
+        g.addView(open, Ui.wide(this, 6));
+    }
+
+    private String lastTest() {
+        android.content.SharedPreferences p = getSharedPreferences(ai.ibiko.social.campaign.TestPost.PREFS, MODE_PRIVATE);
+        String url = p.getString(ai.ibiko.social.campaign.TestPost.URL, ""), said = p.getString(ai.ibiko.social.campaign.TestPost.SAID, "");
+        long at = p.getLong(ai.ibiko.social.campaign.TestPost.AT, 0);
+        if (at == 0) {
+            return "No test post sent yet.";
+        }
+        String when = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                .format(new java.util.Date(at));
+        return url.isEmpty() ? "Last try, " + when + ": not posted. " + said : "Posted " + when + ": " + url;
+    }
+
+    private void testPost(android.net.Uri photo) {
+        if (photo == null) {
+            return;
+        }
+        String business = "", whatsapp = "";
+        for (ai.ibiko.social.campaign.Brand b : ai.ibiko.social.campaign.CampaignRunner.brands(this).all()) {
+            business = b.name;
+            whatsapp = b.whatsapp;
+            break;
+        }
+        final android.widget.EditText number = Ui.field(this, "WhatsApp number, e.g. +234 803 123 4567", whatsapp, false, false);
+        final String name = business;
+        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Post this photo to your Page?")
+                .setMessage("It goes out now on your Facebook Page, with a WhatsApp link to this number. You can delete it on Facebook afterwards.")
+                .setView(number)
+                .setPositiveButton("Post", (d, w) -> {
+                    final String words = ai.ibiko.social.campaign.TestPost.caption(name, number.getText().toString());
+                    testLine.setText("Posting…");
+                    final android.content.Context app = getApplicationContext();
+                    ai.ibiko.Background.run("ibiko-test-post", () -> {
+                        java.io.File f = new java.io.File(app.getCacheDir(), "test-post.jpg");
+                        ai.ibiko.social.ApiPoster.Sent s;
+                        try (java.io.InputStream in = app.getContentResolver().openInputStream(photo)) {
+                            if (in == null) {
+                                throw new java.io.IOException("photo not readable");
+                            }
+                            java.nio.file.Files.copy(in, f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                            s = ai.ibiko.social.ApiPoster.post(app, ai.ibiko.social.Platform.FACEBOOK, words, f);
+                        } catch (java.io.IOException | RuntimeException e) {
+                            s = null;
+                        }
+                        final ai.ibiko.social.ApiPoster.Sent sent = s;
+                        app.getSharedPreferences(ai.ibiko.social.campaign.TestPost.PREFS, MODE_PRIVATE).edit()
+                                .putString(ai.ibiko.social.campaign.TestPost.URL, sent != null && sent.ok ? sent.url : "")
+                                .putString(ai.ibiko.social.campaign.TestPost.SAID, sent == null ? "The photo couldn't be read."
+                                        : sent.ok ? "" : sent.why + " " + ai.ibiko.social.campaign.Fix.hint(sent.why))
+                                .putLong(ai.ibiko.social.campaign.TestPost.AT, System.currentTimeMillis()).apply();
+                        f.delete();
+                        runOnUiThread(() -> {
+                            testLine.setText(lastTest());
+                            android.widget.Toast.makeText(this, sent != null && sent.ok ? "Posted. Tap Open the test post to see it."
+                                    : "Not posted; the reason is shown under Send a test post.", android.widget.Toast.LENGTH_LONG).show();
+                        });
+                    });
+                })
+                .setNegativeButton("Cancel", null).show();
     }
 
 }

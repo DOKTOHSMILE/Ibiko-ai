@@ -307,7 +307,8 @@ public final class CampaignStudio {
             try {
                 java.util.List<Campaign> ever = new java.util.ArrayList<Campaign>(CampaignRunner.store(app).all());
                 ever.addAll(CampaignRunner.archive(app).all()); // deleted campaigns' history still teaches the next plan
-                c.brief.lessons = CampaignRunner.results(app).lessons(sameBusiness(ever, c), TimeZone.getDefault());
+                c.brief.lessons = Sales.withLessons(CampaignRunner.results(app).lessons(sameBusiness(ever, c), TimeZone.getDefault()),
+                        Sales.repeat(CampaignRunner.sales(app).all(), ever, CampaignRunner.catalog(app).all(), TimeZone.getDefault()));
             } catch (RuntimeException e) {
                 c.brief.lessons = "";
             }
