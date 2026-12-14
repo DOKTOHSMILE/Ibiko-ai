@@ -101,7 +101,7 @@ final class HealthCard {
                 case PICTURES: {
                     android.widget.Toast.makeText(a, "Drawing the pictures…", android.widget.Toast.LENGTH_SHORT).show();
                     final android.content.Context app = a.getApplicationContext();
-                    new Thread(() -> {
+                    ai.ibiko.Background.job(() -> {
                         int n = CampaignHealth.draw(app, c.id);
                         a.runOnUiThread(() -> {
                             android.widget.Toast.makeText(a, n <= 0 ? "No pictures were drawn. Check the picture model and try again."

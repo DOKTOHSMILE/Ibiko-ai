@@ -39,6 +39,15 @@ public class DownloadWatchTest {
     }
 
     @Test
+    public void oddNumbersInABarNeverStopTheWatch() {
+        DownloadWatch w = new DownloadWatch();
+        w.feed("Collecting numpy\r\n", 0);
+        // a dotted version where the size goes, and a count too long for an int: read past, never a crash
+        w.feed("   1.2.3/4.5 MB 2.0 MB/s eta 0:00:01\r\n(99999999999/2) Installing x\r\n", 100);
+        w.feed("   2.0/4.0 MB 2.0 MB/s eta 0:00:01\r\n", 200);
+    }
+
+    @Test
     public void apkInstallingPackagesCountsThemOff() {
         DownloadWatch w = new DownloadWatch();
         w.feed("fetch https://dl-cdn.alpinelinux.org/alpine/v3.22/main/aarch64/APKINDEX.tar.gz\r\n", 0);

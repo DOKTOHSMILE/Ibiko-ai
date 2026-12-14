@@ -128,7 +128,7 @@ final class Retries {
         new androidx.appcompat.app.AlertDialog.Builder(a)
                 .setMessage("Delete this chat's files on this device: its cloned repositories, its memories and pictures?"
                         + " Other chats' files stay. Changes that weren't pushed are lost.")
-                .setPositiveButton("Delete", (d, w) -> new Thread(() -> {
+                .setPositiveButton("Delete", (d, w) -> ai.ibiko.Background.job(() -> {
                     final boolean gone = deleteTree(ws);
                     a.handler.post(() -> a.play(LocalTurn.speakAs(a.stage.agent(), gone
                             ? "Done. This chat's files are deleted; other chats keep theirs."

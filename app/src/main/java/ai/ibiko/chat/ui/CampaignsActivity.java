@@ -663,7 +663,7 @@ public final class CampaignsActivity extends AppCompatActivity {
     private void weeklyReport() {
         android.widget.Toast.makeText(this, "Getting your weekly report ready to send\u2026", android.widget.Toast.LENGTH_SHORT).show();
         final android.content.Context app = getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             java.util.List<Campaign> all = new java.util.ArrayList<Campaign>(CampaignRunner.store(app).all());
             all.addAll(CampaignRunner.archive(app).all());
             ai.ibiko.social.campaign.WeeklyReport.Week w = ai.ibiko.social.campaign.WeeklyReport.of(all, LeadSender.store(app).all(),

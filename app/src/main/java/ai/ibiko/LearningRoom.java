@@ -51,6 +51,11 @@ final class LearningRoom {
         this.a = a;
     }
 
+    /** Whether {@code chatId} is the Learning chat: its own id, never shared with a campaign or another chat. */
+    static boolean isLearning(android.content.SharedPreferences prefs, String chatId) {
+        return prefs != null && chatId != null && chatId.equals(prefs.getString(ID, null));
+    }
+
     /** Whether the chat on screen is the Learning chat. */
     boolean onScreen() {
         String id = a.prefs == null ? null : a.prefs.getString(ID, null);
@@ -75,6 +80,7 @@ final class LearningRoom {
             return;
         }
         String id = chatId();
+        a.prefs.edit().remove("chat_campaign_" + id).apply(); // the Learning chat is never a campaign's conversation
         if (a.prefs.getBoolean(OPEN, false)) {
             a.prefs.edit().putBoolean(OPEN, false).apply();
             if (a.chatPane != null) {

@@ -127,6 +127,27 @@ public final class CampaignStudio {
      * chat's API connection only counts as online while the chat is on screen), else the phone's own model when it is
      * loaded. Null when there is neither.
      */
+    /**
+     * A post that already went out, said again in new words (the same message, facts, prices and links), so the network
+     * doesn't see a copy. Off the main thread. The new words, or null when no brain answered or the rewrite added a
+     * price the business never gave.
+     */
+    public static String reworded(Context c, Campaign camp, Campaign.Item it) {
+        CampaignPlanner.Brain brain = brain(c);
+        if (brain == null) {
+            return null;
+        }
+        String reply = brain.ask("You rewrite a small business's social media post so it can be posted again without"
+                + " looking like a copy. Keep the same message, facts, prices, offer, links and phone numbers exactly; change"
+                + " the opening, the wording and the order; keep the tone and about the same length. Reply with the new post"
+                + " only, no quotes, no notes.", camp.brief.words() + "\n\nThe post:\n" + it.text, 1200);
+        String t = reply == null ? "" : reply.trim().replaceAll("^[\"\u201C]|[\"\u201D]$", "").trim();
+        if (t.length() < 20 || t.equalsIgnoreCase(it.text.trim()) || !Brand.madeUpPrices(t, camp.brief).isEmpty()) {
+            return null;
+        }
+        return StudioEdit.words(camp, it.network, t, false);
+    }
+
     public static CampaignPlanner.Brain brain(Context c) {
         final Context app = c.getApplicationContext();
         final LocalModel model = ai.ibiko.llm.ModelHub.get(app).model;
@@ -568,7 +589,23 @@ public final class CampaignStudio {
                 for (Campaign.Item it : d.newItems) {
                     newPicture(app, now, it); // each added post's own picture, designed by the model
                 }
-                StringBuilder what = new StringBuilder(d.reply);
+                for (Campaign.Item it : d.redraw) {
+                    if (!d.newItems.contains(it)) {
+                        newPicture(app, now, it); // drawn again to what the owner described
+                    }
+                }
+                if (!d.redraw.isEmpty()) {
+                    save(app, now);
+                }
+                StringBuilder what = new StringBuilder();
+                if (!d.plan.isEmpty()) {
+                    what.append("Plan:");
+                    for (int i = 0; i < d.plan.size(); i++) {
+                        what.append("\n").append(i + 1).append(". ").append(d.plan.get(i));
+                    }
+                    what.append("\n\n");
+                }
+                what.append(d.reply);
                 if (d.changed() || d.started) {
                     what.append("\n\n").append(summary(d));
                 }

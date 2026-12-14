@@ -496,7 +496,7 @@ public final class CampaignWizardActivity extends AppCompatActivity {
         planning = true;
         final List<Uri> picked = new ArrayList<Uri>(photos);
         final android.content.Context app = getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             if (!picked.isEmpty()) {
                 try {
                     c.media.addAll(CampaignMedia.bring(app, c.id, picked));

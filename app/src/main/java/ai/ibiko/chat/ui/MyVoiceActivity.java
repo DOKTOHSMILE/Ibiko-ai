@@ -242,7 +242,7 @@ public class MyVoiceActivity extends AppCompatActivity {
             return;
         }
         final short[] sound = pcm;
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             AudioTrack t = new AudioTrack.Builder()
                     .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(MyVoice.RATE)
                             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
@@ -259,7 +259,7 @@ public class MyVoiceActivity extends AppCompatActivity {
     }
 
     private void share() {
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             try {
                 File zip = new File(getCacheDir(), "my-voice-recordings.zip");
                 int n;
@@ -293,7 +293,7 @@ public class MyVoiceActivity extends AppCompatActivity {
         }
         final android.net.Uri uri = data.getData();
         Toast.makeText(this, "Adding your voice…", Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             String said;
             try (InputStream in = getContentResolver().openInputStream(uri)) {
                 MyVoice.install(getFilesDir(), in);

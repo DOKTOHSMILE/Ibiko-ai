@@ -757,8 +757,12 @@ public final class ShellSession {
     }
 
     private static boolean match(String glob, String name) {
-        String re = glob.replace(".", "\\.").replace("*", ".*").replace("?", ".");
-        return name.matches(re);
+        // every other character is literal: "+", "(", "[" in a file name are not regex
+        StringBuilder re = new StringBuilder();
+        for (char ch : glob.toCharArray()) {
+            re.append(ch == '*' ? ".*" : ch == '?' ? "." : java.util.regex.Pattern.quote(String.valueOf(ch)));
+        }
+        return name.matches(re.toString());
     }
 
     private static String read(File f, int most) {

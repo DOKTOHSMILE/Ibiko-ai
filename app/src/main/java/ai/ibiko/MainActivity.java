@@ -1168,7 +1168,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         // The chat is laid out inside the status and navigation bars. It does not draw under them.
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false);
 
-        readSocial = text -> new Thread(() -> ibiko1().readSocial(text), "ibiko-read").start();
+        readSocial = text -> ai.ibiko.Background.job(() -> ibiko1().readSocial(text), "ibiko-read").start();
         ai.ibiko.social.SocialWeb.onRead = readSocial;
         stage = new StageView(this);
         stage.setListener(this);
@@ -1377,7 +1377,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         if (!prefs.getBoolean("chat_spaces_adopted", false)) {
             // once: files from before each chat had its own folder go to the chat open now (repositories into repos/)
             final java.io.File here = chatSpace();
-            new Thread(() -> {
+            ai.ibiko.Background.job(() -> {
                 ai.ibiko.main.ChatSpace.adoptOld(getFilesDir(), here.getName());
                 prefs.edit().putBoolean("chat_spaces_adopted", true).apply();
             }, "ibiko-chat-spaces").start();
@@ -1979,7 +1979,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
      */
     void missedCampaignPosts() {
         final android.content.Context app = getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             try {
                 final int due = ai.ibiko.social.campaign.CampaignRunner.catchUp(app);
                 java.util.List<Object[]> missed = ai.ibiko.social.campaign.CampaignRunner.missedShares(
@@ -2022,7 +2022,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
                 .setPositiveButton("Share now", (d, w) -> startActivity(
                         ai.ibiko.chat.ui.PostShareActivity.intent(this, camp.id, it.id, it.network)))
                 .setNeutralButton("Later", null)
-                .setNegativeButton("Skip it", (d, w) -> new Thread(() ->
+                .setNegativeButton("Skip it", (d, w) -> ai.ibiko.Background.job(() ->
                         ai.ibiko.social.campaign.CampaignRunner.shared(app, camp.id, it.id, true), "ibiko-skip-share").start())
                 .show();
     }
@@ -2044,7 +2044,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         }
         final String origin = chats == null || chats.current() == null ? null : chats.current().id;
         final String earlier = earlierCampaignTalk(said);
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             String reply;
             String made = null;
             try {
@@ -3389,7 +3389,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             armThink("Reading the photographs", "Triangulating views");
             final int token = nextAsk();
             final java.util.List<android.net.Uri> chosen = uris;
-            new Thread(() -> deliverReconstruction(chosen, token), "ibiko-recon").start();
+            ai.ibiko.Background.job(() -> deliverReconstruction(chosen, token), "ibiko-recon").start();
             return;
         }
         if (resultCode == RESULT_OK && data != null && !pickerLearn && attachments != null) {
@@ -3425,7 +3425,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         stage.innerVoice("Reading the file");
         stage.activity("FILE", "Reading the file");
         final int token = nextAsk();
-        new Thread(() -> deliverFile(uri, learn, token), "ibiko-file").start();
+        ai.ibiko.Background.job(() -> deliverFile(uri, learn, token), "ibiko-file").start();
     }
 
     /** In {@link Pickers}. */
@@ -3654,7 +3654,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             handler.postDelayed(() -> ai.ibiko.main.NotifyAsk.onFirstStart(this), 1500); // a new install: asked once, with why
             if (!ai.ibiko.main.NotifyAsk.allowed(this) && !"robolectric".equals(android.os.Build.FINGERPRINT)) {
                 final android.content.Context app = getApplicationContext();
-                new Thread(() -> {
+                ai.ibiko.Background.job(() -> {
                     boolean running = false;
                     for (ai.ibiko.social.campaign.Campaign camp : ai.ibiko.social.campaign.CampaignRunner.store(app).all()) {
                         running |= camp.status == ai.ibiko.social.campaign.Campaign.Status.ACTIVE;

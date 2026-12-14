@@ -275,7 +275,7 @@ public final class UsageActivity extends AppCompatActivity {
         // took seconds and froze the screen (Android closed it as not responding)
         final File files = getFilesDir();
         final int pass = ++sizing;
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             long chats = size(new File(files, "chats.json")), drawings = size(new File(files, "drawings")), all = size(files);
             runOnUiThread(() -> {
                 if (pass != sizing || isFinishing() || isDestroyed() || counting.getParent() != disk) {

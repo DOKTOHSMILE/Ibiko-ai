@@ -64,7 +64,7 @@ public final class PostShareActivity extends Activity {
         final String campId = getIntent().getStringExtra(CAMPAIGN), itemId = getIntent().getStringExtra(ITEM);
         final String to = getIntent().getStringExtra(TO) == null ? "whatsapp" : getIntent().getStringExtra(TO);
         final Context app = getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             Campaign camp = campId == null ? null : CampaignRunner.store(app).get(campId);
             Campaign.Item it = null;
             if (camp != null) {

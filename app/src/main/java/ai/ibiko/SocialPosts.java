@@ -296,7 +296,7 @@ final class SocialPosts {
             return;
         }
         act.armThink("Finding the latest post", "Writing a comment");
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             String found;
             try {
                 found = ai.ibiko.social.SocialWeb.search(act, net, query, 4000);
@@ -328,7 +328,7 @@ final class SocialPosts {
         final String agent = act.stage.agent();
         final ai.ibiko.social.Platform net = ai.ibiko.social.SocialPoster.direct(app);
         act.armThink("Reading the post", "Writing a comment");
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             String post = net != null && ai.ibiko.social.SocialPoster.ready(act, net) ? ai.ibiko.social.SocialWeb.open(act, link, 3000) : "";
             String answer = act.model == null ? null : act.model.task("You write social media comments for the user, in their own voice.",
                     ai.ibiko.social.PostDrafts.commentPrompt(post, what), Math.max(400, ai.ibiko.chat.Tuning.CHAT_TOKENS.get(act.prefs)),
@@ -391,7 +391,7 @@ final class SocialPosts {
             return;
         }
         act.note("Commenting on " + net.shown + "\u2026");
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             ai.ibiko.social.SocialPoster.Result r = ai.ibiko.social.SocialPoster.post(act, net, p.content, null, p.target);
             if (r.posted) {
                 act.ibiko1().readReply(p.content); // Ibiko v1 learns the language of what the pilot approved

@@ -79,7 +79,7 @@ public final class PostAlarm extends BroadcastReceiver {
     public void onReceive(Context c, Intent intent) {
         final PendingResult later = goAsync(); // posting waits for the page: off the main thread, the receiver kept alive
         final Context app = c.getApplicationContext();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             try {
                 due(app, System.currentTimeMillis());
             } finally {

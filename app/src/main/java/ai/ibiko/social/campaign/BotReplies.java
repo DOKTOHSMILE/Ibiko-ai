@@ -50,7 +50,7 @@ public final class BotReplies extends android.content.BroadcastReceiver {
         final String chatId = i.getStringExtra(CHAT);
         final android.content.Context app = c.getApplicationContext();
         final PendingResult done = goAsync();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             try {
                 Funnel f = CampaignRunner.funnel(app);
                 Funnel.Chat ch = f.get(chatId);

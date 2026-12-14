@@ -266,7 +266,7 @@ public final class ConnectorsActivity extends AppCompatActivity {
                 store.setToken(k, token.getText().toString());
                 store.setOn(k, true);
                 result.setText("Testing…");
-                new Thread(() -> {
+                ai.ibiko.Background.job(() -> {
                     final String why = store.test(k);
                     if (why == null && k == ConnectorStore.Kind.GITHUB) {
                         try {
@@ -309,7 +309,7 @@ public final class ConnectorsActivity extends AppCompatActivity {
             row.addView(Ui.text(this, set.shown() + " \u00B7 " + mb(set.bytes), 14, Ui.TEXT, false), new LinearLayout.LayoutParams(0, -2, 1f));
             TextView del = Ui.text(this, "Delete", 14, Ui.ACCENT, false);
             del.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), 0, Ui.dp(this, 8));
-            del.setOnClickListener(v -> new Thread(() -> {
+            del.setOnClickListener(v -> ai.ibiko.Background.job(() -> {
                 docs.remove(set.slug);
                 main.post(this::fill);
             }, "ibiko-docs-delete").start());
@@ -325,7 +325,7 @@ public final class ConnectorsActivity extends AppCompatActivity {
                 docsListShown = true;
                 docsBusy = "Getting DevDocs' list\u2026";
                 fill();
-                new Thread(() -> {
+                ai.ibiko.Background.job(() -> {
                     String why = null;
                     try {
                         docs.catalog();
@@ -358,7 +358,7 @@ public final class ConnectorsActivity extends AppCompatActivity {
                 }
                 docsBusy = "Downloading " + set.shown() + "\u2026";
                 fill();
-                new Thread(() -> {
+                ai.ibiko.Background.job(() -> {
                     String why = null;
                     int pages = 0;
                     try {
@@ -523,7 +523,7 @@ public final class ConnectorsActivity extends AppCompatActivity {
         final ai.ibiko.connect.GitHubLogin login = new ai.ibiko.connect.GitHubLogin(ai.ibiko.connect.Connectors.https(),
                 store.githubClientId());
         android.widget.Toast.makeText(this, "Asking GitHub for a code\u2026", android.widget.Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             final ai.ibiko.connect.GitHubLogin.Code code;
             try {
                 code = login.start();
@@ -566,7 +566,7 @@ public final class ConnectorsActivity extends AppCompatActivity {
             }
             open(code.verifyUrl);
         });
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             int wait = Math.max(5, code.intervalSeconds);
             long until = System.currentTimeMillis() + code.expiresSeconds * 1000L;
             String why = null, token = null;

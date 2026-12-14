@@ -56,7 +56,7 @@ public class SettingsModelsActivity extends SettingsActivity {
                             + ". Answers then need an API until you download it again.")
                     .setPositiveButton("Remove", (d, w) -> {
                         hub.stopDownload();
-                        new Thread(() -> {
+                        ai.ibiko.Background.job(() -> {
                             hub.model.uninstall();
                             runOnUiThread(this::refreshModel);
                         }, "ibiko-remove-model").start();

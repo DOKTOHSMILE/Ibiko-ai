@@ -114,7 +114,7 @@ public final class AdsActivity extends AppCompatActivity {
         go.setEnabled(false);
         go.setText("Writing the ads…");
         final Map<AdPlan.Network, Integer> drew = drew();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             final List<AdPlan.Ad> ads = AdPlan.make(c, chosen, total, drew, brain);
             runOnUiThread(() -> {
                 go.setEnabled(true);
@@ -214,7 +214,7 @@ public final class AdsActivity extends AppCompatActivity {
     private void savePictures() {
         final android.content.Context app = getApplicationContext();
         Toast.makeText(this, "Saving the pictures…", Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
+        ai.ibiko.Background.job(() -> {
             int n = 0;
             for (Campaign.Item it : c.items) {
                 java.io.File main = CampaignRunner.pictureOf(app, c, it);

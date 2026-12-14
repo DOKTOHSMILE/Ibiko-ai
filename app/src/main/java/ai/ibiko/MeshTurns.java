@@ -206,7 +206,7 @@ final class MeshTurns {
                     final ai.ibiko.mesh.MeshWorker w = new ai.ibiko.mesh.MeshWorker(n.id, n.label());
                     final String asked = a.chats == null ? null : a.chats.conversation();
                     final String code = ai.ibiko.agent.AgentBoard.start("Ibiko worker", task, "on " + n.label());
-                    new Thread(() -> {
+                    ai.ibiko.Background.job(() -> {
                         String r = w.work(1, task);
                         ai.ibiko.agent.AgentBoard.end(code, !r.startsWith("(")
                                 ? ai.ibiko.agent.AgentBoard.Outcome.DONE : ai.ibiko.agent.AgentBoard.Outcome.STOPPED);
@@ -223,7 +223,7 @@ final class MeshTurns {
                 } else {
                     said = "Asking connected Ibikos in reach which models they can give\u2026";
                     final String asked = a.chats == null ? null : a.chats.conversation();
-                    new Thread(() -> {
+                    ai.ibiko.Background.job(() -> {
                         String r = models(m);
                         a.runOnUiThread(() -> tell(agent, asked, r));
                     }, "ibiko-mesh-get").start();

@@ -50,9 +50,9 @@ public final class Library {
         newest.sort((a, b) -> Long.compare(b.createdAt, a.createdAt));
         for (Campaign c : newest) {
             for (Campaign.Item it : c.items) {
-                add(out, c, it.imagePath, c.name + ": " + CampaignRunner.shown(it.network), exists);
+                add(out, c, it.imagePath, c.name + ": " + CampaignRunner.shown(it.network) + " " + it.code(), exists);
                 for (String p : it.photos) {
-                    add(out, c, p, c.name + ": " + CampaignRunner.shown(it.network), exists);
+                    add(out, c, p, c.name + ": " + CampaignRunner.shown(it.network) + " " + it.code(), exists);
                 }
             }
             for (String p : c.media) {
