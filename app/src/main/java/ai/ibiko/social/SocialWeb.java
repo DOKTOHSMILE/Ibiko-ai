@@ -488,7 +488,7 @@ public final class SocialWeb {
         }
         all.signedIn(a.id, true);
         String links = SocialPage.linksIn(page[1]);
-        String text = SocialPage.text(page[1], Math.min(most, 2200));
+        String text = SocialPage.text(page[1], Math.min(most, 5000)); // room for a dozen posts, each with its link
         if (!links.isEmpty()) {
             StringBuilder extra = new StringBuilder();
             for (String link : links.split("\n")) {
@@ -603,12 +603,27 @@ public final class SocialWeb {
         }
     }
 
-    /** Text plus the post links on the page, for the model. */
-    static final String READ_PAGE = "(function(){var t=document.body?document.body.innerText:'';var links=[],seen={};"
-            + "var as=document.links||[];for(var i=0;i<as.length&&links.length<8;i++){var h=as[i].href||'';"
-            + "if(!h||seen[h])continue;var l=h.toLowerCase();"
-            + "if(l.indexOf('/posts/')>=0||l.indexOf('/permalink/')>=0||l.indexOf('story.php')>=0||l.indexOf('/status/')>=0"
-            + "||l.indexOf('/comments/')>=0||l.indexOf('/photo.php')>=0||l.indexOf('reddit.com/r/')>=0){seen[h]=1;links.push('LINK '+h);}}"
+    /**
+     * Text plus the post links on the page, for the model. Each post link goes right after its own post's words (the
+     * post's box: an article, or the nearest block with some text), so a lead's link is the post it read, not one at
+     * the bottom of the page. A page with no post boxes is its text with the links after it, as before.
+     */
+    static final String READ_PAGE = "(function(){function ok(l){return l.indexOf('/posts/')>=0||l.indexOf('/permalink/')>=0"
+            + "||l.indexOf('story.php')>=0||l.indexOf('/status/')>=0||l.indexOf('/comments/')>=0||l.indexOf('/photo.php')>=0"
+            + "||l.indexOf('reddit.com/r/')>=0;}"
+            + "function clean(h){return h.replace(/([?&])(__cft__|__tn__|mibextid|rdid|ref|s|t)(\\[[^&#]*\\])?=[^&#]*/g,'$1')"
+            + ".replace(/&&+/g,'&').replace(/[?&]+$/,'').replace(/\\?&/,'?');}"
+            + "var as=document.links||[],posts=[],seen={},boxes=[];"
+            + "for(var i=0;i<as.length&&posts.length<20;i++){var h=as[i].href||'';if(!h||!ok(h.toLowerCase()))continue;"
+            + "h=clean(h);if(seen[h])continue;var n=as[i],box=null;"
+            + "for(var d=0;d<14&&n.parentElement;d++){n=n.parentElement;var tg=n.tagName;"
+            + "if(tg=='ARTICLE'||tg=='SHREDDIT-POST'||n.getAttribute('role')=='article'||((n.innerText||'').length>160&&d>2)){box=n;break;}}"
+            + "if(!box||boxes.indexOf(box)>=0)continue;boxes.push(box);seen[h]=1;"
+            + "var w=(box.innerText||'').trim();if(w.length<12)continue;posts.push(w.slice(0,700)+'\\nLINK '+h);}"
+            + "if(posts.length>=2)return posts.join('\\n\\n');"
+            + "var t=document.body?document.body.innerText:'';var links=[];seen={};"
+            + "for(var k=0;k<as.length&&links.length<8;k++){var g=as[k].href||'';if(!g||seen[g]||!ok(g.toLowerCase()))continue;"
+            + "seen[g]=1;links.push('LINK '+clean(g));}"
             + "return t+(links.length?'\\n'+links.join('\\n'):'');})()";
 
     /** The page in a WebView that isn't shown: where it ended up and its text, or null when it didn't load. */

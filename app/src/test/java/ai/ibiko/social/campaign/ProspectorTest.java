@@ -70,6 +70,19 @@ public class ProspectorTest {
     }
 
     @Test
+    public void eachPostKeepsItsOwnLink() {
+        String page = "Ada Obi\nLooking for land in Sapele, 50 by 100, who has one?\nLINK https://www.facebook.com/groups/1/posts/11/\n"
+                + "Tunde K\nAny good caterer for a wedding in Warri next month?\nLINK https://www.facebook.com/groups/1/posts/22/\n"
+                + "Ngozi\nWhere can I buy a plot near Sapele road, any agent?\nLINK https://www.facebook.com/groups/2/posts/33/\n";
+        List<Prospector.Found> f = Prospector.posts(page);
+        assertEquals(3, f.size());
+        assertTrue(f.get(0).snippet, f.get(0).snippet.contains("50 by 100"));
+        assertEquals("https://www.facebook.com/groups/1/posts/11/", f.get(0).url);
+        assertTrue(f.get(1).snippet, f.get(1).snippet.contains("caterer") && !f.get(1).snippet.contains("Sapele"));
+        assertEquals("https://www.facebook.com/groups/2/posts/33/", f.get(2).url);
+    }
+
+    @Test
     public void aPostFoundOnceIsNeverFoundAgain() throws Exception {
         File dir = Files.createTempDirectory("leads").toFile();
         LeadStore store = new LeadStore(dir);
