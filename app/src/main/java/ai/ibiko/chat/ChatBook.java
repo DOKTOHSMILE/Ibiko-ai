@@ -174,7 +174,8 @@ public final class ChatBook {
         String p = modeOf(mode);
         for (int i = sections.size() - 1; i >= 0; i--) {
             Section s = sections.get(i);
-            if (s.archived || !p.equals(s.mode) || !s.messages.isEmpty() || !groupQuiet(s.group) || olderThanFresh(s)) {
+            if (s.archived || s.named || !p.equals(s.mode) || !s.messages.isEmpty() || !groupQuiet(s.group) || olderThanFresh(s)) {
+                // a chat with its own job (the Learning chat, a campaign's) is never handed out as a new chat
                 continue;
             }
             currentId = s.id;
