@@ -130,6 +130,26 @@ public final class Campaign {
     public static final class Item {
         public String id = "", account = "", network = "", text = "", imageHtml = "", imagePath = "", result = "", theme = "";
         public long at;
+
+        /**
+         * The post's short ID for tracking ("P-4K2Z9A"): the same for the same post on every screen and after a
+         * restart, six letters and digits worked out from its full id (never typed or stored).
+         */
+        public String code() {
+            return code(id);
+        }
+
+        public static String code(String id) {
+            long h = 1125899906842597L; // a 64-bit string hash: far fewer clashes than String.hashCode
+            for (int i = 0; i < id.length(); i++) {
+                h = 31 * h + id.charAt(i);
+            }
+            String b = Long.toString(Math.floorMod(h, 2176782336L), 36).toUpperCase(java.util.Locale.ROOT); // 36^6
+            while (b.length() < 6) {
+                b = "0" + b;
+            }
+            return "P-" + b;
+        }
         public State state = State.PLANNED;
         /** The picture's words, the model's design for it, and the seed its fresh design is drawn from. */
         public String headline = "", line = "", design = "";

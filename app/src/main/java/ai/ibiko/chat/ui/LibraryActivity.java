@@ -216,7 +216,7 @@ public class LibraryActivity extends AppCompatActivity {
             int p = Ui.dp(this, 14);
             card.setPadding(p, p, p, p);
             card.setBackground(Ui.round(this, Ui.CARD, 0, 16));
-            card.addView(Ui.text(this, (i + 1) + ". " + CampaignRunner.shown(r.item.network) + " · "
+            card.addView(Ui.text(this, (i + 1) + ". " + r.item.code() + " · " + CampaignRunner.shown(r.item.network) + " · "
                     + when.format(new java.util.Date(r.item.at)) + " · " + r.campaign.name, 12, Ui.SUB, false));
             String words = r.item.text.replaceAll("\\s+", " ").trim();
             card.addView(Ui.text(this, words.length() > 160 ? words.substring(0, 160) + "…" : words, 14, Ui.TEXT, false),
