@@ -38,7 +38,19 @@ public final class SocialWeb {
 
     private static SocialAccounts accounts;
     private static SocialLimits limits;
-    private static final Object READING = new Object();
+    /** One read at a time on each network (its cookies and pace); different networks read side by side. */
+    private static final java.util.Map<Platform, Object> READING = new java.util.EnumMap<Platform, Object>(Platform.class);
+
+    private static Object reading(Platform p) {
+        synchronized (READING) {
+            Object o = READING.get(p);
+            if (o == null) {
+                o = new Object();
+                READING.put(p, o);
+            }
+            return o;
+        }
+    }
     static final long PAUSE_MS = 24 * 3_600_000L;
     /** How long a page may take; then it is read as it is. */
     static final long PAGE_MS = 25_000L, SETTLE_MS = 3_500L;
@@ -368,7 +380,7 @@ public final class SocialWeb {
             return p.shown + " is switched off in Connectors, so it wasn't read.";
         }
         SocialLimits lim = limits(c);
-        synchronized (READING) {
+        synchronized (reading(p)) {
             boolean wasPaused = lim.pausedWhy(a.id, System.currentTimeMillis()) != null;
             SocialLimits.Verdict v = lim.check(a.id, p, SocialLimits.Kind.READ, System.currentTimeMillis(), !wasPaused);
             if (!v.ok && v.waitMs > 0 && v.waitMs <= 20_000) {
@@ -626,6 +638,11 @@ public final class SocialWeb {
             + "seen[g]=1;links.push('LINK '+clean(g));}"
             + "return t+(links.length?'\\n'+links.join('\\n'):'');})()";
 
+    /** How many post links the page has drawn so far. */
+    static final String DRAWN = "(function(){var n=0,as=document.links||[];for(var i=0;i<as.length;i++){var l=(as[i].href||'')"
+            + ".toLowerCase();if(l.indexOf('/posts/')>=0||l.indexOf('/permalink/')>=0||l.indexOf('story.php')>=0"
+            + "||l.indexOf('/status/')>=0||l.indexOf('/comments/')>=0)n++;}return n;})()";
+
     /** The page in a WebView that isn't shown: where it ended up and its text, or null when it didn't load. */
     static String[] load(Context c, final Platform p, final String url) {
         return load(c, p, url, PAGE_MS);
@@ -680,13 +697,35 @@ public final class SocialWeb {
                             return;
                         }
                         started[0] = true;
-                        // sites draw their posts after the page loads: wait, scroll once, wait, then read
-                        main.postDelayed(() -> view.evaluateJavascript("window.scrollBy(0, 2400);", null), SETTLE_MS);
-                        main.postDelayed(() -> view.evaluateJavascript(READ_PAGE, v -> {
+                        // sites draw their posts after the page loads: look every so often, and read as soon as
+                        // enough posts are drawn (scrolled once for more), or at the old fixed wait at the latest
+                        final long began = android.os.SystemClock.uptimeMillis();
+                        final boolean[] scrolled = {false};
+                        final Runnable[] look = new Runnable[1];
+                        final Runnable read = () -> view.evaluateJavascript(READ_PAGE, v -> {
                             out[0] = view.getUrl();
                             out[1] = unjson(v);
                             done.countDown();
-                        }), SETTLE_MS * 2);
+                        });
+                        look[0] = () -> view.evaluateJavascript(DRAWN, v -> {
+                            int drawn;
+                            try {
+                                drawn = Integer.parseInt(v == null ? "0" : v.replace("\"", "").trim());
+                            } catch (NumberFormatException e) {
+                                drawn = 0;
+                            }
+                            long spent = android.os.SystemClock.uptimeMillis() - began;
+                            if (!scrolled[0] && (drawn >= 3 || spent >= SETTLE_MS)) {
+                                scrolled[0] = true;
+                                view.evaluateJavascript("window.scrollBy(0, 2400);", null);
+                                main.postDelayed(look[0], 900);
+                            } else if (scrolled[0] && (drawn >= 6 || spent >= SETTLE_MS * 2)) {
+                                read.run();
+                            } else {
+                                main.postDelayed(look[0], 700);
+                            }
+                        });
+                        main.postDelayed(look[0], 800);
                     }
                 });
                 w.loadUrl(url);
