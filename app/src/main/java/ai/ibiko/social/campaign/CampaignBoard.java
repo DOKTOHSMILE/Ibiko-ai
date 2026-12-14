@@ -47,6 +47,9 @@ public final class CampaignBoard {
             case DONE:
                 return "Done";
             default:
+                if (waitingWhy(c) != null) {
+                    return "Waiting"; // held back (a limit, no internet, a retry): not merely scheduled
+                }
                 return bucket(c, false, now) == Bucket.UPCOMING ? "Scheduled" : "Running";
         }
     }
@@ -65,6 +68,24 @@ public final class CampaignBoard {
             n += it.state == Campaign.State.FAILED ? 1 : 0;
         }
         return n;
+    }
+
+    /**
+     * Why the next post was held back and moved later (a daily limit, an account resting, no internet, a retry), in
+     * the runner's words without "waiting: ", or null when it is simply planned.
+     */
+    public static String waitingWhy(Campaign c) {
+        if (c.status != Campaign.Status.ACTIVE) {
+            return null;
+        }
+        Campaign.Item next = next(c);
+        if (next == null || next.result == null) {
+            return null;
+        }
+        if (next.result.startsWith("waiting: ")) {
+            return next.result.substring(9);
+        }
+        return null;
     }
 
     /** The next post still to go out, or null. */

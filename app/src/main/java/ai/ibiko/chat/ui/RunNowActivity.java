@@ -25,7 +25,7 @@ public final class RunNowActivity extends Activity {
         String id = campaign(in == null ? null : in.getData());
         Intent show = id.isEmpty() ? new Intent(this, CampaignsActivity.class)
                 : new Intent(this, CampaignActivity.class).putExtra(CampaignActivity.EXTRA_ID, id);
-        startActivity(show.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        startActivity(show.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)); // one copy, not a pile
         android.widget.Toast.makeText(this, "Posting what is due…", android.widget.Toast.LENGTH_SHORT).show();
         finish();
     }

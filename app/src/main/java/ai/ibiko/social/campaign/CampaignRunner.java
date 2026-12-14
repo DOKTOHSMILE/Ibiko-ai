@@ -109,7 +109,6 @@ public final class CampaignRunner extends BroadcastReceiver {
         // posting waits for pages and for each post to show (minutes): it runs on its own thread, and the alarm's
         // broadcast is let go at once rather than held open for all of it (which froze the app on a long run)
         safety(app, System.currentTimeMillis() + SAFETY_MS);
-        openToPost(app);
         new Thread(() -> {
             // kept alive for the run: the phone stays awake, and Ibiko's one running notification (where Android
             // allows it from here) keeps the app from being closed mid-post
@@ -249,26 +248,11 @@ public final class CampaignRunner extends BroadcastReceiver {
         arm(c, more ? now + GAP_MS : 0);
     }
 
-    /** The setting: a due post brings Ibiko on screen by itself (needs "Display over other apps"). */
-    public static final String OPEN_TO_POST = "open_to_post";
-
     /**
-     * When the person turned it on and allowed it: Ibiko comes on screen as posts fall due, so the phone can't pause it
-     * mid-post. Only when a post is actually due.
+     * The setting: the network's page is drawn in an invisible window that lets every touch through (needs "Display
+     * over other apps"), so composers that never open in a hidden page work, and Ibiko never comes on screen.
      */
-    static void openToPost(Context app) {
-        try {
-            if (!app.getSharedPreferences("ibiko", Context.MODE_PRIVATE).getBoolean(OPEN_TO_POST, false)
-                    || !android.provider.Settings.canDrawOverlays(app)
-                    || overdue(store(app).all(), System.currentTimeMillis()) == 0) {
-                return;
-            }
-            app.startActivity(new Intent(app, ai.ibiko.chat.ui.RunNowActivity.class)
-                    .putExtra(ai.ibiko.chat.ui.RunNowActivity.FROM_ALARM, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (RuntimeException ignored) {
-            // not allowed after all: the run goes on in the background
-        }
-    }
+    public static final String OPEN_TO_POST = "open_to_post";
 
     /** Runs now: the due posts go (as when their alarm comes). */
     public static void kick(Context c) {
@@ -482,6 +466,23 @@ public final class CampaignRunner extends BroadcastReceiver {
             fail(c, camp, it, "its picture couldn't be drawn on this phone");
             return;
         }
+        String viaApi = "";
+        if (ai.ibiko.social.ApiPoster.ready(c, net)) {
+            // the network's official API first (as Buffer and Meta Business Suite post): nothing on screen, and the
+            // network hands back the post's own link; refused, the web page below posts it as before
+            java.util.List<File> pics = textOnly ? new java.util.ArrayList<File>() : clipped(c, camp, it, pictures(picture, it));
+            ai.ibiko.social.ApiPoster.Sent s = ai.ibiko.social.ApiPoster.post(c, net, outgoing(camp, it),
+                    pics.isEmpty() ? null : pics.get(0));
+            if (s.ok) {
+                posted(c).add(a.id, it.text, it.headline, now);
+                it.state = Campaign.State.POSTED;
+                it.checked = 1;
+                it.url = s.url;
+                it.result = "Posted through the " + net.shown + " API: " + s.url;
+                return;
+            }
+            viaApi = " (The " + net.shown + " API didn't take it first: " + s.why + ")";
+        }
         SocialPoster.Result r;
         PostCheck.Seen seen = null;
         synchronized (SocialWeb.SWITCH) { // switch, post, switch back: nothing else posts or switches meanwhile
@@ -493,7 +494,9 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
             try {
                 String words = outgoing(camp, it);
-                r = SocialPoster.post(c, net, words, null, null, clipped(c, camp, it, pictures(picture, it)));
+                // text only means words only: no drawn picture and no stored photos ride along
+                r = SocialPoster.post(c, net, words, null, null, textOnly ? new java.util.ArrayList<File>()
+                        : clipped(c, camp, it, pictures(picture, it)));
                 if (r.posted) {
                     seen = PostCheck.verify(c, net, words); // pressing Post is not proof: it is looked for
                 }
@@ -507,6 +510,9 @@ public final class CampaignRunner extends BroadcastReceiver {
             posted(c).add(a.id, it.text, it.headline, now); // pressed Post: never put out again on this account
             checked(c, camp, it, seen, a.label, net.shown, r.said);
             return;
+        }
+        if (!viaApi.isEmpty()) {
+            r = SocialPoster.Result.failed(r.said + viaApi);
         }
         if (r.said.startsWith("Not posted:")) {
             it.at = now + LIMIT_WAIT_MS; // a daily or hourly limit: later, not failed
@@ -619,6 +625,9 @@ public final class CampaignRunner extends BroadcastReceiver {
         }
     }
 
+    /** The note on a post the owner chose to put out again: the repeat guard lets it through once. */
+    public static final String AGAIN_NOTE = "Going out again, as you asked.";
+
     /**
      * Strict about repeats: the same words already out on this account (within the window, from any campaign) are not
      * posted again: the post is skipped and says when it went. The same picture headline with new words gets a headline
@@ -627,7 +636,7 @@ public final class CampaignRunner extends BroadcastReceiver {
      */
     static boolean repeat(Context c, Campaign camp, Campaign.Item it, String whose, long now) {
         PostedLog log = posted(c);
-        long same = log.sameWords(whose, it.text, now);
+        long same = AGAIN_NOTE.equals(it.result) ? 0 : log.sameWords(whose, it.text, now); // the owner asked for it
         if (same > 0) {
             it.state = Campaign.State.SKIPPED;
             it.result = "Not posted: the same post already went out on this account on "
@@ -1445,6 +1454,11 @@ public final class CampaignRunner extends BroadcastReceiver {
     /** Networks that take no post without a picture or video. */
     public static boolean needsPictureOn(String network) {
         return needsPicture(network);
+    }
+
+    /** False for a text-only post: no picture is drawn, shown or attached (the person's own picture still goes). */
+    public static boolean showsPicture(Campaign camp, Campaign.Item it) {
+        return it.own || !Campaign.FORMAT_TEXT.equals(camp.formatOf(it)) || needsPicture(it.network);
     }
 
     static boolean needsPicture(String network) {

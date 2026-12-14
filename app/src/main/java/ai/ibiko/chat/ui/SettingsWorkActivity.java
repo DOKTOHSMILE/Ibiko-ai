@@ -35,6 +35,45 @@ public class SettingsWorkActivity extends SettingsActivity {
             work.addView(link("What Ibiko remembers", "Answers you marked correct, what it knows about you, actions done", MemoryActivity.class),
                     Ui.wide(this, 10));
             keepRunning();
+            officialApis();
+    }
+
+    /**
+     * Settings › Post through official APIs: the owner's own Facebook Page token and X token, so campaigns post the
+     * way Buffer and Meta Business Suite do. Tokens are sealed with the phone's Keystore and never shown again.
+     */
+    private void officialApis() {
+        LinearLayout g = group("Post through official APIs", "Most reliable: posts go out without opening the site,"
+                + " and each post's exact link is saved");
+        g.addView(Ui.text(this, "Facebook Page: in Meta for Developers make an app, add Pages API, then get a Page"
+                + " access token with pages_manage_posts and pages_read_engagement (Graph API Explorer, then exchange it"
+                + " for a long-lived token). X: in the X developer portal make an app with Read and write, then an OAuth"
+                + " 2.0 user token with tweet.write, users.read and media.write. Leave a token box empty to keep the one"
+                + " saved.", 13, Ui.SUB, false), Ui.wide(this, 6));
+        final android.widget.EditText page = Ui.field(this, "Facebook Page ID (numbers)", ai.ibiko.social.ApiPoster.page(this), false, false);
+        final android.widget.EditText fb = Ui.field(this, ai.ibiko.social.ApiPoster.has(this, ai.ibiko.social.ApiPoster.FB_TOKEN)
+                ? "Facebook Page token: saved \u2713" : "Facebook Page access token", "", true, false);
+        final android.widget.EditText x = Ui.field(this, ai.ibiko.social.ApiPoster.has(this, ai.ibiko.social.ApiPoster.X_TOKEN)
+                ? "X token: saved \u2713" : "X OAuth 2.0 user token", "", true, false);
+        g.addView(page, Ui.wide(this, 8));
+        g.addView(fb, Ui.wide(this, 8));
+        g.addView(x, Ui.wide(this, 8));
+        TextView save = Ui.button(this, "Save", true);
+        save.setOnClickListener(v -> {
+            String f = fb.getText().toString(), t = x.getText().toString();
+            ai.ibiko.social.ApiPoster.save(this, page.getText().toString(), f.trim().isEmpty() ? null : f, t.trim().isEmpty() ? null : t);
+            fb.setText("");
+            x.setText("");
+            android.widget.Toast.makeText(this, "Saved. Campaigns post through the APIs that have a key.",
+                    android.widget.Toast.LENGTH_SHORT).show();
+        });
+        g.addView(save, Ui.wide(this, 10));
+        TextView clear = Ui.button(this, "Remove the saved tokens", false);
+        clear.setOnClickListener(v -> {
+            ai.ibiko.social.ApiPoster.save(this, page.getText().toString(), "", "");
+            android.widget.Toast.makeText(this, "Removed. Campaigns post through the web pages.", android.widget.Toast.LENGTH_SHORT).show();
+        });
+        g.addView(clear, Ui.wide(this, 6));
     }
 
     /** Settings › Keep Ibiko running: the phone's own power saving, which can freeze posts and replies with the screen off. */
@@ -51,8 +90,9 @@ public class SettingsWorkActivity extends SettingsActivity {
             g.addView(action("Open " + ("transsion".equals(family) ? "Phone Master" : "the phone's power manager"),
                     "Allow Ibiko in auto-start and take it out of power saving there", () -> open(manager)), Ui.wide(this, 4));
         }
-        g.addView(toggle("Open Ibiko when a post is due", "Ibiko comes on screen by itself for a moment as posts go"
-                + " out, so the phone can't pause it. Needs \u201cDisplay over other apps\u201d.",
+        g.addView(toggle("Post reliably in the background", "Ibiko draws the network's page in an invisible window"
+                + " that lets your touches through, so posts go out while you use other apps and Ibiko never comes on"
+                + " screen. Needs \u201cDisplay over other apps\u201d.",
                 ai.ibiko.social.campaign.CampaignRunner.OPEN_TO_POST, false, on -> {
                     if (on && !android.provider.Settings.canDrawOverlays(this)) {
                         open(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,

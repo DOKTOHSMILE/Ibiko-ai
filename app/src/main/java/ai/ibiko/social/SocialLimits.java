@@ -45,14 +45,14 @@ public final class SocialLimits {
 
     static final long HOUR = 3_600_000L, DAY = 24 * HOUR;
 
-    /** {hour, day} for each kind, per network: about a third of what an active person does by hand. */
+    /** {hour, day} for each kind, per network: well inside what an active person does by hand (raised at the owner's ask). */
     static int[] caps(Platform p, Kind k) {
         int[][] t; // READ, POST, COMMENT, LIKE, FOLLOW, MESSAGE
         switch (p) {
-            case FACEBOOK: t = new int[][]{{20, 150}, {2, 8}, {6, 30}, {15, 80}, {5, 20}, {5, 20}}; break;
-            case X: t = new int[][]{{30, 250}, {4, 20}, {10, 50}, {20, 150}, {5, 30}, {5, 20}}; break;
-            case INSTAGRAM: t = new int[][]{{15, 100}, {1, 3}, {5, 25}, {15, 80}, {5, 25}, {5, 20}}; break;
-            default: t = new int[][]{{30, 300}, {1, 5}, {5, 30}, {20, 150}, {5, 30}, {3, 10}}; break;
+            case FACEBOOK: t = new int[][]{{40, 400}, {4, 25}, {10, 60}, {20, 150}, {8, 40}, {8, 40}}; break;
+            case X: t = new int[][]{{60, 600}, {4, 50}, {15, 100}, {30, 300}, {10, 60}, {8, 40}}; break;
+            case INSTAGRAM: t = new int[][]{{30, 250}, {2, 8}, {8, 40}, {20, 150}, {8, 40}, {8, 30}}; break;
+            default: t = new int[][]{{60, 600}, {3, 15}, {10, 60}, {30, 300}, {8, 50}, {5, 20}}; break;
         }
         return t[k.ordinal()];
     }

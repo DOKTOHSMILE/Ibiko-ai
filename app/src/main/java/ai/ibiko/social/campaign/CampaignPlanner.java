@@ -141,42 +141,49 @@ public final class CampaignPlanner {
         int pd = Math.max(1, perDay);
         int n = 0;
         java.util.Map<String, Integer> angleAt = new java.util.HashMap<String, Integer>();
-        for (int day = 1; day <= days; day++) {
-            for (int si = 0; si < seats.size(); si++) {
-                Seat seat = seats.get(si);
-                List<Integer> times = o.times.containsKey(seat.network) ? new ArrayList<Integer>(o.times.get(seat.network))
-                        : usualTimes(seat.network);
-                if (window) {
-                    times = within(times, fromMin, toMin, pd);
+        // one post per time slot, shared by every account: the same theme, angle and product at the same time on
+        // each network (the words are then shared where they fit), never a different post on each network at once
+        Seat lead = seats.isEmpty() ? null : seats.get(0);
+        int g = 0;
+        for (int day = 1; day <= days && lead != null; day++) {
+            List<Integer> times = o.times.containsKey(lead.network) ? new ArrayList<Integer>(o.times.get(lead.network))
+                    : usualTimes(lead.network);
+            if (window) {
+                times = within(times, fromMin, toMin, pd);
+            }
+            for (int k = 0; k < perDay; k++) {
+                if (o.slots.size() + seats.size() > MOST_POSTS) {
+                    return;
                 }
-                for (int k = 0; k < perDay; k++) {
-                    if (o.slots.size() >= MOST_POSTS) {
-                        return;
-                    }
+                int base = pd <= times.size() ? times.get((k * times.size() / pd + day) % times.size())
+                        : window ? fromMin + k * (toMin - fromMin) / pd
+                        : 8 * 60 + k * (14 * 60 / pd); // more posts than active times: spread 08:00 to 22:00
+                int minute = base + ((day * 7) % 21) - 10;
+                // a window the owner set is a hard bound: jitter that would leave it is dropped, not piled on the edge
+                if (window && (minute < fromMin || minute > toMin)) {
+                    minute = base;
+                }
+                minute = window ? Math.max(fromMin, Math.min(toMin, minute)) : Math.max(0, Math.min(23 * 60 + 50, minute));
+                String theme = o.themes.get(n % o.themes.size());
+                List<String> angles = o.angles.containsKey(theme) ? o.angles.get(theme) : new ArrayList<String>();
+                int at = angleAt.getOrDefault(theme, 0);
+                angleAt.put(theme, at + 1);
+                String angle = angles.isEmpty() ? "a post on " + theme : angles.get(at % angles.size());
+                angle = at >= Math.max(1, angles.size()) ? angle + " (a fresh take, unlike earlier posts on it)" : angle;
+                int product = products > 0 && n % 3 != 2 ? (n - n / 3) % products : -1;
+                for (Seat seat : seats) {
                     Slot slot = new Slot();
                     slot.day = day;
-                    int base = pd <= times.size() ? times.get((k * times.size() / pd + day + si) % times.size())
-                            : window ? fromMin + k * (toMin - fromMin) / pd
-                            : 8 * 60 + k * (14 * 60 / pd); // more posts than active times: spread 08:00 to 22:00
-                    int minute = base + ((day * 7 + si * 11) % 21) - 10;
-                    // a window the owner set is a hard bound: jitter that would leave it is dropped, not piled on the edge
-                    if (window && (minute < fromMin || minute > toMin)) {
-                        minute = base;
-                    }
-                    slot.minute = window ? Math.max(fromMin, Math.min(toMin, minute))
-                            : Math.max(0, Math.min(23 * 60 + 50, minute));
+                    slot.minute = minute;
                     slot.account = seat.id;
-                    String theme = o.themes.get((n + si) % o.themes.size());
                     slot.theme = theme;
-                    List<String> angles = o.angles.containsKey(theme) ? o.angles.get(theme) : new ArrayList<String>();
-                    int at = angleAt.getOrDefault(theme, 0);
-                    angleAt.put(theme, at + 1);
-                    String angle = angles.isEmpty() ? "a post on " + theme : angles.get(at % angles.size());
-                    slot.angle = at >= Math.max(1, angles.size()) ? angle + " (a fresh take, unlike earlier posts on it)" : angle;
-                    slot.product = products > 0 && n % 3 != 2 ? (n - n / 3) % products : -1;
+                    slot.angle = angle;
+                    slot.product = product;
+                    slot.group = g;
                     o.slots.add(slot);
-                    n++;
                 }
+                g++;
+                n++;
             }
         }
         o.slots.sort((x, y) -> x.day != y.day ? Integer.compare(x.day, y.day) : Integer.compare(x.minute, y.minute));
@@ -334,6 +341,8 @@ public final class CampaignPlanner {
         String account, theme, angle;
         /** The product it shows (index into the brief's products), or -1. */
         int product = -1;
+        /** The time slot it belongs to: every account's post in one slot carries the same post. */
+        int group = -1;
     }
 
     /** The outline as the brain wrote it, checked. */
@@ -824,6 +833,7 @@ public final class CampaignPlanner {
         }
         final String brand = clip(c.brief.business.replaceAll("[,.(].*$", ""), 40);
         String lastWhy = ""; // why the last batch that came back empty did
+        final java.util.Map<String, Integer> groupOf = new java.util.HashMap<String, Integer>();
         try {
             // every batch is asked at once (as many at a time as the brain takes) and handled as it comes back, not in
             // order: a slow batch never holds back the finished ones, and each one's posts are in the plan at once
@@ -919,6 +929,7 @@ public final class CampaignPlanner {
                     CampaignMedia.fromPool(c, it); // a picture the person uploaded, waiting for a post: this one takes it
                     it.at = fit(c.startAt, slot.day, slot.minute, zone, c.postFrom, c.postTo);
                     c.items.add(it);
+                    groupOf.put(it.id, slot.group);
                 }
                 if (!missing.isEmpty()) {
                     if (!d.again && (stop == null || !stop.getAsBoolean())) {
@@ -943,6 +954,7 @@ public final class CampaignPlanner {
             if (workers > 1) {
                 storyAll(c, brain, progress, stop, pool);
             }
+            sameAcross(c, groupOf); // after the designs, so one slot's networks show the same picture too
         } finally {
             pool.shutdownNow();
         }
@@ -950,6 +962,42 @@ public final class CampaignPlanner {
         // when none came back, why: the error the model's service gave, an empty answer, or a reply that couldn't be read
         return c.items.isEmpty() ? "No post could be written" + (lastWhy.isEmpty() ? "" : ": " + lastWhy) + ". Try again"
                 + (lastWhy.contains("service said") ? ", or choose another model" : "") + "." : null;
+    }
+
+    /**
+     * Each time slot goes out as one post: the words (and picture) of its post on the network that allows the most
+     * are put on the slot's other networks wherever they fit, so the same post goes out everywhere at that time. A
+     * network with a shorter limit (X) keeps its own shorter version of the same post.
+     */
+    static void sameAcross(Campaign c, java.util.Map<String, Integer> groupOf) {
+        java.util.Map<Integer, List<Campaign.Item>> slots = new java.util.HashMap<Integer, List<Campaign.Item>>();
+        for (Campaign.Item it : c.items) {
+            Integer g = groupOf.get(it.id);
+            if (g != null && g >= 0) {
+                slots.computeIfAbsent(g, x -> new ArrayList<Campaign.Item>()).add(it);
+            }
+        }
+        for (List<Campaign.Item> same : slots.values()) {
+            Campaign.Item lead = null;
+            for (Campaign.Item it : same) {
+                if (lead == null || maxChars(it.network) > maxChars(lead.network)) {
+                    lead = it;
+                }
+            }
+            for (Campaign.Item it : same) {
+                if (it == lead || lead.text.length() > maxChars(it.network)) {
+                    continue;
+                }
+                it.text = lead.text;
+                it.headline = lead.headline;
+                it.line = lead.line;
+                it.design = lead.design;
+                it.seed = lead.seed;
+                it.imageHtml = lead.imageHtml;
+                it.story = lead.story;
+                it.at = lead.at;
+            }
+        }
     }
 
     /** One batch's answer: which slots it was for, the posts that came back (by place in the batch), and if a retry. */

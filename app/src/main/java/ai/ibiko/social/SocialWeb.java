@@ -38,7 +38,19 @@ public final class SocialWeb {
 
     private static SocialAccounts accounts;
     private static SocialLimits limits;
-    private static final Object READING = new Object();
+    /** One read at a time on each network (its cookies and pace); different networks read side by side. */
+    private static final java.util.Map<Platform, Object> READING = new java.util.EnumMap<Platform, Object>(Platform.class);
+
+    private static Object reading(Platform p) {
+        synchronized (READING) {
+            Object o = READING.get(p);
+            if (o == null) {
+                o = new Object();
+                READING.put(p, o);
+            }
+            return o;
+        }
+    }
     static final long PAUSE_MS = 24 * 3_600_000L;
     /** How long a page may take; then it is read as it is. */
     static final long PAGE_MS = 25_000L, SETTLE_MS = 3_500L;
@@ -368,7 +380,7 @@ public final class SocialWeb {
             return p.shown + " is switched off in Connectors, so it wasn't read.";
         }
         SocialLimits lim = limits(c);
-        synchronized (READING) {
+        synchronized (reading(p)) {
             boolean wasPaused = lim.pausedWhy(a.id, System.currentTimeMillis()) != null;
             SocialLimits.Verdict v = lim.check(a.id, p, SocialLimits.Kind.READ, System.currentTimeMillis(), !wasPaused);
             if (!v.ok && v.waitMs > 0 && v.waitMs <= 20_000) {
@@ -488,7 +500,7 @@ public final class SocialWeb {
         }
         all.signedIn(a.id, true);
         String links = SocialPage.linksIn(page[1]);
-        String text = SocialPage.text(page[1], Math.min(most, 2200));
+        String text = SocialPage.text(page[1], Math.min(most, 5000)); // room for a dozen posts, each with its link
         if (!links.isEmpty()) {
             StringBuilder extra = new StringBuilder();
             for (String link : links.split("\n")) {
@@ -603,13 +615,33 @@ public final class SocialWeb {
         }
     }
 
-    /** Text plus the post links on the page, for the model. */
-    static final String READ_PAGE = "(function(){var t=document.body?document.body.innerText:'';var links=[],seen={};"
-            + "var as=document.links||[];for(var i=0;i<as.length&&links.length<8;i++){var h=as[i].href||'';"
-            + "if(!h||seen[h])continue;var l=h.toLowerCase();"
-            + "if(l.indexOf('/posts/')>=0||l.indexOf('/permalink/')>=0||l.indexOf('story.php')>=0||l.indexOf('/status/')>=0"
-            + "||l.indexOf('/comments/')>=0||l.indexOf('/photo.php')>=0||l.indexOf('reddit.com/r/')>=0){seen[h]=1;links.push('LINK '+h);}}"
+    /**
+     * Text plus the post links on the page, for the model. Each post link goes right after its own post's words (the
+     * post's box: an article, or the nearest block with some text), so a lead's link is the post it read, not one at
+     * the bottom of the page. A page with no post boxes is its text with the links after it, as before.
+     */
+    static final String READ_PAGE = "(function(){function ok(l){return l.indexOf('/posts/')>=0||l.indexOf('/permalink/')>=0"
+            + "||l.indexOf('story.php')>=0||l.indexOf('/status/')>=0||l.indexOf('/comments/')>=0||l.indexOf('/photo.php')>=0"
+            + "||l.indexOf('reddit.com/r/')>=0;}"
+            + "function clean(h){return h.replace(/([?&])(__cft__|__tn__|mibextid|rdid|ref|s|t)(\\[[^&#]*\\])?=[^&#]*/g,'$1')"
+            + ".replace(/&&+/g,'&').replace(/[?&]+$/,'').replace(/\\?&/,'?');}"
+            + "var as=document.links||[],posts=[],seen={},boxes=[];"
+            + "for(var i=0;i<as.length&&posts.length<20;i++){var h=as[i].href||'';if(!h||!ok(h.toLowerCase()))continue;"
+            + "h=clean(h);if(seen[h])continue;var n=as[i],box=null;"
+            + "for(var d=0;d<14&&n.parentElement;d++){n=n.parentElement;var tg=n.tagName;"
+            + "if(tg=='ARTICLE'||tg=='SHREDDIT-POST'||n.getAttribute('role')=='article'||((n.innerText||'').length>160&&d>2)){box=n;break;}}"
+            + "if(!box||boxes.indexOf(box)>=0)continue;boxes.push(box);seen[h]=1;"
+            + "var w=(box.innerText||'').trim();if(w.length<12)continue;posts.push(w.slice(0,700)+'\\nLINK '+h);}"
+            + "if(posts.length>=2)return posts.join('\\n\\n');"
+            + "var t=document.body?document.body.innerText:'';var links=[];seen={};"
+            + "for(var k=0;k<as.length&&links.length<8;k++){var g=as[k].href||'';if(!g||seen[g]||!ok(g.toLowerCase()))continue;"
+            + "seen[g]=1;links.push('LINK '+clean(g));}"
             + "return t+(links.length?'\\n'+links.join('\\n'):'');})()";
+
+    /** How many post links the page has drawn so far. */
+    static final String DRAWN = "(function(){var n=0,as=document.links||[];for(var i=0;i<as.length;i++){var l=(as[i].href||'')"
+            + ".toLowerCase();if(l.indexOf('/posts/')>=0||l.indexOf('/permalink/')>=0||l.indexOf('story.php')>=0"
+            + "||l.indexOf('/status/')>=0||l.indexOf('/comments/')>=0)n++;}return n;})()";
 
     /** The page in a WebView that isn't shown: where it ended up and its text, or null when it didn't load. */
     static String[] load(Context c, final Platform p, final String url) {
@@ -665,13 +697,35 @@ public final class SocialWeb {
                             return;
                         }
                         started[0] = true;
-                        // sites draw their posts after the page loads: wait, scroll once, wait, then read
-                        main.postDelayed(() -> view.evaluateJavascript("window.scrollBy(0, 2400);", null), SETTLE_MS);
-                        main.postDelayed(() -> view.evaluateJavascript(READ_PAGE, v -> {
+                        // sites draw their posts after the page loads: look every so often, and read as soon as
+                        // enough posts are drawn (scrolled once for more), or at the old fixed wait at the latest
+                        final long began = android.os.SystemClock.uptimeMillis();
+                        final boolean[] scrolled = {false};
+                        final Runnable[] look = new Runnable[1];
+                        final Runnable read = () -> view.evaluateJavascript(READ_PAGE, v -> {
                             out[0] = view.getUrl();
                             out[1] = unjson(v);
                             done.countDown();
-                        }), SETTLE_MS * 2);
+                        });
+                        look[0] = () -> view.evaluateJavascript(DRAWN, v -> {
+                            int drawn;
+                            try {
+                                drawn = Integer.parseInt(v == null ? "0" : v.replace("\"", "").trim());
+                            } catch (NumberFormatException e) {
+                                drawn = 0;
+                            }
+                            long spent = android.os.SystemClock.uptimeMillis() - began;
+                            if (!scrolled[0] && (drawn >= 3 || spent >= SETTLE_MS)) {
+                                scrolled[0] = true;
+                                view.evaluateJavascript("window.scrollBy(0, 2400);", null);
+                                main.postDelayed(look[0], 900);
+                            } else if (scrolled[0] && (drawn >= 6 || spent >= SETTLE_MS * 2)) {
+                                read.run();
+                            } else {
+                                main.postDelayed(look[0], 700);
+                            }
+                        });
+                        main.postDelayed(look[0], 800);
                     }
                 });
                 w.loadUrl(url);

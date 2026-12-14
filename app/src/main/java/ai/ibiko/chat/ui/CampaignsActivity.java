@@ -215,6 +215,8 @@ public final class CampaignsActivity extends AppCompatActivity {
         quick.addView(chip("Today", false, v -> startActivity(new Intent(this, TodayActivity.class))), marginStart(8));
         quick.addView(chip("Calendar", false, v -> startActivity(new Intent(this, CalendarActivity.class))), marginStart(8));
         quick.addView(chip("Products", false, v -> startActivity(new Intent(this, CatalogActivity.class))), marginStart(8));
+        quick.addView(chip("Media", false, v -> startActivity(LibraryActivity.intent(this, LibraryActivity.MEDIA))), marginStart(8));
+        quick.addView(chip("Results", false, v -> startActivity(LibraryActivity.intent(this, LibraryActivity.RESULTS))), marginStart(8));
         final int leadCount = waitingLeads;
         quick.addView(chip(leadCount > 0 ? "Leads · " + leadCount : "Leads", false,
                 v -> startActivity(SocialActivity.leads(this, null))), marginStart(8));
@@ -618,6 +620,10 @@ public final class CampaignsActivity extends AppCompatActivity {
                 String from = next.handoff || a == null ? CampaignRunner.shown(next.network) : a.label + " (" + a.platform.shown + ")";
                 card.addView(Ui.text(this, "Next: " + day.format(new java.util.Date(next.at)) + ", " + time.format(new java.util.Date(next.at))
                         + " on " + from, 14, Ui.TEXT, false), Ui.wide(this, 8));
+                String why = CampaignBoard.waitingWhy(c);
+                if (why != null) {
+                    card.addView(Ui.text(this, "Held back: " + why, 13, Ui.AMBER, false), Ui.wide(this, 4));
+                }
             }
             int reactions = 0, talk = 0;
             for (Campaign.Item it : c.items) {

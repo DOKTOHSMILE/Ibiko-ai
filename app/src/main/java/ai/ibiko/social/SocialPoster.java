@@ -156,11 +156,15 @@ public final class SocialPoster {
                 // with line breaks a paste goes first: typing drops them in Facebook's editor ("pay.I help")
                 + "var paste=function(){try{var dt=new DataTransfer();dt.setData('text/plain',s);"
                 + "b.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));}catch(e){}};"
-                + "if(s.indexOf('\\n')>=0){paste();if(ok())return;}"
-                + "try{document.execCommand('insertText',false,s);}catch(e){}if(ok())return;"
-                + "paste();if(ok())return;"
-                + "try{b.dispatchEvent(new InputEvent('beforeinput',{inputType:'insertText',data:s,bubbles:true,cancelable:true}));}catch(e){}if(ok())return;"
-                + "if(!add&&said(b)==''){b.innerText=s;b.dispatchEvent(new InputEvent('input',{inputType:'insertText',data:s,bubbles:true}));}}"
+                // ONE way per call: Facebook's editor takes a paste or typing a moment later, so the words weren't there
+                // yet when looked for at once, the next way went in too, and a post carried its words four times. The
+                // next tick looks (anyHas) before trying the next way; the whole box is selected, so a retry replaces
+                + "if(ok())return;var k=d.pm||0;d.pm=k+1;"
+                + "var how=add?'exec':(s.indexOf('\\n')>=0?['paste','exec','input','set']:['exec','paste','input','set'])[Math.min(k,3)];"
+                + "if(how=='paste')paste();"
+                + "else if(how=='exec'){try{document.execCommand('insertText',false,s);}catch(e){}}"
+                + "else if(how=='input'){try{b.dispatchEvent(new InputEvent('beforeinput',{inputType:'insertText',data:s,bubbles:true,cancelable:true}));}catch(e){}}"
+                + "else if(said(b)==''){b.innerText=s;b.dispatchEvent(new InputEvent('input',{inputType:'insertText',data:s,bubbles:true}));}}"
                 + "function u8(b64){var bin=atob(b64||'');if(!bin.length)return null;"
                 + "if(Uint8Array.from)return Uint8Array.from(bin,function(ch){return ch.charCodeAt(0);});"
                 + "var arr=new Uint8Array(bin.length);for(var k=0;k<bin.length;k++)arr[k]=bin.charCodeAt(k);return arr;}"
@@ -571,10 +575,13 @@ public final class SocialPoster {
         final CountDownLatch done = new CountDownLatch(1);
         final String[] stage = {"waiting"};
         final WebView[] holder = new WebView[1];
+        final android.view.ViewGroup[] ghost = new android.view.ViewGroup[1];
         final boolean[] dropped = {false};
         main.post(() -> {
             try {
                 android.view.ViewGroup onScreen = PostWindow.frame();
+                // not on the posting screen: an invisible window, where allowed, so the page runs as if seen
+                ghost[0] = onScreen == null ? PostWindow.ghost(app) : null;
                 // on the posting screen when it is open (the page drawn and run as the person would see it), else hidden
                 WebView w = new WebView(onScreen != null ? onScreen.getContext() : app);
                 holder[0] = w;
@@ -602,6 +609,9 @@ public final class SocialPoster {
                 if (onScreen != null) {
                     onScreen.removeAllViews();
                     onScreen.addView(w, new android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+                } else if (ghost[0] != null) {
+                    ghost[0].addView(w, new android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                             android.view.ViewGroup.LayoutParams.MATCH_PARENT));
                 } else {
                     w.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
@@ -698,6 +708,10 @@ public final class SocialPoster {
                     ((android.view.ViewGroup) holder[0].getParent()).removeView(holder[0]);
                 }
                 holder[0].destroy();
+            }
+            if (ghost[0] != null) {
+                PostWindow.unghost(app, ghost[0]);
+                ghost[0] = null;
             }
         });
         CookieManager.getInstance().flush();

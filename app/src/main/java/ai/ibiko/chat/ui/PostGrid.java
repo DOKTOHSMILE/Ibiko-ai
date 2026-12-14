@@ -59,7 +59,7 @@ final class PostGrid {
                 into.addView(row, Ui.wide(a, i == 0 ? 8 : 0));
             }
             final Campaign.Item it = items.get(i);
-            View tile = tile(a, it, when.format(new java.util.Date(it.at)));
+            View tile = tile(a, it, when.format(new java.util.Date(it.at)), CampaignRunner.showsPicture(c, it));
             tile.setOnClickListener(v -> open(a, c, it, results, redraw));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
             lp.setMargins(i % ACROSS == 0 ? 0 : gap / 2, 0, i % ACROSS == ACROSS - 1 ? 0 : gap / 2, gap);
@@ -84,7 +84,7 @@ final class PostGrid {
                 : it.result.startsWith("waiting") ? "Waiting" : "Planned";
     }
 
-    private static View tile(Activity a, Campaign.Item it, String when) {
+    private static View tile(Activity a, Campaign.Item it, String when, boolean picture) {
         Square sq = new Square(a);
         sq.setBackground(Ui.round(a, Ui.SURFACE, 0, 10));
         sq.setClipToOutline(true);
@@ -111,7 +111,9 @@ final class PostGrid {
         sq.addView(dot, dp);
         sq.setContentDescription(when + ", " + state(it) + ". " + it.text);
         Ui.press(sq);
-        thumb(a, pic, words, it.imagePath, 360);
+        if (picture) {
+            thumb(a, pic, words, it.imagePath, 360); // a text-only post shows its words, not a picture it won't carry
+        }
         return sq;
     }
 
@@ -167,7 +169,9 @@ final class PostGrid {
             }
         });
         box.addView(sq, new LinearLayout.LayoutParams(-1, -2));
-        if (!it.imagePath.isEmpty() && new File(it.imagePath).isFile()) {
+        if (!CampaignRunner.showsPicture(c, it)) {
+            drawing.setText("Text only: this post goes out as words, no picture");
+        } else if (!it.imagePath.isEmpty() && new File(it.imagePath).isFile()) {
             thumb(a, pic, drawing, it.imagePath, 1080);
         } else if (!it.imageHtml.isEmpty()) {
             final android.content.Context app = a.getApplicationContext();

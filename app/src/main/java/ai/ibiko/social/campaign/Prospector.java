@@ -43,7 +43,9 @@ public final class Prospector {
     /** Below this the brain's own fit is not enough to bother anyone. */
     public static final double LEAST_FIT = 0.6;
     /** Posts handed to the brain in one go. */
-    static final int BATCH = 10;
+    static final int BATCH = 20;
+    /** The most new posts gathered on one network in one run, across all its searches. */
+    static final int POOL = 60;
 
     private static final String LEAD_SYSTEM = "You find real customers for a small business among public social media"
             + " posts, and write the reply a helpful, honest person from that business would leave. A post fits only when"
@@ -94,7 +96,7 @@ public final class Prospector {
             }
             StringBuilder words = new StringBuilder();
             long posted = 0;
-            for (int j = i - 1; j >= 0 && words.length() < 400; j--) {
+            for (int j = i - 1; j >= 0 && words.length() < 700; j--) { // back to the post's start, not only its end
                 String w = lines[j].trim();
                 if (w.isEmpty() || w.regionMatches(true, 0, "LINK ", 0, 5)) {
                     break;
@@ -136,7 +138,8 @@ public final class Prospector {
                 .append(" characters)")
                 .append(brief.chat().isEmpty() ? "" : "; a reply may end with the WhatsApp chat link, exactly as given, so they can order in one tap")
                 .append(". Leave out every post that doesn't truly fit.\n")
-                .append("JSON: {\"leads\":[{\"n\":1,\"fit\":0.8,\"why\":\"asks for a cake baker in Lagos\",\"reply\":\"...\"}]}");
+                .append("Give each its mood: \"positive\", \"neutral\" or \"negative\" (a complaint or an angry post).\n")
+                .append("JSON: {\"leads\":[{\"n\":1,\"fit\":0.8,\"mood\":\"neutral\",\"why\":\"asks for a cake baker in Lagos\",\"reply\":\"...\"}]}");
         return s.toString();
     }
 
@@ -149,7 +152,8 @@ public final class Prospector {
         s.append("\nFor each that is a person's comment or question that deserves an answer, give its number, the answer")
                 .append(" (at most 260 characters) and what it was: \"thanks\", \"price\", \"availability\", \"order\" (how to buy),")
                 .append(" \"question\" (anything else asked), \"complaint\" or \"other\". Leave out the rest.")
-                .append("\nJSON: {\"replies\":[{\"n\":1,\"reply\":\"...\",\"kind\":\"price\"}]}");
+                .append(" Give each its mood: \"positive\", \"neutral\" or \"negative\".")
+                .append("\nJSON: {\"replies\":[{\"n\":1,\"reply\":\"...\",\"kind\":\"price\",\"mood\":\"neutral\"}]}");
         return s.toString();
     }
 
@@ -188,6 +192,7 @@ public final class Prospector {
             Lead l = new Lead();
             l.kind = leads ? Lead.Kind.LEAD : Lead.Kind.REPLY;
             l.topic = leads ? "" : topic(MiniJson.str(p.get("kind"), ""));
+            l.mood = mood(MiniJson.str(p.get("mood"), ""));
             l.url = posts.get(n - 1).url;
             l.snippet = posts.get(n - 1).snippet;
             l.posted = posts.get(n - 1).posted;
@@ -245,11 +250,13 @@ public final class Prospector {
             if (!networksDone.add(seat.network)) {
                 continue; // one search a network: the same results whichever account reads them
             }
+            // every search's new posts on this network pooled, then judged a big batch at a time: fewer, fuller asks
+            List<Found> fresh = new ArrayList<Found>();
+            java.util.Set<String> pooled = new java.util.HashSet<String>();
             for (String q : c.searches) {
-                if (out.size() >= most) {
-                    return out;
+                if (fresh.size() >= POOL) {
+                    break;
                 }
-                List<Found> fresh = new ArrayList<Found>();
                 for (Found f : posts(reader.search(seat.id, q), now)) {
                     if (!onNetwork(seat, f.url)) {
                         continue; // a web result on another site: this account can't reply under it
@@ -257,18 +264,18 @@ public final class Prospector {
                     if (!PostAge.inRange(f.posted, f.web, c.leadDays, now)) {
                         continue; // older than the campaign's range, or a web result whose date can't be checked
                     }
-                    if (!store.known(f.url) && !knownIn(out, f.url)) {
+                    if (!store.known(f.url) && !knownIn(out, f.url) && pooled.add(LeadStore.key(f.url))) {
                         fresh.add(f);
                     }
-                    if (fresh.size() >= BATCH) {
+                }
+            }
+            for (int at = 0; at < fresh.size() && out.size() < most; at += BATCH) {
+                List<Found> part = fresh.subList(at, Math.min(fresh.size(), at + BATCH));
+                for (Lead l : picks(brain.ask(LEAD_SYSTEM, leadPrompt(c.brief, seat.network, part, now), 4000), "leads", part,
+                        c.brief, seat.network, true)) {
+                    if (out.size() >= most) {
                         break;
                     }
-                }
-                if (fresh.isEmpty()) {
-                    continue;
-                }
-                for (Lead l : picks(brain.ask(LEAD_SYSTEM, leadPrompt(c.brief, seat.network, fresh, now), 2500), "leads", fresh,
-                        c.brief, seat.network, true)) {
                     l.id = c.id + "-L" + now + "-" + out.size();
                     l.campaign = c.id;
                     l.account = seat.id;
@@ -318,6 +325,12 @@ public final class Prospector {
     /** The kinds a reply may answer alone when the campaign allows simple ones. */
     static final java.util.Set<String> SIMPLE = new java.util.HashSet<String>(java.util.Arrays.asList("thanks", "price",
             "availability", "order"));
+
+    /** "positive", "neutral" or "negative"; anything else is "" (not judged). */
+    static String mood(String said) {
+        String m = said == null ? "" : said.trim().toLowerCase(java.util.Locale.ROOT);
+        return m.equals("positive") || m.equals("neutral") || m.equals("negative") ? m : "";
+    }
 
     static String topic(String kind) {
         String k = kind == null ? "" : kind.trim().toLowerCase(java.util.Locale.ROOT);

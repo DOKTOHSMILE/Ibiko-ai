@@ -1,0 +1,227 @@
+package ai.ibiko.social;
+
+import ai.ibiko.brain.MiniJson;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Map;
+
+/**
+ * Posts through the networks' official APIs, the way Buffer, Hootsuite and Meta Business Suite do: a Facebook Page
+ * through the Graph API, X through API v2. Nothing is drawn on screen and the network hands back the post's own id, so
+ * its link is exact. The keys are the owner's, typed in Settings and sealed with the phone's Keystore; when they are
+ * missing or the network refuses, the caller posts through the web page as before.
+ */
+public final class ApiPoster {
+    static final String PREFS = "ibiko_api_post";
+    public static final String FB_PAGE = "fb_page", FB_TOKEN = "fb_token", X_TOKEN = "x_token";
+    static final String GRAPH = "https://graph.facebook.com/v21.0/", X_API = "https://api.x.com/2/";
+
+    /** What the network said: posted (with the post's link), or why not. */
+    public static final class Sent {
+        public final boolean ok;
+        public final String url, why;
+
+        Sent(boolean ok, String url, String why) {
+            this.ok = ok;
+            this.url = url;
+            this.why = why;
+        }
+    }
+
+    private ApiPoster() {
+    }
+
+    /** Saves the owner's keys (a token sealed; an empty value removes it). */
+    public static void save(android.content.Context c, String fbPage, String fbToken, String xToken) {
+        android.content.SharedPreferences.Editor e = c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit();
+        e.putString(FB_PAGE, fbPage == null ? "" : fbPage.trim());
+        if (fbToken != null) {
+            e.putString(FB_TOKEN, fbToken.trim().isEmpty() ? "" : ai.ibiko.llm.ProviderStore.seal(fbToken.trim()));
+        }
+        if (xToken != null) {
+            e.putString(X_TOKEN, xToken.trim().isEmpty() ? "" : ai.ibiko.llm.ProviderStore.seal(xToken.trim()));
+        }
+        e.apply();
+    }
+
+    public static String page(android.content.Context c) {
+        return c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(FB_PAGE, "");
+    }
+
+    /** Whether a key is kept for this name (never the key itself to a screen). */
+    public static boolean has(android.content.Context c, String name) {
+        return !c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(name, "").isEmpty();
+    }
+
+    private static String token(android.content.Context c, String name) {
+        return ai.ibiko.llm.ProviderStore.open(
+                c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(name, ""));
+    }
+
+    /** Whether this network can post through its API on this phone. */
+    public static boolean ready(android.content.Context c, Platform p) {
+        if (p == Platform.FACEBOOK) {
+            return !page(c).isEmpty() && has(c, FB_TOKEN);
+        }
+        return p == Platform.X && has(c, X_TOKEN);
+    }
+
+    /** Posts the words, with the picture when given. Off the main thread. */
+    public static Sent post(android.content.Context c, Platform p, String words, File picture) {
+        try {
+            if (p == Platform.FACEBOOK) {
+                String tok = token(c, FB_TOKEN);
+                if (tok.isEmpty()) {
+                    return new Sent(false, "", "the Facebook key couldn't be opened on this phone; enter it again in Settings");
+                }
+                return facebook(page(c), tok, words, picture);
+            }
+            if (p == Platform.X) {
+                String tok = token(c, X_TOKEN);
+                if (tok.isEmpty()) {
+                    return new Sent(false, "", "the X key couldn't be opened on this phone; enter it again in Settings");
+                }
+                return x(tok, words, picture);
+            }
+            return new Sent(false, "", "no API for " + p.shown);
+        } catch (IOException | RuntimeException e) {
+            return new Sent(false, "", "the " + p.shown + " API couldn't be reached (" + e.getClass().getSimpleName() + ")");
+        }
+    }
+
+    static Sent facebook(String pageId, String token, String words, File picture) throws IOException {
+        String[] r;
+        if (picture != null && picture.isFile()) {
+            r = multipart(GRAPH + enc(pageId) + "/photos", null, new String[][]{{"caption", words}, {"access_token", token}},
+                    "source", picture);
+        } else {
+            r = send("POST", GRAPH + enc(pageId) + "/feed", null, "application/x-www-form-urlencoded",
+                    ("message=" + enc(words) + "&access_token=" + enc(token)).getBytes(StandardCharsets.UTF_8));
+        }
+        return facebookSaid(r[0], r[1]);
+    }
+
+    /** The Graph API's answer read: a post id (its link) or its error message. */
+    static Sent facebookSaid(String code, String body) {
+        Map<String, Object> m = json(body);
+        String id = MiniJson.str(m.get("post_id"), MiniJson.str(m.get("id"), ""));
+        if (code.startsWith("2") && !id.isEmpty()) {
+            return new Sent(true, "https://www.facebook.com/" + id, "");
+        }
+        String why = MiniJson.str(MiniJson.obj(m.get("error")).get("message"), "");
+        return new Sent(false, "", "Facebook said: " + (why.isEmpty() ? "HTTP " + code : why));
+    }
+
+    static Sent x(String token, String words, File picture) throws IOException {
+        String auth = "Bearer " + token;
+        String media = "";
+        if (picture != null && picture.isFile()) {
+            String[] up = multipart(X_API + "media/upload", auth, new String[][]{{"media_category", "tweet_image"}}, "media", picture);
+            media = MiniJson.str(MiniJson.obj(json(up[1]).get("data")).get("id"), "");
+            if (media.isEmpty()) {
+                return xSaid(up[0], up[1]);
+            }
+        }
+        java.util.Map<String, Object> body = new java.util.LinkedHashMap<String, Object>();
+        body.put("text", words);
+        if (!media.isEmpty()) {
+            java.util.Map<String, Object> m = new java.util.LinkedHashMap<String, Object>();
+            m.put("media_ids", java.util.Collections.singletonList(media));
+            body.put("media", m);
+        }
+        String[] r = send("POST", X_API + "tweets", auth, "application/json",
+                MiniJson.write(body).getBytes(StandardCharsets.UTF_8));
+        return xSaid(r[0], r[1]);
+    }
+
+    /** X's answer read: the new post's id (its link) or what X said was wrong. */
+    static Sent xSaid(String code, String body) {
+        Map<String, Object> m = json(body);
+        String id = MiniJson.str(MiniJson.obj(m.get("data")).get("id"), "");
+        if (code.startsWith("2") && !id.isEmpty()) {
+            return new Sent(true, "https://x.com/i/web/status/" + id, "");
+        }
+        String why = MiniJson.str(m.get("detail"), MiniJson.str(m.get("title"), ""));
+        if (why.isEmpty()) {
+            java.util.List<Object> errs = MiniJson.list(m.get("errors"));
+            why = errs.isEmpty() ? "" : MiniJson.str(MiniJson.obj(errs.get(0)).get("message"), "");
+        }
+        return new Sent(false, "", "X said: " + (why.isEmpty() ? "HTTP " + code : why));
+    }
+
+    /** A reply's JSON object; empty when it isn't JSON (a proxy's HTML page, a cut-off reply). */
+    static Map<String, Object> json(String body) {
+        try {
+            return MiniJson.obj(MiniJson.parse(body == null || body.isEmpty() ? "{}" : body));
+        } catch (RuntimeException e) {
+            return new java.util.LinkedHashMap<String, Object>();
+        }
+    }
+
+    private static String enc(String s) {
+        try {
+            return URLEncoder.encode(s == null ? "" : s, "UTF-8");
+        } catch (java.io.UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** {HTTP code, body}. */
+    private static String[] send(String method, String url, String auth, String type, byte[] body) throws IOException {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            h.setRequestMethod(method);
+            h.setConnectTimeout(20_000);
+            h.setReadTimeout(60_000);
+            if (auth != null) {
+                h.setRequestProperty("Authorization", auth);
+            }
+            h.setRequestProperty("Content-Type", type);
+            h.setDoOutput(true);
+            try (OutputStream o = h.getOutputStream()) {
+                o.write(body);
+            }
+            int code = h.getResponseCode();
+            InputStream in = code >= 400 ? h.getErrorStream() : h.getInputStream();
+            return new String[]{String.valueOf(code), in == null ? "" : read(in)};
+        } finally {
+            h.disconnect();
+        }
+    }
+
+    private static String[] multipart(String url, String auth, String[][] fields, String fileField, File file) throws IOException {
+        String b = "ibiko" + Long.toHexString(System.nanoTime());
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        for (String[] f : fields) {
+            out.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"" + f[0] + "\"\r\n\r\n" + f[1] + "\r\n")
+                    .getBytes(StandardCharsets.UTF_8));
+        }
+        String name = file.getName().toLowerCase(java.util.Locale.ROOT);
+        String mime = name.endsWith(".png") ? "image/png" : name.endsWith(".mp4") ? "video/mp4" : "image/jpeg";
+        out.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"" + fileField + "\"; filename=\"" + file.getName()
+                + "\"\r\nContent-Type: " + mime + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        out.write(Files.readAllBytes(file.toPath()));
+        out.write(("\r\n--" + b + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        return send("POST", url, auth, "multipart/form-data; boundary=" + b, out.toByteArray());
+    }
+
+    private static String read(InputStream in) throws IOException {
+        try (InputStream i = in) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = i.read(buf)) > 0 && o.size() < 1_000_000) {
+                o.write(buf, 0, n);
+            }
+            return new String(o.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+}
