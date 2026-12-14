@@ -15,9 +15,9 @@ public final class DownloadWatch {
     static final String KEY = "terminal";
     private static final Pattern ANSI = Pattern.compile("\u001B\\[[0-9;?]*[A-Za-z]|\u001B\\][^\u0007]*\u0007");
     private static final Pattern PERCENT = Pattern.compile("(?<![\\d.])(\\d{1,3})(?:\\.\\d+)?\\s?%");
-    private static final Pattern APK_STEP = Pattern.compile("^\\((\\d+)/(\\d+)\\)\\s+(Installing|Upgrading|Purging)\\s+(\\S+)");
+    private static final Pattern APK_STEP = Pattern.compile("^\\((\\d{1,6})/(\\d{1,6})\\)\\s+(Installing|Upgrading|Purging)\\s+(\\S+)");
     private static final Pattern CURL_ROW = Pattern.compile("^\\s*(\\d{1,3})\\s+[\\d.]+[kMG]?\\s+(\\d{1,3})\\s+[\\d.]+[kMG]?\\s+");
-    private static final Pattern PIP_BAR = Pattern.compile("([\\d.]+)/([\\d.]+)\\s*(kB|MB|GB)");
+    private static final Pattern PIP_BAR = Pattern.compile("(\\d{1,9}(?:\\.\\d{1,6})?)/(\\d{1,9}(?:\\.\\d{1,6})?)\\s*(kB|MB|GB)");
 
     private final StringBuilder line = new StringBuilder();
     private String title;
