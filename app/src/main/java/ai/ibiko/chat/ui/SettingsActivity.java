@@ -78,7 +78,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     /** The screens of the sections, in the order of {@link #SECTIONS}. */
     static final Class<?>[] SCREENS = {SettingsProfileActivity.class, SettingsChatActivity.class,
-            SettingsLearningActivity.class, SettingsWorkActivity.class, SettingsModelsActivity.class, SettingsWebActivity.class,
+            SettingsLearningActivity.class, SettingsSocialActivity.class, SettingsWorkActivity.class, SettingsModelsActivity.class, SettingsWebActivity.class,
             SettingsActionsActivity.class, SettingsCodingActivity.class, SettingsAppearanceActivity.class, SettingsDataActivity.class,
             SettingsNetworkActivity.class, SettingsAboutActivity.class};
 
@@ -123,6 +123,7 @@ public class SettingsActivity extends AppCompatActivity {
             {"Profile", "Your name and who starts the chat"},
             {"Chat", "Enter to send, thinking together, fact-checks, working steps"},
             {"Ibiko v1 and learning", "The brain in use, the learning schedule, training file"},
+            {"Social media and campaigns", "Accounts, campaigns, posting through official APIs, charts"},
             {"Work and actions", "What long work says in the chat; sharing and posting"},
             {"Models", "AI providers and the model on this device"},
             {"Web and services", "Web look-ups and connectors"},
@@ -140,6 +141,7 @@ public class SettingsActivity extends AppCompatActivity {
             case "Profile": return ai.ibiko.R.drawable.ic_set_profile;
             case "Chat": return ai.ibiko.R.drawable.ic_set_chat;
             case "Ibiko v1 and learning": return ai.ibiko.R.drawable.ic_set_brain;
+            case "Social media and campaigns": return ai.ibiko.R.drawable.ic_set_social;
             case "Work and actions": return ai.ibiko.R.drawable.ic_set_work;
             case "Models": return ai.ibiko.R.drawable.ic_set_models;
             case "Web and services": return ai.ibiko.R.drawable.ic_set_web;
