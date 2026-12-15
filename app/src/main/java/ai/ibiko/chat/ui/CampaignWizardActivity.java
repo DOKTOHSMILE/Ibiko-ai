@@ -38,6 +38,14 @@ public class CampaignWizardActivity extends TabsActivity {
     }
 
     /** The page itself: the screen's own code, shown in the tab screen's pager. */
+    /** A product to promote: Create opens with it chosen and its words filled in. */
+    public static final String EXTRA_PRODUCT = "ibiko.wizard.product";
+
+    /** Create, with this product already chosen. */
+    public static Intent forProduct(android.content.Context c, String productId) {
+        return TabBar.intent(c, TabBar.CREATE).putExtra(EXTRA_PRODUCT, productId);
+    }
+
     static final class Page extends TabPage {
         Page(TabsActivity host) {
             super(host, TabBar.CREATE);
@@ -105,12 +113,17 @@ public class CampaignWizardActivity extends TabsActivity {
             bar.addView(next, new LinearLayout.LayoutParams(0, -2, 1f));
             root.addView(bar);
             setContentView(root);
-            show();
+            if (!takeProduct()) {
+                show();
+            }
         }
 
         @Override
         protected void onResume() {
             super.onResume();
+            if (body != null && takeProduct()) {
+                return;
+            }
             List<Product> fresh = CampaignRunner.catalog(this).all();
             boolean changed = fresh.size() != products.size();
             if (!changed) {
@@ -253,6 +266,35 @@ public class CampaignWizardActivity extends TabsActivity {
                     }
                 }
             }
+        }
+
+        /** A product sent from its screen: chosen, its words in the offer, the wizard at what to promote. */
+        boolean takeProduct() {
+            Intent in = getIntent();
+            String id = in == null ? null : in.getStringExtra(EXTRA_PRODUCT);
+            if (id == null || id.isEmpty()) {
+                return false;
+            }
+            in.removeExtra(EXTRA_PRODUCT); // taken once
+            products = CampaignRunner.catalog(this).all();
+            Product p = CampaignRunner.catalog(this).get(id);
+            if (p == null) {
+                return false;
+            }
+            if (body.getChildCount() > 0) {
+                gather(); // what was typed on the step showing stays
+            }
+            draft.productIds.clear();
+            draft.productIds.add(p.id);
+            if (draft.offer.trim().isEmpty()) {
+                draft.offer = p.name.trim() + (p.about.trim().isEmpty() ? "" : ": " + p.about.trim().replaceAll("\\s+", " "));
+            }
+            if (draft.name.trim().isEmpty()) {
+                draft.name = p.name.trim();
+            }
+            step = CampaignWizard.Step.OFFER.ordinal();
+            show();
+            return true;
         }
 
         private void show() {
