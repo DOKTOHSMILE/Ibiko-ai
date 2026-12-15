@@ -103,10 +103,7 @@ public final class CampaignMenu {
         int at = java.util.Arrays.asList(FORMATS).indexOf(now);
         String[] shown = { "Pictures · a designed picture with each post", "Videos · short clips with music, for Reels,"
                 + " Shorts and TikTok", "Text only · words alone (Instagram and TikTok keep a picture)" };
-        new androidx.appcompat.app.AlertDialog.Builder(a)
-                .setTitle("Make its posts as")
-                .setSingleChoiceItems(shown, at, (d, which) -> {
-                    d.dismiss();
+        Choice.show(a, "Make its posts as", shown, at, which -> {
                     if (which == at) {
                         return;
                     }
@@ -116,9 +113,7 @@ public final class CampaignMenu {
                     if (done != null) {
                         done.run();
                     }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                });
     }
 
     static final String[] REPLY_MODES = { "off", "ask", "simple", "all" };
@@ -134,10 +129,7 @@ public final class CampaignMenu {
         String[] shown = { "Off · don't answer comments", "Ask me first · every reply waits under Leads for you",
                 "Simple ones alone · thanks, price and how to order go out; the rest wait",
                 "All alone · every reply goes out" };
-        new androidx.appcompat.app.AlertDialog.Builder(a)
-                .setTitle("Answering comments")
-                .setSingleChoiceItems(shown, at, (d, which) -> {
-                    d.dismiss();
+        Choice.show(a, "Answering comments", shown, at, which -> {
                     if (which == at) {
                         return;
                     }
@@ -147,9 +139,7 @@ public final class CampaignMenu {
                     if (done != null) {
                         done.run();
                     }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                });
     }
 
     /** What a post does when the phone held it up past its time (paused Ibiko); the one now is ticked. */
@@ -157,10 +147,7 @@ public final class CampaignMenu {
         final int at = java.util.Arrays.asList(LatePosts.MODES).indexOf(LatePosts.mode(c));
         final String[] shown = { "Post it as soon as Ibiko can", "Skip it · it isn't posted",
                 "Move it to the same time the next day" };
-        new androidx.appcompat.app.AlertDialog.Builder(a)
-                .setTitle("A post more than half an hour late")
-                .setSingleChoiceItems(shown, at, (d, which) -> {
-                    d.dismiss();
+        Choice.show(a, "A post more than half an hour late", shown, at, which -> {
                     if (which == at) {
                         return;
                     }
@@ -170,9 +157,7 @@ public final class CampaignMenu {
                     if (done != null) {
                         done.run();
                     }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                });
     }
 
     /** Asks first, then erases the campaign and all its history for good. */

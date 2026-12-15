@@ -32,18 +32,13 @@ final class PostActions {
         String[] shown = { "A picture", "A short video", "Text only" + (CampaignRunner.needsPictureOn(it.network) ? " (" 
                 + CampaignRunner.shown(it.network) + " keeps a picture)" : ""), "Like the campaign (" + c.format().toLowerCase(java.util.Locale.ROOT) + ")" };
         int at = java.util.Arrays.asList(values).indexOf(it.format);
-        new androidx.appcompat.app.AlertDialog.Builder(a)
-                .setTitle("Make this post as")
-                .setSingleChoiceItems(shown, at, (d, which) -> {
-                    d.dismiss();
+        Choice.show(a, "Make this post as", shown, at, which -> {
                     it.format = values[which];
                     if (Campaign.FORMAT_VIDEO.equals(it.format) && musicOff(c)) {
                         c.music = "upbeat";
                     }
                     save(a, c, redraw);
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                });
     }
 
     private static boolean musicOff(Campaign c) {

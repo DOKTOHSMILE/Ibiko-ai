@@ -87,7 +87,7 @@ public class CampaignListFlexTest {
         assertEquals("Text only", ((android.widget.TextView) pill).getText().toString());
         pill.performClick();
         androidx.appcompat.app.AlertDialog pick = (androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog();
-        pick.getListView().performItemClick(pick.getListView().getChildAt(0), 0, 0); // Pictures
+        pick.getWindow().getDecorView().findViewWithTag("choice_0").performClick(); // Pictures
         ShadowLooper.idleMainLooper();
         assertEquals(Campaign.FORMAT_PICTURE, CampaignRunner.store(c).get("f3").format());
     }

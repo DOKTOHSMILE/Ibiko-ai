@@ -159,16 +159,7 @@ public class HomeActivity extends TabsActivity {
             }
             names[all.size()] = "+ Add a business";
             final int on = current;
-            // the business in use has a check icon before it
-            android.widget.ArrayAdapter<String> rows = new android.widget.ArrayAdapter<String>(this,
-                    android.R.layout.simple_list_item_1, names) {
-                @Override
-                public android.view.View getView(int i, android.view.View old, android.view.ViewGroup parent) {
-                    TextView t = (TextView) super.getView(i, old, parent);
-                    return Ui.mark(t, i == on ? Boolean.TRUE : null);
-                }
-            };
-            new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Which business?").setAdapter(rows, (d, w) -> {
+            Choice.show(this, "Which business?", names, on, w -> {
                 if (w == all.size()) {
                     startActivity(new Intent(this, BusinessSetupActivity.class).putExtra(BusinessSetupActivity.EXTRA_NEW, true));
                     return;
@@ -180,7 +171,7 @@ public class HomeActivity extends TabsActivity {
                 }
                 showBusiness();
                 draw();
-            }).setNegativeButton("Cancel", null).show();
+            });
         }
 
         /** The main menu: everything that isn't one of the five tabs, so no screen is out of reach from Home. */
