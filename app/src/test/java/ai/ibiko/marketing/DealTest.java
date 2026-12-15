@@ -120,4 +120,38 @@ public class DealTest {
         s.remove("d1");
         assertNull(s.get("d1"));
     }
+
+    @Test
+    public void theSellerIsAskedToBeatTheCheapestOther() {
+        Deal d = new Deal();
+        d.product = "iPhone 12";
+        d.customerId = "k1";
+        d.offers.add(offer("Jiji", 320000, "Ade", "https://jiji.ng/a"));
+        d.offers.add(offer("Konga", 300000, "Konga", "https://www.konga.com/b"));
+        d.marginPercent = 10;
+        String ask = d.ask(d.offers.get(0));
+        assertTrue(ask, ask.startsWith("Hello, is your iPhone 12 128GB still available?"));
+        assertTrue(ask, ask.contains("I've seen it for ₦300,000 elsewhere. Can you do ₦300,000?"));
+        for (String secret : new String[] {"330,000", "Bola", "Konga"}) {
+            assertFalse("the ask shows " + secret, ask.contains(secret));
+        }
+        String cheapest = d.ask(d.offers.get(1));
+        assertTrue("no cheaper other: about 5% off, " + cheapest, cheapest.contains("Can you do ₦285,000? What's your best price?"));
+        assertEquals(9500, Deal.target(10000));
+    }
+
+    @Test
+    public void anAgreedPriceBecomesTheCost() {
+        Deal d = new Deal();
+        d.offers.add(offer("Jiji", 320000, "Ade", "https://jiji.ng/a"));
+        d.marginPercent = 10;
+        d.quoted = 352000;
+        d.agreed(d.offers.get(0), 290000);
+        assertEquals(290000, d.cost());
+        assertEquals(320000, d.offers.get(0).listed);
+        assertEquals("the old offer no longer holds", 0, d.quoted);
+        assertEquals(319000, d.price());
+        d.agreed(d.offers.get(0), 280000);
+        assertEquals("the listing's own price is kept", 320000, d.offers.get(0).listed);
+    }
 }

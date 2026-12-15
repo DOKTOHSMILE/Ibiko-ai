@@ -248,6 +248,21 @@ public class DealsActivity extends AppCompatActivity {
             });
             acts.addView(drop, ol);
             card.addView(acts, Ui.wide(this, 8));
+            if (o.listed > 0 && o.listed != o.price) {
+                card.addView(Ui.text(this, "Listed at " + Deal.naira(o.listed) + ", agreed " + Deal.naira(o.price), 12, Ui.GREEN, true), Ui.wide(this, 6));
+            }
+            LinearLayout talk = new LinearLayout(this);
+            TextView ask = Ui.button(this, o.asked > 0 ? "Ask again" : "Ask seller", false);
+            ask.setTag("offer_ask_" + at);
+            ask.setOnClickListener(v -> askSeller(d, o));
+            talk.addView(ask, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView newPrice = Ui.button(this, "New price", false);
+            newPrice.setTag("offer_price_" + at);
+            newPrice.setOnClickListener(v -> newPrice(d, o));
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1f);
+            nl.leftMargin = Ui.dp(this, 8);
+            talk.addView(newPrice, nl);
+            card.addView(talk, Ui.wide(this, 8));
             body.addView(card, Ui.wide(this, 8));
         }
         if (typical > 0 && d.offers.size() >= 2) {
@@ -324,6 +339,47 @@ public class DealsActivity extends AppCompatActivity {
                     d.quoted = 0; // a new margin is a new price
                     getSharedPreferences("ibiko", MODE_PRIVATE).edit().putFloat("deal_margin", (float) d.marginPercent).apply();
                     save(d);
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    /** Messages the seller on WhatsApp (asking for their number first when the deal doesn't have it). */
+    void askSeller(final Deal d, final Deal.Offer o) {
+        if (WhatsApp.link(o.phone, "x") == null) {
+            final EditText phone = Ui.field(this, "The seller's WhatsApp number (from the listing)", o.phone, false, false);
+            phone.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
+            new AlertDialog.Builder(this).setTitle("Ask the seller").setView(pad(phone))
+                    .setPositiveButton("Next", (dlg, w) -> {
+                        o.phone = phone.getText().toString().trim();
+                        if (WhatsApp.link(o.phone, "x") == null) {
+                            Toast.makeText(this, "That isn't a phone number.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        askSeller(d, o);
+                    }).setNegativeButton("Cancel", null).show();
+            return;
+        }
+        String link = WhatsApp.link(o.phone, d.ask(o));
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "WhatsApp couldn't be opened.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        o.asked = System.currentTimeMillis();
+        save(d);
+    }
+
+    /** The seller agreed a lower price. */
+    private void newPrice(final Deal d, final Deal.Offer o) {
+        final EditText amount = Ui.field(this, "The price the seller agreed (₦)", "", false, false);
+        amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        new AlertDialog.Builder(this).setTitle("New price from the seller").setView(pad(amount))
+                .setPositiveButton("Save", (dlg, w) -> {
+                    String n = amount.getText().toString().replaceAll("\\D", "");
+                    if (!n.isEmpty()) {
+                        d.agreed(o, Long.parseLong(n));
+                        save(d);
+                    }
                 }).setNegativeButton("Cancel", null).show();
     }
 
