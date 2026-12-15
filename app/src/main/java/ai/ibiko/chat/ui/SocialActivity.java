@@ -57,6 +57,9 @@ public final class SocialActivity extends AppCompatActivity {
         body.setPadding(pad, 0, pad, Ui.dp(this, 32));
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        if (leadsOnly()) {
+            root.addView(TabBar.make(this, TabBar.INBOX));
+        }
         setContentView(root);
         Ui.fitInsets(root);
     }

@@ -75,6 +75,7 @@ public class LibraryActivity extends AppCompatActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        root.addView(TabBar.make(this, RESULTS.equals(getIntent().getStringExtra(EXTRA_TAB)) ? TabBar.RESULTS : ""));
         setContentView(root);
         Ui.fitInsets(root);
     }

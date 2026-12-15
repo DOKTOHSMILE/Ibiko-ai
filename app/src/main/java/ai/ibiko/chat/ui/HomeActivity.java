@@ -77,6 +77,7 @@ public final class HomeActivity extends AppCompatActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        root.addView(TabBar.make(this, TabBar.HOME));
         setContentView(root);
         Ui.fitInsets(root);
     }
