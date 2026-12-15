@@ -36,6 +36,9 @@ public final class Customer {
     public String email = "";
     /** They agreed to get news (the newsletter); nobody else is sent it. */
     public boolean optIn;
+    /** Not a fit: the owner marked them as someone who won't buy (wrong area, wants something else). They leave Leads
+     *  and follow-ups but stay on the card list; unmarking brings them back. */
+    public boolean notFit;
     /** How many referral rewards they've been given. */
     public int rewarded;
 
@@ -116,6 +119,7 @@ public final class Customer {
         m.put("email", email);
         m.put("optIn", optIn);
         m.put("rewarded", (double) rewarded);
+        m.put("notFit", notFit);
         return m;
     }
 
@@ -146,6 +150,7 @@ public final class Customer {
         c.email = MiniJson.str(m.get("email"), "");
         c.optIn = Boolean.TRUE.equals(m.get("optIn"));
         c.rewarded = (int) MiniJson.num(m.get("rewarded"), 0);
+        c.notFit = Boolean.TRUE.equals(m.get("notFit"));
         return c;
     }
 }
