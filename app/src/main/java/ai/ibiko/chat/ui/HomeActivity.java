@@ -153,49 +153,43 @@ public class HomeActivity extends TabsActivity {
         }
 
         /** The main menu: everything that isn't one of the five tabs, so no screen is out of reach from Home. */
+        static final String[] MENU = {"Chat with Ibiko", "Today's posts", "Campaigns", "Catalog", "Library", "Notifications",
+                "Your business", "Social accounts", "Autopilot and limits", "Payments", "Settings"};
+
         void menu(android.view.View anchor) {
             android.widget.PopupMenu m = new android.widget.PopupMenu(this, anchor);
-            String[] items = {"Chat with Ibiko", "Today's posts", "Campaigns", "Catalog", "Library", "Your business",
-                    "Social accounts", "Settings"};
-            for (int i = 0; i < items.length; i++) {
-                m.getMenu().add(0, i, i, items[i]);
+            for (int i = 0; i < MENU.length; i++) {
+                m.getMenu().add(0, i, i, MENU[i]);
             }
             m.setOnMenuItemClickListener(item -> {
-                open(item.getItemId());
+                open(MENU[item.getItemId()]);
                 return true;
             });
             m.show();
         }
 
-        /** Opens the menu's item by its place in the list. */
-        void open(int item) {
+        /** Opens one of the menu's items by its name. */
+        void open(String item) {
+            Class<?> to;
             switch (item) {
-                case 0:
+                case "Chat with Ibiko":
                     startActivity(new Intent(this, ai.ibiko.MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
                             | Intent.FLAG_ACTIVITY_SINGLE_TOP));
-                    break;
-                case 1:
-                    startActivity(new Intent(this, TodayActivity.class));
-                    break;
-                case 2:
-                    startActivity(new Intent(this, CampaignsActivity.class));
-                    break;
-                case 3:
-                    startActivity(new Intent(this, CatalogActivity.class));
-                    break;
-                case 4:
+                    return;
+                case "Library":
                     startActivity(LibraryActivity.intent(this, LibraryActivity.MEDIA));
-                    break;
-                case 5:
-                    startActivity(new Intent(this, BusinessSetupActivity.class));
-                    break;
-                case 6:
-                    startActivity(new Intent(this, SettingsSocialActivity.class));
-                    break;
-                default:
-                    startActivity(new Intent(this, SettingsActivity.class));
-                    break;
+                    return;
+                case "Today's posts": to = TodayActivity.class; break;
+                case "Campaigns": to = CampaignsActivity.class; break;
+                case "Catalog": to = CatalogActivity.class; break;
+                case "Notifications": to = NotificationsActivity.class; break;
+                case "Your business": to = BusinessSetupActivity.class; break;
+                case "Social accounts": to = SettingsSocialActivity.class; break;
+                case "Autopilot and limits": to = SettingsAutonomyActivity.class; break;
+                case "Payments": to = PaymentsActivity.class; break;
+                default: to = SettingsActivity.class; break;
             }
+            startActivity(new Intent(this, to));
         }
 
         /** The Autopilot card: progress against the month's goal and what to change, each approved by the owner. */
