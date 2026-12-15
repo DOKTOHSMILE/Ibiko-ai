@@ -187,6 +187,9 @@ final class Ui {
             e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             e.setSingleLine(true);
         }
+        if (c instanceof TabPage) { // on a tab, the words are typed on a page of their own: the tabs never move
+            EntryActivity.bind(e);
+        }
         return e;
     }
 
