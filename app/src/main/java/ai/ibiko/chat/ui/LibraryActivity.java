@@ -197,6 +197,13 @@ public class LibraryActivity extends AppCompatActivity {
     // ------------------------------------------------------------ results
 
     private void results(List<Campaign> all) {
+        List<ai.ibiko.marketing.Customer> customers = ai.ibiko.marketing.CustomerStore.of(this).all();
+        if (!customers.isEmpty()) {
+            LinearLayout funnel = Cards.actionCard(this, "Customer funnel", ai.ibiko.marketing.Prospector.funnel(customers),
+                    "Open the Inbox", v -> startActivity(new Intent(this, InboxActivity.class)));
+            funnel.setTag("results_funnel");
+            body.addView(funnel, Ui.wide(this, 8));
+        }
         Results res = CampaignRunner.results(this);
         List<Library.Row> rows = Library.results(all, res);
         int reactions = 0, talk = 0, views = 0;
