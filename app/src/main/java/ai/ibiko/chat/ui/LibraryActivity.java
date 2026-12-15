@@ -204,6 +204,10 @@ public class LibraryActivity extends AppCompatActivity {
             funnel.setTag("results_funnel");
             body.addView(funnel, Ui.wide(this, 8));
         }
+        TextView tests = Ui.button(this, "Experiments: which version sells", false);
+        tests.setTag("results_experiments");
+        tests.setOnClickListener(v -> startActivity(new Intent(this, ExperimentsActivity.class)));
+        body.addView(tests, Ui.wide(this, 8));
         Results res = CampaignRunner.results(this);
         List<Library.Row> rows = Library.results(all, res);
         int reactions = 0, talk = 0, views = 0;

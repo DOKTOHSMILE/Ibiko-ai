@@ -227,6 +227,10 @@
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
         <activity
+            android:name=".chat.ui.ExperimentsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Ibiko" />
+        <activity
             android:name=".chat.ui.PlanActivity"
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
