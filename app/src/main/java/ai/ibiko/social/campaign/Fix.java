@@ -18,6 +18,9 @@ public final class Fix {
             return "";
         }
         String w = why.toLowerCase(Locale.ROOT);
+        if (w.contains("graph api explorer")) {
+            return ""; // the reason already says what to do
+        }
         if (w.contains("facebook") && (w.contains("access token") || w.contains("session has expired") || w.contains("oauth")
                 || w.contains("key couldn't be opened"))) {
             return "paste a new Facebook Page token in " + SETTINGS + ", then tap Check the keys.";

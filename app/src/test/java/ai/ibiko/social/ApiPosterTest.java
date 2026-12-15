@@ -28,4 +28,16 @@ public class ApiPosterTest {
         assertFalse(no.ok);
         assertTrue(no.why, no.why.contains("not permitted"));
     }
+
+    @Test
+    public void aPersonalTokenIsSwappedForThePagesOwn() {
+        assertEquals("EAAPage", ApiPoster.pageTokenFrom("200", "{\"access_token\":\"EAAPage\",\"id\":\"103011192061106\"}"));
+        assertEquals("", ApiPoster.pageTokenFrom("200", "{\"id\":\"103011192061106\"}"));
+        assertEquals("", ApiPoster.pageTokenFrom("400", "{\"error\":{\"message\":\"(#100) Tried accessing nonexisting field\"}}"));
+        ApiPoster.Sent no = ApiPoster.facebookSaid("403", "{\"error\":{\"message\":\"(#200) The permission(s) publish_actions are not"
+                + " available. It has been deprecated.\",\"code\":200}}");
+        assertFalse(no.ok);
+        assertTrue(no.why, no.why.contains("personal (user) token") && no.why.contains("tick your Page"));
+        assertEquals("no second, contradicting hint", "", ai.ibiko.social.campaign.Fix.hint(no.why));
+    }
 }
