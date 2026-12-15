@@ -276,7 +276,7 @@ public final class CampaignActivity extends AppCompatActivity {
     }
 
     private LinearLayout.LayoutParams grow(int startDp) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f); // as tall as the tallest in the row
         lp.setMarginStart(Ui.dp(this, startDp));
         return lp;
     }

@@ -80,7 +80,7 @@ public final class TodayActivity extends AppCompatActivity {
                 14, Ui.SUB, false));
 
         LinearLayout tiles = new LinearLayout(this);
-        tiles.addView(tile(String.valueOf(p.out), "out today"), new LinearLayout.LayoutParams(0, -2, 1f));
+        tiles.addView(tile(String.valueOf(p.out), "out today"), new LinearLayout.LayoutParams(0, -1, 1f));
         tiles.addView(tile(String.valueOf(p.toCome), "to come"), gapped());
         tiles.addView(tile(String.valueOf(p.needs.size()), "need you"), gapped());
         tiles.addView(tile(String.valueOf(p.tomorrow.size()), "tomorrow"), gapped());
@@ -102,7 +102,7 @@ public final class TodayActivity extends AppCompatActivity {
     }
 
     private LinearLayout.LayoutParams gapped() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f); // as tall as the tallest tile
         lp.setMarginStart(Ui.dp(this, 8));
         return lp;
     }
@@ -114,7 +114,7 @@ public final class TodayActivity extends AppCompatActivity {
         int p = Ui.dp(this, 10);
         t.setPadding(p, p, p, p);
         t.setBackground(Ui.round(this, Ui.CARD, Ui.BORDER, 14));
-        TextView big = Ui.text(this, n, 20, Ui.TEXT, true);
+        TextView big = Ui.oneLine(Ui.text(this, n, 20, Ui.TEXT, true));
         big.setGravity(Gravity.CENTER);
         TextView small = Ui.oneLine(Ui.text(this, label, 12, Ui.SUB, false));
         small.setGravity(Gravity.CENTER);
