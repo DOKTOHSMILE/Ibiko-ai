@@ -26,7 +26,7 @@ import ai.ibiko.social.campaign.CampaignRunner;
 public class ChatBackTest {
     @Test
     @SuppressWarnings("deprecation")
-    public void backFromTheChatOpensHome() {
+    public void backFromTheChatOpensHome() throws Exception {
         Campaign camp = new Campaign();
         camp.id = "c1";
         camp.name = "Bags week";
