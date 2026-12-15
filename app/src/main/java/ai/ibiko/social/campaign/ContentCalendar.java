@@ -124,4 +124,61 @@ public final class ContentCalendar {
         cal.add(Calendar.MONTH, months);
         return cal.getTimeInMillis();
     }
+
+    /** The first moment of the week holding {@code at} (the phone's first weekday), moved by {@code weeks}. */
+    public static long weekStart(long at, int weeks, TimeZone zone) {
+        Calendar cal = Calendar.getInstance(zone);
+        cal.setTimeInMillis(at);
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        int back = (cal.get(Calendar.DAY_OF_WEEK) - cal.getFirstDayOfWeek() + 7) % 7;
+        cal.add(Calendar.DAY_OF_MONTH, -back + 7 * weeks);
+        return cal.getTimeInMillis();
+    }
+
+    /** The day {@code day} (yyyymmdd) at the same time of day as {@code at}. */
+    public static long onDay(long at, int day, TimeZone zone) {
+        Calendar from = Calendar.getInstance(zone);
+        from.setTimeInMillis(at);
+        Calendar to = Calendar.getInstance(zone);
+        to.clear();
+        to.set(day / 10000, (day / 100) % 100 - 1, day % 100, from.get(Calendar.HOUR_OF_DAY), from.get(Calendar.MINUTE));
+        return to.getTimeInMillis();
+    }
+
+    /**
+     * Moves a post to another day at its own time (dragged in the planner). Only a post still to go out, or held,
+     * can move, and never into the past. Returns why it can't, or "" when it moved.
+     */
+    public static String moveTo(Campaign.Item it, int day, TimeZone zone, long now) {
+        if (it.state != Campaign.State.PLANNED && !held(it)) {
+            return "Only a post still to go out can move.";
+        }
+        long to = onDay(it.at, day, zone);
+        if (to < now) {
+            return "That time has passed; pick today or a later day.";
+        }
+        it.at = to;
+        it.tries = 0;
+        return "";
+    }
+
+    /** Posts that should have gone out over {@code grace} ago and haven't: still planned, not held. */
+    public static List<Entry> late(List<Campaign> all, long now, long grace) {
+        List<Entry> out = new ArrayList<Entry>();
+        for (Campaign c : all) {
+            if (c.status != Campaign.Status.ACTIVE) {
+                continue;
+            }
+            for (Campaign.Item it : c.items) {
+                if (it.state == Campaign.State.PLANNED && it.at < now - grace) {
+                    out.add(new Entry(c, it, kind(c, it)));
+                }
+            }
+        }
+        out.sort((x, y) -> Long.compare(x.item.at, y.item.at));
+        return out;
+    }
 }
