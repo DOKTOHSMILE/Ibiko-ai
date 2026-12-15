@@ -286,7 +286,7 @@ public final class AdvertiseActivity extends AppCompatActivity {
         int p = Ui.dp(this, 20);
         box.setPadding(p, Ui.dp(this, 8), p, 0);
         final EditText amount = Ui.field(this, "Spent so far (₦), from Ads Manager", a.spent > 0 ? String.valueOf(a.spent) : "", false, false);
-        amount.setInputType(InputType.TYPE_CLASS_NUMBER);
+        Ui.money(amount);
         box.addView(amount);
         new AlertDialog.Builder(this).setTitle("What has it spent?").setView(box)
                 .setPositiveButton("Save", (d, w) -> update(a, x -> x.spent = number(amount)))

@@ -167,6 +167,60 @@ final class Ui {
         return t;
     }
 
+    /**
+     * A naira amount: the number pad with "," (not "/"), and the thousands marked as it's typed ("18000" shows
+     * "18,000"). Readers strip everything but digits, so the commas never get in the way.
+     */
+    public static EditText money(final EditText e) {
+        e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        e.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789,."));
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            boolean busy;
+
+            @Override
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+                String t = s.toString();
+                if (busy || !t.matches("[0-9,]+")) {
+                    return; // "₦18,000" or "18,000.50" is left as typed
+                }
+                String grouped = grouped(t.replace(",", ""));
+                if (!grouped.equals(t)) {
+                    busy = true;
+                    int fromEnd = t.length() - e.getSelectionEnd();
+                    s.replace(0, s.length(), grouped);
+                    e.setSelection(Math.max(0, Math.min(grouped.length(), grouped.length() - fromEnd)));
+                    busy = false;
+                }
+            }
+        });
+        String now = e.getText().toString();
+        if (now.matches("[0-9]+")) {
+            e.setText(grouped(now));
+        }
+        return e;
+    }
+
+    /** "18000" as "18,000". */
+    static String grouped(String digits) {
+        String d = digits.replaceFirst("^0+(?=\\d)", "");
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < d.length(); i++) {
+            if (i > 0 && (d.length() - i) % 3 == 0) {
+                b.append(',');
+            }
+            b.append(d.charAt(i));
+        }
+        return b.toString();
+    }
+
     static EditText field(Context c, String hint, String value, boolean secret, boolean multi) {
         EditText e = new EditText(c);
         e.setHint(hint);
