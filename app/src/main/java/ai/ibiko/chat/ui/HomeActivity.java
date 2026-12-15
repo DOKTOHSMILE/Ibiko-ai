@@ -3,7 +3,6 @@ package ai.ibiko.chat.ui;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -52,12 +51,6 @@ public class HomeActivity extends TabsActivity {
             super(host, TabBar.HOME);
         }
 
-        /** Home closes the whole tab screen: the chat is underneath. */
-        @Override
-        public void finish() {
-            host.finish();
-        }
-
         /** The campaigns the emergency stop paused, so Resume starts exactly those again. */
         static final String PREFS = "ibiko_home", STOPPED = "stopped";
         /** In the "ibiko" settings: whether Ibiko opens on Home once a business is set up. */
@@ -90,13 +83,7 @@ public class HomeActivity extends TabsActivity {
             LinearLayout head = new LinearLayout(this);
             head.setGravity(Gravity.CENTER_VERTICAL);
             head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
-            ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_close, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-            close.setContentDescription("Close");
-            int cp = Ui.dp(this, 12);
-            close.setPadding(cp, cp, cp, cp);
-            close.setOnClickListener(v -> finish());
-            Ui.press(close);
-            head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+            head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4)); // Home has no close: it's the first screen
             head.addView(Ui.text(this, "Home", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
             business = Ui.button(this, "", false);
             business.setTag("home_business");
