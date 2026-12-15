@@ -154,6 +154,13 @@ public final class CatalogActivity extends AppCompatActivity {
         pick.setGravity(Gravity.CENTER);
         pick.setOnClickListener(v -> pickPhoto());
         body.addView(pick);
+        if (catalog.get(editing.id) != null) {
+            TextView kit = Ui.button(this, "Make posts and ads", true);
+            kit.setTag("make_kit");
+            kit.setOnClickListener(v -> startActivity(new Intent(this, ProductKitActivity.class)
+                    .putExtra(ProductKitActivity.EXTRA_ID, editing.id)));
+            body.addView(kit, Ui.wide(this, 8));
+        }
         name = field("Name", "E.g. Rechargeable stun torch", editing.name, 1);
         price = field("Price", "E.g. ₦18,000", editing.price, 1);
         about = field("About it", "What it does, what's in the box, delivery", editing.about, 4);
