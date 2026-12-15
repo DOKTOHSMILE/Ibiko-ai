@@ -101,6 +101,7 @@ public final class CalendarActivity extends AppCompatActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        root.addView(TabBar.make(this, TabBar.CALENDAR));
         setContentView(root);
         Ui.fitInsets(root);
     }

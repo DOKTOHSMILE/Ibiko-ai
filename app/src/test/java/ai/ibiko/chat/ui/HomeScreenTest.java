@@ -60,6 +60,9 @@ public class HomeScreenTest {
         assertTrue(all, all.contains("GOAL"));
         assertTrue(all, all.contains("SET UP (") && all.contains("Tell Ibiko about your business"));
         org.junit.Assert.assertNotNull(a.getWindow().getDecorView().findViewWithTag("home_ask"));
+        for (String tab : new String[] {"tab_home", "tab_calendar", "tab_create", "tab_inbox", "tab_results"}) {
+            org.junit.Assert.assertNotNull(tab, a.getWindow().getDecorView().findViewWithTag(tab));
+        }
         assertTrue(all, all.contains("30 customers"));
         assertTrue(all, all.contains("Sold this week: 1 (₦18,000)"));
         assertTrue(all, all.contains("NEEDS YOU"));
