@@ -67,7 +67,7 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         name = field("Business name", "E.g. Ada's Shoes", brand.name, false);
         sells = field("What you sell", "E.g. Women's shoes and bags, made in Aba", brand.about, true);
         buyers = field("Who buys", "E.g. Working women in Lagos, 25 to 40", brand.audience, true);
-        whatsapp = field("WhatsApp number for orders", "E.g. 0803 123 4567", brand.whatsapp, false);
+        whatsapp = field("WhatsApp number for orders, with + and country code", "E.g. +234 803 123 4567", brand.whatsapp, false);
         whatsapp.setInputType(InputType.TYPE_CLASS_PHONE);
         city = field("City or area you serve", "E.g. Lekki, Lagos; nationwide delivery", p.getString(CITY, ""), false);
         client = new android.widget.Switch(this);
@@ -78,7 +78,7 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         client.setChecked(brand.client || (getIntent().getBooleanExtra(EXTRA_NEW, false) && getIntent().getBooleanExtra(EXTRA_CLIENT, false)));
         body.addView(client, Ui.wide(this, 12));
         fee = field("What they pay you each month, in naira", "E.g. 30000", brand.fee > 0 ? String.valueOf(brand.fee) : "", false);
-        fee.setInputType(InputType.TYPE_CLASS_NUMBER);
+        Ui.money(fee);
         fee.setTag("setup_fee");
         body.addView(Ui.text(this, "A client's customers, deals and sales are kept apart from yours.", 12, Ui.SUB, false),
                 Ui.wide(this, 4));
@@ -91,7 +91,7 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         step("3. Goal and budget");
         goal = field("What you want this month", "E.g. 30 new customers, or sell ₦500,000", p.getString(GOAL, ""), false);
         budget = field("Monthly budget for ads, in naira (0 if none)", "E.g. 50000", p.getString(BUDGET, ""), false);
-        budget.setInputType(InputType.TYPE_CLASS_NUMBER);
+        Ui.money(budget);
 
         step("4. How you talk");
         voice = new RadioGroup(this);

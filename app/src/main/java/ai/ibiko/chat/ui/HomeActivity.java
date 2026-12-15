@@ -592,7 +592,7 @@ public class HomeActivity extends TabsActivity {
             int p = Ui.dp(this, 20);
             box.setPadding(p, Ui.dp(this, 8), p, 0);
             final android.widget.EditText amount = Ui.field(this, "Amount in naira, e.g. 18000", "", false, false);
-            amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            Ui.money(amount);
             box.addView(amount);
             final android.widget.Spinner product = spinner(names(products, "Which product? (not sure)"));
             box.addView(product, Ui.wide(this, 8));

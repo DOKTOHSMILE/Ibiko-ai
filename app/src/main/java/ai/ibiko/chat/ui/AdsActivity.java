@@ -81,7 +81,7 @@ public final class AdsActivity extends AppCompatActivity {
         body.addView(Ui.text(this, "Total budget, days, and the currency", 15, Ui.TEXT, true), Ui.wide(this, 14));
         LinearLayout row = new LinearLayout(this);
         budget = Ui.field(this, "e.g. 50000", "", false, false);
-        budget.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        Ui.money(budget);
         days = Ui.field(this, "7", "7", false, false);
         days.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         unit = Ui.field(this, "₦", "₦", false, false);

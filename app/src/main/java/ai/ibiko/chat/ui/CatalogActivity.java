@@ -189,12 +189,14 @@ public final class CatalogActivity extends AppCompatActivity {
             body.addView(kit, Ui.wide(this, 8));
         }
         name = field("Name", "E.g. Rechargeable stun torch", editing.name, 1);
-        price = field("Price", "E.g. ₦18,000", editing.price, 1);
+        price = field("Price in naira", "E.g. 18,000", plain(editing.price), 1);
         about = field("About it", "What it does, what's in the box, delivery", editing.about, 4);
         variants = field("Sizes or colours", "E.g. Black, silver; small, large", editing.variants, 1);
-        cost = field("What it costs you (private)", "E.g. ₦11,500. Ibiko uses it for profit, never in posts", editing.cost, 1);
+        cost = field("What it costs you, in naira (private)", "E.g. 11,500. Ibiko uses it for profit, never in posts", plain(editing.cost), 1);
         stock = field("How many are left", "E.g. 12. Leave empty if you don't count; 0 stops Ibiko promoting it", editing.stock, 1);
         stock.setInputType(InputType.TYPE_CLASS_NUMBER);
+        Ui.money(price);
+        Ui.money(cost);
         faqs = field("Customers' questions and your answers", "One a line, e.g. Do you deliver to Abuja? Yes, ₦3,000, 2 days",
                 editing.faqs, 3);
     }
@@ -239,10 +241,10 @@ public final class CatalogActivity extends AppCompatActivity {
 
     private void save() {
         editing.name = name.getText().toString().trim();
-        editing.price = price.getText().toString().trim();
+        editing.price = naira(price.getText().toString().trim());
         editing.about = about.getText().toString().trim();
         editing.variants = variants.getText().toString().trim();
-        editing.cost = cost.getText().toString().trim();
+        editing.cost = naira(cost.getText().toString().trim());
         editing.stock = stock.getText().toString().trim();
         editing.faqs = faqs.getText().toString().trim();
         if (editing.name.isEmpty()) {
@@ -469,5 +471,16 @@ public final class CatalogActivity extends AppCompatActivity {
         editing.more.clear();
         editing.more.addAll(ids);
         newMore.clear();
+    }
+
+    /** "₦18,000" as "18,000" for the number pad; anything else as it is. */
+    static String plain(String saved) {
+        String t = saved == null ? "" : saved.trim();
+        return t.matches("\u20a6\\s*[0-9][0-9,]*(\\.[0-9]+)?") ? t.replaceFirst("^\u20a6\\s*", "") : t;
+    }
+
+    /** "18,000" typed on the number pad is kept as "₦18,000", as posts show it. */
+    static String naira(String typed) {
+        return typed.matches("[0-9][0-9,]*(\\.[0-9]+)?") ? "\u20a6" + typed : typed;
     }
 }

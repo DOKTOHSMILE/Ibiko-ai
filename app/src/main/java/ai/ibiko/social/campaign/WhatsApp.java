@@ -67,6 +67,30 @@ public final class WhatsApp {
         return "https://wa.me/" + digits + (m.isEmpty() ? "" : "?text=" + URLEncoder.encode(m, StandardCharsets.UTF_8).replace("+", "%20"));
     }
 
+    private static final java.util.regex.Pattern WA_NUMBER = java.util.regex.Pattern.compile(
+            "(?i)(wa\\.me/|api\\.whatsapp\\.com/send/?\\?phone=)(\\+|%2B|00)?(\\d[\\d\\-]{6,20}\\d)");
+
+    /**
+     * A wa.me link in a post that WhatsApp can't open, made one it can: the number goes in as digits with its country
+     * code and no "+" ("wa.me/+234 803…" and "wa.me/0803…" both become "wa.me/234803…").
+     */
+    public static String fixLinks(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        java.util.regex.Matcher m = WA_NUMBER.matcher(text);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) {
+            String digits = m.group(3).replaceAll("\\D", "");
+            if (m.group(2) == null && digits.matches("0[789][01]\\d{8}")) {
+                digits = "234" + digits.substring(1); // a Nigerian number written the local way
+            }
+            m.appendReplacement(b, java.util.regex.Matcher.quoteReplacement(m.group(1) + digits));
+        }
+        m.appendTail(b);
+        return b.toString();
+    }
+
     /** A WhatsApp chat link (wa.me/…, api.whatsapp.com/send…, chat.whatsapp.com/… for a group). */
     public static boolean isLink(String s) {
         String t = s == null ? "" : s.trim().toLowerCase(Locale.ROOT).replaceFirst("^https?://", "").replaceFirst("^www\\.", "");
