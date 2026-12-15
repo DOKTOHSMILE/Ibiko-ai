@@ -83,6 +83,82 @@ public final class Deal {
     public long quoted;
     public Stage stage = Stage.SOURCING;
     public long at, lastAt;
+    /** Money as it moved: what the customer paid the owner, what the owner paid the supplier (0 until recorded). */
+    public long paidIn, paidOut;
+    /** When the deal was delivered and counted as a sale (0 before). */
+    public long soldAt;
+
+    /** The step after this one (null once delivered or called off). */
+    public Stage next() {
+        switch (stage) {
+            case SOURCING: return Stage.QUOTED;
+            case QUOTED: return Stage.AGREED;
+            case AGREED: return Stage.PAID_IN;
+            case PAID_IN: return Stage.SUPPLIER_PAID;
+            case SUPPLIER_PAID: return Stage.DELIVERED;
+            default: return null;
+        }
+    }
+
+    /**
+     * What keeps the trade safe before taking a step: the owner holds the customer's money before paying the supplier,
+     * and sees the item before paying for it.
+     */
+    public static String[] checks(Stage to) {
+        switch (to) {
+            case QUOTED:
+                return new String[] {"The seller confirmed it's still available", "Your price covers delivery to the customer"};
+            case AGREED:
+                return new String[] {"The customer agreed the price, model and condition in writing (WhatsApp)",
+                        "You agreed when and where it's delivered"};
+            case PAID_IN:
+                return new String[] {"The money is in your account (check the bank app, not a screenshot)",
+                        "It's the full amount you agreed"};
+            case SUPPLIER_PAID:
+                return new String[] {"You've seen the item working, in person or on a live video call",
+                        "It matches the listing: model, condition, accessories",
+                        "You pay the seller only now, to an account in their own name"};
+            case DELIVERED:
+                return new String[] {"The customer has it and is happy with it", "You kept the seller's receipt or chat"};
+            default:
+                return new String[0];
+        }
+    }
+
+    /** Takes a step, with the money it moved (0 when none); a delivery counts once as a sale. */
+    public void step(Stage to, long amount, long now) {
+        if (to == Stage.PAID_IN && amount > 0) {
+            paidIn = amount;
+        } else if (to == Stage.SUPPLIER_PAID && amount > 0) {
+            paidOut = amount;
+        }
+        if (to == Stage.QUOTED && quoted <= 0) {
+            quoted = price();
+        }
+        if (to == Stage.DELIVERED && soldAt == 0) {
+            soldAt = now;
+        }
+        stage = to;
+        lastAt = now;
+    }
+
+    /** What the step expects to move: the customer's price in, the supplier's price out (0 for other steps). */
+    public long expected(Stage to) {
+        if (to == Stage.PAID_IN) {
+            return quoted > 0 ? quoted : price();
+        }
+        if (to == Stage.SUPPLIER_PAID) {
+            return cost();
+        }
+        return 0;
+    }
+
+    /** The profit from the money recorded, else as priced. */
+    public long realProfit() {
+        long in = paidIn > 0 ? paidIn : quoted > 0 ? quoted : price();
+        long out = paidOut > 0 ? paidOut : cost();
+        return out <= 0 ? 0 : in - out;
+    }
 
     /** The typical price: the middle of the listings found (0 when none has a price). */
     public long typical() {
@@ -272,6 +348,9 @@ public final class Deal {
         m.put("stage", stage.name());
         m.put("at", at);
         m.put("lastAt", lastAt);
+        m.put("paidIn", paidIn);
+        m.put("paidOut", paidOut);
+        m.put("soldAt", soldAt);
         return m;
     }
 
@@ -296,6 +375,9 @@ public final class Deal {
         }
         d.at = (long) MiniJson.num(m.get("at"), 0);
         d.lastAt = (long) MiniJson.num(m.get("lastAt"), 0);
+        d.paidIn = (long) MiniJson.num(m.get("paidIn"), 0);
+        d.paidOut = (long) MiniJson.num(m.get("paidOut"), 0);
+        d.soldAt = (long) MiniJson.num(m.get("soldAt"), 0);
         return d;
     }
 }
