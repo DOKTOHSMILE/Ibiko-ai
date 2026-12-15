@@ -25,6 +25,9 @@ public final class ReplyDraft {
         for (Product p : products) {
             if (product.isEmpty() || p.id.equals(product)) {
                 s.append("- ").append(p.line()).append('\n');
+                if (!p.faqs.trim().isEmpty()) {
+                    s.append("  The owner's answers: ").append(p.faqs.trim().replaceAll("\\s*\\n\\s*", " | ")).append('\n');
+                }
                 if (++n >= 25) {
                     break;
                 }

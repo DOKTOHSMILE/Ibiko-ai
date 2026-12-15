@@ -11,6 +11,9 @@ import java.util.Map;
  */
 public final class Product {
     public String id = "", name = "", price = "", about = "", photo = "";
+    /** What it costs the business (for margins), how many are left ("" when not tracked), its sizes or colours, and
+     * customers' common questions with their answers, one "question? answer" a line. */
+    public String cost = "", stock = "", variants = "", faqs = "";
 
     Map<String, Object> json() {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -19,6 +22,10 @@ public final class Product {
         m.put("price", price);
         m.put("about", about);
         m.put("photo", photo);
+        m.put("cost", cost);
+        m.put("stock", stock);
+        m.put("variants", variants);
+        m.put("faqs", faqs);
         return m;
     }
 
@@ -30,6 +37,10 @@ public final class Product {
         p.price = MiniJson.str(m.get("price"), "");
         p.about = MiniJson.str(m.get("about"), "");
         p.photo = MiniJson.str(m.get("photo"), "");
+        p.cost = MiniJson.str(m.get("cost"), "");
+        p.stock = MiniJson.str(m.get("stock"), "");
+        p.variants = MiniJson.str(m.get("variants"), "");
+        p.faqs = MiniJson.str(m.get("faqs"), "");
         return p;
     }
 
@@ -48,6 +59,39 @@ public final class Product {
         if (!a.isEmpty()) {
             s.append(": ").append(a.length() > 200 ? a.substring(0, 200) + "…" : a);
         }
+        String v = variants.replaceAll("\\s+", " ").trim();
+        if (!v.isEmpty()) {
+            s.append(" (comes in: ").append(v.length() > 120 ? v.substring(0, 120) + "\u2026" : v).append(')');
+        }
+        if (soldOut()) {
+            s.append(" [sold out: don't promote]");
+        } else if (!stock.trim().isEmpty()) {
+            s.append(" [").append(stock.trim()).append(" left]");
+        }
         return s.toString();
+    }
+
+    /** Whether the owner said none are left (a stock of 0): such a product is never pushed in posts. */
+    public boolean soldOut() {
+        return stock.trim().matches("0+");
+    }
+
+    /** The profit on one sale in naira, from price and cost ("₦18,000" and "₦11,500" give 6500); -1 when unknown. */
+    public long margin() {
+        long p = naira(price), c = naira(cost);
+        return p < 0 || c < 0 ? -1 : p - c;
+    }
+
+    static long naira(String s) {
+        String d = s == null ? "" : s.replaceAll("[^0-9]", "");
+        if (d.isEmpty() || d.length() > 12) {
+            return -1;
+        }
+        return Long.parseLong(d);
+    }
+
+    /** The owner's answers to customers' questions, for reply drafts: "" when none. */
+    public String answers() {
+        return faqs.trim().isEmpty() ? "" : name.trim() + " FAQs:\n" + faqs.trim();
     }
 }

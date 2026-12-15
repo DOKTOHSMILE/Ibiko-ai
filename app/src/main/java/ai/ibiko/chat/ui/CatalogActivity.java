@@ -134,7 +134,7 @@ public final class CatalogActivity extends AppCompatActivity {
         }
     }
 
-    private EditText name, price, about;
+    private EditText name, price, about, cost, stock, variants, faqs;
 
     private void editForm() {
         body.removeAllViews();
@@ -156,7 +156,13 @@ public final class CatalogActivity extends AppCompatActivity {
         body.addView(pick);
         name = field("Name", "E.g. Rechargeable stun torch", editing.name, 1);
         price = field("Price", "E.g. ₦18,000", editing.price, 1);
-        about = field("About it", "What it does, sizes or colours, what's in the box, delivery", editing.about, 4);
+        about = field("About it", "What it does, what's in the box, delivery", editing.about, 4);
+        variants = field("Sizes or colours", "E.g. Black, silver; small, large", editing.variants, 1);
+        cost = field("What it costs you (private)", "E.g. ₦11,500. Ibiko uses it for profit, never in posts", editing.cost, 1);
+        stock = field("How many are left", "E.g. 12. Leave empty if you don't count; 0 stops Ibiko promoting it", editing.stock, 1);
+        stock.setInputType(InputType.TYPE_CLASS_NUMBER);
+        faqs = field("Customers' questions and your answers", "One a line, e.g. Do you deliver to Abuja? Yes, ₦3,000, 2 days",
+                editing.faqs, 3);
     }
 
     private EditText field(String label, String hint, String value, int lines) {
@@ -201,6 +207,10 @@ public final class CatalogActivity extends AppCompatActivity {
         editing.name = name.getText().toString().trim();
         editing.price = price.getText().toString().trim();
         editing.about = about.getText().toString().trim();
+        editing.variants = variants.getText().toString().trim();
+        editing.cost = cost.getText().toString().trim();
+        editing.stock = stock.getText().toString().trim();
+        editing.faqs = faqs.getText().toString().trim();
         if (editing.name.isEmpty()) {
             name.setError("Give it a name");
             name.requestFocus();
