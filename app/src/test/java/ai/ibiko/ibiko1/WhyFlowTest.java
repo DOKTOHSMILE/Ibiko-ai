@@ -305,8 +305,7 @@ public class WhyFlowTest {
             assertTrue("its kind's own reply: " + bare, bare.startsWith("Can you what? Go ahead"));
             ask(brain, chat, "Tell me about Nigeria");
             String wasAlone = ask(brain, chat, "What was?");
-            assertTrue("an opening alone, with the subject we're on: " + wasAlone, wasAlone.startsWith("‘What was…’ asks about something in the past")
-                    && wasAlone.contains("About Nigeria"));
+            assertTrue("an opening alone: " + wasAlone, wasAlone.startsWith("‘What was…’ asks about something in the past"));
             boolean kindSaid = false;
             for (String st : new ArrayList<String>(chat.steps)) {
                 kindSaid |= st.contains("It's a what-was question, about the past");

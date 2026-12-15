@@ -81,7 +81,7 @@ public class SelfFlowTest {
             assertTrue(ask(brain, chat, "What can you do?").contains("marketing questions"));
             assertTrue(ask(brain, chat, "Are you conscious?").startsWith("Not the way you are"));
             assertTrue(ask(brain, chat, "Do you dream?").startsWith("No, I don't dream"));
-            assertEquals("You asked: \u201cWhat are we talking about?\u201d", ask(brain, chat, "What did I just ask?"));
+            assertEquals("You asked: \u201cDo you dream?\u201d", ask(brain, chat, "What did I just ask?"));
             assertTrue(ask(brain, chat, "I'm tired").startsWith("Sorry you're tired"));
             assertTrue("the world still goes to its knowledge", ask(brain, chat, "What is the capital of Kenya?").contains("Nairobi"));
             // a new brain on the same folder still knows the person
