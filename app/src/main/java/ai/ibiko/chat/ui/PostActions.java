@@ -316,7 +316,7 @@ final class PostActions {
             }
         });
         final int most = "x".equals(it.network) ? 280 : 2200;
-        new androidx.appcompat.app.AlertDialog.Builder(a)
+        final androidx.appcompat.app.AlertDialog fixing = new androidx.appcompat.app.AlertDialog.Builder(a)
                 .setTitle("Edit the post")
                 .setView(wrap)
                 .setPositiveButton("Save", (d, w) -> {
@@ -333,8 +333,29 @@ final class PostActions {
                     it.text = t;
                     save(a, c, redraw);
                 })
+                .setNeutralButton("Fix spelling", null)
                 .setNegativeButton("Cancel", null)
                 .show();
+        // the AI corrects spelling and typos only; the dialog stays open to read the result and save it
+        final android.content.Context app = a.getApplicationContext();
+        fixing.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            final String before = box.getText().toString();
+            v.setEnabled(false);
+            Toast.makeText(a, "Checking the spelling\u2026", Toast.LENGTH_SHORT).show();
+            ai.ibiko.Background.job(() -> {
+                final String after = ai.ibiko.social.campaign.SpellFix.fix(ai.ibiko.social.campaign.CampaignStudio.brain(app), before);
+                a.runOnUiThread(() -> {
+                    v.setEnabled(true);
+                    if (after.equals(before)) {
+                        Toast.makeText(a, "No spelling mistakes found.", Toast.LENGTH_SHORT).show();
+                    } else if (box.getText().toString().equals(before)) {
+                        box.setText(after);
+                        box.setSelection(box.length());
+                        Toast.makeText(a, "Spelling fixed. Read it, then Save.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }, "ibiko-spell").start();
+        });
     }
 
     static void save(Activity a, Campaign c, Runnable redraw) {

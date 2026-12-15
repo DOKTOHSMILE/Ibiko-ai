@@ -160,6 +160,11 @@ public final class CampaignActivity extends AppCompatActivity {
         }
         body.addView(card("How it's doing", results.summary(c, java.util.TimeZone.getDefault())), Ui.wide(this, 16));
         body.addView(briefCard(c), Ui.wide(this, 12)); // what Ibiko knows about it, each line editable
+        if (c.deletedAt == 0 && toGo(c) > 0) {
+            TextView fix = action("Fix a mistake in the posts", false, v -> fixMistakes(c.id));
+            fix.setTag("campaign_fix");
+            body.addView(fix, Ui.wide(this, 8));
+        }
         if (!c.items.isEmpty()) {
             TextView download = action("Download posts and pictures", false, v -> download(c));
             download.setTag("campaign_download");
@@ -602,7 +607,15 @@ public final class CampaignActivity extends AppCompatActivity {
                     if (fresh == null) {
                         return;
                     }
+                    String was = briefValue(fresh.brief, key);
                     setBrief(fresh.brief, key, v);
+                    int renamed = 0;
+                    java.util.List<Campaign.Item> redraw = new java.util.ArrayList<Campaign.Item>();
+                    if ("business".equals(key) && !was.trim().isEmpty() && !v.isEmpty()) {
+                        // a misspelt name is fixed in every post still to go, and on their pictures
+                        renamed = ai.ibiko.social.campaign.SpellFix.replace(fresh, was, v, redraw);
+                        ai.ibiko.social.campaign.SpellFix.redraw(fresh, redraw);
+                    }
                     try {
                         CampaignRunner.store(this).put(fresh);
                     } catch (java.io.IOException e) {
@@ -610,6 +623,13 @@ public final class CampaignActivity extends AppCompatActivity {
                         return;
                     }
                     fill();
+                    if ("business".equals(key)) {
+                        if (renamed > 0) {
+                            android.widget.Toast.makeText(this, "The name is changed in " + renamed + (renamed == 1 ? " post" : " posts")
+                                    + " still to go.", android.widget.Toast.LENGTH_LONG).show();
+                        }
+                        return;
+                    }
                     offerRewrite(fresh, label, v);
                 })
                 .setNegativeButton("Cancel", null)
@@ -763,6 +783,103 @@ public final class CampaignActivity extends AppCompatActivity {
                 })
                 .setNegativeButton("Keep them", null)
                 .show();
+    }
+
+    /** Mistakes in the posts still to go: the AI fixes spelling, or one word is replaced in every post. */
+    private void fixMistakes(final String campaignId) {
+        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Fix a mistake in the posts")
+                .setItems(new String[] {"Fix spelling in every post (AI)", "Replace a word in every post"}, (d, which) -> {
+                    if (which == 0) {
+                        fixSpelling(campaignId);
+                    } else {
+                        replaceWord(campaignId);
+                    }
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void fixSpelling(final String campaignId) {
+        final android.content.Context app = getApplicationContext();
+        android.widget.Toast.makeText(this, "Checking the spelling\u2026 you can leave this screen.", android.widget.Toast.LENGTH_SHORT).show();
+        ai.ibiko.Background.job(() -> {
+            Campaign fresh = CampaignRunner.store(app).get(campaignId);
+            if (fresh == null) {
+                return;
+            }
+            java.util.List<Campaign.Item> redraw = new java.util.ArrayList<Campaign.Item>();
+            int n = ai.ibiko.social.campaign.SpellFix.fixAll(fresh, ai.ibiko.social.campaign.CampaignStudio.brain(app), redraw);
+            String said;
+            try {
+                if (n > 0) {
+                    // the AI took a while: the fixes go onto the campaign as it is now, post by post
+                    Campaign now = CampaignRunner.store(app).get(campaignId);
+                    if (now == null) {
+                        return;
+                    }
+                    java.util.List<Campaign.Item> draw = new java.util.ArrayList<Campaign.Item>();
+                    for (Campaign.Item fixed : fresh.items) {
+                        for (Campaign.Item it : now.items) {
+                            boolean changed = !it.text.equals(fixed.text) || !it.headline.equals(fixed.headline)
+                                    || !it.line.equals(fixed.line);
+                            if (it.id.equals(fixed.id) && it.state == fixed.state && changed) {
+                                it.text = fixed.text;
+                                it.headline = fixed.headline;
+                                it.line = fixed.line;
+                                if (redraw.contains(fixed)) {
+                                    draw.add(it);
+                                }
+                            }
+                        }
+                    }
+                    ai.ibiko.social.campaign.SpellFix.redraw(now, draw);
+                    CampaignRunner.store(app).put(now);
+                }
+                said = n == 0 ? "No spelling mistakes found." : "Spelling fixed in " + n + (n == 1 ? " post." : " posts.");
+            } catch (java.io.IOException e) {
+                said = "The fixes couldn't be saved. Try again.";
+            }
+            final String toast = said;
+            runOnUiThread(() -> {
+                android.widget.Toast.makeText(app, toast, android.widget.Toast.LENGTH_LONG).show();
+                if (!isFinishing()) {
+                    fill();
+                }
+            });
+        }, "ibiko-spell-all").start();
+    }
+
+    private void replaceWord(final String campaignId) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 20);
+        box.setPadding(p, Ui.dp(this, 8), p, 0);
+        final android.widget.EditText from = Ui.field(this, "The wrong word, e.g. Adaa's Shoes", "", false, false);
+        from.setTag("fix_from");
+        final android.widget.EditText to = Ui.field(this, "What it should be, e.g. Ada's Shoes", "", false, false);
+        to.setTag("fix_to");
+        box.addView(Ui.text(this, "Replace", 13, Ui.SUB, true));
+        box.addView(from, Ui.wide(this, 4));
+        box.addView(Ui.text(this, "With", 13, Ui.SUB, true), Ui.wide(this, 10));
+        box.addView(to, Ui.wide(this, 4));
+        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Replace a word in every post").setView(box)
+                .setPositiveButton("Replace", (d, w) -> {
+                    Campaign fresh = CampaignRunner.store(this).get(campaignId);
+                    if (fresh == null) {
+                        return;
+                    }
+                    java.util.List<Campaign.Item> redraw = new java.util.ArrayList<Campaign.Item>();
+                    int n = ai.ibiko.social.campaign.SpellFix.replace(fresh, from.getText().toString(), to.getText().toString(), redraw);
+                    ai.ibiko.social.campaign.SpellFix.redraw(fresh, redraw);
+                    try {
+                        if (n > 0) {
+                            CampaignRunner.store(this).put(fresh);
+                        }
+                        android.widget.Toast.makeText(this, n == 0 ? "That word isn't in the posts still to go."
+                                : "Replaced in " + n + (n == 1 ? " post." : " posts."), android.widget.Toast.LENGTH_LONG).show();
+                    } catch (java.io.IOException e) {
+                        android.widget.Toast.makeText(this, "It couldn't be saved. Try again.", android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                    fill();
+                }).setNegativeButton("Cancel", null).show();
     }
 
     private View card(String head, String text) {
