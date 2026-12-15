@@ -89,7 +89,8 @@ public class SettingsSocialActivity extends SettingsActivity {
         g.addView(Ui.text(this, "Facebook posts only to a Page, not a personal profile. 1) At business.facebook.com make a business"
                 + " portfolio and add your Page to it. 2) In Meta for Developers make an app (choose that portfolio), add Pages API, then get a Page"
                 + " access token with pages_manage_posts and pages_read_engagement (Graph API Explorer, then exchange it"
-                + " for a long-lived token). X: in the X developer portal make an app with Read and write, then an OAuth"
+                + " for a long-lived token). A personal token for an account that manages the Page also works: Ibiko"
+                + " swaps it for the Page's own token. X: in the X developer portal make an app with Read and write, then an OAuth"
                 + " 2.0 user token with tweet.write, users.read and media.write. Leave a token box empty to keep the one"
                 + " saved.", 13, Ui.SUB, false), Ui.wide(this, 6));
         final android.widget.EditText page = Ui.field(this, "Facebook Page ID (numbers)", ai.ibiko.social.ApiPoster.page(this), false, false);
