@@ -68,6 +68,8 @@ public class HomeScreenTest {
 
         HomeActivity again = Robolectric.buildActivity(HomeActivity.class).create().start().resume().visible().get();
         assertFalse("the same plan is not asked about again", texts(again.getWindow().getDecorView()).contains("YOUR PLAN"));
+        String after = texts(again.getWindow().getDecorView());
+        assertTrue(after, after.contains("AUTOPILOT") && after.contains("No target set") == false && after.contains("30 customers this month"));
     }
 
     @Test

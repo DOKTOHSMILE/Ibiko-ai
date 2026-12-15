@@ -114,6 +114,44 @@ public class HomeActivity extends TabsActivity {
             draw();
         }
 
+        /** The Autopilot card: progress against the month's goal and what to change, each approved by the owner. */
+        private void autopilot(List<Campaign> all) {
+            String said = getSharedPreferences(BusinessSetupActivity.PREFS, MODE_PRIVATE).getString(BusinessSetupActivity.GOAL, "");
+            final ai.ibiko.marketing.Autopilot.Review r = ai.ibiko.marketing.Autopilot.review(
+                    ai.ibiko.marketing.StrategyPlanner.goal(said), all, CampaignRunner.sales(this).all(),
+                    ai.ibiko.marketing.CustomerStore.of(this).all(),
+                    ai.ibiko.marketing.Experiment.load(ai.ibiko.marketing.Experiment.file(this)), System.currentTimeMillis());
+            LinearLayout card = Cards.actionCard(this, "Autopilot", r.progress, null, null);
+            card.setTag("autopilot");
+            for (int i = 0; i < r.proposals.size() && i < 4; i++) {
+                final ai.ibiko.marketing.Autopilot.Proposal p = r.proposals.get(i);
+                card.addView(Ui.text(this, p.what, 15, Ui.TEXT, true), Ui.wide(this, 10));
+                card.addView(Ui.text(this, p.why, 13, Ui.SUB, false), Ui.wide(this, 2));
+                if (!p.action.isEmpty()) {
+                    TextView yes = Ui.button(this, p.action.startsWith("pause:") ? "Approve" : "Open", true);
+                    yes.setTag("autopilot_yes_" + i);
+                    yes.setOnClickListener(v -> act(p));
+                    card.addView(yes, Ui.wide(this, 6));
+                }
+            }
+            if (r.proposals.isEmpty() && r.target > 0) {
+                card.addView(Ui.text(this, "Nothing to change: keep going.", 13, Ui.SUB, false), Ui.wide(this, 6));
+            }
+            body.addView(card, Ui.wide(this, 12));
+        }
+
+        private void act(ai.ibiko.marketing.Autopilot.Proposal p) {
+            if (p.action.startsWith("pause:")) {
+                CampaignRunner.setRunning(this, p.action.substring(6), false); // reversible: Resume on the campaign
+                android.widget.Toast.makeText(this, "Paused. You can resume it from the campaign.", android.widget.Toast.LENGTH_SHORT).show();
+                draw();
+            } else if ("inbox".equals(p.action)) {
+                startActivity(new Intent(this, InboxActivity.class));
+            } else if ("experiments".equals(p.action)) {
+                startActivity(new Intent(this, ExperimentsActivity.class));
+            }
+        }
+
         void draw() {
             body.removeAllViews();
             long now = System.currentTimeMillis();
@@ -188,6 +226,11 @@ public class HomeActivity extends TabsActivity {
                 buttons.addView(change, cl);
                 card.addView(buttons, Ui.wide(this, 10));
                 body.addView(card, Ui.wide(this, 12));
+            }
+
+            // Autopilot: the goal's pace and the changes it proposes, each for the owner's yes
+            if (strategy != null && !PlanCard.waiting(this, strategy)) {
+                autopilot(all);
             }
 
             // ask Ibiko anything about the business
