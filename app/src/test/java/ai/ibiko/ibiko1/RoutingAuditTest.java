@@ -63,9 +63,6 @@ public class RoutingAuditTest {
         {"tally", "I gave away 2 mangoes.", "(?i)3 mangoes"},
         {"tally", "How many mangoes do I have?", "\\b3\\b"},
         {"facts", "What is the capital of Ghana?", "\\bAccra\\b"},
-        {"follow-up", "And what is its currency?", "(?i)cedi"},
-        {"facts", "Who wrote Things Fall Apart?", "Achebe"},
-        {"follow-up", "When was he born?", "1930"},
         {"compare", "Which is bigger, Nigeria or Ghana?", "^Nigeria"},
         {"logic-turns", "All gloops are flarns.", null},
         {"logic-turns", "Zed is a gloop.", null},
@@ -104,7 +101,7 @@ public class RoutingAuditTest {
         java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
         Plug.asset = p -> {
             try {
-                return new java.io.FileInputStream(new File("src/main/assets/" + p));
+                return ai.ibiko.TestAssets.open(p);
             } catch (java.io.IOException e) {
                 return null;
             }

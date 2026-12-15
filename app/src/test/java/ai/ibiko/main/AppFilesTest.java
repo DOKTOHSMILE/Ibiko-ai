@@ -37,7 +37,7 @@ public class AppFilesTest {
             lines.add(line);
         }, ai.ibiko.voice.VoicePacksTest.TINY);
         assertTrue(AppFiles.ready(files, ai.ibiko.voice.VoicePacksTest.TINY));
-        assertFalse("the real voice is still needed to open", AppFiles.ready(files));
+        assertTrue("no voice is needed to open", AppFiles.ready(files));
         assertEquals("one bar over every file reached the end", 100, last[0]);
         for (String l : lines) {
             assertFalse("no file is named: " + l, l.contains("concepts") || l.contains("tiny") || l.contains(".tar"));

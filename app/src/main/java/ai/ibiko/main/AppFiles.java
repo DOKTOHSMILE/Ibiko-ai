@@ -44,7 +44,7 @@ public final class AppFiles {
         void at(int percent, String line);
     }
 
-    /** The voice every start needs: the fast one (Piper Amy), carried in the app; Kokoro is downloaded only when chosen. */
+    /** The fast neural voice (Piper Amy): an optional download in Settings, no longer needed to open the app. */
     public static final ai.ibiko.voice.VoicePacks.Pack VOICE = ai.ibiko.voice.VoicePacks.DEFAULT;
     /** The common-sense table's download size, for the one progress bar over everything. */
     static final long CONCEPTS_BYTES = 2_622_379L;
@@ -80,7 +80,7 @@ public final class AppFiles {
 
     /** Whether the app carries its files inside (then the first start needs no internet). */
     public static boolean carried(java.util.function.Function<String, InputStream> assets) {
-        try (InputStream in = assets.apply("appfiles/" + VOICE.url.substring(VOICE.url.lastIndexOf('/') + 1))) {
+        try (InputStream in = assets.apply("appfiles/" + CONCEPTS_URL.substring(CONCEPTS_URL.lastIndexOf('/') + 1))) {
             return in != null;
         } catch (IOException e) {
             return false;
@@ -98,9 +98,15 @@ public final class AppFiles {
         return new File(concepts(filesDir).getPath() + ".download");
     }
 
+    /**
+     * What the first start needs besides the common-sense table: no voice. Marketing speaks with the phone's own voice;
+     * {@link #VOICE} is downloaded only when chosen in Settings.
+     */
+    static final ai.ibiko.voice.VoicePacks.Pack FIRST_START_VOICE = null;
+
     /** Everything is in place: the app can open. */
     public static boolean ready(File filesDir) {
-        return ready(filesDir, VOICE);
+        return ready(filesDir, FIRST_START_VOICE);
     }
 
     static boolean ready(File filesDir, ai.ibiko.voice.VoicePacks.Pack voice) {
@@ -122,7 +128,7 @@ public final class AppFiles {
      * breaks off or is not the expected file; nothing half-made is left as if it were ready.
      */
     public static void fetch(File filesDir, Source source, Progress progress) throws IOException {
-        fetch(filesDir, source, progress, VOICE);
+        fetch(filesDir, source, progress, FIRST_START_VOICE);
     }
 
     static synchronized void fetch(File filesDir, Source source, Progress progress, ai.ibiko.voice.VoicePacks.Pack voice)

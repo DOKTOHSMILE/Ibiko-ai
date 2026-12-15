@@ -22,10 +22,51 @@ public final class Inbox {
         }
     }
 
+    /** Where customers come from, as the Inbox's filter shows it. */
+    public static final String WHATSAPP = "WhatsApp", POSTS = "Posts", ADS = "Ads and tests", REFERRALS = "Referrals",
+            OTHER = "Other";
+
+    /** The channel a customer came through, from their card's source. */
+    public static String channel(Customer c) {
+        String s = c.source.trim().toUpperCase(Locale.ROOT);
+        if (s.isEmpty() || s.equals("WHATSAPP")) {
+            return WHATSAPP;
+        }
+        if (s.startsWith("REF F")) {
+            return REFERRALS;
+        }
+        if (s.startsWith("REF P-")) {
+            return POSTS;
+        }
+        return s.startsWith("REF ") ? ADS : OTHER;
+    }
+
+    /** The channels these customers came through, in a fixed order; the filter shows only when there are 2 or more. */
+    public static List<String> channels(List<Customer> all) {
+        List<String> out = new ArrayList<String>();
+        for (String ch : new String[]{WHATSAPP, POSTS, ADS, REFERRALS, OTHER}) {
+            for (Customer c : all) {
+                if (channel(c).equals(ch)) {
+                    out.add(ch);
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
     /** The customers a tab lists, in its order (Comments lists none here). */
     public static List<Customer> list(List<Customer> all, Tab tab) {
+        return list(all, tab, "");
+    }
+
+    /** As above, only those from one channel ("" for every channel). */
+    public static List<Customer> list(List<Customer> all, Tab tab, String from) {
         List<Customer> out = new ArrayList<Customer>();
         for (Customer c : all) {
+            if (!from.isEmpty() && !channel(c).equals(from)) {
+                continue;
+            }
             if (tab == Tab.ALL
                     || tab == Tab.LEADS && c.stage.ordinal() < Customer.Stage.PAID.ordinal()
                     || tab == Tab.MESSAGES && !c.chat.isEmpty()) {

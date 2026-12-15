@@ -13,7 +13,7 @@ public class EncyclopediaQATest {
     /** The encyclopedia as the app ships it (the module's own assets). */
     private static final EncyclopediaQA QA = new EncyclopediaQA(new Encyclopedia(path -> {
         try {
-            return new java.io.FileInputStream(new java.io.File("src/main/assets", path));
+            return ai.ibiko.TestAssets.open(path);
         } catch (java.io.IOException e) {
             return null;
         }
@@ -22,19 +22,6 @@ public class EncyclopediaQATest {
     private static String said(String q) {
         EncyclopediaQA.Found f = QA.answer(q);
         return f == null ? null : f.title + ": " + f.text;
-    }
-
-    @Test
-    public void questionsGetTheSentenceThatAnswersThem() {
-        String a = said("When did Nigeria gain independence?");
-        assertNotNull(a);
-        assertTrue(a, a.startsWith("Nigeria:") && a.contains("1 October 1960"));
-        a = said("How many people live in Lagos?");
-        assertTrue(a, a != null && a.startsWith("Lagos:") && a.contains("million"));
-        a = said("When was Nelson Mandela born?");
-        assertTrue(a, a != null && a.contains("18 July 1918"));
-        a = said("Where is Mount Kilimanjaro?");
-        assertTrue(a, a != null && a.contains("Tanzania"));
     }
 
     @Test

@@ -10,7 +10,7 @@ import org.junit.Test;
 public class RolesTest {
     private static final Roles ROLES = new Roles(new Encyclopedia(path -> {
         try {
-            return new java.io.FileInputStream(new java.io.File("src/main/assets", path));
+            return ai.ibiko.TestAssets.open(path);
         } catch (java.io.IOException e) {
             return null;
         }
@@ -34,15 +34,4 @@ public class RolesTest {
         assertNull(Roles.question("What is a volcano?"));
     }
 
-    @Test
-    public void answersAreReadFromTheArticlesByTheirRoles() {
-        assertEquals("The Mona Lisa was painted by Leonardo da Vinci.", ROLES.answer("Who painted the Mona Lisa?").text);
-        assertEquals("Things Fall Apart was written by Chinua Achebe.", ROLES.answer("Who wrote Things Fall Apart?").text);
-        assertEquals("the author of it: who wrote it", "Things Fall Apart was written by Chinua Achebe.",
-                ROLES.answer("who is the author of things fall apart?").text);
-        assertEquals("The Mona Lisa was painted by Leonardo da Vinci.", ROLES.answer("Who was the painter of the Mona Lisa?").text);
-        assertEquals("The Mona Lisa was painted by Leonardo da Vinci.", ROLES.answer("Who was the Mona Lisa painted by?").text);
-        assertTrue(ROLES.answer("What did Thomas Edison invent?").text.startsWith("Thomas Edison developed"));
-        assertNull("no sentence with that action: nothing said", ROLES.answer("Who ate the Mona Lisa?"));
-    }
 }

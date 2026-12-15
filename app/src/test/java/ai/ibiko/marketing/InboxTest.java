@@ -54,4 +54,29 @@ public class InboxTest {
         assertTrue(card, card.endsWith("They said: how much be the black one? deliver to Yaba"));
         assertTrue(Inbox.newId(1000, "0803 123 4567").endsWith("4567"));
     }
+
+    @Test
+    public void filtersByWhereTheyCameFrom() {
+        Customer wa = c("Ada", 1000, "how much?");
+        Customer post = c("Bayo", 2000, "is it available?");
+        post.source = "ref P-4K2Z9A";
+        Customer ad = c("Chi", 3000, "price?");
+        ad.source = "ref K3MA";
+        Customer friend = c("Dele", 4000);
+        friend.source = "ref F12AB";
+        Customer odd = c("Eze", 5000);
+        odd.source = "market day";
+        assertEquals(Inbox.WHATSAPP, Inbox.channel(wa));
+        assertEquals(Inbox.POSTS, Inbox.channel(post));
+        assertEquals(Inbox.ADS, Inbox.channel(ad));
+        assertEquals(Inbox.REFERRALS, Inbox.channel(friend));
+        assertEquals(Inbox.OTHER, Inbox.channel(odd));
+        List<Customer> all = new ArrayList<Customer>(java.util.Arrays.asList(odd, friend, ad, post, wa));
+        assertEquals(java.util.Arrays.asList("WhatsApp", "Posts", "Ads and tests", "Referrals", "Other"), Inbox.channels(all));
+        List<Customer> posts = Inbox.list(all, Inbox.Tab.ALL, Inbox.POSTS);
+        assertEquals(1, posts.size());
+        assertEquals("Bayo", posts.get(0).name);
+        assertEquals(5, Inbox.list(all, Inbox.Tab.ALL, "").size());
+        assertEquals("leads from ads only", 1, Inbox.list(all, Inbox.Tab.LEADS, Inbox.ADS).size());
+    }
 }

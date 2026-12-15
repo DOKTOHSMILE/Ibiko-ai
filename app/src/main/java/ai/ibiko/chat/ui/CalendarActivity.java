@@ -41,7 +41,7 @@ public class CalendarActivity extends TabsActivity {
 
         private long month, week;
         private int picked;
-        /** month, week or grid. */
+        /** month, week, grid or queues. */
         private String mode = "month";
         private LinearLayout lateBox, key;
         private TextView[] modeTabs;
@@ -77,7 +77,7 @@ public class CalendarActivity extends TabsActivity {
 
             // Month, Week or Grid; posts are dragged to another day in Month and Week
             LinearLayout modes = new LinearLayout(this);
-            String[][] names = {{"month", "Month"}, {"week", "Week"}, {"grid", "Grid"}};
+            String[][] names = {{"month", "Month"}, {"week", "Week"}, {"grid", "Grid"}, {"queues", "Queues"}};
             modeTabs = new TextView[names.length];
             for (int i = 0; i < names.length; i++) {
                 final String m = names[i][0];
@@ -202,7 +202,11 @@ public class CalendarActivity extends TabsActivity {
                 warn.setTag("late_warning");
                 lateBox.addView(warn, Ui.wide(this, 8));
             }
-            key.setVisibility("grid".equals(mode) ? android.view.View.GONE : android.view.View.VISIBLE);
+            key.setVisibility("grid".equals(mode) || "queues".equals(mode) ? android.view.View.GONE : android.view.View.VISIBLE);
+            if ("queues".equals(mode)) {
+                drawQueues(all, now);
+                return;
+            }
             if ("week".equals(mode)) {
                 drawWeek(all);
                 return;
@@ -402,6 +406,36 @@ public class CalendarActivity extends TabsActivity {
             }
             if (!any) {
                 grid.addView(Ui.text(this, "No posts in the next 30 days.", 14, Ui.SUB, false), Ui.wide(this, 8));
+            }
+        }
+
+        /** Each network's queue, like Buffer: its next posts and how much of today's daily limit is used. */
+        private void drawQueues(List<Campaign> all, long now) {
+            monthName.setText("Queues");
+            grid.removeAllViews();
+            dayList.removeAllViews();
+            List<ai.ibiko.social.campaign.ChannelQueue.Lane> lanes = ai.ibiko.social.campaign.ChannelQueue.of(all, now, zone, 3);
+            java.text.DateFormat when = new java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault());
+            for (ai.ibiko.social.campaign.ChannelQueue.Lane l : lanes) {
+                LinearLayout card = Cards.box(this);
+                card.setTag("queue_" + l.network);
+                card.addView(Ui.text(this, CampaignRunner.shown(l.network), 16, Ui.TEXT, true));
+                card.addView(Ui.text(this, l.todayLine(), 13, l.full() ? Ui.AMBER : Ui.SUB, false), Ui.wide(this, 2));
+                for (Campaign.Item it : l.next) {
+                    String words = it.text.length() > 70 ? it.text.substring(0, 70) + "…" : it.text;
+                    card.addView(Ui.text(this, when.format(new java.util.Date(it.at)), 13, Ui.ACCENT, true), Ui.wide(this, 8));
+                    card.addView(Ui.text(this, words, 14, Ui.TEXT, false), Ui.wide(this, 2));
+                }
+                int more = l.waiting - l.next.size();
+                if (more > 0) {
+                    card.addView(Ui.text(this, "and " + more + " more waiting", 13, Ui.SUB, false), Ui.wide(this, 8));
+                }
+                grid.addView(card, Ui.wide(this, 10));
+            }
+            if (lanes.isEmpty()) {
+                grid.addView(Cards.emptyState(this, "Nothing queued",
+                        "Start a campaign and its posts line up here, network by network.", "New campaign",
+                        v -> startActivity(new Intent(this, CampaignWizardActivity.class))), Ui.wide(this, 8));
             }
         }
 

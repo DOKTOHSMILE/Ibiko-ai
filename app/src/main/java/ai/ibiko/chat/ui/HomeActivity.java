@@ -150,7 +150,8 @@ public class HomeActivity extends TabsActivity {
             final ai.ibiko.marketing.Autopilot.Review r = ai.ibiko.marketing.Autopilot.review(
                     ai.ibiko.marketing.StrategyPlanner.goal(said), all, CampaignRunner.sales(this).all(),
                     ai.ibiko.marketing.CustomerStore.of(this).all(),
-                    ai.ibiko.marketing.Experiment.load(ai.ibiko.marketing.Experiment.file(this)), System.currentTimeMillis());
+                    ai.ibiko.marketing.Experiment.load(ai.ibiko.marketing.Experiment.file(this)),
+                    ai.ibiko.marketing.PaidCampaign.load(ai.ibiko.marketing.PaidCampaign.file(this)), System.currentTimeMillis());
             LinearLayout card = Cards.actionCard(this, "Autopilot", r.progress, null, null);
             card.setTag("autopilot");
             for (int i = 0; i < r.proposals.size() && i < 4; i++) {
@@ -158,7 +159,7 @@ public class HomeActivity extends TabsActivity {
                 card.addView(Ui.text(this, p.what, 15, Ui.TEXT, true), Ui.wide(this, 10));
                 card.addView(Ui.text(this, p.why, 13, Ui.SUB, false), Ui.wide(this, 2));
                 if (!p.action.isEmpty()) {
-                    TextView yes = Ui.button(this, p.action.startsWith("pause:") ? "Approve" : "Open", true);
+                    TextView yes = Ui.button(this, p.action.startsWith("pause:") || p.action.startsWith("shift:") ? "Approve" : "Open", true);
                     yes.setTag("autopilot_yes_" + i);
                     yes.setOnClickListener(v -> act(p));
                     card.addView(yes, Ui.wide(this, 6));
@@ -175,11 +176,48 @@ public class HomeActivity extends TabsActivity {
                 CampaignRunner.setRunning(this, p.action.substring(6), false); // reversible: Resume on the campaign
                 android.widget.Toast.makeText(this, "Paused. You can resume it from the campaign.", android.widget.Toast.LENGTH_SHORT).show();
                 draw();
+            } else if (p.action.startsWith("shift:")) {
+                shift(p.action.substring(6));
             } else if ("inbox".equals(p.action)) {
                 startActivity(new Intent(this, InboxActivity.class));
             } else if ("experiments".equals(p.action)) {
                 startActivity(new Intent(this, ExperimentsActivity.class));
             }
+        }
+
+        /** Saves the new ad split and shows what to change in Ads Manager; Ibiko never changes the ads or spends itself. */
+        private void shift(String id) {
+            java.io.File f = ai.ibiko.marketing.PaidCampaign.file(this);
+            List<ai.ibiko.marketing.PaidCampaign> paid = ai.ibiko.marketing.PaidCampaign.load(f);
+            for (ai.ibiko.marketing.PaidCampaign pc : paid) {
+                if (!pc.id.equals(id)) {
+                    continue;
+                }
+                pc.count(ai.ibiko.marketing.CustomerStore.of(this).all());
+                ai.ibiko.marketing.PaidCampaign.Ad[] two = pc.shiftable();
+                if (two == null) {
+                    break;
+                }
+                ai.ibiko.marketing.PaidCampaign.shift(two[0], two[1]);
+                StringBuilder how = new StringBuilder("In Ads Manager, set each ad's budget like this:");
+                for (ai.ibiko.marketing.PaidCampaign.Ad ad : pc.ads) {
+                    how.append("\n").append(ad.angle).append(" ad (ref ").append(ad.code).append("): ")
+                            .append(ad.share).append("%, ").append(ai.ibiko.marketing.PaidCampaign.naira(pc.budget * ad.share / 100));
+                }
+                how.append("\n\nThe total stays ").append(ai.ibiko.marketing.PaidCampaign.naira(pc.budget)).append(".");
+                try {
+                    ai.ibiko.marketing.PaidCampaign.save(f, paid);
+                } catch (java.io.IOException e) {
+                    android.widget.Toast.makeText(this, "Couldn't save the new split.", android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                new android.app.AlertDialog.Builder(this).setTitle("New split for the " + pc.product + " ads")
+                        .setMessage(how.toString()).setPositiveButton("Done", null).show();
+                draw();
+                return;
+            }
+            android.widget.Toast.makeText(this, "Nothing to move now.", android.widget.Toast.LENGTH_SHORT).show();
+            draw();
         }
 
         void draw() {

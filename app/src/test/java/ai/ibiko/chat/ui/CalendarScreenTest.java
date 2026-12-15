@@ -85,6 +85,9 @@ public class CalendarScreenTest {
 
         root.findViewWithTag("mode_grid").performClick();
         assertTrue(text(root), text(root).contains("Next 30 days") && text(root).contains("Shoes week"));
+        root.findViewWithTag("mode_queues").performClick();
+        org.junit.Assert.assertNotNull("facebook's queue", root.findViewWithTag("queue_facebook"));
+        assertTrue(text(root), text(root).contains("Queues") && text(root).contains(" of 10 today"));
         CampaignRunner.store(c).remove("plan");
     }
 
