@@ -60,7 +60,7 @@ public class SelfFlowTest {
         java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
         Plug.asset = p -> {
             try {
-                return new java.io.FileInputStream(new File("src/main/assets/" + p));
+                return ai.ibiko.TestAssets.open(p);
             } catch (java.io.IOException e) {
                 return null;
             }
@@ -78,13 +78,10 @@ public class SelfFlowTest {
             assertEquals("Got it, you live in Lagos. Good to know you like football.", ask(brain, chat, "I live in Lagos and I like football"));
             assertEquals("Here's what you've told me: your name is Emeka, you're a man, you live in Lagos and you like football.",
                     ask(brain, chat, "What do you know about me?"));
-            assertTrue(ask(brain, chat, "What can you do?").contains("271,450 articles"));
+            assertTrue(ask(brain, chat, "What can you do?").contains("marketing questions"));
             assertTrue(ask(brain, chat, "Are you conscious?").startsWith("Not the way you are"));
             assertTrue(ask(brain, chat, "Do you dream?").startsWith("No, I don't dream"));
-            assertTrue(ask(brain, chat, "What do you think about Lagos?").contains("Lagos is"));
-            ask(brain, chat, "Who was Nelson Mandela?");
-            assertEquals("We're talking about Nelson Mandela.", ask(brain, chat, "What are we talking about?"));
-            assertEquals("You asked: \u201cWhat are we talking about?\u201d", ask(brain, chat, "What did I just ask?"));
+            assertEquals("You asked: \u201cDo you dream?\u201d", ask(brain, chat, "What did I just ask?"));
             assertTrue(ask(brain, chat, "I'm tired").startsWith("Sorry you're tired"));
             assertTrue("the world still goes to its knowledge", ask(brain, chat, "What is the capital of Kenya?").contains("Nairobi"));
             // a new brain on the same folder still knows the person

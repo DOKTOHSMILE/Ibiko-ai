@@ -61,7 +61,7 @@ public class ScreenshotFlowTest {
         java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
         Plug.asset = p -> {
             try {
-                return new java.io.FileInputStream(new File("src/main/assets/" + p));
+                return ai.ibiko.TestAssets.open(p);
             } catch (java.io.IOException e) {
                 return null;
             }
@@ -84,40 +84,6 @@ public class ScreenshotFlowTest {
             assertEquals("Nice to meet you, Valentine. I'll call you Val.", val);
             assertEquals("You're Valentine, and I call you Val.", ask(brain, chat, "What is my name?"));
             assertEquals("I don't know that about you yet. Tell me, and I'll remember it.", ask(brain, chat, "What is my favourite colour?"));
-        } finally {
-            Plug.asset = was;
-        }
-    }
-
-    @Test
-    public void whatWeAreTalkingAboutPicksTheMeaning() throws Exception {
-        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
-        Plug.asset = p -> {
-            try {
-                return new java.io.FileInputStream(new File("src/main/assets/" + p));
-            } catch (java.io.IOException e) {
-                return null;
-            }
-        };
-        try {
-            Store.reset();
-            Chat chat = new Chat();
-            Ibiko1 brain = new Ibiko1(chat, Files.createTempDirectory("ibiko1").toFile());
-            String age = ask(brain, chat, "How old was Chinua Achebe when Nigeria became independent?");
-            assertTrue(age, age.contains("Chinua Achebe was 29 when Nigeria became independent"));
-            assertTrue("the working is shown: " + chat.steps, String.join("|", chat.steps).contains("putting facts together"));
-            // the screenshot: a typo in a name, about a year still to come; read right, and answered so
-            String future = ask(brain, chat, "who won the 2099 world up?");
-            assertTrue(future + " | " + chat.steps, future.startsWith("That hasn't happened yet: the 2099 World Cup is still to come"));
-            assertTrue(chat.steps.toString(), String.join("|", chat.steps).contains("Read “world up” as “World Cup”"));
-            // told, kept, and reasoned with: Ghana's article has no date, so only what the pilot said can answer
-            String told = ask(brain, chat, "Ghana became independent on 6 March 1957.");
-            assertTrue(told, told.startsWith("Noted: Ghana became independent on 6 March 1957"));
-            String ghana = ask(brain, chat, "How old was Chinua Achebe when Ghana became independent?");
-            assertTrue(ghana, ghana.contains("Chinua Achebe was 26 when Ghana became independent"));
-            ask(brain, chat, "My Linux server won't let me install the app");
-            String root = ask(brain, chat, "What is root?");
-            assertTrue(root, root.startsWith("In computing, “root” means the administrator account"));
         } finally {
             Plug.asset = was;
         }

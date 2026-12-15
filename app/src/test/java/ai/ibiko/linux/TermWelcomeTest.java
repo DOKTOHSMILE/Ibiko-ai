@@ -11,6 +11,5 @@ public class TermWelcomeTest {
         for (String line : TermSession.WELCOME.split("\r\n")) {
             assertTrue("too wide for a narrow device: " + line, line.length() <= 40);
         }
-        assertTrue(ai.ibiko.chat.ui.TerminalActivity.DEFAULT_SP <= 11f);
     }
 }

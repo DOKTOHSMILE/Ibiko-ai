@@ -87,7 +87,7 @@ final class ComposerRow {
     }
 
     void bindQuickRow() {
-        android.view.View tools = a.findViewById(R.id.chip_tools), shell = a.findViewById(R.id.chip_code),
+        android.view.View tools = a.findViewById(R.id.chip_tools),
                 media = a.findViewById(R.id.chip_media), slash = a.findViewById(R.id.chip_slash);
         if (slash != null) {
             // a "/" in the box: the list of prompts Ibiko can run opens (ChatChrome), narrowed as more is typed
@@ -117,10 +117,6 @@ final class ComposerRow {
         }
         if (media != null) {
             media.setOnClickListener(a::showAttachMenu);
-        }
-        if (shell != null) {
-            // workspace, projects, social accounts, connectors and settings are in the ☰ menu: only the shell is here
-            shell.setOnClickListener(v -> a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.TerminalActivity.class)));
         }
     }
 }

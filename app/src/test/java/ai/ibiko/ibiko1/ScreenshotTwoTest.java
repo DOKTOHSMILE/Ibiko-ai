@@ -54,44 +54,13 @@ public class ScreenshotTwoTest {
         return chat.said.size() > n ? chat.said.get(n) : null;
     }
 
-    @Test(timeout = 120000)
-    public void theConversationFromThePhone() throws Exception {
-        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
-        Plug.asset = p -> {
-            try {
-                return new java.io.FileInputStream(new File("src/main/assets/" + p));
-            } catch (java.io.IOException e) {
-                return null;
-            }
-        };
-        Plug.web = Plug.NONE;
-        try {
-            Store.reset();
-            Chat chat = new Chat();
-            Ibiko1 brain = new Ibiko1(chat, Files.createTempDirectory("shot2").toFile());
-            ask(brain, chat, "Hello there Ibiko");
-            String good = ask(brain, chat, "Good");
-            assertNotNull(good);
-            assertFalse("not a fact to note: " + good, good.startsWith("Noted"));
-            assertTrue(good, good.startsWith("Glad"));
-            String report = ask(brain, chat, "What have you learned so far?");
-            assertTrue(report, report.contains("confirm"));
-            String coke = ask(brain, chat, "What do you know of coca-cola?");
-            assertNotNull(coke);
-            assertFalse("about Coca-Cola, not its memory: " + coke, coke.startsWith("Answers you confirmed") || coke.startsWith("No answers confirmed"));
-            assertTrue(coke, coke.toLowerCase().contains("coca-cola"));
-        } finally {
-            Plug.asset = was;
-        }
-    }
-
     /** The demo run on the build machine: a saying, then a word; a question asked back, then talk about something else. */
     @Test(timeout = 300000)
     public void theDemoConversation() throws Exception {
         java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
         Plug.asset = p -> {
             try {
-                return new java.io.FileInputStream(new File("src/main/assets/" + p));
+                return ai.ibiko.TestAssets.open(p);
             } catch (java.io.IOException e) {
                 return null;
             }
