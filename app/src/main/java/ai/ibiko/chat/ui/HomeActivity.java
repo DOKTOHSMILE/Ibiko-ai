@@ -91,6 +91,7 @@ public class HomeActivity extends TabsActivity {
             business.setSingleLine(true);
             business.setEllipsize(android.text.TextUtils.TruncateAt.END);
             business.setMaxWidth(Ui.dp(this, 150));
+            business.setMinWidth(Ui.dp(this, 48));
             business.setMinHeight(Ui.dp(this, 48)); // the tap target stays 48dp; the pill drawn inside it is 32dp
             business.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
             business.setBackground(new android.graphics.drawable.InsetDrawable(Ui.round(this, Ui.SURFACE, Ui.LINE, 16), 0,
