@@ -92,6 +92,16 @@ public class HomeScreenTest {
         assertTrue(all, all.contains("GOAL"));
         assertTrue(all, all.contains("SET UP (") && all.contains("Tell Ibiko about your business"));
         org.junit.Assert.assertNotNull(a.getWindow().getDecorView().findViewWithTag("home_ask"));
+        org.junit.Assert.assertNotNull("Home has a menu", a.getWindow().getDecorView().findViewWithTag("home_menu"));
+        a.page(HomeActivity.Page.class).open("Settings");
+        android.content.Intent settings = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
+        org.junit.Assert.assertEquals(SettingsActivity.class.getName(), settings.getComponent().getClassName());
+        a.page(HomeActivity.Page.class).open("Library");
+        android.content.Intent library = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
+        org.junit.Assert.assertEquals(LibraryActivity.class.getName(), library.getComponent().getClassName());
+        a.page(HomeActivity.Page.class).open("Autopilot and limits");
+        org.junit.Assert.assertEquals(SettingsAutonomyActivity.class.getName(),
+                org.robolectric.Shadows.shadowOf(a).getNextStartedActivity().getComponent().getClassName());
         for (String tab : new String[] {"tab_home", "tab_calendar", "tab_create", "tab_inbox", "tab_results"}) {
             org.junit.Assert.assertNotNull(tab, a.getWindow().getDecorView().findViewWithTag(tab));
         }

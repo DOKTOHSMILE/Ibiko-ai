@@ -57,7 +57,7 @@ public class InboxActivity extends TabsActivity {
             root.setOrientation(LinearLayout.VERTICAL);
             root.setBackgroundColor(Ui.BG);
             int pad = Ui.dp(this, 16);
-            TextView title = Ui.text(this, "Inbox", 22, Ui.TEXT, true);
+            TextView title = Ui.text(this, "Inbox", 19, Ui.TEXT, true);
             title.setPadding(pad, Ui.dp(this, 16), pad, Ui.dp(this, 4));
             root.addView(title);
             LinearLayout head = new LinearLayout(this);
@@ -101,7 +101,7 @@ public class InboxActivity extends TabsActivity {
             body.removeAllViews();
             LinearLayout chips = new LinearLayout(this);
             for (final Inbox.Tab t : Inbox.Tab.values()) {
-                TextView chip = Ui.text(this, t.shown, 14, t == tab ? Ui.TEXT : Ui.SUB, t == tab);
+                TextView chip = Ui.oneLine(Ui.text(this, t.shown, 14, t == tab ? Ui.TEXT : Ui.SUB, t == tab));
                 chip.setTag("inbox_" + t.name().toLowerCase(java.util.Locale.ROOT));
                 chip.setGravity(Gravity.CENTER);
                 chip.setMinHeight(Ui.dp(this, 48));

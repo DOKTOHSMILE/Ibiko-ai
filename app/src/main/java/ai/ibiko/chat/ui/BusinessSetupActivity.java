@@ -55,7 +55,7 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         setContentView(root);
         Ui.fitInsets(root);
 
-        body.addView(Ui.text(this, "Set up your business", 22, Ui.TEXT, true));
+        body.addView(Ui.text(this, "Set up your business", 19, Ui.TEXT, true));
         body.addView(Ui.text(this, "Five short steps. Ibiko uses these to plan posts that sell; you approve everything before it goes out.",
                 14, Ui.SUB, false), Ui.wide(this, 6));
 
