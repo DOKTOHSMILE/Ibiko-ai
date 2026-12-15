@@ -82,6 +82,7 @@ public final class CatalogActivity extends AppCompatActivity {
             }
             root.addView(editFoot(pad));
         }
+        TabBar.attach(this, root, "");
         setContentView(root);
         Ui.fitInsets(root);
         if (id != null) {

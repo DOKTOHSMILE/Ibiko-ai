@@ -119,6 +119,7 @@ public final class CampaignsActivity extends AppCompatActivity {
         body.setPadding(pad, 0, pad, Ui.dp(this, 32));
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        TabBar.attach(this, root, TabBar.CREATE);
         setContentView(root);
         Ui.fitInsets(root);
     }

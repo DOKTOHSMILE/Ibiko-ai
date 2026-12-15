@@ -207,6 +207,7 @@ public class TabsActivity extends AppCompatActivity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        setIntent(intent);
         if (intent != null && intent.getStringExtra(EXTRA_TAB) != null) {
             showTab(asked(intent));
         }

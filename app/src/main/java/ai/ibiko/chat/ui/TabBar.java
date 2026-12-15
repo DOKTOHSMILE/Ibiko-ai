@@ -17,10 +17,15 @@ public final class TabBar {
     public static final String HOME = "Home", CALENDAR = "Calendar", CREATE = "Create", INBOX = "Inbox", RESULTS = "Results";
     static final String[] TABS = {HOME, CALENDAR, CREATE, INBOX, RESULTS};
 
-    /** The app's tab screen opened on a tab (brought to the front when it is already open). */
+    /** The app's tab screen opened on a tab. Brought forward, and any detail screen sitting on top of it is closed. */
     public static Intent intent(android.content.Context a, String tab) {
         return new Intent(a, HomeActivity.class).putExtra(TabsActivity.EXTRA_TAB, tab)
-                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
+    /** The five tabs on a detail screen, so it can return to Home, Calendar, Create, Inbox or Results. */
+    public static void attach(Activity a, LinearLayout root, String current) {
+        root.addView(make(a, current == null ? "" : current));
     }
 
     static LinearLayout make(final Activity a, String current) {
@@ -37,15 +42,17 @@ public final class TabBar {
             t.setContentDescription(tab + (on ? ", selected" : ""));
             if (on) {
                 t.setBackground(Ui.round(a, Ui.CARD_ON, 0, 14));
-            } else {
-                t.setOnClickListener(v -> {
-                    if (a instanceof TabsActivity) {
-                        ((TabsActivity) a).showTab(tab); // the page changes in place: no new screen
-                    } else {
-                        a.startActivity(intent(a, tab));
-                    }
-                });
             }
+            t.setOnClickListener(v -> {
+                if (on && a instanceof TabsActivity && tab.equals(((TabsActivity) a).current())) {
+                    return; // already this page
+                }
+                if (a instanceof TabsActivity) {
+                    ((TabsActivity) a).showTab(tab); // the page changes in place: no new screen
+                } else {
+                    a.startActivity(intent(a, tab));
+                }
+            });
             bar.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
         }
         return bar;

@@ -71,11 +71,15 @@ public class CampaignWizardActivity extends TabsActivity {
             root.setBackgroundColor(Ui.BG);
             LinearLayout head = new LinearLayout(this);
             head.setGravity(Gravity.CENTER_VERTICAL);
-            head.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 4));
-            head.addView(iconButton(ai.ibiko.R.drawable.ic_close, "Close", v -> finish()),
-                    new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
-            TextView title = Ui.text(this, "New campaign", 19, Ui.TEXT, true);
-            title.setGravity(Gravity.CENTER);
+            if (host.closable(this)) {
+                head.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 4));
+                head.addView(iconButton(ai.ibiko.R.drawable.ic_close, "Close", v -> finish()),
+                        new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+            } else {
+                head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 4));
+            }
+            TextView title = Ui.text(this, host.closable(this) ? "New campaign" : "Create", 19, Ui.TEXT, true);
+            title.setGravity(host.closable(this) ? Gravity.CENTER : Gravity.START);
             head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
             root.addView(head);
             stepLabel = Ui.text(this, "", 13, Ui.SUB, true);

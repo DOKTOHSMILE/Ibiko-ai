@@ -56,6 +56,7 @@ public final class ProductKitActivity extends AppCompatActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        TabBar.attach(this, root, TabBar.CREATE);
         setContentView(root);
         Ui.fitInsets(root);
     }

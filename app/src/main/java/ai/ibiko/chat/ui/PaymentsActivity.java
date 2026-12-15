@@ -51,6 +51,7 @@ public final class PaymentsActivity extends AppCompatActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        TabBar.attach(this, root, "");
         setContentView(root);
         Ui.fitInsets(root);
         said = state == null ? "" : state.getString("said", "");

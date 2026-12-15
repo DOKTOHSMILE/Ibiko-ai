@@ -55,6 +55,7 @@ public final class ProspectorActivity extends AppCompatActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        TabBar.attach(this, root, TabBar.INBOX);
         setContentView(root);
         Ui.fitInsets(root);
     }

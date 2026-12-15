@@ -240,7 +240,7 @@ public class HomeActivity extends TabsActivity {
                 body.addView(Cards.emptyState(this, "Your marketing starts here", "Tell Ibiko what you sell and what you want"
                         + " (e.g. \u201cget 30 customers this month\u201d). It plans a week of posts for you to approve.",
                         "Plan my first week", v -> startActivity(new Intent(this, CampaignRunner.brands(this).all().isEmpty()
-                                ? BusinessSetupActivity.class : CampaignsActivity.class))), Ui.wide(this, 12));
+                                ? BusinessSetupActivity.class : CampaignWizardActivity.class))), Ui.wide(this, 12));
             } else if (goal == null) {
                 body.addView(Cards.goalBar(this, "No goal set yet. Plan a week and say what you want, e.g. \u201cget 30 customers this month\u201d.",
                         0, 0, "", sold), Ui.wide(this, 12));
@@ -359,8 +359,13 @@ public class HomeActivity extends TabsActivity {
             chat.setOnClickListener(v -> finish()); // the chat is underneath
             body.addView(chat, Ui.wide(this, 16));
             TextView plan7 = Ui.button(this, "Plan a week of posts", true);
-            plan7.setOnClickListener(v -> startActivity(new Intent(this, CampaignsActivity.class)));
+            plan7.setTag("home_plan");
+            plan7.setOnClickListener(v -> startActivity(new Intent(this, CampaignWizardActivity.class)));
             body.addView(plan7, Ui.wide(this, 10));
+            TextView campaigns = Ui.button(this, "Your campaigns", false);
+            campaigns.setTag("home_campaigns");
+            campaigns.setOnClickListener(v -> startActivity(new Intent(this, CampaignsActivity.class)));
+            body.addView(campaigns, Ui.wide(this, 10));
             TextView soldBtn = Ui.button(this, "Sold! Record a sale", true);
             soldBtn.setOnClickListener(v -> sold(all));
             body.addView(soldBtn, Ui.wide(this, 10));
@@ -371,7 +376,21 @@ public class HomeActivity extends TabsActivity {
             TextView stop = Ui.button(this, stopped ? "Resume the stopped campaigns" : "Stop everything", false);
             stop.setOnClickListener(v -> stop(all, stopped));
             body.addView(stop, Ui.wide(this, 10));
-            body.addView(Ui.text(this, "Products, posts and results: Settings › Social media and campaigns.", 12, Ui.SUB, false), Ui.wide(this, 14));
+            LinearLayout more = new LinearLayout(this);
+            more.addView(link("Products", new Intent(this, CatalogActivity.class)), new LinearLayout.LayoutParams(0, -2, 1f));
+            more.addView(link("Results", LibraryActivity.intent(this, LibraryActivity.RESULTS)), new LinearLayout.LayoutParams(0, -2, 1f));
+            more.addView(link("Accounts", new Intent(this, SettingsSocialActivity.class)), new LinearLayout.LayoutParams(0, -2, 1f));
+            body.addView(more, Ui.wide(this, 14));
+        }
+
+        /** A quiet link under the actions, opening the screen that does that job. */
+        private TextView link(String label, Intent to) {
+            TextView t = Ui.text(this, label, 14, Ui.ACCENT, true);
+            t.setGravity(Gravity.CENTER);
+            t.setMinHeight(Ui.dp(this, 48));
+            t.setTag("home_" + label.toLowerCase(java.util.Locale.ROOT));
+            t.setOnClickListener(v -> startActivity(to));
+            return t;
         }
 
         /** The setup checklist from what is saved on the phone. */
