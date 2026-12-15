@@ -66,6 +66,29 @@ public class HomeScreenTest {
     }
 
     @Test
+    public void theGoalBarCountsTheGoalsOwnSales() {
+        Campaign goal = new Campaign();
+        goal.id = "g";
+        goal.goalTarget = 10;
+        goal.goalKind = "customers";
+        List<Sales.Sale> sales = new ArrayList<Sales.Sale>();
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < 4; i++) {
+            Sales.Sale s = new Sales.Sale();
+            s.at = now;
+            s.amount = 5000;
+            s.campaign = i < 3 ? "g" : "other";
+            sales.add(s);
+        }
+        org.junit.Assert.assertEquals(3, HomeActivity.goalDone(goal, sales, now), 0.001);
+        goal.goalKind = "naira";
+        org.junit.Assert.assertEquals(15000, HomeActivity.goalDone(goal, sales, now), 0.001);
+        org.junit.Assert.assertEquals(30, Cards.percent(3, 10));
+        org.junit.Assert.assertEquals(100, Cards.percent(12, 10));
+        org.junit.Assert.assertEquals(0, Cards.percent(3, 0));
+    }
+
+    @Test
     public void whatToRepeatNeedsTenSales() {
         List<Sales.Sale> sales = new ArrayList<Sales.Sale>();
         List<Product> products = new ArrayList<Product>();
