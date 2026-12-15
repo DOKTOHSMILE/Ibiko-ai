@@ -32,6 +32,12 @@ public final class Customer {
     public final List<String> chat = new ArrayList<String>();
     public long at, lastAt, paidAt;
     public long paid;
+    /** Their email, if they gave it. */
+    public String email = "";
+    /** They agreed to get news (the newsletter); nobody else is sent it. */
+    public boolean optIn;
+    /** How many referral rewards they've been given. */
+    public int rewarded;
 
     /** Their words only (the lines they sent), lower case. */
     String theirWords() {
@@ -53,6 +59,9 @@ public final class Customer {
         String ref = Experiment.ref(fromThem);
         if (!ref.isEmpty() && (source.isEmpty() || "WhatsApp".equals(source))) {
             source = "ref " + ref; // came through a tracking link
+        }
+        if (Newsletter.stops(fromThem)) {
+            optIn = false; // asked for no more news
         }
         while (chat.size() > 60) {
             chat.remove(0);
@@ -104,6 +113,9 @@ public final class Customer {
         m.put("lastAt", (double) lastAt);
         m.put("paidAt", (double) paidAt);
         m.put("paid", (double) paid);
+        m.put("email", email);
+        m.put("optIn", optIn);
+        m.put("rewarded", (double) rewarded);
         return m;
     }
 
@@ -131,6 +143,9 @@ public final class Customer {
         c.lastAt = (long) MiniJson.num(m.get("lastAt"), 0);
         c.paidAt = (long) MiniJson.num(m.get("paidAt"), 0);
         c.paid = (long) MiniJson.num(m.get("paid"), 0);
+        c.email = MiniJson.str(m.get("email"), "");
+        c.optIn = Boolean.TRUE.equals(m.get("optIn"));
+        c.rewarded = (int) MiniJson.num(m.get("rewarded"), 0);
         return c;
     }
 }
