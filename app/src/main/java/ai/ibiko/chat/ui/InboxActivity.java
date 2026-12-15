@@ -134,7 +134,18 @@ public class InboxActivity extends TabsActivity {
                     body.addView(card, Ui.wide(this, 12));
                 }
             }
-            List<Customer> shown = Inbox.list(all, tab);
+            List<String> channels = Inbox.channels(all);
+            if (!channels.contains(from)) {
+                from = "";
+            }
+            if (channels.size() > 1) {
+                body.addView(fromRow(channels), Ui.wide(this, 4));
+            }
+            List<Customer> shown = Inbox.list(all, tab, from);
+            if (shown.isEmpty() && !from.isEmpty()) {
+                body.addView(Ui.text(this, "No one from " + from + " here.", 14, Ui.SUB, false), Ui.wide(this, 12));
+                return;
+            }
             if (shown.isEmpty()) {
                 body.addView(Cards.emptyState(this, tab == Inbox.Tab.LEADS ? "No open leads" : "No customers yet",
                         "When someone messages you on WhatsApp, add them here and paste what they said. Ibiko tracks how ready they"
@@ -144,6 +155,39 @@ public class InboxActivity extends TabsActivity {
             for (final Customer c : shown) {
                 body.addView(card(c), Ui.wide(this, 10));
             }
+        }
+
+        /** "" for every channel, or one of {@link Inbox#channels}. */
+        private String from = "";
+
+        /** Where they came from: Everywhere, WhatsApp, Posts, Ads and tests, Referrals. Scrolls sideways on a narrow phone. */
+        private android.view.View fromRow(List<String> channels) {
+            LinearLayout row = new LinearLayout(this);
+            List<String> all = new java.util.ArrayList<String>();
+            all.add("");
+            all.addAll(channels);
+            for (final String ch : all) {
+                boolean on = ch.equals(from);
+                TextView chip = Ui.text(this, ch.isEmpty() ? "Everywhere" : ch, 13, on ? Ui.TEXT : Ui.SUB, on);
+                chip.setTag("from_" + (ch.isEmpty() ? "all" : ch.toLowerCase(java.util.Locale.ROOT).replace(' ', '_')));
+                chip.setGravity(Gravity.CENTER);
+                chip.setMinHeight(Ui.dp(this, 48));
+                chip.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+                chip.setBackground(Ui.round(this, on ? Ui.CARD_ON : Ui.CARD, Ui.BORDER, 22));
+                chip.setContentDescription("Show customers from " + (ch.isEmpty() ? "everywhere" : ch) + (on ? ", selected" : ""));
+                chip.setOnClickListener(v -> {
+                    from = ch;
+                    draw();
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+                lp.rightMargin = Ui.dp(this, 6);
+                row.addView(chip, lp);
+            }
+            android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(this);
+            scroll.setHorizontalScrollBarEnabled(false);
+            scroll.setTag("inbox_from");
+            scroll.addView(row);
+            return scroll;
         }
 
         private LinearLayout card(final Customer c) {
