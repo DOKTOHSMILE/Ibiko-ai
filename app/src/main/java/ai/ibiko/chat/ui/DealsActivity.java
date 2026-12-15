@@ -289,6 +289,42 @@ public class DealsActivity extends AppCompatActivity {
             pitch.setOnClickListener(v -> pitch(d, c));
             body.addView(pitch, Ui.wide(this, 12));
             body.addView(Ui.text(this, d.pitch(c == null ? "" : c.name, business()), 13, Ui.SUB, false), Ui.wide(this, 6));
+
+            // one find, more buyers
+            List<Customer> more = d.prospects(CustomerStore.of(this).all());
+            body.addView(Cards.label(this, more.isEmpty() ? "Others who asked for this: none yet" : "Others who asked for this"),
+                    Ui.wide(this, 18));
+            for (int i = 0; i < Math.min(8, more.size()); i++) {
+                final Customer p = more.get(i);
+                LinearLayout line = new LinearLayout(this);
+                line.setGravity(Gravity.CENTER_VERTICAL);
+                String wanted = (p.product + " " + p.interest).trim();
+                LinearLayout who = new LinearLayout(this);
+                who.setOrientation(LinearLayout.VERTICAL);
+                who.addView(Ui.text(this, p.name.isEmpty() ? p.phone : p.name, 15, Ui.TEXT, true));
+                who.addView(Ui.oneLine(Ui.text(this, "Wanted: " + wanted, 12, Ui.SUB, false)));
+                line.addView(who, new LinearLayout.LayoutParams(0, -2, 1f));
+                TextView send = Ui.button(this, "Send offer", false);
+                send.setTag("prospect_" + p.id);
+                send.setOnClickListener(v -> offerTo(d, p));
+                line.addView(send, new LinearLayout.LayoutParams(-2, -2));
+                body.addView(line, Ui.wide(this, 8));
+            }
+            if (!d.pitchedTo.isEmpty()) {
+                body.addView(Ui.text(this, "Also offered to " + d.pitchedTo.size() + " other customer" + (d.pitchedTo.size() == 1 ? "" : "s") + ".",
+                        13, Ui.SUB, false), Ui.wide(this, 6));
+            }
+            TextView share = Ui.button(this, "Share as a post or status", false);
+            share.setTag("deal_post");
+            share.setOnClickListener(v -> {
+                try {
+                    startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT, d.post(business())), "Share with"));
+                } catch (RuntimeException e) {
+                    Toast.makeText(this, "Nothing to share with.", Toast.LENGTH_SHORT).show();
+                }
+            });
+            body.addView(share, Ui.wide(this, 10));
         }
 
         // where it is, and the safe next step
@@ -444,6 +480,34 @@ public class DealsActivity extends AppCompatActivity {
                 Toast.makeText(this, "The sale couldn't be counted.", Toast.LENGTH_SHORT).show();
             }
         }
+        save(d);
+    }
+
+    /** Sends this deal's offer to another customer who asked for it, at the same price. */
+    void offerTo(Deal d, Customer p) {
+        if (d.quoted <= 0) {
+            d.quoted = d.price();
+        }
+        String text = d.pitch(p.name, business());
+        String link = WhatsApp.link(p.phone, text);
+        if (link == null) {
+            Toast.makeText(this, "No WhatsApp number for " + first(p.name) + ".", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "WhatsApp couldn't be opened.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        p.said(text, now);
+        try {
+            CustomerStore.of(this).put(p);
+        } catch (IOException ignored) {
+            // the deal still records it
+        }
+        d.pitchedTo.add(p.id);
         save(d);
     }
 
