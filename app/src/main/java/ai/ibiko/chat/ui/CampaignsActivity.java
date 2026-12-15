@@ -326,7 +326,7 @@ public final class CampaignsActivity extends AppCompatActivity {
     }
 
     private LinearLayout.LayoutParams weighted(int startDp) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f); // as tall as the tallest in the row
         lp.setMarginStart(Ui.dp(this, startDp));
         return lp;
     }
@@ -376,12 +376,8 @@ public final class CampaignsActivity extends AppCompatActivity {
                 }
                 TextView num = Ui.text(this, "", 20, Ui.TEXT, true);
                 num.setText(n);
-                num.setMaxLines(1);
-                num.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                tile.addView(num);
-                TextView l = Ui.text(this, x[1], 11, Ui.SUB, false);
-                l.setMaxLines(2);
-                tile.addView(l);
+                tile.addView(Ui.oneLine(num));
+                tile.addView(Ui.oneLine(Ui.text(this, x[1], 11, Ui.SUB, false)));
                 tile.setContentDescription(x[0] + " " + x[1] + (x[2].isEmpty() ? "" : ", " + x[2]));
                 row.addView(tile, weighted(i == 0 ? 0 : 8));
             }
@@ -423,10 +419,8 @@ public final class CampaignsActivity extends AppCompatActivity {
         t.setOrientation(LinearLayout.VERTICAL);
         t.setBackground(Ui.round(this, Ui.SURFACE, 0, 18));
         t.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12));
-        t.addView(Ui.text(this, number, 22, Ui.ACCENT, true)); // the numbers in the accent: they read first
-        TextView l = Ui.text(this, label, 11, Ui.SUB, false);
-        l.setMaxLines(2);
-        t.addView(l);
+        t.addView(Ui.oneLine(Ui.text(this, number, 22, Ui.ACCENT, true))); // the numbers in the accent: they read first
+        t.addView(Ui.oneLine(Ui.text(this, label, 11, Ui.SUB, false)));
         t.setContentDescription(number + " " + label);
         return t;
     }

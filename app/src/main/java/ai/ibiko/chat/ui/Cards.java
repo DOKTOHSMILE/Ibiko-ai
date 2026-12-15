@@ -59,11 +59,10 @@ final class Cards {
     /** One number with its label, e.g. "Posted" over "12", "this week" under. */
     static LinearLayout statTile(Context c, String label, String value, String sub) {
         LinearLayout b = box(c);
-        b.addView(label(c, label));
-        b.addView(Ui.text(c, value, 22, Ui.TEXT, true));
-        if (sub != null && !sub.isEmpty()) {
-            b.addView(Ui.text(c, sub, 12, Ui.SUB, false));
-        }
+        // one line each, shrunk to fit: tiles side by side keep the same size whatever their words
+        b.addView(Ui.oneLine(label(c, label)));
+        b.addView(Ui.oneLine(Ui.text(c, value, 22, Ui.TEXT, true)));
+        b.addView(Ui.oneLine(Ui.text(c, sub == null ? "" : sub, 12, Ui.SUB, false)));
         return b;
     }
 
