@@ -22,7 +22,7 @@ final class TabBar {
         switch (tab) {
             case CALENDAR: return new Intent(a, CalendarActivity.class);
             case CREATE: return new Intent(a, CampaignWizardActivity.class);
-            case INBOX: return SocialActivity.leads(a, null);
+            case INBOX: return new Intent(a, InboxActivity.class);
             case RESULTS: return LibraryActivity.intent(a, LibraryActivity.RESULTS);
             default: return new Intent(a, HomeActivity.class);
         }
