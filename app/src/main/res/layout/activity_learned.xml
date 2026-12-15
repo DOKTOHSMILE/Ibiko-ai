@@ -19,10 +19,10 @@
 
         <ImageView
             android:id="@+id/learned_close"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:contentDescription="Back"
-            android:padding="8dp"
+            android:padding="12dp"
             android:src="@drawable/ic_arrow_back" />
 
         <TextView
