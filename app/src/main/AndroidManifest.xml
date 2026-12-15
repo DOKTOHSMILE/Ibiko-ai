@@ -235,6 +235,10 @@
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
         <activity
+            android:name=".chat.ui.LocalSearchActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Ibiko" />
+        <activity
             android:name=".chat.ui.AdvertiseActivity"
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
