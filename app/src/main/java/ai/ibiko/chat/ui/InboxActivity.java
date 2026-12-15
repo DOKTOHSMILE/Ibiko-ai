@@ -141,7 +141,10 @@ public class InboxActivity extends TabsActivity {
                                 + " are to buy and drafts your replies.", "Add a customer", v -> edit(null)), Ui.wide(this, 12));
                 return;
             }
-            for (final Customer c : shown) {
+            List<Customer> ordered = new java.util.ArrayList<Customer>(shown);
+            ordered.sort((x, y) -> Boolean.compare(ai.ibiko.marketing.Mood.UNHAPPY.equals(ai.ibiko.marketing.Mood.of(y)),
+                    ai.ibiko.marketing.Mood.UNHAPPY.equals(ai.ibiko.marketing.Mood.of(x)))); // complaints first, order kept
+            for (final Customer c : ordered) {
                 body.addView(card(c), Ui.wide(this, 10));
             }
         }
@@ -149,6 +152,18 @@ public class InboxActivity extends TabsActivity {
         private LinearLayout card(final Customer c) {
             LinearLayout card = Cards.box(this);
             card.setTag("customer_" + c.id);
+            String mood = ai.ibiko.marketing.Mood.of(c);
+            if (!mood.isEmpty()) {
+                boolean bad = ai.ibiko.marketing.Mood.UNHAPPY.equals(mood);
+                TextView chip = Ui.text(this, mood, 12, bad ? 0xFF0E0E14 : Ui.TEXT, true);
+                chip.setTag("mood_" + c.id);
+                chip.setPadding(Ui.dp(this, 10), Ui.dp(this, 3), Ui.dp(this, 10), Ui.dp(this, 3));
+                chip.setBackground(Ui.round(this, bad ? Ui.AMBER : Ui.CARD_ON, 0, 12));
+                chip.setContentDescription("Mood: " + mood);
+                LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2);
+                ml.bottomMargin = Ui.dp(this, 6);
+                card.addView(chip, ml);
+            }
             card.addView(Ui.text(this, Inbox.card(c), 15, Ui.TEXT, false));
             LinearLayout row = new LinearLayout(this);
             TextView reply = Ui.button(this, "They wrote…", true);

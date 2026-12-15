@@ -65,6 +65,7 @@ public class InboxScreenTest {
         assertNotNull(root.findViewWithTag("customer_q"));
         assertNotNull(root.findViewWithTag("customer_p"));
         assertNotNull(root.findViewWithTag("tab_inbox"));
+        assertNotNull("a question shows the Curious chip", root.findViewWithTag("mood_q"));
 
         root.findViewWithTag("inbox_leads").performClick();
         assertNotNull(root.findViewWithTag("customer_q"));
