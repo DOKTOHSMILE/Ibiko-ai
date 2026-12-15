@@ -90,7 +90,7 @@ public class HomeActivity extends TabsActivity {
             business.setGravity(Gravity.CENTER_VERTICAL);
             business.setSingleLine(true);
             business.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            business.setMaxWidth(Ui.dp(this, 150));
+            business.setMaxWidth(Ui.dp(this, 120));
             business.setMinWidth(Ui.dp(this, 48));
             business.setMinHeight(Ui.dp(this, 48)); // the tap target stays 48dp; the pill drawn inside it is 32dp
             business.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
@@ -106,6 +106,8 @@ public class HomeActivity extends TabsActivity {
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
             bl.rightMargin = Ui.dp(this, 12);
             head.addView(business, bl);
+            // the AI model that plans the marketing: one tap to change it
+            head.addView(ModelPicker.pill(this, host));
             TextView more = Ui.text(this, "\u22EE", 22, Ui.TEXT, true);
             more.setTag("home_menu");
             more.setGravity(Gravity.CENTER);
