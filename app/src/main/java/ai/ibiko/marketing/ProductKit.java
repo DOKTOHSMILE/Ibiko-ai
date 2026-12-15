@@ -88,6 +88,30 @@ public final class ProductKit {
         return out;
     }
 
+    /** The network a campaign post goes to ("facebook", "instagram", "x", "whatsapp"); Facebook's rules otherwise. */
+    public static Network network(String name) {
+        String n = name == null ? "" : name.toLowerCase(Locale.ROOT);
+        return n.contains("insta") ? Network.INSTAGRAM : n.equals("x") || n.contains("twitter") ? Network.X
+                : n.contains("whatsapp") ? Network.WHATSAPP : Network.FACEBOOK;
+    }
+
+    /** The preview of any post's words on a network, as in the post editor. */
+    public static Preview preview(Network network, String text) {
+        return preview(new Piece(network, text == null ? "" : text.trim(), ""));
+    }
+
+    /** The preview in words: what shows first, the length against the limit, and what to fix. */
+    public static String describe(Network network, String text) {
+        Preview v = preview(network, text);
+        int n = text == null ? 0 : text.trim().length();
+        StringBuilder b = new StringBuilder("On ").append(network.shown).append(" (").append(n).append(" of ")
+                .append(network.most).append(" characters):\n").append(v.shown.isEmpty() ? "\u2014" : v.shown);
+        for (String problem : v.problems) {
+            b.append("\n\u26a0 ").append(problem);
+        }
+        return b.toString();
+    }
+
     /** The preview of a piece: the first lines a buyer sees, and the problems to fix before it goes out. */
     public static Preview preview(Piece piece) {
         Preview v = new Preview();

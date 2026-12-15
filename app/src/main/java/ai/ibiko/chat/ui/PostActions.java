@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.text.InputType;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.IOException;
@@ -300,7 +301,25 @@ final class PostActions {
         LinearLayout wrap = new LinearLayout(a);
         int p = Ui.dp(a, 20);
         wrap.setPadding(p, Ui.dp(a, 8), p, 0);
+        wrap.setOrientation(LinearLayout.VERTICAL);
         wrap.addView(box, new LinearLayout.LayoutParams(-1, -2));
+        // how the buyer sees it on this network, as it is typed
+        final ai.ibiko.marketing.ProductKit.Network net = ai.ibiko.marketing.ProductKit.network(it.network);
+        final TextView preview = Ui.text(a, ai.ibiko.marketing.ProductKit.describe(net, it.text), 13, Ui.SUB, false);
+        preview.setTag("post_preview");
+        preview.setLineSpacing(0, 1.1f);
+        wrap.addView(preview, Ui.wide(a, 8));
+        box.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int st, int c, int af) {
+            }
+
+            public void onTextChanged(CharSequence s, int st, int b, int c) {
+            }
+
+            public void afterTextChanged(android.text.Editable e) {
+                preview.setText(ai.ibiko.marketing.ProductKit.describe(net, e.toString()));
+            }
+        });
         final int most = "x".equals(it.network) ? 280 : 2200;
         new androidx.appcompat.app.AlertDialog.Builder(a)
                 .setTitle("Edit the post")

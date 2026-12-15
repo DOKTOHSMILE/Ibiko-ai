@@ -83,4 +83,16 @@ public class ProductKitTest {
         assertEquals("₦18,000", ProductKit.price("N18000"));
         assertEquals("₦1,500", ProductKit.price("1,500"));
     }
+
+    @Test
+    public void theEditorPreviewFollowsTheNetwork() {
+        assertEquals(ProductKit.Network.X, ProductKit.network("x"));
+        assertEquals(ProductKit.Network.INSTAGRAM, ProductKit.network("Instagram"));
+        assertEquals(ProductKit.Network.FACEBOOK, ProductKit.network("linkedin"));
+        String x = ProductKit.describe(ProductKit.Network.X, "Fresh sandals \u20a615,000 https://wa.me/2348031234567");
+        assertTrue(x, x.startsWith("On X post (") && x.contains(" of 280 characters):\nFresh sandals"));
+        assertFalse(x, x.contains("\u26a0"));
+        String fb = ProductKit.describe(ProductKit.Network.FACEBOOK, "New stock in");
+        assertTrue(fb, fb.contains("\u26a0 No price") && fb.contains("\u26a0 No WhatsApp link"));
+    }
 }
