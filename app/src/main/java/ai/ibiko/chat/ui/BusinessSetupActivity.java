@@ -14,7 +14,6 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.io.IOException;
-import java.util.List;
 
 import ai.ibiko.social.campaign.Brand;
 import ai.ibiko.social.campaign.CampaignRunner;
@@ -27,6 +26,8 @@ import ai.ibiko.social.campaign.Product;
 public final class BusinessSetupActivity extends AppCompatActivity {
     /** Where the goal and budget are kept (the campaign planner reads the goal; the agent's caps the budget). */
     public static final String PREFS = "ibiko_business", GOAL = "goal", BUDGET = "budget", CITY = "city";
+    /** Starts a new business instead of editing the current one. */
+    public static final String EXTRA_NEW = "new_business";
 
     private LinearLayout body;
     private EditText name, sells, buyers, whatsapp, city, product, price, goal, budget, colours;
@@ -37,8 +38,8 @@ public final class BusinessSetupActivity extends AppCompatActivity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Ui.init(this);
-        List<Brand> all = CampaignRunner.brands(this).all();
-        brand = all.isEmpty() ? new Brand() : all.get(0);
+        Brand now = getIntent().getBooleanExtra(EXTRA_NEW, false) ? null : CampaignRunner.brands(this).current();
+        brand = now == null ? new Brand() : now;
         android.content.SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
 
         LinearLayout root = new LinearLayout(this);
@@ -155,6 +156,7 @@ public final class BusinessSetupActivity extends AppCompatActivity {
                 .putString(CITY, t(city)).apply();
         try {
             CampaignRunner.brands(this).put(brand);
+            CampaignRunner.brands(this).use(brand.id);
             if (!t(product).isEmpty()) {
                 Product p = new Product();
                 p.id = "p" + System.currentTimeMillis();

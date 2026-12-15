@@ -97,6 +97,8 @@ public class TabsActivity extends AppCompatActivity {
             public void handleOnBackPressed() {
                 if (!TabBar.HOME.equals(current) && !current.equals(openedFor)) {
                     showTab(TabBar.HOME);
+                } else if (TabBar.HOME.equals(current)) {
+                    moveTaskToBack(true); // Home is the app's first screen: Back leaves Ibiko, as on any app's home
                 } else {
                     setEnabled(false);
                     getOnBackPressedDispatcher().onBackPressed();
@@ -176,6 +178,11 @@ public class TabsActivity extends AppCompatActivity {
         root.addView(fresh, at);
         bar = fresh;
         page(current).onResume();
+    }
+
+    /** Whether a page gets a close button: only a screen opened on its own (e.g. the media library), never a tab. */
+    boolean closable(TabPage p) {
+        return !TabBar.HOME.equals(p.tab) && p.tab.equals(openedFor);
     }
 
     /** A page asked to close: the screen opened for it closes; a tab of the app goes back to Home, starting fresh. */
