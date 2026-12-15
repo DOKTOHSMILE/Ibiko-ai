@@ -167,6 +167,8 @@ public final class Brand {
 
     /** The saved businesses, one file each. */
     public static final class Store {
+        /** The file naming the business being worked on (not a business: it isn't .json). */
+        static final String CURRENT = "current.txt";
         private final File dir;
 
         public Store(File dir) {
@@ -191,6 +193,37 @@ public final class Brand {
             }
             out.sort((x, y) -> x.name.compareToIgnoreCase(y.name));
             return out;
+        }
+
+        /** The business being worked on: the one chosen with {@link #use}, or the first when none was chosen. */
+        public synchronized Brand current() {
+            List<Brand> all = all();
+            if (all.isEmpty()) {
+                return null;
+            }
+            String id = "";
+            try {
+                File f = new File(dir, CURRENT);
+                if (f.isFile()) {
+                    id = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim();
+                }
+            } catch (IOException ignored) {
+                // the first business
+            }
+            for (Brand b : all) {
+                if (b.id.equals(id)) {
+                    return b;
+                }
+            }
+            return all.get(0);
+        }
+
+        /** Makes the business with this id the one being worked on. */
+        public synchronized void use(String id) throws IOException {
+            if (!dir.isDirectory() && !dir.mkdirs()) {
+                throw new IOException("Can't make " + dir);
+            }
+            ai.ibiko.learn.SafeFile.write(new File(dir, CURRENT), id == null ? "" : id);
         }
 
         public synchronized Brand get(String id) {

@@ -249,11 +249,7 @@ public class InboxActivity extends TabsActivity {
             final android.content.Context app = getApplicationContext();
             Toast.makeText(this, "Drafting…", Toast.LENGTH_SHORT).show();
             ai.ibiko.Background.run("ibiko-inbox-draft", () -> {
-                Brand b = null;
-                for (Brand x : CampaignRunner.brands(app).all()) {
-                    b = x;
-                    break;
-                }
+                Brand b = CampaignRunner.brands(app).current();
                 List<Product> products = CampaignRunner.catalog(app).all();
                 SalesBot.Draft dr = null;
                 try {

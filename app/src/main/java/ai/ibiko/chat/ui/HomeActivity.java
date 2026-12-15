@@ -77,6 +77,7 @@ public class HomeActivity extends TabsActivity {
         }
 
         private LinearLayout body;
+        private TextView business;
         private final TimeZone zone = TimeZone.getDefault();
 
         @Override
@@ -97,6 +98,12 @@ public class HomeActivity extends TabsActivity {
             Ui.press(close);
             head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
             head.addView(Ui.text(this, "Home", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+            business = Ui.button(this, "", false);
+            business.setTag("home_business");
+            business.setOnClickListener(v -> switchBusiness());
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
+            bl.rightMargin = Ui.dp(this, 12);
+            head.addView(business, bl);
             root.addView(head);
             body = new LinearLayout(this);
             body.setOrientation(LinearLayout.VERTICAL);
@@ -111,7 +118,43 @@ public class HomeActivity extends TabsActivity {
         @Override
         protected void onResume() {
             super.onResume();
+            showBusiness();
             draw();
+        }
+
+        /** The business being worked on, in the top bar; tapping it switches to another or adds one. */
+        void showBusiness() {
+            Brand b = CampaignRunner.brands(this).current();
+            business.setVisibility(b == null ? android.view.View.GONE : android.view.View.VISIBLE);
+            if (b != null) {
+                String name = b.name.trim().isEmpty() ? "My business" : b.name.trim();
+                business.setText((name.length() > 18 ? name.substring(0, 17) + "…" : name) + " ▾");
+                business.setContentDescription("Business: " + name + ". Switch business");
+            }
+        }
+
+        void switchBusiness() {
+            final List<Brand> all = CampaignRunner.brands(this).all();
+            Brand now = CampaignRunner.brands(this).current();
+            String[] names = new String[all.size() + 1];
+            for (int i = 0; i < all.size(); i++) {
+                String n = all.get(i).name.trim().isEmpty() ? "My business" : all.get(i).name.trim();
+                names[i] = (now != null && now.id.equals(all.get(i).id) ? "✓ " : "") + n;
+            }
+            names[all.size()] = "+ Add a business";
+            new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Which business?").setItems(names, (d, w) -> {
+                if (w == all.size()) {
+                    startActivity(new Intent(this, BusinessSetupActivity.class).putExtra(BusinessSetupActivity.EXTRA_NEW, true));
+                    return;
+                }
+                try {
+                    CampaignRunner.brands(this).use(all.get(w).id);
+                } catch (java.io.IOException e) {
+                    android.widget.Toast.makeText(this, "Couldn't switch.", android.widget.Toast.LENGTH_SHORT).show();
+                }
+                showBusiness();
+                draw();
+            }).setNegativeButton("Cancel", null).show();
         }
 
         /** The Autopilot card: progress against the month's goal and what to change, each approved by the owner. */
@@ -471,11 +514,7 @@ public class HomeActivity extends TabsActivity {
                         final android.content.Context app = getApplicationContext();
                         android.widget.Toast.makeText(this, "Drafting…", android.widget.Toast.LENGTH_SHORT).show();
                         ai.ibiko.Background.run("ibiko-reply-draft", () -> {
-                            Brand b = null;
-                            for (Brand x : CampaignRunner.brands(app).all()) {
-                                b = x;
-                                break;
-                            }
+                            Brand b = CampaignRunner.brands(app).current();
                             SalesBot.Draft dr = null;
                             try {
                                 dr = ReplyDraft.draft(ai.ibiko.social.campaign.CampaignStudio.brain(app), b, products,

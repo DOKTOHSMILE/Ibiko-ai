@@ -70,8 +70,8 @@ public final class ProductKitActivity extends AppCompatActivity {
         body.removeAllViews();
         String id = getIntent().getStringExtra(EXTRA_ID);
         final Product p = id == null ? null : CampaignRunner.catalog(this).get(id);
-        List<Brand> brands = CampaignRunner.brands(this).all();
-        List<ProductKit.Piece> kit = ProductKit.make(p, brands.isEmpty() ? null : brands.get(0));
+        Brand current = CampaignRunner.brands(this).current();
+        List<ProductKit.Piece> kit = ProductKit.make(p, current);
         if (kit.isEmpty()) {
             body.addView(Cards.emptyState(this, p == null ? "No product" : "Nothing to sell",
                     p == null ? "Pick a product in Products first." : p.name + " is sold out. Update its stock to make posts for it.",
@@ -81,7 +81,7 @@ public final class ProductKitActivity extends AppCompatActivity {
         body.addView(Ui.text(this, "Made only from what you typed for " + p.name + ": nothing added, and the cost is"
                 + " never shown. Share puts the product's own photo with the words.", 13, Ui.SUB, false), Ui.wide(this, 4));
         final File photo = CampaignRunner.catalog(this).photoFile(p.id);
-        body.addView(videoCard(p, brands.isEmpty() ? null : brands.get(0), photo), Ui.wide(this, 12));
+        body.addView(videoCard(p, current, photo), Ui.wide(this, 12));
         TextView test = Ui.button(this, "Test 3 versions and see which sells", false);
         test.setTag("kit_experiment");
         test.setOnClickListener(v -> startActivity(new Intent(this, ExperimentsActivity.class)

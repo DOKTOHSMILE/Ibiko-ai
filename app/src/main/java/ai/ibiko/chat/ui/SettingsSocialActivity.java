@@ -192,10 +192,10 @@ public class SettingsSocialActivity extends SettingsActivity {
             return;
         }
         String business = "", whatsapp = "";
-        for (ai.ibiko.social.campaign.Brand b : ai.ibiko.social.campaign.CampaignRunner.brands(this).all()) {
+        ai.ibiko.social.campaign.Brand b = ai.ibiko.social.campaign.CampaignRunner.brands(this).current();
+        if (b != null) {
             business = b.name;
             whatsapp = b.whatsapp;
-            break;
         }
         final android.widget.EditText number = Ui.field(this, "WhatsApp number, e.g. +234 803 123 4567", whatsapp, false, false);
         final String name = business;

@@ -88,10 +88,7 @@ public final class ReferralsActivity extends AppCompatActivity {
     }
 
     private Brand brand() {
-        for (Brand b : CampaignRunner.brands(this).all()) {
-            return b;
-        }
-        return null;
+        return CampaignRunner.brands(this).current();
     }
 
     String reward() {

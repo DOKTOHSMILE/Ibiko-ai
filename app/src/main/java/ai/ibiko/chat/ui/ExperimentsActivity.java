@@ -77,10 +77,8 @@ public final class ExperimentsActivity extends AppCompatActivity {
     }
 
     private String whatsapp() {
-        for (Brand b : CampaignRunner.brands(this).all()) {
-            return b.whatsapp;
-        }
-        return "";
+        Brand b = CampaignRunner.brands(this).current();
+        return b == null ? "" : b.whatsapp;
     }
 
     /** Starts a new experiment of 3 versions for the product. */
