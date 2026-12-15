@@ -337,11 +337,6 @@
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
         <activity
-            android:name=".chat.ui.TerminalActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Ibiko"
-            android:windowSoftInputMode="adjustResize" />
-        <activity
             android:name=".chat.ui.SocialLoginActivity"
             android:exported="false"
             android:theme="@style/Theme.Ibiko"

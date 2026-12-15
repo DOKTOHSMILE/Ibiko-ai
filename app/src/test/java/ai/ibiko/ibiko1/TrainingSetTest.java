@@ -34,7 +34,7 @@ public class TrainingSetTest {
         java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
         Plug.asset = p -> {
             try {
-                return new java.io.FileInputStream(new File("src/main/assets/" + p));
+                return ai.ibiko.TestAssets.open(p);
             } catch (java.io.IOException e) {
                 return null;
             }
@@ -71,7 +71,7 @@ public class TrainingSetTest {
         java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
         Plug.asset = p -> {
             try {
-                return new java.io.FileInputStream(new File("src/main/assets/" + p));
+                return ai.ibiko.TestAssets.open(p);
             } catch (java.io.IOException e) {
                 return null;
             }
@@ -140,7 +140,7 @@ public class TrainingSetTest {
         java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
         Plug.asset = p -> {
             try {
-                return new java.io.FileInputStream(new File("src/main/assets/" + p));
+                return ai.ibiko.TestAssets.open(p);
             } catch (java.io.IOException e) {
                 return null;
             }

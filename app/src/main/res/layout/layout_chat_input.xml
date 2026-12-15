@@ -98,27 +98,6 @@
                 android:textSize="13sp" />
 
             <TextView
-                android:id="@+id/chip_code"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minHeight="36dp"
-                android:paddingTop="6dp"
-                android:paddingBottom="6dp"
-                android:includeFontPadding="false"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/bg_chip"
-                android:contentDescription="Shell"
-                android:drawableStart="@drawable/ic_terminal_chip"
-                android:drawablePadding="5dp"
-                android:gravity="center"
-                android:minWidth="48dp"
-                android:paddingStart="10dp"
-                android:paddingEnd="12dp"
-                android:text="Shell"
-                android:textColor="@color/text_primary"
-                android:textSize="13sp" />
-
-            <TextView
                 android:id="@+id/chip_media"
                 android:layout_width="wrap_content"
                 android:layout_height="36dp"

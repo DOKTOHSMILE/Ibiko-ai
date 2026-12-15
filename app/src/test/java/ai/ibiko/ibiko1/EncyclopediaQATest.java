@@ -13,7 +13,7 @@ public class EncyclopediaQATest {
     /** The encyclopedia as the app ships it (the module's own assets). */
     private static final EncyclopediaQA QA = new EncyclopediaQA(new Encyclopedia(path -> {
         try {
-            return new java.io.FileInputStream(new java.io.File("src/main/assets", path));
+            return ai.ibiko.TestAssets.open(path);
         } catch (java.io.IOException e) {
             return null;
         }

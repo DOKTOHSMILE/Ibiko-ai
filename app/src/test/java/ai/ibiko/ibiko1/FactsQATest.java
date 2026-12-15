@@ -10,7 +10,7 @@ import org.junit.Test;
 public class FactsQATest {
     private static final Encyclopedia ENC = new Encyclopedia(path -> {
         try {
-            return new java.io.FileInputStream(new java.io.File("src/main/assets", path));
+            return ai.ibiko.TestAssets.open(path);
         } catch (java.io.IOException e) {
             return null;
         }

@@ -19,7 +19,7 @@ public class ComposerTest {
                     new FileInputStream(ai.ibiko.PlainAsset.of("knowledge/wikidata_facts.tsv")));
             final Encyclopedia e = new Encyclopedia(p -> {
                 try {
-                    return new FileInputStream(new java.io.File("src/main/assets/" + p));
+                    return ai.ibiko.TestAssets.open(p);
                 } catch (java.io.IOException x) {
                     return null;
                 }
@@ -76,7 +76,7 @@ public class ComposerTest {
         BuiltIn b = new BuiltIn(new FileInputStream(ai.ibiko.PlainAsset.of("knowledge/wikidata_facts.tsv")));
         final Encyclopedia e = new Encyclopedia(p -> {
             try {
-                return new FileInputStream(new java.io.File("src/main/assets/" + p));
+                return ai.ibiko.TestAssets.open(p);
             } catch (java.io.IOException x) {
                 return null;
             }

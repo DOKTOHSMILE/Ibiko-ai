@@ -92,10 +92,6 @@ android {
     }
     androidResources {
         noCompress += ["bz2", "gz"] // already compressed: stored as they are, so they are read straight out of the APK
-        // the general encyclopedia (61 MB) is left out of the APK: Ibiko is a marketing assistant now. The files stay in
-        // the repository for the offline brain's tests until marketing knowledge replaces them. The rest are aapt's
-        // defaults (version-control and hidden files).
-        ignoreAssetsPattern = "!encyclopedia:!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"
     }
 
     // the brain's engine is also kept ready-built in src/main/jniLibs, so a build without the C++ toolchain
