@@ -114,7 +114,7 @@ public final class CatalogActivity extends AppCompatActivity {
             pic.setClipToOutline(true);
             File f = catalog.photoFile(p.id);
             if (f.isFile()) {
-                pic.setImageBitmap(thumb(f, Ui.dp(this, 56)));
+                PostGrid.thumb(this, pic, null, f.getPath(), Ui.dp(this, 56)); // off the main thread
             }
             pic.setContentDescription(p.name);
             row.addView(pic, new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56)));
@@ -145,7 +145,7 @@ public final class CatalogActivity extends AppCompatActivity {
         photoView.setContentDescription("Product photo. Tap to choose one");
         File f = catalog.photoFile(editing.id);
         if (f.isFile()) {
-            photoView.setImageBitmap(thumb(f, Ui.dp(this, 240)));
+            PostGrid.thumb(this, photoView, null, f.getPath(), Ui.dp(this, 240));
         }
         photoView.setOnClickListener(v -> pickPhoto());
         body.addView(photoView, new LinearLayout.LayoutParams(-1, Ui.dp(this, 220)));
@@ -264,7 +264,7 @@ public final class CatalogActivity extends AppCompatActivity {
                     return;
                 }
                 pickedPhoto = out;
-                photoView.setImageBitmap(thumb(out, Ui.dp(this, 240)));
+                PostGrid.thumb(this, photoView, null, out.getPath(), Ui.dp(this, 240));
             });
         }, "ibiko-product-photo").start();
     }

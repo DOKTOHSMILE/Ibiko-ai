@@ -181,7 +181,7 @@ public final class Brand {
             }
             for (File f : fs) {
                 try {
-                    Brand b = of(MiniJson.parse(new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)));
+                    Brand b = of(ai.ibiko.brain.JsonCache.parse(f));
                     if (!b.id.isEmpty()) {
                         out.add(b);
                     }
