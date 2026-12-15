@@ -266,6 +266,9 @@ public class LibraryActivity extends TabsActivity {
                     : rows.size() + (rows.size() == 1 ? " post" : " posts") + " out · " + reactions + " reactions · "
                     + talk + " comments or shares" + (views > 0 ? " · " + String.format(java.util.Locale.US, "%,d", views) + " views" : "")
                     + ". Best first.", 13, Ui.SUB, false), Ui.wide(this, 4));
+            if (!rows.isEmpty()) {
+                bestTimes(rows);
+            }
             java.text.DateFormat when = new java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault());
             for (int i = 0; i < rows.size() && i < 200; i++) {
                 final Library.Row r = rows.get(i);
@@ -302,6 +305,49 @@ public class LibraryActivity extends TabsActivity {
                 card.addView(acts, Ui.wide(this, 10));
                 body.addView(card, Ui.wide(this, 10));
             }
+        }
+    
+        /** The best times heatmap: day of the week by part of the day, darker where posts did better. */
+        private void bestTimes(List<Library.Row> rows) {
+            ai.ibiko.social.campaign.BestTimes.Map m = ai.ibiko.social.campaign.BestTimes.of(rows,
+                    CampaignRunner.sales(this).all(), java.util.TimeZone.getDefault());
+            body.addView(Cards.label(this, "Best times"), Ui.wide(this, 8));
+            LinearLayout map = new LinearLayout(this);
+            map.setOrientation(LinearLayout.VERTICAL);
+            map.setTag("results_best_times");
+            LinearLayout head = new LinearLayout(this);
+            head.addView(new android.view.View(this), new LinearLayout.LayoutParams(Ui.dp(this, 40), 1));
+            for (String part : ai.ibiko.social.campaign.BestTimes.PARTS) {
+                TextView t = Ui.text(this, part, 11, Ui.SUB, false);
+                t.setGravity(android.view.Gravity.CENTER);
+                head.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            }
+            map.addView(head);
+            int most = Math.max(1, m.most());
+            for (int d = 0; d < 7; d++) {
+                LinearLayout row = new LinearLayout(this);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.addView(Ui.text(this, ai.ibiko.social.campaign.BestTimes.DAYS[d], 12, Ui.SUB, false),
+                        new LinearLayout.LayoutParams(Ui.dp(this, 40), -2));
+                for (int p = 0; p < 4; p++) {
+                    android.view.View cell = new android.view.View(this);
+                    int alpha = m.posts[d][p] == 0 ? 0 : 40 + 215 * m.score[d][p] / most;
+                    int fill = m.posts[d][p] == 0 ? Ui.CARD : (alpha << 24) | (Ui.ACCENT & 0x00FFFFFF);
+                    boolean best = m.enough() && d == m.bestDay && p == m.bestPart;
+                    cell.setBackground(Ui.round(this, fill, best ? Ui.TEXT : 0, 6));
+                    cell.setContentDescription(ai.ibiko.social.campaign.BestTimes.DAY_NAMES[d] + " "
+                            + ai.ibiko.social.campaign.BestTimes.PARTS[p].toLowerCase(java.util.Locale.ROOT) + ": "
+                            + m.posts[d][p] + (m.posts[d][p] == 1 ? " post" : " posts") + (best ? ", the best so far" : ""));
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 24), 1f);
+                    lp.setMargins(Ui.dp(this, 2), Ui.dp(this, 2), Ui.dp(this, 2), Ui.dp(this, 2));
+                    row.addView(cell, lp);
+                }
+                map.addView(row);
+            }
+            body.addView(map, Ui.wide(this, 4));
+            TextView line = Ui.text(this, m.line(), 13, Ui.SUB, false);
+            line.setTag("results_best_line");
+            body.addView(line, Ui.wide(this, 4));
         }
     }
 }
