@@ -39,6 +39,11 @@ public final class WhatsAppChats extends android.service.notification.Notificati
         // off the main thread (the funnel reads files, and a stall here freezes the whole app), one message at a time:
         // two handled at once both drafted and sent an answer
         ONE_AT_A_TIME.execute(() -> {
+            try {
+                ai.ibiko.marketing.WhatsAppInbox.record(app, who, message, at); // only when the owner turned it on
+            } catch (RuntimeException ignored) {
+                // the campaign's chat below still runs
+            }
             Funnel f = CampaignRunner.funnel(app);
             if (Funnel.refIn(message) == null && f.open(who, at) == null) {
                 return; // not a campaign's chat: not read any further, not kept
