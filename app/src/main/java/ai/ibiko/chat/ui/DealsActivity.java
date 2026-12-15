@@ -1,0 +1,404 @@
+package ai.ibiko.chat.ui;
+
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+
+import java.io.IOException;
+import java.util.List;
+
+import ai.ibiko.marketing.Customer;
+import ai.ibiko.marketing.CustomerStore;
+import ai.ibiko.marketing.Deal;
+import ai.ibiko.marketing.DealStore;
+import ai.ibiko.marketing.PriceSites;
+import ai.ibiko.social.campaign.WhatsApp;
+
+/**
+ * Deals the owner brokers. A customer wants something; the owner looks it up on Jiji, Jumia, Konga and the rest, keeps
+ * the listings here (private), sets a margin and sends the customer an offer at their own price, with no supplier,
+ * site or listing in it. Then the deal goes through its stages: agreed, paid in, supplier paid, delivered.
+ */
+public class DealsActivity extends AppCompatActivity {
+    static final String DEAL = "deal", PRODUCT = "product", CUSTOMER = "customer";
+
+    private DealStore store;
+    private LinearLayout body;
+    private String dealId;
+
+    /** The deals list. */
+    public static Intent intent(Context c) {
+        return new Intent(c, DealsActivity.class);
+    }
+
+    /** A new deal for a customer who wants a product. */
+    public static Intent forCustomer(Context c, String customerId, String product) {
+        return new Intent(c, DealsActivity.class).putExtra(CUSTOMER, customerId).putExtra(PRODUCT, product);
+    }
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        Ui.init(this);
+        store = DealStore.of(this);
+        dealId = saved != null ? saved.getString(DEAL) : getIntent().getStringExtra(DEAL);
+        if (dealId == null && saved == null && getIntent().hasExtra(CUSTOMER)) {
+            dealId = start(getIntent().getStringExtra(PRODUCT), getIntent().getStringExtra(CUSTOMER));
+        }
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Ui.BG);
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 4));
+        head.addView(Ui.back(this, v -> finish()));
+        head.addView(Ui.text(this, "Deals", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        root.addView(head);
+        ScrollView scroll = new ScrollView(this);
+        body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 16);
+        body.setPadding(pad, 0, pad, Ui.dp(this, 24));
+        scroll.addView(body);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        TabBar.attach(this, root, null);
+        setContentView(root);
+        Ui.fitInsets(root);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        draw();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString(DEAL, dealId);
+    }
+
+    /** A new deal, saved; its id (null when it couldn't be saved). */
+    String start(String product, String customerId) {
+        Deal d = new Deal();
+        long now = System.currentTimeMillis();
+        d.id = "d" + now;
+        d.product = product == null ? "" : product.trim();
+        d.customerId = customerId == null ? "" : customerId;
+        d.marginPercent = getSharedPreferences("ibiko", MODE_PRIVATE).getFloat("deal_margin", 10f);
+        d.at = d.lastAt = now;
+        try {
+            store.put(d);
+            return d.id;
+        } catch (IOException e) {
+            Toast.makeText(this, "The deal couldn't be saved.", Toast.LENGTH_SHORT).show();
+            return null;
+        }
+    }
+
+    void draw() {
+        body.removeAllViews();
+        Deal d = dealId == null ? null : store.get(dealId);
+        if (d == null) {
+            dealId = null;
+            list();
+        } else {
+            deal(d);
+        }
+    }
+
+    // ---- the list
+
+    private void list() {
+        TextView add = Ui.button(this, "New deal", true);
+        add.setTag("deal_new");
+        add.setOnClickListener(v -> ask());
+        body.addView(add, Ui.wide(this, 8));
+        List<Deal> all = store.all();
+        if (all.isEmpty()) {
+            body.addView(Cards.emptyState(this, "No deals yet",
+                    "When a customer wants something you don't stock, start a deal: Ibiko finds it on Jiji, Jumia, Konga "
+                            + "and more, adds your margin and writes the offer. The supplier stays private to you.",
+                    null, null), Ui.wide(this, 16));
+            return;
+        }
+        for (Deal x : all) {
+            LinearLayout card = Cards.box(this);
+            card.addView(Cards.label(this, x.stage.shown));
+            card.addView(Ui.text(this, x.product.isEmpty() ? "(no product)" : x.product, 16, Ui.TEXT, true));
+            Customer c = customer(x);
+            String line = (c == null ? "" : c.name + " · ") + x.offers.size() + " listing" + (x.offers.size() == 1 ? "" : "s")
+                    + (x.cost() > 0 ? " · profit " + Deal.naira(x.profit()) : "");
+            card.addView(Ui.text(this, line, 13, Ui.SUB, false));
+            card.setTag("deal_" + x.id);
+            card.setOnClickListener(v -> {
+                dealId = x.id;
+                draw();
+            });
+            Ui.press(card);
+            body.addView(card, Ui.wide(this, 10));
+        }
+    }
+
+    private void ask() {
+        final EditText what = Ui.field(this, "What does the customer want? e.g. iPhone 12 128GB", "", false, false);
+        new AlertDialog.Builder(this).setTitle("New deal").setView(pad(what))
+                .setPositiveButton("Start", (dlg, w) -> {
+                    String p = what.getText().toString().trim();
+                    if (p.isEmpty()) {
+                        return;
+                    }
+                    dealId = start(p, null);
+                    draw();
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    // ---- one deal
+
+    private void deal(final Deal d) {
+        TextView all = Ui.text(this, "‹ All deals", 14, Ui.ACCENT, true);
+        all.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+        all.setOnClickListener(v -> {
+            dealId = null;
+            draw();
+        });
+        body.addView(all);
+        body.addView(Ui.text(this, d.product, 20, Ui.TEXT, true));
+        Customer c = customer(d);
+        body.addView(Ui.text(this, (c == null ? "No customer linked" : "For " + c.name) + " · " + d.stage.shown, 13, Ui.SUB, false));
+
+        // find it
+        body.addView(Cards.label(this, "Find it on"), Ui.wide(this, 18));
+        LinearLayout row = null;
+        for (int i = 0; i < PriceSites.SITES.length; i++) {
+            if (i % 2 == 0) {
+                row = new LinearLayout(this);
+                body.addView(row, Ui.wide(this, 8));
+            }
+            final String site = PriceSites.SITES[i][0];
+            TextView b = Ui.oneLine(Ui.button(this, site, false));
+            b.setTag("site_" + site.toLowerCase(java.util.Locale.ROOT).replace(' ', '_'));
+            b.setOnClickListener(v -> startActivity(SourceBrowserActivity.intent(this, d.id, site)));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+            if (i % 2 == 1) {
+                lp.leftMargin = Ui.dp(this, 8);
+            }
+            row.addView(b, lp);
+        }
+        if (PriceSites.SITES.length % 2 == 1 && row != null) {
+            row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        }
+
+        // what was found
+        body.addView(Cards.label(this, "Listings (only you see these)"), Ui.wide(this, 18));
+        if (d.offers.isEmpty()) {
+            body.addView(Ui.text(this, "Open a site, find the product, open one listing and tap “Add this listing”.",
+                    14, Ui.SUB, false), Ui.wide(this, 6));
+        }
+        Deal.Offer src = d.source();
+        long typical = d.typical();
+        for (int i = 0; i < d.offers.size(); i++) {
+            final int at = i;
+            Deal.Offer o = d.offers.get(i);
+            LinearLayout card = Cards.box(this);
+            LinearLayout top = new LinearLayout(this);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            top.addView(Ui.text(this, Deal.naira(o.price), 18, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+            if (o == src) {
+                top.addView(Cards.chip(this, d.chosen == at ? "Buying" : "Best", Cards.Tone.OK));
+            } else if (d.tooCheap(o)) {
+                top.addView(Cards.chip(this, "Too cheap: check", Cards.Tone.WARN));
+            }
+            card.addView(top);
+            card.addView(Ui.text(this, o.title, 14, Ui.TEXT, false));
+            String meta = o.site + (o.condition.isEmpty() ? "" : " · " + o.condition) + (o.seller.isEmpty() ? "" : " · " + o.seller);
+            card.addView(Ui.text(this, meta, 12, Ui.SUB, false));
+            LinearLayout acts = new LinearLayout(this);
+            TextView use = Ui.button(this, "Buy from this", false);
+            use.setOnClickListener(v -> {
+                d.chosen = at;
+                save(d);
+            });
+            acts.addView(use, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView open = Ui.button(this, "Open", false);
+            open.setOnClickListener(v -> view(o.url));
+            LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(0, -2, 1f);
+            ol.leftMargin = Ui.dp(this, 8);
+            acts.addView(open, ol);
+            TextView drop = Ui.button(this, "Remove", false);
+            drop.setOnClickListener(v -> {
+                d.offers.remove(at);
+                if (d.chosen == at) {
+                    d.chosen = -1;
+                } else if (d.chosen > at) {
+                    d.chosen--;
+                }
+                save(d);
+            });
+            acts.addView(drop, ol);
+            card.addView(acts, Ui.wide(this, 8));
+            body.addView(card, Ui.wide(this, 8));
+        }
+        if (typical > 0 && d.offers.size() >= 2) {
+            body.addView(Ui.text(this, "Typical price: " + Deal.naira(typical), 13, Ui.SUB, false), Ui.wide(this, 6));
+        }
+
+        // your price
+        body.addView(Cards.label(this, "Your price"), Ui.wide(this, 18));
+        LinearLayout tiles = Cards.row(this,
+                Cards.statTile(this, "Cost", d.cost() > 0 ? Deal.naira(d.cost()) : "–", "private"),
+                Cards.statTile(this, "Customer pays", d.cost() > 0 ? Deal.naira(d.quoted > 0 ? d.quoted : d.price()) : "–",
+                        d.quoted > 0 ? "offered" : "with margin"),
+                Cards.statTile(this, "Your profit", d.cost() > 0 ? Deal.naira(d.profit()) : "–", ""));
+        body.addView(tiles, Ui.wide(this, 8));
+        TextView margin = Ui.button(this, "Margin: " + trim(d.marginPercent) + "%" + (d.marginFixed > 0 ? " + " + Deal.naira(d.marginFixed) : ""), false);
+        margin.setTag("deal_margin");
+        margin.setOnClickListener(v -> margin(d));
+        body.addView(margin, Ui.wide(this, 8));
+
+        // offer it
+        if (d.cost() > 0) {
+            TextView pitch = Ui.button(this, c == null ? "Copy the offer" : "Send the offer to " + first(c.name), true);
+            pitch.setTag("deal_pitch");
+            pitch.setOnClickListener(v -> pitch(d, c));
+            body.addView(pitch, Ui.wide(this, 12));
+            body.addView(Ui.text(this, d.pitch(c == null ? "" : c.name, business()), 13, Ui.SUB, false), Ui.wide(this, 6));
+        }
+
+        // where it is
+        body.addView(Cards.label(this, "Stage"), Ui.wide(this, 18));
+        LinearLayout stages = new LinearLayout(this);
+        stages.setOrientation(LinearLayout.VERTICAL);
+        for (final Deal.Stage s : Deal.Stage.values()) {
+            TextView b = Ui.button(this, (s == d.stage ? "● " : "") + s.shown, s == d.stage);
+            b.setOnClickListener(v -> {
+                d.stage = s;
+                save(d);
+            });
+            stages.addView(b, Ui.wide(this, 6));
+        }
+        body.addView(stages);
+        TextView del = Ui.text(this, "Delete this deal", 14, Ui.CORAL, true);
+        del.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 12));
+        del.setOnClickListener(v -> {
+            try {
+                store.remove(d.id);
+            } catch (IOException ignored) {
+                // stays listed
+            }
+            dealId = null;
+            draw();
+        });
+        body.addView(del);
+    }
+
+    private void margin(final Deal d) {
+        final EditText pct = Ui.field(this, "Percent, e.g. 10", trim(d.marginPercent), false, false);
+        pct.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        final EditText fixed = Ui.field(this, "Plus a fixed amount in naira (optional)", d.marginFixed > 0 ? String.valueOf(d.marginFixed) : "", false, false);
+        fixed.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(pct);
+        box.addView(fixed, Ui.wide(this, 8));
+        new AlertDialog.Builder(this).setTitle("Your margin").setView(pad(box))
+                .setPositiveButton("Save", (dlg, w) -> {
+                    try {
+                        d.marginPercent = Math.max(0, Double.parseDouble(pct.getText().toString().trim()));
+                    } catch (NumberFormatException ignored) {
+                        // keeps the old one
+                    }
+                    String f = fixed.getText().toString().replaceAll("\\D", "");
+                    d.marginFixed = f.isEmpty() ? 0 : Long.parseLong(f);
+                    d.quoted = 0; // a new margin is a new price
+                    getSharedPreferences("ibiko", MODE_PRIVATE).edit().putFloat("deal_margin", (float) d.marginPercent).apply();
+                    save(d);
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void pitch(Deal d, Customer c) {
+        d.quoted = d.price();
+        String text = d.pitch(c == null ? "" : c.name, business());
+        if (d.stage == Deal.Stage.SOURCING) {
+            d.stage = Deal.Stage.QUOTED;
+        }
+        save(d);
+        String link = c == null ? null : WhatsApp.link(c.phone, text);
+        try {
+            if (link != null) {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)));
+                c.said(text, System.currentTimeMillis());
+                CustomerStore.of(this).put(c);
+            } else {
+                startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, text), "Send the offer with"));
+            }
+        } catch (RuntimeException | IOException e) {
+            Toast.makeText(this, "The offer couldn't be sent.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void save(Deal d) {
+        d.lastAt = System.currentTimeMillis();
+        try {
+            store.put(d);
+        } catch (IOException e) {
+            Toast.makeText(this, "The deal couldn't be saved.", Toast.LENGTH_SHORT).show();
+        }
+        draw();
+    }
+
+    private void view(String url) {
+        if (url == null || url.isEmpty()) {
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "The listing couldn't be opened.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private Customer customer(Deal d) {
+        return d.customerId.isEmpty() ? null : CustomerStore.of(this).get(d.customerId);
+    }
+
+    /** The owner's business name, signed under the offer ("" when none is set up). */
+    private String business() {
+        try {
+            List<ai.ibiko.social.campaign.Brand> bs = ai.ibiko.social.campaign.CampaignRunner.brands(this).all();
+            return bs.isEmpty() ? "" : bs.get(0).name;
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    private View pad(View v) {
+        LinearLayout p = new LinearLayout(this);
+        p.setOrientation(LinearLayout.VERTICAL);
+        int s = Ui.dp(this, 20);
+        p.setPadding(s, Ui.dp(this, 8), s, 0);
+        p.addView(v);
+        return p;
+    }
+
+    static String first(String name) {
+        String n = name == null ? "" : name.trim();
+        return n.isEmpty() ? "them" : n.split("\\s+")[0];
+    }
+
+    static String trim(double d) {
+        return d == Math.floor(d) ? String.valueOf((long) d) : String.valueOf(d);
+    }
+}

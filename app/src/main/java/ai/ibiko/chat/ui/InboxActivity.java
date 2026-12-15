@@ -236,6 +236,10 @@ public class InboxActivity extends TabsActivity {
             ml.leftMargin = Ui.dp(this, 8);
             row.addView(more, ml);
             card.addView(row, Ui.wide(this, 10));
+            TextView source = Ui.button(this, c.product.trim().isEmpty() ? "Find a product for them" : "Find “" + c.product.trim() + "” elsewhere", false);
+            source.setTag("customer_source");
+            source.setOnClickListener(v -> startActivity(DealsActivity.forCustomer(this, c.id, c.product)));
+            card.addView(Ui.oneLine(source), Ui.wide(this, 8));
             return card;
         }
 

@@ -1,0 +1,246 @@
+package ai.ibiko.marketing;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import ai.ibiko.brain.MiniJson;
+
+/**
+ * A deal the owner brokers: a customer wants a product, the owner finds it with a supplier (Jiji, Jumia, Konga …),
+ * adds a margin and sells it on. The supplier's listing and price stay here, on the owner's phone: nothing the
+ * customer is sent names the supplier, links to the listing or shows its price.
+ */
+public final class Deal {
+    /** Where the deal is, in order. */
+    public enum Stage {
+        SOURCING("Finding it"), QUOTED("Offer sent"), AGREED("Customer agreed"), PAID_IN("Customer paid you"),
+        SUPPLIER_PAID("You paid the supplier"), DELIVERED("Delivered"), CANCELLED("Called off");
+
+        public final String shown;
+
+        Stage(String shown) {
+            this.shown = shown;
+        }
+    }
+
+    /** One listing found for the product: private to the owner. */
+    public static final class Offer {
+        public String site = "", title = "", url = "", seller = "", condition = "", place = "";
+        public long price;
+        public long at;
+
+        Map<String, Object> json() {
+            Map<String, Object> m = new LinkedHashMap<String, Object>();
+            m.put("site", site);
+            m.put("title", title);
+            m.put("url", url);
+            m.put("seller", seller);
+            m.put("condition", condition);
+            m.put("place", place);
+            m.put("price", price);
+            m.put("at", at);
+            return m;
+        }
+
+        static Offer of(Object o) {
+            Map<String, Object> m = MiniJson.obj(o);
+            Offer f = new Offer();
+            f.site = MiniJson.str(m.get("site"), "");
+            f.title = MiniJson.str(m.get("title"), "");
+            f.url = MiniJson.str(m.get("url"), "");
+            f.seller = MiniJson.str(m.get("seller"), "");
+            f.condition = MiniJson.str(m.get("condition"), "");
+            f.place = MiniJson.str(m.get("place"), "");
+            f.price = (long) MiniJson.num(m.get("price"), 0);
+            f.at = (long) MiniJson.num(m.get("at"), 0);
+            return f;
+        }
+    }
+
+    public String id = "", product = "", customerId = "", note = "";
+    public final List<Offer> offers = new ArrayList<Offer>();
+    /** The offer the owner buys from (index in {@link #offers}), or -1 for the cheapest. */
+    public int chosen = -1;
+    /** The owner's margin: a share of the cost, plus a fixed amount in naira. */
+    public double marginPercent = 10;
+    public long marginFixed;
+    /** The price the customer was offered, once sent (0 before). */
+    public long quoted;
+    public Stage stage = Stage.SOURCING;
+    public long at, lastAt;
+
+    /** The typical price: the middle of the listings found (0 when none has a price). */
+    public long typical() {
+        List<Long> ps = new ArrayList<Long>();
+        for (Offer o : offers) {
+            if (o.price > 0) {
+                ps.add(o.price);
+            }
+        }
+        if (ps.isEmpty()) {
+            return 0;
+        }
+        java.util.Collections.sort(ps);
+        int n = ps.size();
+        return n % 2 == 1 ? ps.get(n / 2) : (ps.get(n / 2 - 1) + ps.get(n / 2)) / 2;
+    }
+
+    /**
+     * A price far under the others (under 60% of the typical one, once there are 3 listings): often a scam, another
+     * model or a "price on request" bait, so it is flagged and never picked as the best by itself.
+     */
+    public boolean tooCheap(Offer o) {
+        long t = typical();
+        int priced = 0;
+        for (Offer x : offers) {
+            if (x.price > 0) {
+                priced++;
+            }
+        }
+        return priced >= 3 && o.price > 0 && o.price < t * 0.6;
+    }
+
+    /** The cheapest believable listing, or -1. */
+    public int cheapest() {
+        int best = -1;
+        for (int i = 0; i < offers.size(); i++) {
+            Offer o = offers.get(i);
+            if (o.price > 0 && !tooCheap(o) && (best < 0 || o.price < offers.get(best).price)) {
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** The listing the owner buys from: the one picked, else the cheapest; null when none has a price. */
+    public Offer source() {
+        if (chosen >= 0 && chosen < offers.size() && offers.get(chosen).price > 0) {
+            return offers.get(chosen);
+        }
+        int c = cheapest();
+        return c < 0 ? null : offers.get(c);
+    }
+
+    /** What the owner pays the supplier (0 when nothing is found yet). */
+    public long cost() {
+        Offer s = source();
+        return s == null ? 0 : s.price;
+    }
+
+    /** The customer's price: the cost with the margin, rounded up to a tidy amount. */
+    public long price() {
+        return sellPrice(cost(), marginPercent, marginFixed);
+    }
+
+    /** The owner's profit at that price. */
+    public long profit() {
+        long c = cost();
+        return c <= 0 ? 0 : (quoted > 0 ? quoted : price()) - c;
+    }
+
+    /** Cost plus a percentage and a fixed amount, rounded up: to ₦50 under ₦10,000, to ₦100 above. */
+    public static long sellPrice(long cost, double percent, long fixed) {
+        if (cost <= 0) {
+            return 0;
+        }
+        double raw = cost * (1 + Math.max(0, percent) / 100.0) + Math.max(0, fixed);
+        long step = raw < 10000 ? 50 : 100;
+        return (long) (Math.ceil(raw / step) * step);
+    }
+
+    /**
+     * The offer to send the customer, in the owner's voice: the product, its condition, the price and how the trade
+     * goes. It never names the supplier or the site, and never links the listing.
+     */
+    public String pitch(String customerName, String business) {
+        Offer s = source();
+        String name = customerName == null || customerName.trim().isEmpty() ? "" : " " + customerName.trim().split("\\s+")[0];
+        String what = product.trim().isEmpty() && s != null ? s.title : product.trim();
+        String cond = s == null ? "" : plainCondition(s.condition);
+        StringBuilder b = new StringBuilder();
+        b.append("Hello").append(name).append(", good news: I can get you ").append(what);
+        if (!cond.isEmpty()) {
+            b.append(" (").append(cond).append(")");
+        }
+        b.append(" for ").append(naira(quoted > 0 ? quoted : price())).append(".");
+        b.append(" Pay when I confirm it's ready, and I'll deliver it to you or arrange pickup.");
+        if (business != null && !business.trim().isEmpty()) {
+            b.append(" ").append(business.trim()).append(".");
+        }
+        b.append(" Shall I go ahead?");
+        return b.toString();
+    }
+
+    /** "Brand New", "Foreign Used" … as a buyer reads it; anything unknown is left out rather than guessed. */
+    static String plainCondition(String c) {
+        String s = c == null ? "" : c.toLowerCase(Locale.ROOT);
+        if (s.contains("foreign")) {
+            return "foreign used";
+        }
+        if (s.contains("nigerian") || s.contains("local")) {
+            return "Nigerian used";
+        }
+        if (s.contains("refurb")) {
+            return "refurbished";
+        }
+        if (s.contains("used") || s.contains("second")) {
+            return "used";
+        }
+        if (s.contains("new")) {
+            return "brand new";
+        }
+        return "";
+    }
+
+    public static String naira(long amount) {
+        return "₦" + String.format(Locale.ROOT, "%,d", amount);
+    }
+
+    Map<String, Object> json() {
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("id", id);
+        m.put("product", product);
+        m.put("customerId", customerId);
+        m.put("note", note);
+        List<Object> os = new ArrayList<Object>();
+        for (Offer o : offers) {
+            os.add(o.json());
+        }
+        m.put("offers", os);
+        m.put("chosen", chosen);
+        m.put("marginPercent", marginPercent);
+        m.put("marginFixed", marginFixed);
+        m.put("quoted", quoted);
+        m.put("stage", stage.name());
+        m.put("at", at);
+        m.put("lastAt", lastAt);
+        return m;
+    }
+
+    static Deal of(Object o) {
+        Map<String, Object> m = MiniJson.obj(o);
+        Deal d = new Deal();
+        d.id = MiniJson.str(m.get("id"), "");
+        d.product = MiniJson.str(m.get("product"), "");
+        d.customerId = MiniJson.str(m.get("customerId"), "");
+        d.note = MiniJson.str(m.get("note"), "");
+        for (Object x : MiniJson.list(m.get("offers"))) {
+            d.offers.add(Offer.of(x));
+        }
+        d.chosen = (int) MiniJson.num(m.get("chosen"), -1);
+        d.marginPercent = MiniJson.num(m.get("marginPercent"), 10);
+        d.marginFixed = (long) MiniJson.num(m.get("marginFixed"), 0);
+        d.quoted = (long) MiniJson.num(m.get("quoted"), 0);
+        try {
+            d.stage = Stage.valueOf(MiniJson.str(m.get("stage"), "SOURCING"));
+        } catch (IllegalArgumentException e) {
+            d.stage = Stage.SOURCING;
+        }
+        d.at = (long) MiniJson.num(m.get("at"), 0);
+        d.lastAt = (long) MiniJson.num(m.get("lastAt"), 0);
+        return d;
+    }
+}

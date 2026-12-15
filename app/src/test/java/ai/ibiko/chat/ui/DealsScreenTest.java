@@ -1,0 +1,79 @@
+package ai.ibiko.chat.ui;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.content.Intent;
+import android.view.View;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
+
+import ai.ibiko.marketing.Customer;
+import ai.ibiko.marketing.CustomerStore;
+import ai.ibiko.marketing.Deal;
+import ai.ibiko.marketing.DealStore;
+
+/** A customer's wish becomes a deal: find it on the marketplaces, add listings, send an offer without the supplier. */
+@RunWith(RobolectricTestRunner.class)
+@Config(qualifiers = "w360dp-h740dp-xhdpi")
+public class DealsScreenTest {
+    @Test
+    public void aCustomersWishBecomesAnOffer() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        Customer bola = new Customer();
+        bola.id = "k1";
+        bola.name = "Bola Ahmed";
+        bola.phone = "08031234567";
+        bola.product = "iPhone 12";
+        CustomerStore.of(c).put(bola);
+
+        DealsActivity a = Robolectric.buildActivity(DealsActivity.class, DealsActivity.forCustomer(c, "k1", "iPhone 12"))
+                .create().start().resume().visible().get();
+        View root = a.getWindow().getDecorView();
+        View jiji = root.findViewWithTag("site_jiji");
+        assertNotNull("the marketplaces to look on", jiji);
+        assertNull("no offer before a price is found", root.findViewWithTag("deal_pitch"));
+        jiji.performClick();
+        Intent browse = Shadows.shadowOf(a).getNextStartedActivity();
+        assertEquals(SourceBrowserActivity.class.getName(), browse.getComponent().getClassName());
+
+        String dealId = DealStore.of(c).all().get(0).id;
+        Deal.Offer o = new Deal.Offer();
+        o.site = "Jiji";
+        o.price = 300000;
+        o.seller = "Ade Gadgets";
+        o.url = "https://jiji.ng/ikeja/iphone-12.html";
+        o.condition = "Foreign Used";
+        assertEquals("Added ₦300,000 from Jiji", SourceBrowserActivity.added(c, dealId, o));
+        a.draw();
+
+        View pitch = root.findViewWithTag("deal_pitch");
+        assertNotNull(pitch);
+        pitch.performClick();
+        Intent wa = Shadows.shadowOf(a).getNextStartedActivity();
+        String link = String.valueOf(wa.getData());
+        assertTrue(link, link.startsWith("https://wa.me/2348031234567"));
+        String sent = java.net.URLDecoder.decode(link, "UTF-8");
+        assertTrue(sent, sent.contains("₦330,000"));
+        assertFalse("the supplier stays private", sent.contains("Jiji") || sent.contains("Ade") || sent.contains("300,000"));
+        Deal d = DealStore.of(c).get(dealId);
+        assertEquals(Deal.Stage.QUOTED, d.stage);
+        assertEquals(330000, d.quoted);
+    }
+
+    @Test
+    public void theListStartsEmptyWithAWayIn() {
+        DealsActivity a = Robolectric.buildActivity(DealsActivity.class).create().start().resume().visible().get();
+        assertNotNull(a.getWindow().getDecorView().findViewWithTag("deal_new"));
+    }
+}
