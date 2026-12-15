@@ -521,24 +521,17 @@ public final class CampaignActivity extends AppCompatActivity {
         logo.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
         logo.setMinHeight(Ui.dp(this, 40));
         if (editable) {
-            logo.setContentDescription("Logo: " + (hasLogo ? "added" : "not given") + ". Choose one");
+            logo.setContentDescription("Logo: " + (hasLogo ? "added. View it, change the space around it or remove it" : "not given. Choose one"));
             logo.setOnClickListener(x -> {
                 if (!hasLogo) {
                     pickLogo();
                     return;
                 }
-                new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Logo")
-                        .setItems(new String[] {"Choose another", "Remove it"}, (d, which) -> {
-                            if (which == 0) {
-                                pickLogo();
-                            } else {
-                                Campaign fresh = CampaignRunner.store(this).get(id);
-                                if (fresh != null) {
-                                    ai.ibiko.social.campaign.CampaignArt.logoFile(this, fresh.brief, fresh.id).delete();
-                                }
-                                fill();
-                            }
-                        }).show();
+                Campaign fresh = CampaignRunner.store(this).get(id);
+                if (fresh != null) {
+                    LogoViewer.show(this, ai.ibiko.social.campaign.CampaignArt.logoFile(this, fresh.brief, fresh.id), this::pickLogo,
+                            this::fill);
+                }
             });
             Ui.press(logo);
         }
@@ -551,7 +544,7 @@ public final class CampaignActivity extends AppCompatActivity {
     private void pickLogo() {
         android.content.Intent pick = new android.content.Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*");
         try {
-            startActivityForResult(pick, LOGO_ASK);
+            startActivityForResult(pick, LOGO_ASK); // the gallery
         } catch (android.content.ActivityNotFoundException e) {
             startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*"), LOGO_ASK);
         }

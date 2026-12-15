@@ -13,6 +13,7 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import java.io.File;
 import java.io.IOException;
 
 import ai.ibiko.social.campaign.Brand;
@@ -36,6 +37,50 @@ public final class BusinessSetupActivity extends AppCompatActivity {
     private android.widget.Switch client;
     private RadioGroup voice;
     private Brand brand;
+    private TextView logoRow;
+    private static final int LOGO = 7411;
+
+    /** The business's logo file: its own once saved, a draft until then. */
+    private File logo() {
+        return brand.id.isEmpty() ? new File(getCacheDir(), "new-business-logo.png")
+                : ai.ibiko.social.campaign.CampaignArt.brandLogo(this, brand.id);
+    }
+
+    private void showLogo() {
+        boolean has = logo().isFile();
+        logoRow.setText(has ? "Business logo: added \u00b7 view or change" : "Add your business logo (optional)");
+        logoRow.setContentDescription(has ? "Business logo added. View it, change the space around it or remove it" : "Add your business logo");
+    }
+
+    private void pickLogo() {
+        try {
+            startActivityForResult(new android.content.Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*"), LOGO);
+        } catch (android.content.ActivityNotFoundException e) {
+            startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*"), LOGO);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, android.content.Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != LOGO || result != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        final android.net.Uri uri = data.getData();
+        final File out = logo();
+        ai.ibiko.Background.job(() -> {
+            boolean ok = ai.ibiko.social.campaign.CampaignArt.keepLogoAt(getApplicationContext(), uri, out);
+            runOnUiThread(() -> {
+                if (!ok) {
+                    Toast.makeText(this, "That picture couldn't be read.", Toast.LENGTH_SHORT).show();
+                }
+                showLogo();
+                if (ok) {
+                    LogoViewer.show(this, out, this::pickLogo, this::showLogo);
+                }
+            });
+        }, "ibiko-business-logo").start();
+    }
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -43,6 +88,9 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         Ui.init(this);
         Brand now = getIntent().getBooleanExtra(EXTRA_NEW, false) ? null : CampaignRunner.brands(this).current();
         brand = now == null ? new Brand() : now;
+        if (saved == null && brand.id.isEmpty()) {
+            ai.ibiko.social.campaign.CampaignArt.removeLogo(logo()); // a logo left from a business never saved
+        }
         android.content.SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
 
         LinearLayout root = new LinearLayout(this);
@@ -64,7 +112,23 @@ public final class BusinessSetupActivity extends AppCompatActivity {
                 14, Ui.SUB, false), Ui.wide(this, 6));
 
         step("1. Your business");
-        name = field("Business name", "E.g. Ada's Shoes", brand.name, false);
+        name = field("Business name, spelled as customers should see it", "E.g. Ada's Shoes", brand.name, false);
+        name.setTag("setup_name");
+        name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
+        body.addView(Ui.text(this, "It goes on your posts and pictures. You can change it here any time.", 12, Ui.SUB, false),
+                Ui.wide(this, 4));
+        logoRow = Ui.button(this, "", false);
+        logoRow.setTag("setup_logo");
+        logoRow.setOnClickListener(v -> {
+            File f = logo();
+            if (f.isFile()) {
+                LogoViewer.show(this, f, this::pickLogo, this::showLogo);
+            } else {
+                pickLogo();
+            }
+        });
+        body.addView(logoRow, Ui.wide(this, 10));
+        showLogo();
         sells = field("What you sell", "E.g. Women's shoes and bags, made in Aba", brand.about, true);
         buyers = field("Who buys", "E.g. Working women in Lagos, 25 to 40", brand.audience, true);
         whatsapp = field("WhatsApp number for orders, with + and country code", "E.g. +234 803 123 4567", brand.whatsapp, false);
@@ -157,7 +221,7 @@ public final class BusinessSetupActivity extends AppCompatActivity {
     /** Saves the business, the product and the goal; false (and says why) when the name is missing or it can't save. */
     boolean save() {
         if (t(name).isEmpty()) {
-            name.setError("Give your business a name");
+            name.setError("Give your business a name, as customers should see it");
             name.requestFocus();
             return false;
         }
@@ -177,8 +241,15 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(GOAL, t(goal)).putString(BUDGET, t(budget))
                 .putString(CITY, t(city)).apply();
         try {
+            File draft = new File(getCacheDir(), "new-business-logo.png");
             CampaignRunner.brands(this).put(brand);
             CampaignRunner.brands(this).use(brand.id);
+            if (draft.isFile()) { // a logo picked before the business had its id
+                File to = ai.ibiko.social.campaign.CampaignArt.brandLogo(this, brand.id);
+                to.getParentFile().mkdirs();
+                draft.renameTo(to);
+                new File(draft.getPath() + ".pad").renameTo(new File(to.getPath() + ".pad"));
+            }
             if (!t(product).isEmpty()) {
                 Product p = new Product();
                 p.id = "p" + System.currentTimeMillis();
