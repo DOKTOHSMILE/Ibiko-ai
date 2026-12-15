@@ -101,7 +101,7 @@ public class InboxActivity extends TabsActivity {
             body.removeAllViews();
             LinearLayout chips = new LinearLayout(this);
             for (final Inbox.Tab t : Inbox.Tab.values()) {
-                TextView chip = Ui.text(this, t.shown, 14, t == tab ? Ui.TEXT : Ui.SUB, t == tab);
+                TextView chip = Ui.oneLine(Ui.text(this, t.shown, 14, t == tab ? Ui.TEXT : Ui.SUB, t == tab));
                 chip.setTag("inbox_" + t.name().toLowerCase(java.util.Locale.ROOT));
                 chip.setGravity(Gravity.CENTER);
                 chip.setMinHeight(Ui.dp(this, 48));

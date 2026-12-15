@@ -81,7 +81,7 @@ public class CalendarActivity extends TabsActivity {
             modeTabs = new TextView[names.length];
             for (int i = 0; i < names.length; i++) {
                 final String m = names[i][0];
-                TextView t = Ui.button(this, names[i][1], false);
+                TextView t = Ui.oneLine(Ui.button(this, names[i][1], false));
                 t.setTag("mode_" + m);
                 t.setOnClickListener(v -> {
                     mode = m;

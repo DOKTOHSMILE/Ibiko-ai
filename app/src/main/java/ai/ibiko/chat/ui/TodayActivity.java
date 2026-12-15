@@ -115,7 +115,7 @@ public final class TodayActivity extends AppCompatActivity {
         t.setBackground(Ui.round(this, Ui.CARD, Ui.BORDER, 14));
         TextView big = Ui.text(this, n, 20, Ui.TEXT, true);
         big.setGravity(Gravity.CENTER);
-        TextView small = Ui.text(this, label, 12, Ui.SUB, false);
+        TextView small = Ui.oneLine(Ui.text(this, label, 12, Ui.SUB, false));
         small.setGravity(Gravity.CENTER);
         t.addView(big);
         t.addView(small);
