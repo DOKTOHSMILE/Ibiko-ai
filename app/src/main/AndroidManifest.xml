@@ -255,6 +255,15 @@
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
         <activity
+            android:name=".chat.ui.DealsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Ibiko"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".chat.ui.SourceBrowserActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Ibiko" />
+        <activity
             android:name=".chat.ui.EntryActivity"
             android:exported="false"
             android:theme="@style/Theme.Ibiko"
