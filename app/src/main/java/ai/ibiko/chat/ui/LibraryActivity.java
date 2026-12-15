@@ -22,239 +22,256 @@ import java.util.List;
  * Two lists from all campaigns, each its own tab: the media library (every picture and video, to reuse on another
  * campaign or share) and the results (every post that went out, best first, with its numbers and a link to it).
  */
-public class LibraryActivity extends AppCompatActivity {
-    public static final String EXTRA_TAB = "tab";
-    public static final String MEDIA = "media", RESULTS = "results";
+public class LibraryActivity extends TabsActivity {
+    @Override
+    protected String startTab() {
+        return TabBar.RESULTS;
+    }
 
-    private LinearLayout body;
-    private String tab = MEDIA;
-    private TextView mediaTab, resultsTab;
+    public static final String EXTRA_TAB = Page.EXTRA_TAB;
+    public static final String MEDIA = Page.MEDIA, RESULTS = Page.RESULTS;
 
     public static Intent intent(android.content.Context c, String tab) {
-        return new Intent(c, LibraryActivity.class).putExtra(EXTRA_TAB, tab);
+        return Page.intent(c, tab);
     }
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        Ui.init(this);
-        tab = RESULTS.equals(getIntent().getStringExtra(EXTRA_TAB)) ? RESULTS : MEDIA;
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
-        ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_close, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-        close.setContentDescription("Close");
-        int cp = Ui.dp(this, 12);
-        close.setPadding(cp, cp, cp, cp);
-        close.setOnClickListener(v -> finish());
-        Ui.press(close);
-        head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
-        head.addView(Ui.text(this, "Library", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
-        root.addView(head);
-
-        LinearLayout tabs = new LinearLayout(this);
-        tabs.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 8));
-        mediaTab = Ui.button(this, "Media", false);
-        resultsTab = Ui.button(this, "Post results", false);
-        mediaTab.setOnClickListener(v -> show(MEDIA));
-        resultsTab.setOnClickListener(v -> show(RESULTS));
-        tabs.addView(mediaTab, new LinearLayout.LayoutParams(0, -2, 1f));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-        lp.setMarginStart(Ui.dp(this, 8));
-        tabs.addView(resultsTab, lp);
-        root.addView(tabs);
-
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        int pad = Ui.dp(this, 16);
-        body.setPadding(pad, 0, pad, Ui.dp(this, 24));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-        root.addView(TabBar.make(this, RESULTS.equals(getIntent().getStringExtra(EXTRA_TAB)) ? TabBar.RESULTS : ""));
-        setContentView(root);
-        Ui.fitInsets(root);
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        show(tab);
-    }
-
-    private void show(String which) {
-        tab = which;
-        mediaTab.setAlpha(MEDIA.equals(tab) ? 1f : 0.55f);
-        resultsTab.setAlpha(RESULTS.equals(tab) ? 1f : 0.55f);
-        body.removeAllViews();
-        List<Campaign> all = CampaignRunner.store(this).all();
-        if (MEDIA.equals(tab)) {
-            media(all);
-        } else {
-            results(all);
+    /** The page itself: the screen's own code, shown in the tab screen's pager. */
+    static final class Page extends TabPage {
+        Page(TabsActivity host) {
+            super(host, TabBar.RESULTS);
         }
-    }
 
-    // ------------------------------------------------------------ media
+        public static final String EXTRA_TAB = "tab";
+        public static final String MEDIA = "media", RESULTS = "results";
 
-    private void media(List<Campaign> all) {
-        List<Library.Media> files = Library.media(all, p -> new File(p).isFile());
-        body.addView(Ui.text(this, files.isEmpty() ? "No pictures or videos yet. Add photos to a campaign, or let"
-                + " Ibiko draw its posts; they all gather here." : files.size() + (files.size() == 1 ? " file" : " files")
-                + " across your campaigns. Tap one to use it again or share it.", 13, Ui.SUB, false), Ui.wide(this, 4));
-        int side = Ui.dp(this, 104);
-        LinearLayout row = null;
-        for (int i = 0; i < files.size(); i++) {
-            if (i % 3 == 0) {
-                row = new LinearLayout(this);
-                body.addView(row, Ui.wide(this, 8));
-            }
-            final Library.Media m = files.get(i);
-            LinearLayout cell = new LinearLayout(this);
-            cell.setOrientation(LinearLayout.VERTICAL);
-            ImageView pic = new ImageView(this);
-            pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            pic.setBackground(Ui.round(this, Ui.CARD, 0, 12));
-            pic.setClipToOutline(true);
-            TextView instead = Ui.text(this, CampaignMedia.moving(m.path) ? "▶ Video" : "Picture", 12, Ui.SUB, false);
-            instead.setGravity(Gravity.CENTER);
-            android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
-            frame.addView(instead, new android.widget.FrameLayout.LayoutParams(-1, -1));
-            frame.addView(pic, new android.widget.FrameLayout.LayoutParams(-1, -1));
-            PostGrid.thumb(this, pic, instead, m.path, side);
-            cell.addView(frame, new LinearLayout.LayoutParams(-1, side));
-            TextView used = Ui.text(this, m.usedBy.size() == 1 ? m.usedBy.get(0) : m.usedBy.size() + " uses", 11, Ui.SUB, false);
-            used.setMaxLines(2);
-            cell.addView(used, Ui.wide(this, 2));
-            cell.setOnClickListener(v -> mediaMenu(m));
+        private LinearLayout body;
+        private String tab = MEDIA;
+        private TextView mediaTab, resultsTab;
+
+        public static Intent intent(android.content.Context c, String tab) {
+            return new Intent(c, LibraryActivity.class).putExtra(EXTRA_TAB, tab);
+        }
+
+        @Override
+        protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            Ui.init(this);
+            tab = MEDIA.equals(getIntent().getStringExtra(EXTRA_TAB)) ? MEDIA : RESULTS; // a tab of the app shows the results
+            LinearLayout root = new LinearLayout(this);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setBackgroundColor(Ui.BG);
+
+            LinearLayout head = new LinearLayout(this);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
+            ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_close, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
+            close.setContentDescription("Close");
+            int cp = Ui.dp(this, 12);
+            close.setPadding(cp, cp, cp, cp);
+            close.setOnClickListener(v -> finish());
+            Ui.press(close);
+            head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+            head.addView(Ui.text(this, "Library", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+            root.addView(head);
+
+            LinearLayout tabs = new LinearLayout(this);
+            tabs.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 8));
+            mediaTab = Ui.button(this, "Media", false);
+            resultsTab = Ui.button(this, "Post results", false);
+            mediaTab.setOnClickListener(v -> show(MEDIA));
+            resultsTab.setOnClickListener(v -> show(RESULTS));
+            tabs.addView(mediaTab, new LinearLayout.LayoutParams(0, -2, 1f));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-            lp.setMarginStart(i % 3 == 0 ? 0 : Ui.dp(this, 8));
-            row.addView(cell, lp);
-        }
-        if (row != null) {
-            for (int k = files.size() % 3; k != 0 && k < 3; k++) {
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 1, 1f);
-                lp.setMarginStart(Ui.dp(this, 8));
-                row.addView(new android.view.View(this), lp); // empty cells keep the last row's sizes
-            }
-        }
-    }
+            lp.setMarginStart(Ui.dp(this, 8));
+            tabs.addView(resultsTab, lp);
+            root.addView(tabs);
 
-    private void mediaMenu(final Library.Media m) {
-        String[] labels = {"Use on a campaign's next posts", "Share", "Where it's used"};
-        new androidx.appcompat.app.AlertDialog.Builder(this).setItems(labels, (d, which) -> {
-            if (which == 0) {
-                pickCampaign(m);
-            } else if (which == 1) {
-                try {
-                    Uri u = ai.ibiko.main.Shareable.uri(this, new File(m.path));
-                    Intent send = new Intent(Intent.ACTION_SEND).setType(CampaignMedia.moving(m.path) ? "video/*" : "image/*")
-                            .putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    startActivity(Intent.createChooser(send, "Share"));
-                } catch (RuntimeException e) {
-                    Toast.makeText(this, "It couldn't be shared.", Toast.LENGTH_SHORT).show();
-                }
-            } else {
-                new androidx.appcompat.app.AlertDialog.Builder(this).setMessage(String.join("\n", m.usedBy))
-                        .setPositiveButton("OK", null).show();
-            }
-        }).show();
-    }
+            body = new LinearLayout(this);
+            body.setOrientation(LinearLayout.VERTICAL);
+            int pad = Ui.dp(this, 16);
+            body.setPadding(pad, 0, pad, Ui.dp(this, 24));
+            ScrollView scroll = new ScrollView(this);
+            scroll.addView(body);
+            root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+            setContentView(root);
+        }
 
-    /** Puts the file on the next posts of a running or draft campaign (or its pool, for posts still to be written). */
-    private void pickCampaign(final Library.Media m) {
-        final List<Campaign> open = new java.util.ArrayList<Campaign>();
-        for (Campaign c : CampaignRunner.store(this).all()) {
-            if (c.status != Campaign.Status.DONE && c.deletedAt == 0) {
-                open.add(c);
-            }
-        }
-        if (open.isEmpty()) {
-            Toast.makeText(this, "No running or draft campaign to put it on.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        String[] names = new String[open.size()];
-        for (int i = 0; i < names.length; i++) {
-            names[i] = open.get(i).name;
-        }
-        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Use it on").setItems(names, (d, which) -> {
-            Campaign c = open.get(which);
-            String said = CampaignMedia.place(c, java.util.Collections.singletonList(m.path));
-            try {
-                CampaignRunner.store(this).put(c);
-                Toast.makeText(this, c.name + ": " + said, Toast.LENGTH_LONG).show();
-            } catch (java.io.IOException e) {
-                Toast.makeText(this, "It couldn't be saved. Try again.", Toast.LENGTH_SHORT).show();
-            }
+        @Override
+        protected void onResume() {
+            super.onResume();
             show(tab);
-        }).show();
-    }
-
-    // ------------------------------------------------------------ results
-
-    private void results(List<Campaign> all) {
-        List<ai.ibiko.marketing.Customer> customers = ai.ibiko.marketing.CustomerStore.of(this).all();
-        if (!customers.isEmpty()) {
-            LinearLayout funnel = Cards.actionCard(this, "Customer funnel", ai.ibiko.marketing.Prospector.funnel(customers),
-                    "Open the Inbox", v -> startActivity(new Intent(this, InboxActivity.class)));
-            funnel.setTag("results_funnel");
-            body.addView(funnel, Ui.wide(this, 8));
         }
-        TextView tests = Ui.button(this, "Experiments: which version sells", false);
-        tests.setTag("results_experiments");
-        tests.setOnClickListener(v -> startActivity(new Intent(this, ExperimentsActivity.class)));
-        body.addView(tests, Ui.wide(this, 8));
-        Results res = CampaignRunner.results(this);
-        List<Library.Row> rows = Library.results(all, res);
-        int reactions = 0, talk = 0, views = 0;
-        for (Library.Row r : rows) {
-            reactions += r.count.reactions;
-            talk += r.count.talk;
-            views += r.count.views;
-        }
-        body.addView(Ui.text(this, rows.isEmpty() ? "No post has gone out yet. Results gather here as posts go out."
-                : rows.size() + (rows.size() == 1 ? " post" : " posts") + " out · " + reactions + " reactions · "
-                + talk + " comments or shares" + (views > 0 ? " · " + String.format(java.util.Locale.US, "%,d", views) + " views" : "")
-                + ". Best first.", 13, Ui.SUB, false), Ui.wide(this, 4));
-        java.text.DateFormat when = new java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault());
-        for (int i = 0; i < rows.size() && i < 200; i++) {
-            final Library.Row r = rows.get(i);
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            int p = Ui.dp(this, 14);
-            card.setPadding(p, p, p, p);
-            card.setBackground(Ui.round(this, Ui.CARD, 0, 16));
-            card.addView(Ui.text(this, (i + 1) + ". " + r.item.code() + " · " + CampaignRunner.shown(r.item.network) + " · "
-                    + when.format(new java.util.Date(r.item.at)) + " · " + r.campaign.name, 12, Ui.SUB, false));
-            String words = r.item.text.replaceAll("\\s+", " ").trim();
-            card.addView(Ui.text(this, words.length() > 160 ? words.substring(0, 160) + "…" : words, 14, Ui.TEXT, false),
-                    Ui.wide(this, 4));
-            card.addView(Ui.text(this, r.count.reactions + " reactions · " + r.count.talk + " comments or shares"
-                    + (r.count.views > 0 ? " · " + String.format(java.util.Locale.US, "%,d", r.count.views) + " views" : ""),
-                    13, Ui.ACCENT, true), Ui.wide(this, 6));
-            LinearLayout acts = new LinearLayout(this);
-            if (!r.item.url.isEmpty()) {
-                TextView go = Ui.button(this, "View the post", false);
-                go.setOnClickListener(v -> {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(r.item.url)));
-                    } catch (RuntimeException ignored) {
-                        // no browser
-                    }
-                });
-                acts.addView(go, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        private void show(String which) {
+            tab = which;
+            mediaTab.setAlpha(MEDIA.equals(tab) ? 1f : 0.55f);
+            resultsTab.setAlpha(RESULTS.equals(tab) ? 1f : 0.55f);
+            body.removeAllViews();
+            List<Campaign> all = CampaignRunner.store(this).all();
+            if (MEDIA.equals(tab)) {
+                media(all);
+            } else {
+                results(all);
             }
-            TextView more = Ui.button(this, "Post it again…", false);
-            more.setOnClickListener(v -> PostActions.menu(this, r.campaign, r.item, () -> show(tab)));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-            lp.setMarginStart(acts.getChildCount() > 0 ? Ui.dp(this, 8) : 0);
-            acts.addView(more, lp);
-            card.addView(acts, Ui.wide(this, 10));
-            body.addView(card, Ui.wide(this, 10));
+        }
+
+        // ------------------------------------------------------------ media
+
+        private void media(List<Campaign> all) {
+            List<Library.Media> files = Library.media(all, p -> new File(p).isFile());
+            body.addView(Ui.text(this, files.isEmpty() ? "No pictures or videos yet. Add photos to a campaign, or let"
+                    + " Ibiko draw its posts; they all gather here." : files.size() + (files.size() == 1 ? " file" : " files")
+                    + " across your campaigns. Tap one to use it again or share it.", 13, Ui.SUB, false), Ui.wide(this, 4));
+            int side = Ui.dp(this, 104);
+            LinearLayout row = null;
+            for (int i = 0; i < files.size(); i++) {
+                if (i % 3 == 0) {
+                    row = new LinearLayout(this);
+                    body.addView(row, Ui.wide(this, 8));
+                }
+                final Library.Media m = files.get(i);
+                LinearLayout cell = new LinearLayout(this);
+                cell.setOrientation(LinearLayout.VERTICAL);
+                ImageView pic = new ImageView(this);
+                pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                pic.setBackground(Ui.round(this, Ui.CARD, 0, 12));
+                pic.setClipToOutline(true);
+                TextView instead = Ui.text(this, CampaignMedia.moving(m.path) ? "▶ Video" : "Picture", 12, Ui.SUB, false);
+                instead.setGravity(Gravity.CENTER);
+                android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+                frame.addView(instead, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                frame.addView(pic, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                PostGrid.thumb(host, pic, instead, m.path, side);
+                cell.addView(frame, new LinearLayout.LayoutParams(-1, side));
+                TextView used = Ui.text(this, m.usedBy.size() == 1 ? m.usedBy.get(0) : m.usedBy.size() + " uses", 11, Ui.SUB, false);
+                used.setMaxLines(2);
+                cell.addView(used, Ui.wide(this, 2));
+                cell.setOnClickListener(v -> mediaMenu(m));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+                lp.setMarginStart(i % 3 == 0 ? 0 : Ui.dp(this, 8));
+                row.addView(cell, lp);
+            }
+            if (row != null) {
+                for (int k = files.size() % 3; k != 0 && k < 3; k++) {
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 1, 1f);
+                    lp.setMarginStart(Ui.dp(this, 8));
+                    row.addView(new android.view.View(this), lp); // empty cells keep the last row's sizes
+                }
+            }
+        }
+
+        private void mediaMenu(final Library.Media m) {
+            String[] labels = {"Use on a campaign's next posts", "Share", "Where it's used"};
+            new androidx.appcompat.app.AlertDialog.Builder(this).setItems(labels, (d, which) -> {
+                if (which == 0) {
+                    pickCampaign(m);
+                } else if (which == 1) {
+                    try {
+                        Uri u = ai.ibiko.main.Shareable.uri(this, new File(m.path));
+                        Intent send = new Intent(Intent.ACTION_SEND).setType(CampaignMedia.moving(m.path) ? "video/*" : "image/*")
+                                .putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(send, "Share"));
+                    } catch (RuntimeException e) {
+                        Toast.makeText(this, "It couldn't be shared.", Toast.LENGTH_SHORT).show();
+                    }
+                } else {
+                    new androidx.appcompat.app.AlertDialog.Builder(this).setMessage(String.join("\n", m.usedBy))
+                            .setPositiveButton("OK", null).show();
+                }
+            }).show();
+        }
+
+        /** Puts the file on the next posts of a running or draft campaign (or its pool, for posts still to be written). */
+        private void pickCampaign(final Library.Media m) {
+            final List<Campaign> open = new java.util.ArrayList<Campaign>();
+            for (Campaign c : CampaignRunner.store(this).all()) {
+                if (c.status != Campaign.Status.DONE && c.deletedAt == 0) {
+                    open.add(c);
+                }
+            }
+            if (open.isEmpty()) {
+                Toast.makeText(this, "No running or draft campaign to put it on.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String[] names = new String[open.size()];
+            for (int i = 0; i < names.length; i++) {
+                names[i] = open.get(i).name;
+            }
+            new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Use it on").setItems(names, (d, which) -> {
+                Campaign c = open.get(which);
+                String said = CampaignMedia.place(c, java.util.Collections.singletonList(m.path));
+                try {
+                    CampaignRunner.store(this).put(c);
+                    Toast.makeText(this, c.name + ": " + said, Toast.LENGTH_LONG).show();
+                } catch (java.io.IOException e) {
+                    Toast.makeText(this, "It couldn't be saved. Try again.", Toast.LENGTH_SHORT).show();
+                }
+                show(tab);
+            }).show();
+        }
+
+        // ------------------------------------------------------------ results
+
+        private void results(List<Campaign> all) {
+            List<ai.ibiko.marketing.Customer> customers = ai.ibiko.marketing.CustomerStore.of(this).all();
+            if (!customers.isEmpty()) {
+                LinearLayout funnel = Cards.actionCard(this, "Customer funnel", ai.ibiko.marketing.Prospector.funnel(customers),
+                        "Open the Inbox", v -> startActivity(new Intent(this, InboxActivity.class)));
+                funnel.setTag("results_funnel");
+                body.addView(funnel, Ui.wide(this, 8));
+            }
+            TextView tests = Ui.button(this, "Experiments: which version sells", false);
+            tests.setTag("results_experiments");
+            tests.setOnClickListener(v -> startActivity(new Intent(this, ExperimentsActivity.class)));
+            body.addView(tests, Ui.wide(this, 8));
+            Results res = CampaignRunner.results(this);
+            List<Library.Row> rows = Library.results(all, res);
+            int reactions = 0, talk = 0, views = 0;
+            for (Library.Row r : rows) {
+                reactions += r.count.reactions;
+                talk += r.count.talk;
+                views += r.count.views;
+            }
+            body.addView(Ui.text(this, rows.isEmpty() ? "No post has gone out yet. Results gather here as posts go out."
+                    : rows.size() + (rows.size() == 1 ? " post" : " posts") + " out · " + reactions + " reactions · "
+                    + talk + " comments or shares" + (views > 0 ? " · " + String.format(java.util.Locale.US, "%,d", views) + " views" : "")
+                    + ". Best first.", 13, Ui.SUB, false), Ui.wide(this, 4));
+            java.text.DateFormat when = new java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault());
+            for (int i = 0; i < rows.size() && i < 200; i++) {
+                final Library.Row r = rows.get(i);
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                int p = Ui.dp(this, 14);
+                card.setPadding(p, p, p, p);
+                card.setBackground(Ui.round(this, Ui.CARD, 0, 16));
+                card.addView(Ui.text(this, (i + 1) + ". " + r.item.code() + " · " + CampaignRunner.shown(r.item.network) + " · "
+                        + when.format(new java.util.Date(r.item.at)) + " · " + r.campaign.name, 12, Ui.SUB, false));
+                String words = r.item.text.replaceAll("\\s+", " ").trim();
+                card.addView(Ui.text(this, words.length() > 160 ? words.substring(0, 160) + "…" : words, 14, Ui.TEXT, false),
+                        Ui.wide(this, 4));
+                card.addView(Ui.text(this, r.count.reactions + " reactions · " + r.count.talk + " comments or shares"
+                        + (r.count.views > 0 ? " · " + String.format(java.util.Locale.US, "%,d", r.count.views) + " views" : ""),
+                        13, Ui.ACCENT, true), Ui.wide(this, 6));
+                LinearLayout acts = new LinearLayout(this);
+                if (!r.item.url.isEmpty()) {
+                    TextView go = Ui.button(this, "View the post", false);
+                    go.setOnClickListener(v -> {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(r.item.url)));
+                        } catch (RuntimeException ignored) {
+                            // no browser
+                        }
+                    });
+                    acts.addView(go, new LinearLayout.LayoutParams(0, -2, 1f));
+                }
+                TextView more = Ui.button(this, "Post it again…", false);
+                more.setOnClickListener(v -> PostActions.menu(host, r.campaign, r.item, () -> show(tab)));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+                lp.setMarginStart(acts.getChildCount() > 0 ? Ui.dp(this, 8) : 0);
+                acts.addView(more, lp);
+                card.addView(acts, Ui.wide(this, 10));
+                body.addView(card, Ui.wide(this, 10));
+            }
         }
     }
 }
