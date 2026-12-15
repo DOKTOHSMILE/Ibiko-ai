@@ -117,6 +117,19 @@ public final class HomeActivity extends AppCompatActivity {
                     Ui.wide(this, 12));
         }
 
+        // what changed in this release, until it is closed
+        if (Advanced.whatsNew(this)) {
+            LinearLayout news = Cards.actionCard(this, "What's new", Advanced.WHATS_NEW, "Got it", null);
+            TextView ok = Ui.button(this, "Got it", false);
+            ok.setTag("whats_new_ok");
+            ok.setOnClickListener(v -> {
+                Advanced.closeWhatsNew(this);
+                ((android.view.ViewGroup) news.getParent()).removeView(news);
+            });
+            news.addView(ok, Ui.wide(this, 10));
+            body.addView(news, Ui.wide(this, 12));
+        }
+
         // what is left to set up, until it is all done
         java.util.List<ai.ibiko.marketing.SetupChecklist.Item> setup = checklist(all);
         ai.ibiko.marketing.SetupChecklist.Item nextStep = ai.ibiko.marketing.SetupChecklist.next(setup);
