@@ -14,6 +14,8 @@ public final class Product {
     /** What it costs the business (for margins), how many are left ("" when not tracked), its sizes or colours, and
      * customers' common questions with their answers, one "question? answer" a line. */
     public String cost = "", stock = "", variants = "", faqs = "";
+    /** More photos of it (each a photo id kept beside the main one, "<id>-2"…): posts take turns with them. */
+    public final java.util.List<String> more = new java.util.ArrayList<String>();
 
     Map<String, Object> json() {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -26,6 +28,7 @@ public final class Product {
         m.put("stock", stock);
         m.put("variants", variants);
         m.put("faqs", faqs);
+        m.put("more", new java.util.ArrayList<Object>(more));
         return m;
     }
 
@@ -41,6 +44,12 @@ public final class Product {
         p.stock = MiniJson.str(m.get("stock"), "");
         p.variants = MiniJson.str(m.get("variants"), "");
         p.faqs = MiniJson.str(m.get("faqs"), "");
+        for (Object o2 : MiniJson.list(m.get("more"))) {
+            String id2 = MiniJson.str(o2, "");
+            if (!id2.isEmpty()) {
+                p.more.add(id2);
+            }
+        }
         return p;
     }
 
@@ -93,5 +102,14 @@ public final class Product {
     /** The owner's answers to customers' questions, for reply drafts: "" when none. */
     public String answers() {
         return faqs.trim().isEmpty() ? "" : name.trim() + " FAQs:\n" + faqs.trim();
+    }
+
+    /** The photo a post shows: the main one, or with more photos one of them, the same for a post each time. */
+    public String photoFor(String itemId) {
+        if (more.isEmpty()) {
+            return id;
+        }
+        int n = Math.floorMod(itemId == null ? 0 : itemId.hashCode(), more.size() + 1);
+        return n == 0 ? id : more.get(n - 1);
     }
 }

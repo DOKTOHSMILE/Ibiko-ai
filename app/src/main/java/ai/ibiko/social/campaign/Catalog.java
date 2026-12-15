@@ -114,6 +114,13 @@ public final class Catalog {
                 throw new IOException("the catalog couldn't be read just now; try again");
             }
         }
+        for (Product o : all) {
+            if (o.id.equals(id)) {
+                for (String extra : o.more) {
+                    photoFile(extra).delete();
+                }
+            }
+        }
         all.removeIf(o -> o.id.equals(id));
         photoFile(id).delete();
         save();
@@ -131,6 +138,21 @@ public final class Catalog {
         root.put("version", 1.0);
         root.put("products", list);
         ai.ibiko.learn.SafeFile.write(file, MiniJson.write(root));
+    }
+
+    /** The photo reference for a post of a product: one of its photos, taking turns across posts. */
+    public static String photoOf(Campaign c, Campaign.Item it) {
+        if (it.product.isEmpty()) {
+            return "";
+        }
+        if (c != null) {
+            for (Product p : c.brief.products) {
+                if (p.id.equals(it.product)) {
+                    return PHOTO + safe(p.photoFor(it.id));
+                }
+            }
+        }
+        return PHOTO + safe(it.product);
     }
 
     public static String safe(String s) {

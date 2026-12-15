@@ -143,7 +143,7 @@ public final class CampaignArt {
     public static AdPoster.Art art(Context c, Campaign camp, Campaign.Item it) {
         AdPoster.Art a = new AdPoster.Art();
         if (!it.product.isEmpty()) {
-            a.hero = Catalog.PHOTO + Catalog.safe(it.product); // the real product leads
+            a.hero = Catalog.photoOf(camp, it); // the real product leads (one of its photos)
         } else {
             File h = hero(c, camp);
             a.hero = h == null ? "" : ART + h.getName();

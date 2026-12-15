@@ -618,11 +618,15 @@ public class CampaignWizardActivity extends TabsActivity {
         }
 
         private void pickPictures() {
-            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
-                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             try {
-                startActivityForResult(pick, PICK_PHOTOS);
-            } catch (RuntimeException e) {
+                startActivityForResult(Gallery.photos(MOST_PHOTOS), PICK_PHOTOS); // the gallery, several at once
+            } catch (RuntimeException noPicker) {
+                try {
+                    startActivityForResult(Gallery.files(MOST_PHOTOS), PICK_PHOTOS);
+                    return;
+                } catch (RuntimeException e) {
+                    // none below
+                }
                 android.widget.Toast.makeText(this, "No gallery to pick photos from.", android.widget.Toast.LENGTH_SHORT).show();
             }
         }

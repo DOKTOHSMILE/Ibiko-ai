@@ -473,7 +473,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         if (!textOnly && !it.imageHtml.isEmpty() && picture == null && !it.headline.isEmpty()) {
             // the design couldn't be drawn: the formula's picture, whose layout always draws, takes its place
             it.designed = false;
-            it.imageHtml = CampaignPlanner.picture(camp, it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
+            it.imageHtml = CampaignPlanner.picture(camp, it, Catalog.photoOf(camp, it));
             it.imagePath = "";
             picture = picture(c, camp, it);
         }
@@ -712,7 +712,7 @@ public final class CampaignRunner extends BroadcastReceiver {
                 it.headline = fresh;
                 it.seed = DesignGen.freshSeed(it.id);
                 it.designed = false;
-                it.imageHtml = CampaignPlanner.picture(camp, it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
+                it.imageHtml = CampaignPlanner.picture(camp, it, Catalog.photoOf(camp, it));
                 if (!it.imagePath.isEmpty()) {
                     new File(it.imagePath).delete();
                 }
@@ -777,7 +777,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         }
         it.seed = DesignGen.freshSeed(it.id);
         it.designed = page != null && !page.isEmpty();
-        it.imageHtml = it.designed ? page : CampaignPlanner.picture(camp, it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
+        it.imageHtml = it.designed ? page : CampaignPlanner.picture(camp, it, Catalog.photoOf(camp, it));
         if (!it.imagePath.isEmpty() && !it.own) {
             new File(it.imagePath).delete(); // a drawn picture; the person's own upload is never deleted
         }
@@ -841,7 +841,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
             it.seed = DesignGen.freshSeed(it.id + tries);
             it.designed = false;
-            it.imageHtml = CampaignPlanner.picture(camp, it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
+            it.imageHtml = CampaignPlanner.picture(camp, it, Catalog.photoOf(camp, it));
             d = CampaignImage.drawn(c, CampaignArt.inline(c, camp, catalog(c, camp).inline(it.imageHtml)), out, CampaignImage.SIDE, CampaignImage.SIDE);
         }
         File made = d.file;

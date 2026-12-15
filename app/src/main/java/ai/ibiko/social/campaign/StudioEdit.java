@@ -418,7 +418,7 @@ public final class StudioEdit {
             for (Campaign.Item it : c.items) {
                 if (it.state == Campaign.State.PLANNED && !it.own) {
                     it.designed = false;
-                    it.imageHtml = CampaignPlanner.picture(c, it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
+                    it.imageHtml = CampaignPlanner.picture(c, it, Catalog.photoOf(c, it));
                     it.imagePath = ""; // drawn again as the new kind before it goes out
                 }
             }
