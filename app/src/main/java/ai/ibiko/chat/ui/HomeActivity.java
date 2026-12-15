@@ -32,6 +32,21 @@ import ai.ibiko.social.campaign.TodaySummary;
 public final class HomeActivity extends AppCompatActivity {
     /** The campaigns the emergency stop paused, so Resume starts exactly those again. */
     static final String PREFS = "ibiko_home", STOPPED = "stopped";
+    /** In the "ibiko" settings: whether Ibiko opens on Home once a business is set up. */
+    public static final String FIRST = "home_first";
+
+    /** Whether Ibiko opens on Home: a business or campaign is set up, and the person hasn't turned it off. */
+    public static boolean opensFirst(android.content.Context c) {
+        if (!c.getSharedPreferences("ibiko", MODE_PRIVATE).getBoolean(FIRST, true)) {
+            return false;
+        }
+        try {
+            return !ai.ibiko.social.campaign.CampaignRunner.brands(c).all().isEmpty()
+                    || !ai.ibiko.social.campaign.CampaignRunner.store(c).all().isEmpty();
+        } catch (RuntimeException e) {
+            return false; // never keeps the app from opening
+        }
+    }
 
     private LinearLayout body;
     private final TimeZone zone = TimeZone.getDefault();
@@ -115,9 +130,13 @@ public final class HomeActivity extends AppCompatActivity {
         today.setOnClickListener(v -> startActivity(new Intent(this, TodayActivity.class)));
 
         // actions
+        TextView chat = Ui.button(this, "Chat with Ibiko", false);
+        chat.setTag("home_chat");
+        chat.setOnClickListener(v -> finish()); // the chat is underneath
+        body.addView(chat, Ui.wide(this, 16));
         TextView plan7 = Ui.button(this, "Plan a week of posts", true);
         plan7.setOnClickListener(v -> startActivity(new Intent(this, CampaignsActivity.class)));
-        body.addView(plan7, Ui.wide(this, 16));
+        body.addView(plan7, Ui.wide(this, 10));
         TextView soldBtn = Ui.button(this, "Sold! Record a sale", true);
         soldBtn.setOnClickListener(v -> sold(all));
         body.addView(soldBtn, Ui.wide(this, 10));

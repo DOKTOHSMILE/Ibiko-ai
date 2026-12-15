@@ -66,6 +66,19 @@ public class HomeScreenTest {
     }
 
     @Test
+    public void ibikoOpensOnHomeOnceABusinessIsSetUp() {
+        Context c = RuntimeEnvironment.getApplication();
+        org.junit.Assert.assertFalse("no business yet: the chat opens", HomeActivity.opensFirst(c));
+        Campaign camp = new Campaign();
+        camp.id = "c2";
+        camp.name = "Bags week";
+        CampaignRunner.store(c).put(camp);
+        assertTrue(HomeActivity.opensFirst(c));
+        c.getSharedPreferences("ibiko", Context.MODE_PRIVATE).edit().putBoolean(HomeActivity.FIRST, false).commit();
+        org.junit.Assert.assertFalse("turned off in Settings", HomeActivity.opensFirst(c));
+    }
+
+    @Test
     public void whatToRepeatNeedsTenSales() {
         List<Sales.Sale> sales = new ArrayList<Sales.Sale>();
         List<Product> products = new ArrayList<Product>();

@@ -1137,6 +1137,11 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             return;
         }
         crash.install();
+        if (savedInstanceState == null && android.content.Intent.ACTION_MAIN.equals(getIntent().getAction())
+                && ai.ibiko.chat.ui.HomeActivity.opensFirst(this)) {
+            // a business is set up: Ibiko opens on its Home, with the chat underneath
+            startActivity(new android.content.Intent(this, ai.ibiko.chat.ui.HomeActivity.class));
+        }
         // the splash (Ibiko's face, glancing and blinking) stays while the start-up work finishes, at most a moment
         final android.view.View splashHold = findViewById(android.R.id.content);
         splashHold.getViewTreeObserver()
