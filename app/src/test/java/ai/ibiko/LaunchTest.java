@@ -1251,7 +1251,8 @@ public class LaunchTest {
         assertNotNull("a tool with settings has its own Set up link", github);
         android.view.View githubCard = (android.view.View) github.getParent();
         String before = String.valueOf(githubCard.getStateDescription());
-        org.junit.Assert.assertNotNull(described(sheet.getWindow().getDecorView(), "Linux shell settings"));
+        org.junit.Assert.assertNull("the Terminal is removed, so the shell has no settings to open",
+                described(sheet.getWindow().getDecorView(), "Linux shell settings"));
         // every tool has its icon; one with settings of its own opens them from its name
         java.util.ArrayList<android.view.View> icons = new java.util.ArrayList<android.view.View>();
         collect(sheet.getWindow().getDecorView(), android.widget.ImageView.class, icons);

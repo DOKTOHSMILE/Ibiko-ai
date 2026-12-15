@@ -19,6 +19,10 @@ public final class TestAssets {
     }
 
     public static InputStream open(String path) throws FileNotFoundException {
-        return new FileInputStream(file(path));
+        File f = file(path);
+        if (!f.exists() && path.startsWith("knowledge/encyclopedia/")) {
+            System.err.println("MISSING TEST ASSET: " + path); // a page a test reads that src/test/assets lacks
+        }
+        return new FileInputStream(f);
     }
 }
