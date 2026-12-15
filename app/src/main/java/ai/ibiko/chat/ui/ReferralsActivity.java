@@ -55,8 +55,8 @@ public final class ReferralsActivity extends AppCompatActivity {
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
-        ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_close, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-        close.setContentDescription("Close");
+        ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_arrow_back, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
+        close.setContentDescription("Back");
         int cp = Ui.dp(this, 12);
         close.setPadding(cp, cp, cp, cp);
         close.setOnClickListener(v -> finish());

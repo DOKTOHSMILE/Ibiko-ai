@@ -34,7 +34,7 @@ public class SocialScreenTest {
         ShadowLooper.idleMainLooper();
         SocialActivity a = c.get();
         float d = a.getResources().getDisplayMetrics().density;
-        android.view.View close = find(a.getWindow().getDecorView(), "Close");
+        android.view.View close = find(a.getWindow().getDecorView(), "Back");
         assertNotNull(close);
         assertEquals(48f, close.getHeight() / d, 0.5f);
         android.widget.Switch auto = (android.widget.Switch) find(a.getWindow().getDecorView(), "Auto-post on your behalf");

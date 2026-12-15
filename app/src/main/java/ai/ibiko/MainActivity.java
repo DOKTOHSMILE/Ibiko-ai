@@ -1023,6 +1023,11 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             closeDrawer();
             return;
         }
+        if (ai.ibiko.chat.ui.HomeActivity.opensFirst(this)) {
+            // Home is the app's main screen (the chat sits under it): Back from the chat returns there
+            startActivity(ai.ibiko.chat.ui.TabBar.intent(this, ai.ibiko.chat.ui.TabBar.HOME));
+            return;
+        }
         // Back never quits Ibiko: it goes to the background like Home, and everything carries on. Closing is the
         // notification's "Close Ibiko", or swiping it away from the recent apps.
         moveTaskToBack(true);

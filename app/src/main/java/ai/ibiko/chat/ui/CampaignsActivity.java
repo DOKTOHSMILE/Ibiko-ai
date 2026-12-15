@@ -66,7 +66,7 @@ public final class CampaignsActivity extends AppCompatActivity {
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
-        head.addView(iconButton(ai.ibiko.R.drawable.ic_close, "Close", v -> finish()),
+        head.addView(iconButton(ai.ibiko.R.drawable.ic_arrow_back, "Back", v -> finish()),
                 new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
         TextView title = Ui.text(this, "Campaigns", 19, Ui.TEXT, true);
         title.setGravity(Gravity.CENTER);
