@@ -79,7 +79,7 @@ final class PostGrid {
 
     /** A post's state in words. */
     static String state(Campaign.Item it) {
-        return it.state == Campaign.State.POSTED ? (it.handoff ? "Handed to you" : it.checked == 1 ? "Posted ✓" : "Posted")
+        return it.state == Campaign.State.POSTED ? (it.handoff ? "Handed to you" : it.checked == 1 ? "Posted and checked" : "Posted")
                 : it.state == Campaign.State.FAILED ? "Didn't go out" : it.state == Campaign.State.SKIPPED ? "Skipped (a repeat)"
                 : it.result.startsWith("waiting") ? "Waiting" : "Planned";
     }

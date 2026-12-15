@@ -905,7 +905,7 @@ public class CampaignWizardActivity extends TabsActivity {
         }
 
         private TextView toggleChip(String label, boolean on, java.util.function.Consumer<Boolean> tap) {
-            TextView t = pick((on ? "✓  " : "") + label, on, () -> {
+            TextView t = pick(label, on, () -> {
                 gather();
                 tap.accept(!on);
                 show();

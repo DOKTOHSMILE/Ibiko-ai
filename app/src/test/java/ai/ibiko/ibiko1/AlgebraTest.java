@@ -17,7 +17,7 @@ public class AlgebraTest {
     @Test
     public void linearAndQuadratic() {
         String s = r("Solve 2x + 3 = 11");
-        assertTrue(s, s.endsWith("x = 4.\nCheck: putting x = 4 back in gives 0. ✓") || s.contains("So x = 4."));
+        assertTrue(s, s.endsWith("x = 4.\nCheck: putting x = 4 back in gives 0.") || s.contains("So x = 4."));
         s = r("solve x^2 - 5x + 6 = 0");
         assertTrue(s, s.contains("x = 2, or x = 3"));
         s = r("Solve 2x² − 5x − 3 = 0");

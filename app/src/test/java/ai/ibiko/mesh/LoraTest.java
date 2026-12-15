@@ -144,7 +144,7 @@ public class LoraTest {
         String map = c.map(now);
         assertTrue(map, map.contains("Relay"));
         assertTrue(map, map.contains("2 hops away"));
-        assertTrue(map, map.contains("Sapele ✓"));
+        assertTrue(map, map.contains("Sapele (connected)"));
         assertTrue(map, map.contains("reports battery 50%"));
         assertTrue(map, map.contains("Bridge closed"));
     }

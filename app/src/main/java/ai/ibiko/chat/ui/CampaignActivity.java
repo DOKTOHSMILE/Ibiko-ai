@@ -165,7 +165,7 @@ public final class CampaignActivity extends AppCompatActivity {
             download.setTag("campaign_download");
             body.addView(download, Ui.wide(this, 8));
             if (c.status == Campaign.Status.ACTIVE) {
-                TextView cal = action(c.calendar ? "In your calendar \u2713 \u00b7 update or take out" : "Add its posts to my calendar",
+                TextView cal = action(c.calendar ? "In your calendar \u00b7 update or take out" : "Add its posts to my calendar",
                         false, v -> calendar(c));
                 cal.setTag("campaign_calendar");
                 body.addView(cal, Ui.wide(this, 8));

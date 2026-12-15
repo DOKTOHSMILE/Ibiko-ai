@@ -42,7 +42,7 @@ public class SettingsWorkActivity extends SettingsActivity {
         final String family = ai.ibiko.main.StayAwake.family();
         LinearLayout g = group("Keep Ibiko running", "So posts go out and WhatsApp gets answered with the screen off");
         boolean exempt = ai.ibiko.main.StayAwake.exempt(this);
-        g.addView(action(exempt ? "Battery saving: Ibiko is left out \u2713" : "Leave Ibiko out of battery saving",
+        g.addView(action(exempt ? "Battery saving: Ibiko is left out" : "Leave Ibiko out of battery saving",
                 exempt ? "Android won't hold Ibiko back. Your phone's own saver may still: see the steps below."
                         : "Android asks once; say Allow.", () -> open(exempt
                         ? ai.ibiko.main.StayAwake.appPage(this) : ai.ibiko.main.StayAwake.askExempt(this))));

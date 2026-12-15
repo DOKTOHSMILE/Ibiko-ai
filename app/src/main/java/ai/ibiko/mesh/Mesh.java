@@ -1045,7 +1045,7 @@ public final class Mesh {
         StringBuilder s = new StringBuilder(in.size() == 1 ? "1 Ibiko in reach:" : in.size() + " Ibikos in reach:");
         for (NodeDirectory.Node n : in) {
             s.append("\n- ").append(n.label()).append(" (").append(Connections.shown(n.id)).append(", ")
-                    .append(connections.has(n.id) ? "connected \u2713" : "not connected").append(')');
+                    .append(connections.has(n.id) ? "connected" : "not connected").append(')');
             if (!n.about.isEmpty()) {
                 s.append(", ").append(plain(n.about));
             }
@@ -1156,7 +1156,7 @@ public final class Mesh {
                     s.append(h == 0 ? "  \u251C next to this phone\n" : "  \u251C " + (h + 1) + " hops away\n");
                     head = true;
                 }
-                s.append("  \u2502   \u2022 ").append(n.label()).append(connections.has(n.id) ? " \u2713" : "");
+                s.append("  \u2502   \u2022 ").append(n.label()).append(connections.has(n.id) ? " (connected)" : "");
                 String brain = brainOf(n);
                 if (!brain.isEmpty()) {
                     s.append(", brain ").append(brain);

@@ -100,9 +100,9 @@ public class SettingsSocialActivity extends SettingsActivity {
                 + " saved.", 13, Ui.SUB, false), Ui.wide(this, 6));
         final android.widget.EditText page = Ui.field(this, "Facebook Page ID (numbers)", ai.ibiko.social.ApiPoster.page(this), false, false);
         final android.widget.EditText fb = Ui.field(this, ai.ibiko.social.ApiPoster.has(this, ai.ibiko.social.ApiPoster.FB_TOKEN)
-                ? "Facebook Page token: saved \u2713" : "Facebook Page access token", "", true, false);
+                ? "Facebook Page token: saved" : "Facebook Page access token", "", true, false);
         final android.widget.EditText x = Ui.field(this, ai.ibiko.social.ApiPoster.has(this, ai.ibiko.social.ApiPoster.X_TOKEN)
-                ? "X token: saved \u2713" : "X OAuth 2.0 user token", "", true, false);
+                ? "X token: saved" : "X OAuth 2.0 user token", "", true, false);
         g.addView(page, Ui.wide(this, 8));
         g.addView(fb, Ui.wide(this, 8));
         g.addView(x, Ui.wide(this, 8));
