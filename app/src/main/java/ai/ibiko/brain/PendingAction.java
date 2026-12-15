@@ -18,6 +18,8 @@ public final class PendingAction {
     public final java.util.List<String> tags;
     /** For a comment: the link of the post it goes under; else null. */
     public final String target;
+    /** What the post's picture shows, made when the pilot says yes ("" for none). */
+    public String picture = "";
 
     public PendingAction(Kind kind, String content, String app, long createdAt) {
         this(kind, content, app, createdAt, null, null);

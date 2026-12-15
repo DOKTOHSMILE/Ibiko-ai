@@ -2710,6 +2710,22 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         return null;
     }
 
+    /** The chat's last few messages, newest first: where a post the brain flattened is found with its paragraphs. */
+    java.util.List<String> recentSaid() {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        if (chats == null) {
+            return out;
+        }
+        java.util.List<ai.ibiko.chat.ChatBook.Message> ms = chats.current().messages;
+        for (int i = ms.size() - 1; i >= 0 && out.size() < 12; i--) {
+            ai.ibiko.chat.ChatBook.Message m = ms.get(i);
+            if ("text".equals(m.kind) && m.body != null && !m.body.trim().isEmpty()) {
+                out.add(m.body);
+            }
+        }
+        return out;
+    }
+
     /** In {@link SocialPosts}. */
     void postVersions(final ai.ibiko.social.Platform platform, String words) {
         socialPosts.postVersions(platform, words);
