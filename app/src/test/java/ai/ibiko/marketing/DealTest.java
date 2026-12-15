@@ -267,4 +267,27 @@ public class DealTest {
         assertEquals(1, s.open);
         assertEquals("paid in, seller not paid yet", 25000, s.held);
     }
+
+    @Test
+    public void theReceiptShowsWhatTheCustomerPaidAndNothingOfTheSupplier() {
+        java.util.TimeZone lagos = java.util.TimeZone.getTimeZone("Africa/Lagos");
+        Deal d = new Deal();
+        d.id = "d-1765800000-abc123";
+        d.product = "iPhone 12 128GB";
+        d.offers.add(offer("Jiji", 300000, "Ade Gadgets", "https://jiji.ng/a"));
+        assertNull("no receipt before payment", d.receipt("Bola Ade", "Bola Phones", lagos));
+        long paid = 1765800000000L; // 15 Dec 2025, Lagos
+        d.step(Deal.Stage.PAID_IN, 330000, paid);
+        String r = d.receipt("Bola Ade", "Bola Phones", lagos);
+        assertTrue(r, r.startsWith("RECEIPT from Bola Phones\nNo. IB-ABC123\nDate paid: 15 Dec 2025\n"));
+        assertTrue(r, r.contains("Customer: Bola Ade\nItem: iPhone 12 128GB (foreign used)\nAmount paid: ₦330,000\n"));
+        assertTrue(r, r.contains("Status: Paid, delivery being arranged"));
+        assertFalse("never the supplier, the site, the link or the cost", r.contains("Jiji") || r.contains("Ade Gadgets")
+                || r.contains("jiji.ng") || r.contains("300,000"));
+        d.step(Deal.Stage.SUPPLIER_PAID, 300000, paid + 3_600_000L);
+        d.step(Deal.Stage.DELIVERED, 0, paid + 86_400_000L);
+        assertTrue(d.receipt("", "", lagos).contains("Status: Delivered 16 Dec 2025"));
+        Deal back = Deal.of(d.json());
+        assertEquals("the payment date is kept", paid, back.paidAt);
+    }
 }

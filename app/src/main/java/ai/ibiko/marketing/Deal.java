@@ -89,6 +89,8 @@ public final class Deal {
     public final List<String> pitchedTo = new ArrayList<String>();
     /** When the deal was delivered and counted as a sale (0 before). */
     public long soldAt;
+    /** When the customer's payment was recorded (0 before). */
+    public long paidAt;
 
     /** The step after this one (null once delivered or called off). */
     public Stage next() {
@@ -131,6 +133,7 @@ public final class Deal {
     public void step(Stage to, long amount, long now) {
         if (to == Stage.PAID_IN && amount > 0) {
             paidIn = amount;
+            paidAt = now;
         } else if (to == Stage.SUPPLIER_PAID && amount > 0) {
             paidOut = amount;
         }
@@ -237,6 +240,46 @@ public final class Deal {
             }
         }
         return s;
+    }
+
+    /** True once the customer has paid, so a receipt can be sent. */
+    public boolean receiptReady() {
+        return paidIn > 0 && stage != Stage.CANCELLED;
+    }
+
+    /** The receipt's number: short, stable for the deal, and saying nothing about the supplier. */
+    public String receiptNo() {
+        String tail = id.replaceAll("[^A-Za-z0-9]", "");
+        tail = tail.length() > 6 ? tail.substring(tail.length() - 6) : tail;
+        return "IB-" + tail.toUpperCase(java.util.Locale.ROOT);
+    }
+
+    /**
+     * The customer's receipt for what they paid the owner (null before a payment). It shows only the owner's business,
+     * the item and the customer's own price: never the supplier, the site, the listing or the cost.
+     */
+    public String receipt(String customerName, String business, java.util.TimeZone zone) {
+        if (!receiptReady()) {
+            return null;
+        }
+        java.text.SimpleDateFormat day = new java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.UK);
+        day.setTimeZone(zone);
+        Offer s = source();
+        String cond = s == null ? "" : plainCondition(s.condition);
+        String biz = business == null || business.trim().isEmpty() ? "" : business.trim();
+        StringBuilder b = new StringBuilder();
+        b.append("RECEIPT").append(biz.isEmpty() ? "" : " from " + biz).append('\n');
+        b.append("No. ").append(receiptNo()).append('\n');
+        b.append("Date paid: ").append(day.format(new java.util.Date(paidAt > 0 ? paidAt : lastAt))).append('\n');
+        if (customerName != null && !customerName.trim().isEmpty()) {
+            b.append("Customer: ").append(customerName.trim()).append('\n');
+        }
+        b.append("Item: ").append(product.trim()).append(cond.isEmpty() ? "" : " (" + cond + ")").append('\n');
+        b.append("Amount paid: ").append(naira(paidIn)).append('\n');
+        b.append("Status: ").append(stage == Stage.DELIVERED
+                ? "Delivered " + day.format(new java.util.Date(soldAt)) : "Paid, delivery being arranged").append('\n');
+        b.append("Thank you for your business.");
+        return b.toString();
     }
 
     /** The profit from the money recorded, else as priced. */
@@ -489,6 +532,7 @@ public final class Deal {
         m.put("paidIn", paidIn);
         m.put("paidOut", paidOut);
         m.put("soldAt", soldAt);
+        m.put("paidAt", paidAt);
         m.put("pitchedTo", new ArrayList<Object>(pitchedTo));
         return m;
     }
@@ -517,6 +561,7 @@ public final class Deal {
         d.paidIn = (long) MiniJson.num(m.get("paidIn"), 0);
         d.paidOut = (long) MiniJson.num(m.get("paidOut"), 0);
         d.soldAt = (long) MiniJson.num(m.get("soldAt"), 0);
+        d.paidAt = (long) MiniJson.num(m.get("paidAt"), 0);
         d.pitchedTo.addAll(MiniJson.strings(m.get("pitchedTo")));
         return d;
     }

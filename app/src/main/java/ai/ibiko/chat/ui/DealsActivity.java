@@ -357,6 +357,16 @@ public class DealsActivity extends AppCompatActivity {
                     Cards.statTile(this, "Profit", Deal.naira(d.realProfit()), d.paidIn > 0 && d.paidOut > 0 ? "made" : "so far")),
                     Ui.wide(this, 8));
         }
+        if (d.receiptReady()) {
+            TextView receipt = Ui.button(this, "Send the customer a receipt", false);
+            receipt.setTag("deal_receipt");
+            receipt.setOnClickListener(v -> {
+                Customer buyer = customer(d);
+                send(buyer, d.receipt(buyer == null ? "" : buyer.name, business(), java.util.TimeZone.getDefault()),
+                        "Send the receipt with");
+            });
+            body.addView(receipt, Ui.wide(this, 8));
+        }
         final Deal.Stage to = d.next();
         if (to != null) {
             LinearLayout next = Cards.box(this);
@@ -562,6 +572,14 @@ public class DealsActivity extends AppCompatActivity {
             return;
         }
         save(d);
+        send(c, text, "Send the reminder with");
+    }
+
+    /** Sends the customer a message: on WhatsApp when their number is known, else through any app. */
+    private void send(Customer c, String text, String title) {
+        if (text == null) {
+            return;
+        }
         String link = c == null ? null : WhatsApp.link(c.phone, text);
         try {
             if (link != null) {
@@ -570,10 +588,10 @@ public class DealsActivity extends AppCompatActivity {
                 CustomerStore.of(this).put(c);
             } else {
                 startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, text), "Send the reminder with"));
+                        .putExtra(Intent.EXTRA_TEXT, text), title));
             }
         } catch (RuntimeException | IOException e) {
-            Toast.makeText(this, "The reminder couldn't be sent.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "It couldn't be sent.", Toast.LENGTH_SHORT).show();
         }
     }
 

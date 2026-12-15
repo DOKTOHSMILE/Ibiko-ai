@@ -126,4 +126,28 @@ public class DealsScreenTest {
         assertFalse("a reminder counts as touching the deal", DealStore.of(c).get("quiet1").quiet(System.currentTimeMillis()));
         DealStore.of(c).remove("quiet1");
     }
+
+    @Test
+    public void aPaidDealOffersAReceipt() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        Deal d = new Deal();
+        d.id = "paid1";
+        d.product = "Leather bag";
+        Deal.Offer o = new Deal.Offer();
+        o.price = 10000;
+        d.offers.add(o);
+        DealStore.of(c).put(d);
+        DealsActivity a = Robolectric.buildActivity(DealsActivity.class, DealsActivity.open(c, "paid1")).create().start().resume().visible().get();
+        assertNull("no receipt before the customer pays", a.getWindow().getDecorView().findViewWithTag("deal_receipt"));
+        a.stepped(DealStore.of(c).get("paid1"), Deal.Stage.QUOTED, 0);
+        a.stepped(DealStore.of(c).get("paid1"), Deal.Stage.AGREED, 0);
+        a.stepped(DealStore.of(c).get("paid1"), Deal.Stage.PAID_IN, 12000);
+        View receipt = a.getWindow().getDecorView().findViewWithTag("deal_receipt");
+        assertNotNull(receipt);
+        receipt.performClick();
+        Intent sent = Shadows.shadowOf(a).getNextStartedActivity();
+        String text = ((Intent) sent.getParcelableExtra(Intent.EXTRA_INTENT)).getStringExtra(Intent.EXTRA_TEXT);
+        assertTrue(text, text.contains("Amount paid: ₦12,000"));
+        DealStore.of(c).remove("paid1");
+    }
 }
