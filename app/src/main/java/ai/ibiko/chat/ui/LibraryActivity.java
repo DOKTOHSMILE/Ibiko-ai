@@ -228,6 +228,10 @@ public class LibraryActivity extends TabsActivity {
             ads.setTag("results_ads");
             ads.setOnClickListener(v -> startActivity(new Intent(this, AdvertiseActivity.class)));
             body.addView(ads, Ui.wide(this, 8));
+            TextView local = Ui.button(this, "Google: listing, posts and reviews", false);
+            local.setTag("results_local");
+            local.setOnClickListener(v -> startActivity(new Intent(this, LocalSearchActivity.class)));
+            body.addView(local, Ui.wide(this, 8));
             Results res = CampaignRunner.results(this);
             List<Library.Row> rows = Library.results(all, res);
             int reactions = 0, talk = 0, views = 0;
