@@ -162,6 +162,13 @@ public class SettingsActivity extends AppCompatActivity {
     /** Settings' first page: one row a section; a tap opens that section on its own page. */
     protected void home() {
         final java.util.List<View> advanced = new java.util.ArrayList<View>();
+        // the everyday settings first, moved here from Home's menu so Home stays short
+        body.addView(linkRow("Autopilot and limits", "What Ibiko does alone, and how much", ai.ibiko.R.drawable.ic_mode_auto,
+                SettingsAutonomyActivity.class), Ui.wide(this, 10));
+        body.addView(linkRow("Payments", "Paystack and getting paid", ai.ibiko.R.drawable.ic_payments,
+                PaymentsActivity.class), Ui.wide(this, 10));
+        body.addView(linkRow("Notifications", "What Ibiko tells you, and when", ai.ibiko.R.drawable.ic_notifications,
+                NotificationsActivity.class), Ui.wide(this, 10));
         for (final String[] s : SECTIONS) {
             if (Advanced.isAdvanced(s[0])) {
                 continue;
@@ -196,8 +203,21 @@ public class SettingsActivity extends AppCompatActivity {
         });
     }
 
+    /** A row like a section's that opens another screen. */
+    private LinearLayout linkRow(String title, String sub, int icon, final Class<?> screen) {
+        LinearLayout row = row(title, sub, icon);
+        row.setOnClickListener(v -> startActivity(new Intent(this, screen)));
+        return row;
+    }
+
     /** One section's row in the list: its icon, name, what is inside and a chevron; a tap opens its page. */
     private LinearLayout sectionRow(final String[] s) {
+        LinearLayout row = row(s[0], s[1], sectionIcon(s[0]));
+        row.setOnClickListener(v -> startActivity(intentFor(this, s[0])));
+        return row;
+    }
+
+    private LinearLayout row(String title, String sub, int icon) {
         {
             LinearLayout row = card();
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -205,17 +225,16 @@ public class SettingsActivity extends AppCompatActivity {
             row.setMinimumHeight(Ui.dp(this, 64));
             LinearLayout words = new LinearLayout(this);
             words.setOrientation(LinearLayout.VERTICAL);
-            words.addView(Ui.text(this, s[0], 16, Ui.TEXT, true));
-            words.addView(Ui.text(this, s[1], 13, Ui.SUB, false), Ui.wide(this, 2));
-            android.widget.ImageView lead = Ui.glyph(this, sectionIcon(s[0]), Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
+            words.addView(Ui.text(this, title, 16, Ui.TEXT, true));
+            words.addView(Ui.text(this, sub, 13, Ui.SUB, false), Ui.wide(this, 2));
+            android.widget.ImageView lead = Ui.glyph(this, icon, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) lead.getLayoutParams();
             lp.rightMargin = Ui.dp(this, 16);
             row.addView(lead, lp);
             row.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             row.addView(Ui.glyph(this, ai.ibiko.R.drawable.ic_chevron_right, Ui.ACCENT, ai.ibiko.IconSize.STANDARD));
-            row.setContentDescription(s[0]);
+            row.setContentDescription(title);
             Ui.press(row);
-            row.setOnClickListener(v -> startActivity(intentFor(this, s[0])));
             return row;
         }
     }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ibiko's chat: Ibiko's face (the two eyes of its icon) inside a speech bubble. Tinted in code. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- the bubble, with its tail at the bottom left -->
+    <path android:fillColor="#00000000" android:strokeColor="@color/icon_brand" android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:pathData="M8,3h8a5,5 0,0 1,5 5v4.5a5,5 0,0 1,-5 5h-6.5l-4,3.5v-3.9a5,5 0,0 1,-2.5 -4.6v-4.5a5,5 0,0 1,5 -5z" />
+    <!-- Ibiko's two eyes -->
+    <path android:fillColor="@color/icon_brand"
+        android:pathData="M9.5,7.6a1.15,1.15 0,0 1,1.15 1.15v3.2a1.15,1.15 0,0 1,-2.3 0v-3.2a1.15,1.15 0,0 1,1.15 -1.15z" />
+    <path android:fillColor="@color/icon_brand"
+        android:pathData="M14.5,7.6a1.15,1.15 0,0 1,1.15 1.15v3.2a1.15,1.15 0,0 1,-2.3 0v-3.2a1.15,1.15 0,0 1,1.15 -1.15z" />
+</vector>
