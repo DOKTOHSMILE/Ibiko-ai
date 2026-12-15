@@ -311,13 +311,28 @@ jobs:
             if grep -A30 "FATAL EXCEPTION" logcat.txt | grep -q "Process: ai.ibiko"; then echo "::error::Ibiko crashed on the emulator"; grep -A40 "FATAL EXCEPTION" logcat.txt; exit 1; fi
             if [ -z "$(adb shell pidof ai.ibiko)" ]; then echo "::error::Ibiko is not running after start"; tail -200 logcat.txt; exit 1; fi
             echo "Ibiko started and is still running"
+            adb root || true
+            sleep 8
+            mkdir -p screens
+            for s in "HomeActivity --es ibiko_tab Home" "HomeActivity --es ibiko_tab Calendar" "HomeActivity --es ibiko_tab Create" "HomeActivity --es ibiko_tab Inbox" "HomeActivity --es ibiko_tab Results" TodayActivity CampaignsActivity CampaignWizardActivity CatalogActivity BusinessSetupActivity PlanActivity AdvertiseActivity ExperimentsActivity LocalSearchActivity ProspectorActivity ReferralsActivity PaymentsActivity SocialActivity SettingsActivity SettingsAutonomyActivity SettingsSocialActivity; do adb shell am start -W -n ai.ibiko/.chat.ui.$s > /dev/null 2>&1; sleep 4; adb exec-out screencap -p > "screens/$(echo $s | sed 's/ --es ibiko_tab /_/').png"; done || true
+            adb logcat -d > logcat-screens.txt || true
 
       - name: Keep the emulator log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: emulator-logcat
-          path: logcat.txt
+          path: |
+            logcat.txt
+            logcat-screens.txt
+
+      - name: Keep screenshots of the main screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-screens
+          path: screens/
+          if-no-files-found: ignore
           if-no-files-found: ignore
           retention-days: 7
 
