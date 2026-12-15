@@ -64,14 +64,8 @@ public class LibraryActivity extends TabsActivity {
             LinearLayout head = new LinearLayout(this);
             head.setGravity(Gravity.CENTER_VERTICAL);
             head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
-            if (host.closable(this)) { // opened on its own (the media library); as a tab it has no close
-                ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_close, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-                close.setContentDescription("Close");
-                int cp = Ui.dp(this, 12);
-                close.setPadding(cp, cp, cp, cp);
-                close.setOnClickListener(v -> finish());
-                Ui.press(close);
-                head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+            if (host.closable(this)) { // opened on its own (the media library); as a tab it has none
+                head.addView(Ui.back(this, v -> finish()));
             } else {
                 head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
             }

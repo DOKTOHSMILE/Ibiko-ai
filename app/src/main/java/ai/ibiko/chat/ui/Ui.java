@@ -97,6 +97,19 @@ final class Ui {
      * A Material icon (res/drawable, Material Symbols Rounded) tinted {@code color}, {@code size} dp, with a round
      * touch ripple and a 48 dp target when it is tapped: the same icon set and the same feedback everywhere.
      */
+    /** The back arrow at the left of a screen's header, 48dp to tap. */
+    public static android.widget.ImageView back(Context c, View.OnClickListener tap) {
+        android.widget.ImageView b = icon(c, ai.ibiko.R.drawable.ic_arrow_back, ACCENT, ai.ibiko.IconSize.STANDARD);
+        b.setContentDescription("Back");
+        b.setTag("back");
+        int p = dp(c, 12);
+        b.setPadding(p, p, p, p);
+        b.setOnClickListener(tap);
+        press(b);
+        b.setLayoutParams(new android.widget.LinearLayout.LayoutParams(dp(c, 48), dp(c, 48)));
+        return b;
+    }
+
     public static android.widget.ImageView icon(Context c, int res, int color, int size) {
         size = ai.ibiko.IconSize.STANDARD; // a tappable icon is always the standard size
         android.widget.ImageView v = new android.widget.ImageView(c);

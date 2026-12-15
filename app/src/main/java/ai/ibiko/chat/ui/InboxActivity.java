@@ -59,7 +59,17 @@ public class InboxActivity extends TabsActivity {
             int pad = Ui.dp(this, 16);
             TextView title = Ui.text(this, "Inbox", 19, Ui.TEXT, true);
             title.setPadding(pad, Ui.dp(this, 16), pad, Ui.dp(this, 4));
-            root.addView(title);
+            if (host.closable(this)) { // its own screen: a back arrow before the title
+                LinearLayout top = new LinearLayout(this);
+                top.setGravity(Gravity.CENTER_VERTICAL);
+                top.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), 0, 0);
+                top.addView(Ui.back(this, v -> finish()));
+                title.setPadding(0, 0, pad, 0);
+                top.addView(title);
+                root.addView(top);
+            } else {
+                root.addView(title);
+            }
             LinearLayout head = new LinearLayout(this);
             head.setGravity(Gravity.CENTER_VERTICAL);
             head.setPadding(pad, Ui.dp(this, 4), pad, Ui.dp(this, 4));

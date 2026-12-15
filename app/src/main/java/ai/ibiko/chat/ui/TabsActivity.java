@@ -32,6 +32,8 @@ public class TabsActivity extends AppCompatActivity {
     private String current;
     /** The tab this screen was opened for (its own page closes the screen). */
     private String openedFor;
+    /** Only Home holds the pager of tabs; any other of these screens, opened from somewhere, stands alone. */
+    private boolean solo;
 
     /** The tab a screen opens on when the intent names none. */
     protected String startTab() {
@@ -70,6 +72,17 @@ public class TabsActivity extends AppCompatActivity {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
+        solo = !(this instanceof HomeActivity);
+        if (solo) { // its own screen: just this page, a back arrow in its header, and the tabs to go elsewhere
+            current = openedFor;
+            View v = page(current).view;
+            root.addView(v, new LinearLayout.LayoutParams(-1, 0, 1f));
+            bar = TabBar.make(this, current);
+            root.addView(bar);
+            setContentView(root);
+            Ui.fitInsets(root);
+            return;
+        }
         pager = new ViewPager2(this);
         pager.setUserInputEnabled(false); // tabs switch from the bar: the pages have their own sideways gestures (drag a post)
         // pages are built when first opened (not all at launch) and kept by this screen, so switching back is instant
@@ -169,6 +182,10 @@ public class TabsActivity extends AppCompatActivity {
 
     /** Shows a tab's page in place and lights its button. */
     void showTab(String tab) {
+        if (solo) { // another tab lives in Home's pager
+            startActivity(TabBar.intent(this, tab));
+            return;
+        }
         current = TabBar.TABS[index(tab)];
         page(current);
         pager.setCurrentItem(index(current), false);
@@ -180,9 +197,9 @@ public class TabsActivity extends AppCompatActivity {
         page(current).onResume();
     }
 
-    /** Whether a page gets a close button: only a screen opened on its own (e.g. the media library), never a tab. */
+    /** Whether a page gets a back arrow: only on a screen of its own, never as a tab in Home's pager. */
     boolean closable(TabPage p) {
-        return !TabBar.HOME.equals(p.tab) && p.tab.equals(openedFor);
+        return solo && p.tab.equals(openedFor);
     }
 
     /** A page asked to close: the screen opened for it closes; a tab of the app goes back to Home, starting fresh. */
@@ -208,7 +225,7 @@ public class TabsActivity extends AppCompatActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (intent != null && intent.getStringExtra(EXTRA_TAB) != null) {
+        if (!solo && intent != null && intent.getStringExtra(EXTRA_TAB) != null) {
             showTab(asked(intent));
         }
     }

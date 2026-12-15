@@ -66,8 +66,12 @@ public class CalendarActivity extends TabsActivity {
 
             LinearLayout head = new LinearLayout(this);
             head.setGravity(Gravity.CENTER_VERTICAL);
-            head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
-            head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4)); // a tab: no close
+            if (host.closable(this)) { // its own screen: a back arrow
+                head.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 4));
+                head.addView(Ui.back(this, v -> finish()));
+            } else {
+                head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4)); // a tab: none
+            }
             head.addView(Ui.text(this, "Calendar", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
             root.addView(head);
 
