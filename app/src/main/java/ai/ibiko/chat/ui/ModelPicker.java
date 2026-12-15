@@ -31,12 +31,12 @@ public final class ModelPicker {
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.setMaxWidth(Ui.dp(c, 110));
+        t.setMaxWidth(Ui.dp(c, 104));
         t.setMinWidth(Ui.dp(c, 48));
         t.setMinHeight(Ui.dp(c, 48));
-        t.setPadding(Ui.dp(c, 12), 0, Ui.dp(c, 8), 0);
-        t.setBackground(new android.graphics.drawable.InsetDrawable(Ui.round(c, Ui.SURFACE, Ui.LINE, 16), 0,
-                Ui.dp(c, 8), 0, Ui.dp(c, 8)));
+        t.setPadding(Ui.dp(c, 14), 0, Ui.dp(c, 10), 0);
+        t.setBackground(new android.graphics.drawable.InsetDrawable(Ui.round(c, Ui.SURFACE, Ui.LINE, 20), 0,
+                Ui.dp(c, 4), 0, Ui.dp(c, 4))); // a 40dp pill inside the 48dp tap target
         android.graphics.drawable.Drawable chevron = c.getDrawable(ai.ibiko.R.drawable.ic_chevron_down).mutate();
         chevron.setTint(Ui.SUB);
         chevron.setBounds(0, 0, Ui.dp(c, 16), Ui.dp(c, 16));

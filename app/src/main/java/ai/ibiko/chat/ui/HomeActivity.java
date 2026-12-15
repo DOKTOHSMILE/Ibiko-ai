@@ -90,12 +90,12 @@ public class HomeActivity extends TabsActivity {
             business.setGravity(Gravity.CENTER_VERTICAL);
             business.setSingleLine(true);
             business.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            business.setMaxWidth(Ui.dp(this, 120));
+            business.setMaxWidth(Ui.dp(this, 136)); // a long name ends in …
             business.setMinWidth(Ui.dp(this, 48));
-            business.setMinHeight(Ui.dp(this, 48)); // the tap target stays 48dp; the pill drawn inside it is 32dp
-            business.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
-            business.setBackground(new android.graphics.drawable.InsetDrawable(Ui.round(this, Ui.SURFACE, Ui.LINE, 16), 0,
-                    Ui.dp(this, 8), 0, Ui.dp(this, 8)));
+            business.setMinHeight(Ui.dp(this, 48)); // the tap target stays 48dp
+            business.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 10), 0);
+            business.setBackground(new android.graphics.drawable.InsetDrawable(Ui.round(this, Ui.SURFACE, Ui.LINE, 20), 0,
+                    Ui.dp(this, 4), 0, Ui.dp(this, 4))); // a 40dp pill inside the 48dp tap target
             android.graphics.drawable.Drawable chevron = getDrawable(ai.ibiko.R.drawable.ic_chevron_down).mutate();
             chevron.setTint(Ui.SUB);
             chevron.setBounds(0, 0, Ui.dp(this, 16), Ui.dp(this, 16));
@@ -104,7 +104,7 @@ public class HomeActivity extends TabsActivity {
             Ui.press(business);
             business.setOnClickListener(v -> switchBusiness());
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
-            bl.rightMargin = Ui.dp(this, 12);
+            bl.rightMargin = Ui.dp(this, 6);
             head.addView(business, bl);
             // the AI model that plans the marketing: one tap to change it
             head.addView(ModelPicker.pill(this, host));
