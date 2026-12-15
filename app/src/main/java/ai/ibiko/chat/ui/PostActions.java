@@ -84,7 +84,7 @@ final class PostActions {
             for (Object[] z : ai.ibiko.social.campaign.AdPoster.SIZES) {
                 int w = (Integer) z[1], h = (Integer) z[2];
                 String html = ai.ibiko.social.campaign.AdPoster.make(c, it, art, w, h);
-                html = ai.ibiko.social.campaign.CampaignArt.inline(app, c, CampaignRunner.catalog(app).inline(html));
+                html = ai.ibiko.social.campaign.CampaignArt.inline(app, c, CampaignRunner.catalog(app, c).inline(html));
                 java.io.File f = ai.ibiko.social.campaign.CampaignImage.render(app, html,
                         new java.io.File(dir, ai.ibiko.social.campaign.Catalog.safe(it.id) + "-" + w + "x" + h + ".jpg"), w, h);
                 if (f != null && PostShareActivity.toGallery(app, f)) {
@@ -169,7 +169,7 @@ final class PostActions {
                     }
                     if (l.equals("See its picture")) {
                         a.startActivity(new Intent(a, HtmlViewActivity.class).putExtra(HtmlViewActivity.EXTRA_HTML,
-                                CampaignRunner.catalog(a).inline(it.imageHtml)));
+                                CampaignRunner.catalog(a, c).inline(it.imageHtml)));
                     } else if (l.equals("Edit the words")) {
                         edit(a, c, it, redraw);
                     } else if (l.equals("Change the date and time")) {

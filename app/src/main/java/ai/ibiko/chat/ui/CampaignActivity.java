@@ -195,7 +195,7 @@ public final class CampaignActivity extends AppCompatActivity {
     /** The people this campaign found: counts, the best few waiting, and the way to all of them. */
     private View leadsCard(final Campaign c) {
         java.util.List<ai.ibiko.social.campaign.Lead> mine = new java.util.ArrayList<ai.ibiko.social.campaign.Lead>();
-        for (ai.ibiko.social.campaign.Lead l : ai.ibiko.social.campaign.LeadSender.store(this).all()) {
+        for (ai.ibiko.social.campaign.Lead l : ai.ibiko.social.campaign.LeadSender.store(this, c).all()) {
             if (c.id.equals(l.campaign)) {
                 mine.add(l);
             }
@@ -296,7 +296,7 @@ public final class CampaignActivity extends AppCompatActivity {
      */
     private View funnelCard(final Campaign c) {
         final ai.ibiko.social.campaign.Funnel f = CampaignRunner.funnel(this);
-        java.util.List<ai.ibiko.social.campaign.Lead> leads = ai.ibiko.social.campaign.LeadSender.store(this).all();
+        java.util.List<ai.ibiko.social.campaign.Lead> leads = ai.ibiko.social.campaign.LeadSender.store(this, c).all();
         int[] n = f.counts(c, leads);
         int[] goal = f.progress(c, leads);
         LinearLayout card = new LinearLayout(this);

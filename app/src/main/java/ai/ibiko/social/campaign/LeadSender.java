@@ -44,7 +44,14 @@ public final class LeadSender {
     }
 
     public static LeadStore store(Context c) {
-        return new LeadStore(new File(c.getFilesDir(), "campaigns"));
+        return new LeadStore(ai.ibiko.marketing.Workspace.file(c, "campaigns/leads.json").getParentFile());
+    }
+
+    /** The leads of the business a campaign is for (its client's, when it's a client's campaign). */
+    public static LeadStore store(Context c, Campaign camp) {
+        String id = camp == null || camp.brief == null ? "" : camp.brief.brandId;
+        return new LeadStore(ai.ibiko.marketing.Workspace.file(c, ai.ibiko.marketing.Workspace.brand(c, id),
+                "campaigns/leads.json").getParentFile());
     }
 
     /**
@@ -52,11 +59,16 @@ public final class LeadSender {
      * {@link Lead#FOLLOW_UP_MS}): one notification for all of them. Each lead is reminded twice at most.
      */
     public static synchronized int remind(Context c, long now) {
-        LeadStore store = store(c);
+        // every business's leads: a client's pitches need following up too
         java.util.List<Lead> due = new java.util.ArrayList<Lead>();
-        for (Lead l : store.all()) {
-            if (l.dueFollowUp(now)) {
-                due.add(l);
+        java.util.Map<Lead, LeadStore> from = new java.util.IdentityHashMap<Lead, LeadStore>();
+        for (File f : ai.ibiko.marketing.Workspace.every(c, "campaigns/leads.json")) {
+            LeadStore s = new LeadStore(f.getParentFile());
+            for (Lead l : s.all()) {
+                if (l.dueFollowUp(now)) {
+                    due.add(l);
+                    from.put(l, s);
+                }
             }
         }
         if (due.isEmpty()) {
@@ -67,7 +79,7 @@ public final class LeadSender {
             l.followUpAt = l.remindedAt > 0 ? 0 : now + Lead.FOLLOW_UP_MS; // a second reminder, then no more
             l.remindedAt = now;
             try {
-                store.put(l);
+                from.get(l).put(l);
             } catch (IOException ignored) {
                 // reminded again next time
             }

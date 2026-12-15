@@ -28,6 +28,33 @@ public final class Workspace {
         return file(c, now, path);
     }
 
+    /** The business a record belongs to: the one with {@code brandId}, else (for older records) the one in use. */
+    public static Brand brand(Context c, String brandId) {
+        try {
+            Brand b = brandId == null || brandId.isEmpty() ? null : CampaignRunner.brands(c).get(brandId);
+            return b != null ? b : CampaignRunner.brands(c).current();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The distinct folders of every workspace for {@code path}: the owner's, then each client's. */
+    public static java.util.List<File> every(Context c, String path) {
+        java.util.List<File> out = new java.util.ArrayList<File>();
+        out.add(new File(c.getFilesDir(), path));
+        try {
+            for (Brand b : CampaignRunner.brands(c).all()) {
+                File f = file(c, b, path);
+                if (!out.contains(f)) {
+                    out.add(f);
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // the owner's alone
+        }
+        return out;
+    }
+
     /** The file for {@code path} in a given business's workspace. */
     public static File file(Context c, Brand b, String path) {
         return file(c.getFilesDir(), b, path);

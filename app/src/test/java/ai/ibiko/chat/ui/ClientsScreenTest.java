@@ -42,8 +42,27 @@ public class ClientsScreenTest {
         buyer.at = System.currentTimeMillis();
         CustomerStore.of(c).put(buyer);
         assertEquals(1, CustomerStore.of(c).all().size());
+        ai.ibiko.social.campaign.Product shoe = new ai.ibiko.social.campaign.Product();
+        shoe.id = "p1";
+        shoe.name = "Block heels";
+        CampaignRunner.catalog(c).put(shoe);
         CampaignRunner.brands(c).use(mine.id);
         assertEquals("the owner's workspace doesn't see the client's customer", 0, CustomerStore.of(c).all().size());
+        assertEquals("nor the client's products", 0, CampaignRunner.catalog(c).all().size());
+
+        // a client's campaign finds its products and keeps its leads in the client's workspace, whatever is in use
+        ai.ibiko.social.campaign.Campaign hers = new ai.ibiko.social.campaign.Campaign();
+        hers.id = "c1";
+        hers.brief.brandId = ada.id;
+        assertEquals(1, CampaignRunner.catalog(c, hers).all().size());
+        ai.ibiko.social.campaign.Lead lead = new ai.ibiko.social.campaign.Lead();
+        lead.id = "l1";
+        lead.campaign = "c1";
+        lead.url = "https://example.com/post/1";
+        ai.ibiko.social.campaign.LeadSender.store(c, hers).put(lead);
+        assertEquals(0, ai.ibiko.social.campaign.LeadSender.store(c).all().size());
+        assertEquals(1, ai.ibiko.social.campaign.LeadSender.store(c, hers).all().size());
+        assertEquals("reminders look in every workspace", 2, ai.ibiko.marketing.Workspace.every(c, "campaigns/leads.json").size());
 
         ClientsActivity a = Robolectric.buildActivity(ClientsActivity.class).create().start().resume().visible().get();
         View page = a.getWindow().getDecorView();
