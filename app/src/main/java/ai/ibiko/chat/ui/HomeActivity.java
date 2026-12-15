@@ -91,6 +91,14 @@ public class HomeActivity extends TabsActivity {
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
             bl.rightMargin = Ui.dp(this, 12);
             head.addView(business, bl);
+            TextView more = Ui.text(this, "\u22EE", 22, Ui.TEXT, true);
+            more.setTag("home_menu");
+            more.setGravity(Gravity.CENTER);
+            more.setMinWidth(Ui.dp(this, 48));
+            more.setMinHeight(Ui.dp(this, 48));
+            more.setContentDescription("Menu");
+            more.setOnClickListener(this::menu);
+            head.addView(more);
             root.addView(head);
             body = new LinearLayout(this);
             body.setOrientation(LinearLayout.VERTICAL);
@@ -142,6 +150,52 @@ public class HomeActivity extends TabsActivity {
                 showBusiness();
                 draw();
             }).setNegativeButton("Cancel", null).show();
+        }
+
+        /** The main menu: everything that isn't one of the five tabs, so no screen is out of reach from Home. */
+        void menu(android.view.View anchor) {
+            android.widget.PopupMenu m = new android.widget.PopupMenu(this, anchor);
+            String[] items = {"Chat with Ibiko", "Today's posts", "Campaigns", "Catalog", "Library", "Your business",
+                    "Social accounts", "Settings"};
+            for (int i = 0; i < items.length; i++) {
+                m.getMenu().add(0, i, i, items[i]);
+            }
+            m.setOnMenuItemClickListener(item -> {
+                open(item.getItemId());
+                return true;
+            });
+            m.show();
+        }
+
+        /** Opens the menu's item by its place in the list. */
+        void open(int item) {
+            switch (item) {
+                case 0:
+                    startActivity(new Intent(this, ai.ibiko.MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                            | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                    break;
+                case 1:
+                    startActivity(new Intent(this, TodayActivity.class));
+                    break;
+                case 2:
+                    startActivity(new Intent(this, CampaignsActivity.class));
+                    break;
+                case 3:
+                    startActivity(new Intent(this, CatalogActivity.class));
+                    break;
+                case 4:
+                    startActivity(LibraryActivity.intent(this, LibraryActivity.MEDIA));
+                    break;
+                case 5:
+                    startActivity(new Intent(this, BusinessSetupActivity.class));
+                    break;
+                case 6:
+                    startActivity(new Intent(this, SettingsSocialActivity.class));
+                    break;
+                default:
+                    startActivity(new Intent(this, SettingsActivity.class));
+                    break;
+            }
         }
 
         /** The Autopilot card: progress against the month's goal and what to change, each approved by the owner. */
