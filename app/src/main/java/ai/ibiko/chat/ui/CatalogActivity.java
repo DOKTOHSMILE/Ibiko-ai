@@ -161,6 +161,10 @@ public final class CatalogActivity extends AppCompatActivity {
             kit.setOnClickListener(v -> startActivity(new Intent(this, ProductKitActivity.class)
                     .putExtra(ProductKitActivity.EXTRA_ID, editing.id)));
             body.addView(kit, Ui.wide(this, 8));
+            TextView plan = Ui.button(this, "Plan a campaign for it", false);
+            plan.setTag("product_campaign");
+            plan.setOnClickListener(v -> startActivity(CampaignWizardActivity.forProduct(this, editing.id)));
+            body.addView(plan, Ui.wide(this, 8));
         }
         name = field("Name", "E.g. Rechargeable stun torch", editing.name, 1);
         price = field("Price in naira", "E.g. 18,000", plain(editing.price), 1);
