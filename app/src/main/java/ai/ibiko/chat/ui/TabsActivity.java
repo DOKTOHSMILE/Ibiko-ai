@@ -72,7 +72,7 @@ public class TabsActivity extends AppCompatActivity {
         root.setBackgroundColor(Ui.BG);
         pager = new ViewPager2(this);
         pager.setUserInputEnabled(false); // tabs switch from the bar: the pages have their own sideways gestures (drag a post)
-        pager.setOffscreenPageLimit(TabBar.TABS.length - 1); // a page opened once stays built
+        // pages are built when first opened (not all at launch) and kept by this screen, so switching back is instant
         pager.setAdapter(new FragmentStateAdapter(this) {
             @NonNull
             @Override
