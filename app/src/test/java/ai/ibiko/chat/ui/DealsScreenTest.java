@@ -99,4 +99,31 @@ public class DealsScreenTest {
         assertEquals(1, counted);
         assertEquals(2000, DealStore.of(c).get(d.id).realProfit());
     }
+
+    @Test
+    public void aQuietDealShowsOnHomeAndOffersAReminder() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        Deal d = new Deal();
+        d.id = "quiet1";
+        d.product = "Leather bag";
+        Deal.Offer o = new Deal.Offer();
+        o.price = 10000;
+        d.offers.add(o);
+        d.step(Deal.Stage.QUOTED, 0, System.currentTimeMillis() - 3 * 86_400_000L);
+        DealStore.of(c).put(d);
+        HomeActivity home = Robolectric.buildActivity(HomeActivity.class).create().start().resume().visible().get();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        View line = home.getWindow().getDecorView().findViewWithTag("home_deal_quiet1");
+        assertNotNull("the quiet deal is on Home", line);
+        line.performClick();
+        Intent opened = Shadows.shadowOf(home).getNextStartedActivity();
+        assertEquals("quiet1", opened.getStringExtra(DealsActivity.DEAL));
+        DealsActivity a = Robolectric.buildActivity(DealsActivity.class, opened).create().start().resume().visible().get();
+        assertNotNull(a.getWindow().getDecorView().findViewWithTag("deal_nudge"));
+        View remind = a.getWindow().getDecorView().findViewWithTag("deal_remind");
+        assertNotNull(remind);
+        remind.performClick();
+        assertFalse("a reminder counts as touching the deal", DealStore.of(c).get("quiet1").quiet(System.currentTimeMillis()));
+        DealStore.of(c).remove("quiet1");
+    }
 }

@@ -248,6 +248,20 @@ public class LibraryActivity extends TabsActivity {
             }
             // how dependably posts go out, counted on the phone (never uploaded): the last 30 days
             long now = System.currentTimeMillis();
+            // deals brokered: delivered and their profit in the period, what's open, customers' money held
+            List<ai.ibiko.marketing.Deal> deals = ai.ibiko.marketing.DealStore.of(this).all();
+            if (!deals.isEmpty()) {
+                ai.ibiko.marketing.Deal.Summary ds = ai.ibiko.marketing.Deal.summary(deals, now - days * 86_400_000L);
+                body.addView(Cards.label(this, "Deals, last " + days + " days"), Ui.wide(this, 4));
+                LinearLayout tiles = Cards.row(this,
+                        Cards.statTile(this, "Delivered", String.valueOf(ds.delivered), ds.delivered == 1 ? "deal" : "deals"),
+                        Cards.statTile(this, "Profit", ai.ibiko.marketing.Deal.naira(ds.profit), "made"),
+                        Cards.statTile(this, "Open", String.valueOf(ds.open),
+                                ds.held > 0 ? ai.ibiko.marketing.Deal.naira(ds.held) + " held" : "in progress"));
+                tiles.setTag("results_deals");
+                tiles.setOnClickListener(v -> startActivity(DealsActivity.intent(this)));
+                body.addView(tiles, Ui.wide(this, 8));
+            }
             ai.ibiko.social.campaign.OnTime ot = ai.ibiko.social.campaign.OnTime.of(all, now - days * 86_400_000L, now);
             if (ot.due > 0) {
                 body.addView(Cards.label(this, "Posting, last " + days + " days"), Ui.wide(this, 4));
