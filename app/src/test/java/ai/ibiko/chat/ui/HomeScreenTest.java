@@ -93,6 +93,10 @@ public class HomeScreenTest {
         assertTrue(all, all.contains("SET UP (") && all.contains("Tell Ibiko about your business"));
         org.junit.Assert.assertNotNull(a.getWindow().getDecorView().findViewWithTag("home_ask"));
         org.junit.Assert.assertNotNull("Home has a menu", a.getWindow().getDecorView().findViewWithTag("home_menu"));
+        a.getWindow().getDecorView().findViewWithTag("home_chat").performClick();
+        org.junit.Assert.assertEquals("the chat icon opens Ibiko's chat", ai.ibiko.MainActivity.class.getName(),
+                org.robolectric.Shadows.shadowOf(a).getNextStartedActivity().getComponent().getClassName());
+        org.junit.Assert.assertEquals(5, HomeActivity.Page.MENU.length);
         a.page(HomeActivity.Page.class).open("Settings");
         android.content.Intent settings = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
         org.junit.Assert.assertEquals(SettingsActivity.class.getName(), settings.getComponent().getClassName());

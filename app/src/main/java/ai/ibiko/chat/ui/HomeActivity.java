@@ -113,6 +113,12 @@ public class HomeActivity extends TabsActivity {
             more.setMinHeight(Ui.dp(this, 48));
             more.setContentDescription("Menu");
             more.setOnClickListener(this::menu);
+            // Ibiko's chat, one tap from Home's top bar
+            android.widget.ImageView chat = Ui.icon(this, ai.ibiko.R.drawable.ic_ibiko_chat, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
+            chat.setTag("home_chat");
+            chat.setContentDescription("Chat with Ibiko");
+            chat.setOnClickListener(v -> open("Chat with Ibiko"));
+            head.addView(chat);
             head.addView(more);
             root.addView(head);
             body = new LinearLayout(this);
@@ -181,8 +187,9 @@ public class HomeActivity extends TabsActivity {
         }
 
         /** The main menu: everything that isn't one of the five tabs, so no screen is out of reach from Home. */
-        static final String[] MENU = {"Chat with Ibiko", "Today's posts", "Campaigns", "Deals", "Clients and reports", "Catalog", "Library", "Notifications",
-                "Your business", "Social accounts", "Autopilot and limits", "Payments", "Settings"};
+        // kept short: Ibiko's chat is the bar at the top of Home, the tabs below hold posts, campaigns and results,
+        // and Settings holds accounts, autopilot, payments and notifications
+        static final String[] MENU = {"Deals", "Clients and reports", "Catalog", "Your business", "Settings"};
 
         void menu(android.view.View anchor) {
             android.widget.PopupMenu m = new android.widget.PopupMenu(this, anchor);
@@ -456,11 +463,7 @@ public class HomeActivity extends TabsActivity {
             today.setOnClickListener(v -> startActivity(new Intent(this, TodayActivity.class)));
             body.addView(today, Ui.wide(this, 12));
 
-            // actions
-            TextView chat = Ui.button(this, "Chat with Ibiko", false);
-            chat.setTag("home_chat");
-            chat.setOnClickListener(v -> finish()); // the chat is underneath
-            body.addView(chat, Ui.wide(this, 16));
+            // actions (Ibiko's chat is the icon in the top bar)
             TextView plan7 = Ui.button(this, "Plan a week of posts", true);
             plan7.setTag("home_plan");
             plan7.setOnClickListener(v -> startActivity(new Intent(this, CampaignWizardActivity.class)));
