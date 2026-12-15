@@ -229,7 +229,7 @@ public final class HomeActivity extends AppCompatActivity {
         TextView reply = Ui.button(this, "Draft a WhatsApp reply", false);
         reply.setOnClickListener(v -> reply());
         body.addView(reply, Ui.wide(this, 10));
-        boolean stopped = !getSharedPreferences(PREFS, MODE_PRIVATE).getStringSet(STOPPED, new java.util.HashSet<String>()).isEmpty();
+        boolean stopped = getSharedPreferences(PREFS, MODE_PRIVATE).contains(STOPPED); // also stops the agent, even with no campaign running
         TextView stop = Ui.button(this, stopped ? "Resume the stopped campaigns" : "Stop everything", false);
         stop.setOnClickListener(v -> stop(all, stopped));
         body.addView(stop, Ui.wide(this, 10));
