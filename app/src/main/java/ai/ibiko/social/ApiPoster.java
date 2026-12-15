@@ -22,6 +22,8 @@ import java.util.Map;
 public final class ApiPoster {
     static final String PREFS = "ibiko_api_post";
     public static final String FB_PAGE = "fb_page", FB_TOKEN = "fb_token", X_TOKEN = "x_token";
+    /** Whether the saved Facebook key is known to be the Page's own token. */
+    static final String FB_IS_PAGE = "fb_is_page";
     static final String GRAPH = "https://graph.facebook.com/v21.0/", X_API = "https://api.x.com/2/";
 
     /** What the network said: posted (with the post's link), or why not. */
@@ -45,6 +47,7 @@ public final class ApiPoster {
         e.putString(FB_PAGE, fbPage == null ? "" : fbPage.trim());
         if (fbToken != null) {
             e.putString(FB_TOKEN, fbToken.trim().isEmpty() ? "" : ai.ibiko.llm.ProviderStore.seal(fbToken.trim()));
+            e.putBoolean(FB_IS_PAGE, false); // a new key is checked once: a personal token is swapped for the Page's
         }
         if (xToken != null) {
             e.putString(X_TOKEN, xToken.trim().isEmpty() ? "" : ai.ibiko.llm.ProviderStore.seal(xToken.trim()));
@@ -66,6 +69,36 @@ public final class ApiPoster {
                 c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(name, ""));
     }
 
+    /**
+     * The Page's own token. Facebook only lets a Page token post to a Page: a personal (user) token gets error #200
+     * about publish_actions. When the saved key is a personal token that manages this Page, it is swapped once for
+     * the Page's token (from a long-lived personal token, a Page token that does not expire) and saved instead.
+     * Off the main thread.
+     */
+    static String facebookToken(android.content.Context c) {
+        String tok = token(c, FB_TOKEN);
+        android.content.SharedPreferences p = c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE);
+        if (tok.isEmpty() || p.getBoolean(FB_IS_PAGE, false) || page(c).isEmpty()) {
+            return tok;
+        }
+        try {
+            String[] r = get(GRAPH + enc(page(c)) + "?fields=access_token&access_token=" + enc(tok), null);
+            String pageTok = pageTokenFrom(r[0], r[1]);
+            if (!pageTok.isEmpty()) {
+                p.edit().putString(FB_TOKEN, ai.ibiko.llm.ProviderStore.seal(pageTok)).putBoolean(FB_IS_PAGE, true).apply();
+                return pageTok;
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // offline: try with the key as saved; the swap is tried again next time
+        }
+        return tok;
+    }
+
+    /** The Page token in Facebook's answer to "?fields=access_token", or "" when there is none. */
+    static String pageTokenFrom(String code, String body) {
+        return code.startsWith("2") ? MiniJson.str(json(body).get("access_token"), "").trim() : "";
+    }
+
     /** Whether this network can post through its API on this phone. */
     public static boolean ready(android.content.Context c, Platform p) {
         if (p == Platform.FACEBOOK) {
@@ -82,7 +115,7 @@ public final class ApiPoster {
         StringBuilder out = new StringBuilder();
         try {
             if (has(c, FB_TOKEN) && !page(c).isEmpty()) {
-                String[] r = get(GRAPH + enc(page(c)) + "?fields=name&access_token=" + enc(token(c, FB_TOKEN)), null);
+                String[] r = get(GRAPH + enc(page(c)) + "?fields=name&access_token=" + enc(facebookToken(c)), null);
                 Map<String, Object> m = json(r[1]);
                 String name = MiniJson.str(m.get("name"), "");
                 out.append(r[0].startsWith("2") && !name.isEmpty() ? "Facebook: works, posting as the Page \u201C" + name + "\u201D."
@@ -174,7 +207,7 @@ public final class ApiPoster {
     public static Sent post(android.content.Context c, Platform p, String words, File picture) {
         try {
             if (p == Platform.FACEBOOK) {
-                String tok = token(c, FB_TOKEN);
+                String tok = facebookToken(c);
                 if (tok.isEmpty()) {
                     return new Sent(false, "", "the Facebook key couldn't be opened on this phone; enter it again in Settings");
                 }
@@ -205,6 +238,12 @@ public final class ApiPoster {
         return facebookSaid(r[0], r[1]);
     }
 
+    /** What to do when Facebook refuses a personal token for a Page post. */
+    static final String PERSONAL_TOKEN = "the key saved is a personal (user) token, and Facebook only takes the Page's"
+            + " own token for Page posts. Ibiko couldn't swap it: in Graph API Explorer pick your app, add pages_show_list,"
+            + " pages_manage_posts and pages_read_engagement, Generate Access Token and tick your Page, then paste the"
+            + " new token here and tap Check the keys.";
+
     /** The Graph API's answer read: a post id (its link) or its error message. */
     static Sent facebookSaid(String code, String body) {
         Map<String, Object> m = json(body);
@@ -213,6 +252,9 @@ public final class ApiPoster {
             return new Sent(true, "https://www.facebook.com/" + id, "");
         }
         String why = MiniJson.str(MiniJson.obj(m.get("error")).get("message"), "");
+        if (why.contains("publish_actions")) {
+            return new Sent(false, "", PERSONAL_TOKEN);
+        }
         return new Sent(false, "", "Facebook said: " + (why.isEmpty() ? "HTTP " + code : why));
     }
 
