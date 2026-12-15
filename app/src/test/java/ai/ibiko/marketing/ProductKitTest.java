@@ -54,9 +54,9 @@ public class ProductKitTest {
     }
 
     @Test
-    public void pidginVoiceSoldOutAndMissingFacts() {
-        List<ProductKit.Piece> kit = ProductKit.make(gown(), shop("Pidgin, playful"));
-        assertTrue(kit.get(0).text, kit.get(0).text.contains("E dey for: S, M, L") && kit.get(0).text.contains("Na only 3 remain."));
+    public void standardEnglishSoldOutAndMissingFacts() {
+        List<ProductKit.Piece> kit = ProductKit.make(gown(), shop("Pidgin, playful")); // an old saved voice: still standard English
+        assertTrue(kit.get(0).text, kit.get(0).text.contains("Available in: S, M, L") && kit.get(0).text.contains("Only 3 left."));
         Product gone = gown();
         gone.stock = "0";
         assertTrue("sold out: nothing to sell", ProductKit.make(gone, shop("")).isEmpty());

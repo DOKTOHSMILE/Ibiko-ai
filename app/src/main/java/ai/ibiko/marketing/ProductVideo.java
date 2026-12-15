@@ -2,7 +2,6 @@ package ai.ibiko.marketing;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import ai.ibiko.social.campaign.Brand;
 import ai.ibiko.social.campaign.Product;
@@ -40,7 +39,6 @@ public final class ProductVideo {
         if (p == null || p.name.trim().isEmpty() || p.soldOut()) {
             return out;
         }
-        boolean pidgin = b != null && b.voice.toLowerCase(Locale.ROOT).contains("pidgin");
         String price = ProductKit.price(p.price);
         String head = p.name.trim() + (price.isEmpty() ? "" : "\n" + price);
         // the facts in order of use to a buyer: what it is, the sizes, how few are left, then the rest of the words
@@ -56,15 +54,15 @@ public final class ProductVideo {
             middle.add(said.remove(0));
         }
         if (!p.variants.trim().isEmpty()) {
-            middle.add((pidgin ? "E dey for: " : "Available in: ") + p.variants.trim());
+            middle.add("Available in: " + p.variants.trim());
         }
         String stock = p.stock == null ? "" : p.stock.trim();
         if (stock.matches("[1-5]")) {
-            middle.add(pidgin ? "Na only " + stock + " remain" : "Only " + stock + " left");
+            middle.add("Only " + stock + " left");
         }
         middle.addAll(said);
         String number = b == null ? "" : b.whatsapp.trim();
-        String close = (pidgin ? "Send us message for WhatsApp" : "Order on WhatsApp") + (number.isEmpty() ? "" : "\n" + number);
+        String close = "Order on WhatsApp" + (number.isEmpty() ? "" : "\n" + number);
 
         int slides = seconds <= 5 ? 2 : seconds <= 15 ? 3 : 5;
         out.lines.add(head);

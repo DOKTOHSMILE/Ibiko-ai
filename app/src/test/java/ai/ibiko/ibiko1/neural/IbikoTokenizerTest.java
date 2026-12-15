@@ -38,7 +38,7 @@ public class IbikoTokenizerTest {
         bpe = Tokenizer.read(asset("knowledge/neural/bpe.ibk"));
         Embeddings e = Embeddings.read(asset("knowledge/neural/vectors.ibk"), bpe);
         List<String> words = new ArrayList<String>(e.words());
-        // the words the dictionary lacks (Nigerian and Pidgin words among them): whole tokens too
+        // the words the dictionary lacks (Nigerian English words among them): whole tokens too
         try (BufferedReader r = new BufferedReader(new InputStreamReader(TextCode.open(IbikoTokenizerTest::asset,
                 "knowledge/lexicon_more.tsv"), StandardCharsets.UTF_8))) {
             String line;
@@ -50,13 +50,13 @@ public class IbikoTokenizerTest {
             }
         }
         Set<String> units = new LinkedHashSet<String>(ai.ibiko.ibiko1.language.PhrasalVerbs.TABLE_KEYS());
-        units.addAll(Arrays.asList("chinua achebe", "raining cats and dogs", "break the ice", "no wahala", "how far", "thank you"));
+        units.addAll(Arrays.asList("chinua achebe", "raining cats and dogs", "break the ice", "no wahala", "thank you"));
         v2 = new IbikoTokenizer(words, units, bpe);
     }
 
     @Test
     public void losslessOnAnyText() {
-        String[] texts = {"The capital of Nigeria is Abuja.", "  two  spaces,\nnew lines\tand tabs  ", "Wahala dey o! Abeg, how far? 😅",
+        String[] texts = {"The capital of Nigeria is Abuja.", "  two  spaces,\nnew lines\tand tabs  ", "No wahala! Please, how is it going? 😅",
             "iPhone 15 costs ₦1,250,000.50 (about $800).", "UNHAPPINESS and unhappiness and Unhappiness", "Ẹ jọ̀ọ́, ṣé o wà?",
             "e-mail, don't, rock'n'roll — “quotes”", "", "x", "1234567890", "running, making, happiest, carefully, rebuilt"};
         for (String t : texts) {
@@ -78,7 +78,7 @@ public class IbikoTokenizerTest {
         assertEquals(1, v2.encode("give up").size());
         assertEquals(1, v2.encode("Chinua Achebe").size());
         assertEquals(1, v2.encode("raining cats and dogs").size());
-        for (String w : new String[]{"wahala", "abeg", "japa"}) {
+        for (String w : new String[]{"wahala", "japa"}) {
             assertEquals(w + " whole: " + v2.encode(w), 1, v2.encode(w).size());
         }
         assertEquals("a known word stays whole", 1, v2.encode("unhappiness").size());
@@ -103,8 +103,8 @@ public class IbikoTokenizerTest {
 
     static final String ENGLISH = "The government announced that the unemployment rate had fallen sharply after the rebuilding programme "
             + "was carefully extended to rural communities where farmers were struggling with unpredictable harvests and rising prices";
-    static final String PIDGIN = "Abeg make you no vex, wahala dey for market today, the oga talk say na tomorrow we go japa, "
-            + "no wahala, how far, I dey come now now, una well done, e don do";
+    static final String NIGERIAN = "The oga at the market said there was no wahala with the delivery, but the danfo was late again, "
+            + "so we bought jollof and suya, and the okada man promised to come back tomorrow";
 
     /** Tokens a tokenizer needs per word of a text (lower is better: less to compute, more context in the same window). */
     private static double bpePerWord(String text) {
@@ -119,10 +119,10 @@ public class IbikoTokenizerTest {
 
     @Test
     public void fewerTokensPerWordThanBpe() {
-        double be = bpePerWord(ENGLISH), ve = v2PerWord(ENGLISH), bp = bpePerWord(PIDGIN), vp = v2PerWord(PIDGIN);
-        System.out.printf("tokens per word  English: BPE %.2f, v2 %.2f   Pidgin: BPE %.2f, v2 %.2f%n", be, ve, bp, vp);
+        double be = bpePerWord(ENGLISH), ve = v2PerWord(ENGLISH), bp = bpePerWord(NIGERIAN), vp = v2PerWord(NIGERIAN);
+        System.out.printf("tokens per word  English: BPE %.2f, v2 %.2f   Nigerian English: BPE %.2f, v2 %.2f%n", be, ve, bp, vp);
         assertTrue("English " + ve + " vs " + be, ve <= be);
-        assertTrue("Pidgin " + vp + " vs " + bp, vp <= bp);
+        assertTrue("Nigerian English " + vp + " vs " + bp, vp <= bp);
     }
 
     /** Words with their real part boundaries (character positions). */

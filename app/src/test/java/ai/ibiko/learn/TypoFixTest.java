@@ -41,7 +41,7 @@ public class TypoFixTest {
         String[] same = {
             "He went home and the children played",          // inflected and irregular forms
             "She pushed the commits and pulled the repos",
-            "Abeg wetin dey happen for Lagos",               // Pidgin, short words
+            "Oga, the japa talk in Lagos is gist",          // Nigerian English words
             "Ask Chinedu about the Doktohsmile account",      // names: capitals mid-sentence
             "I'm sure it doesn't matter",                    // contractions
             "git push origin main",                          // a command

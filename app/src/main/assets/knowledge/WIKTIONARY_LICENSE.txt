@@ -9,6 +9,6 @@ Wiktionary's text is licensed under the Creative Commons Attribution-ShareAlike 
 shortened (the first few senses of each word kept) and put in the dictionary's columns; those files are
 shared under the same licence.
 
-The Nigerian and Pidgin sayings in expressions.tsv whose meanings Wiktionary lacked were written for Ibiko.
+The Nigerian English sayings in expressions.tsv whose meanings Wiktionary lacked were written for Ibiko.
 
 Built by tools/build_lexicon_more.py and tools/build_expressions.py.

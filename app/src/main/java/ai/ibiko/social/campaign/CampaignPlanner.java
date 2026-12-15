@@ -257,15 +257,11 @@ public final class CampaignPlanner {
     }
 
     /**
-     * The language line for a tone that names one: Nigerian Pidgin, or Nigerian English (naira prices, local
+     * The language line for a tone that names one: Nigerian English (naira prices, local
      * phrasing); "" otherwise. Prices always stay exactly as the brief gives them.
      */
     static String language(String tone) {
         String t = tone == null ? "" : tone.toLowerCase(java.util.Locale.ROOT);
-        if (t.contains("pidgin")) {
-            return " Write every post in Nigerian Pidgin (easy to read, warm, never mocking), keeping prices, names and"
-                    + " links exactly as given.";
-        }
         if (t.contains("nigerian")) {
             return " Write in Nigerian English, the way customers in Nigeria talk to a shop they trust; prices in naira"
                     + " exactly as given.";

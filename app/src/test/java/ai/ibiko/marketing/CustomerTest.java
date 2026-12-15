@@ -15,21 +15,21 @@ public class CustomerTest {
     private static final long DAY = 24 * 3600_000L;
 
     @Test
-    public void readinessRisesWithBuyingWordsInEnglishAndPidgin() {
+    public void readinessRisesWithBuyingWords() {
         Customer c = new Customer();
         c.heard("Good evening", 0);
         assertEquals(10, Readiness.score(c));
         assertEquals(Customer.Stage.INTEREST, c.stage);
-        c.heard("How much be this one?", 1);
+        c.heard("How much is this one?", 1);
         assertEquals(25, Readiness.score(c));
-        c.heard("You fit deliver to Ikeja? I want size 42", 2);
+        c.heard("Can you deliver to Ikeja? I want size 42", 2);
         assertEquals(55, Readiness.score(c));
-        c.heard("Abeg send account", 3);
+        c.heard("Please send your account number", 3);
         assertTrue(Readiness.score(c) >= Readiness.READY);
         assertEquals(Customer.Stage.READY, c.stage);
 
         Customer slow = new Customer();
-        slow.heard("How much? E too cost, I go call you next week", 0);
+        slow.heard("How much? It's too expensive, I'll call you next week", 0);
         assertEquals(0, Readiness.score(slow));
         assertTrue("a post or purpose isn't POS", Readiness.score(withWords("I saw your post")) < 20);
     }
@@ -59,7 +59,7 @@ public class CustomerTest {
         Customer price = new Customer();
         price.name = "Chidi Okafor";
         price.product = "leather sandals";
-        price.heard("How much? E too cost", now - 3 * DAY);
+        price.heard("How much? It's too expensive", now - 3 * DAY);
         Customer asked = new Customer();
         asked.heard("How much is it?", now - 5 * DAY);
         Customer fresh = new Customer();
@@ -91,7 +91,7 @@ public class CustomerTest {
         c.id = "c1";
         c.name = "Ada";
         c.phone = "+234 803 123 4567";
-        c.heard("Abeg how much?", 5);
+        c.heard("Please, how much?", 5);
         store.put(c);
         c.said("₦18,000", 6);
         store.put(c);

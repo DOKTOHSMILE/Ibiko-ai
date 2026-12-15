@@ -1,8 +1,7 @@
 # Words the dictionary (Open English WordNet) lacks, added from Wiktionary by tools/build_lexicon_more.py.
 # One word a line. The first part is picked by hand; the rest are the encyclopedia's most used words not in WordNet.
-# ---- Nigerian English and Pidgin
+# ---- Nigerian English
 wahala
-abeg
 oga
 madam
 okada
@@ -10,15 +9,9 @@ danfo
 keke
 jollof
 japa
-sabi
-wetin
-dey
 abi
-sef
 shey
 ehen
-una
-pikin
 owambe
 gele
 agbada
@@ -1682,7 +1675,6 @@ ortiz
 sanamahism
 boca
 barnard
-una
 gerry
 sammy
 vertebrae
@@ -4398,7 +4390,6 @@ valery
 carrey
 mysterio
 oxley
-dey
 baekje
 packard
 keanu

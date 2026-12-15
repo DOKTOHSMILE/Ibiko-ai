@@ -94,8 +94,8 @@ public class ReleaseOneTest {
     }
 
     @Test
-    public void pidginToneWritesInPidgin() {
-        assertTrue(CampaignPlanner.language("Friendly, in Pidgin").contains("Nigerian Pidgin"));
+    public void postsAreNeverInPidgin() {
+        assertFalse(CampaignPlanner.language("Friendly, in Pidgin").contains("Pidgin"));
         assertTrue(CampaignPlanner.language("Nigerian English").contains("Nigerian English"));
         assertEquals("", CampaignPlanner.language("playful"));
     }
@@ -104,20 +104,20 @@ public class ReleaseOneTest {
     public void replyDraftUsesRealProductsAndNeverSends() {
         Brand b = new Brand();
         b.name = "Ada Shoes";
-        b.voice = "Pidgin";
+        b.voice = "Nigerian English";
         Product p = new Product();
         p.id = "p1";
         p.name = "Loafers";
         p.price = "\u20A618,000";
         List<Product> ps = new ArrayList<Product>();
         ps.add(p);
-        String pr = ReplyDraft.prompt(b, ps, "", "How much be the loafers?");
+        String pr = ReplyDraft.prompt(b, ps, "", "How much are the loafers?");
         assertTrue(pr, pr.contains("Loafers, \u20A618,000"));
-        assertTrue(pr, pr.contains("How much be the loafers?"));
-        assertTrue(ReplyDraft.system(b).contains("Pidgin"));
-        SalesBot.Draft d = ReplyDraft.draft((sys, ask, t) -> "{\"reply\":\"Na \u20A618,000 o\",\"kind\":\"price\",\"handover\":false}",
+        assertTrue(pr, pr.contains("How much are the loafers?"));
+        assertTrue(ReplyDraft.system(b).contains("Nigerian English") && !ReplyDraft.system(b).contains("Pidgin"));
+        SalesBot.Draft d = ReplyDraft.draft((sys, ask, t) -> "{\"reply\":\"It is \u20A618,000\",\"kind\":\"price\",\"handover\":false}",
                 b, ps, "p1", "How much?");
-        assertEquals("Na \u20A618,000 o", d.reply);
+        assertEquals("It is \u20A618,000", d.reply);
         assertEquals(null, ReplyDraft.draft((sys, ask, t) -> "x", b, ps, "", ""));
     }
 

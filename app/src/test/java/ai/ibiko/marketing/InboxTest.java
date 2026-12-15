@@ -46,12 +46,12 @@ public class InboxTest {
 
     @Test
     public void theCardShowsStageReadinessAndTheLastWords() {
-        Customer a = c("Ada Obi", 1000, "how much be the black one? deliver to Yaba");
+        Customer a = c("Ada Obi", 1000, "how much is the black one? deliver to Yaba");
         a.area = "Yaba";
         String card = Inbox.card(a);
         assertTrue(card, card.startsWith("Ada Obi · Yaba\n"));
         assertTrue(card, card.contains("ready to buy 55%"));
-        assertTrue(card, card.endsWith("They said: how much be the black one? deliver to Yaba"));
+        assertTrue(card, card.endsWith("They said: how much is the black one? deliver to Yaba"));
         assertTrue(Inbox.newId(1000, "0803 123 4567").endsWith("4567"));
     }
 

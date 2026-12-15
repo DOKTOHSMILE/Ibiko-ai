@@ -178,7 +178,6 @@ r4.mem.sister
 r4.mem.dog
 r4.mem.honest
 r4.chain.live
-r4.word.abeg
 r4.word.okada
 r4.text.letters
 r4.text.reverse

@@ -32,8 +32,8 @@ public final class Prospector {
         }
     }
 
-    static final String[] ASKING = {"where can i buy", "where to buy", "who sells", "who dey sell", "looking for", "i need",
-            "anybody selling", "anyone selling", "recommend", "wtb", "want to buy", "where una dey sell", "pls who", "please who"};
+    static final String[] ASKING = {"where can i buy", "where to buy", "who sells", "looking for", "i need",
+            "anybody selling", "anyone selling", "recommend", "wtb", "want to buy", "pls who", "please who"};
 
     static List<String> demandQueries(String product, String city) {
         String in = city == null || city.trim().isEmpty() ? "" : " " + city.trim();

@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * How ready a customer is to buy, from 0 to 100, read from their own words in the chat (Nigerian English and
- * Pidgin): asking the price, delivery, how to pay, naming a size or saying they'll take it raise it; "too
+ * How ready a customer is to buy, from 0 to 100, read from their own words in the chat (plain and
+ * Nigerian English): asking the price, delivery, how to pay, naming a size or saying they'll take it raise it; "too
  * expensive", "later" or silence lower it. Also names the likely objection of a stalled customer and drafts a
  * follow-up for the owner to approve. Pure Java.
  */
@@ -18,15 +18,15 @@ public final class Readiness {
     /** A customer engaged but quiet this long is stalled. */
     public static final long STALL_MS = 2L * 24 * 3600_000L;
 
-    static final String[] PRICE = {"how much", "price", "hw much", "how much be", "wetin be the price", "cost"};
-    static final String[] DELIVERY = {"deliver", "delivery", "location", "where are you", "where una dey", "send to", "dispatch", "waybill"};
-    static final String[] PAY = {"account number", "acct", "account details", "send account", "how do i pay", "how i go pay",
+    static final String[] PRICE = {"how much", "price", "hw much", "cost"};
+    static final String[] DELIVERY = {"deliver", "delivery", "location", "where are you", "send to", "dispatch", "waybill"};
+    static final String[] PAY = {"account number", "acct", "account details", "send account", "how do i pay",
             "pay on delivery", "transfer", " pos "};
     static final String[] CHOICE = {"size", "colour", "color", "black one", "white one", "pieces", "pcs", "two of", "2 of", "quantity"};
-    static final String[] TAKE = {"i want it", "i want to buy", "i'll take", "i will take", "i go take", "i don pay", "i have paid",
-            "i've paid", "book it", "reserve", "abeg send", "add me one"};
-    static final String[] OBJECT_PRICE = {"too expensive", "too cost", "e too cost", "too much", "reduce", "last price", "discount", "cheaper"};
-    static final String[] LATER = {"later", "next week", "next month", "when i get paid", "when salary", "i go call you", "let me think"};
+    static final String[] TAKE = {"i want it", "i want to buy", "i'll take", "i will take", "i have paid",
+            "i've paid", "book it", "reserve", "add me one"};
+    static final String[] OBJECT_PRICE = {"too expensive", "too much", "reduce", "last price", "discount", "cheaper"};
+    static final String[] LATER = {"later", "next week", "next month", "when i get paid", "when salary", "let me think"};
 
     private static boolean any(String words, String[] signs) {
         for (String s : signs) {

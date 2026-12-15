@@ -2,7 +2,7 @@
 """Builds app/src/main/assets/knowledge/lexicon_more.tsv.ibk: words the dictionary lacks, with their meanings.
 
 Open English WordNet (knowledge/lexicon.tsv) has the content words of English but not its small words ("they",
-"which", "would"), irregular forms ("went", "children"), Nigerian English and Pidgin ("wahala", "abeg", "japa"),
+"which", "would"), irregular forms ("went", "children"), Nigerian English ("wahala", "oga", "japa"),
 African foods ("garri", "kenkey") or modern words ("selfie", "chatbot", "covid"). This adds them from Wiktionary,
 through kaikki.org's machine-readable extract (https://kaikki.org, CC BY-SA 4.0 and GFDL, see WIKTIONARY_LICENSE.txt).
 

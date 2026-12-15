@@ -30,7 +30,7 @@ public final class RegionBrief {
         String place = city == null || city.trim().isEmpty() ? "your area" : city.trim();
         add(out, "Most buyers pay by bank transfer or POS; many ask for pay on delivery from new sellers.");
         add(out, "Buyers ask on WhatsApp before they buy, and expect a reply within the hour.");
-        add(out, "Posts in Nigerian English work; Pidgin lines suit casual products and young buyers.");
+        add(out, "Posts in clear Nigerian English work.");
         String lower = place.toLowerCase(Locale.ROOT);
         if (lower.contains("lagos") || lower.contains("lekki") || lower.contains("ikeja") || lower.contains("abuja")) {
             add(out, "In " + place + ", same-day dispatch riders are common, and traffic makes evenings the best time to reach people on their phones.");

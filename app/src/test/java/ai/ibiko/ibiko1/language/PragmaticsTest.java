@@ -24,7 +24,7 @@ public class PragmaticsTest {
         assertEquals("suggestion", Pragmatics.read("Let's go to the beach.", null).act);
         assertEquals("permission", Pragmatics.read("Is anyone sitting here?", null).act);
         assertEquals("offer", Pragmatics.read("Shall I make some tea?", null).act);
-        assertEquals("greeting", Pragmatics.read("How far, bros?", null).act);
+        assertEquals("greeting", Pragmatics.read("Hello, friends!", null).act);
         assertEquals("statement", Pragmatics.read("The meeting is at noon.", null).act);
         assertNull(Pragmatics.read("The meeting is at noon.", null).intended);
     }

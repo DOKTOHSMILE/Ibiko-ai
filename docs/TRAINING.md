@@ -75,7 +75,7 @@ Export no longer waits on your chats alone. It also writes examples built from I
 (`ibiko1/TrainingSet.java`), and it runs off the main thread:
 
 - built-in facts: each question is asked of the real reader, and kept only when it answers with the fact;
-- sayings (Nigerian and Pidgin too), phrasal verbs, figures of speech;
+- sayings (Nigerian English too), phrasal verbs, figures of speech;
 - percentages worked out exactly, with the working;
 - truth corrections ("Is it true that the capital of X is Y?" → "No. The capital of X is Z."), kept only when the
   built-in facts judge them so.

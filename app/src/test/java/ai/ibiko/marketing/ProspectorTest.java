@@ -52,7 +52,7 @@ public class ProspectorTest {
         Customer back = new Customer();
         back.name = "Bayo";
         back.area = "yaba";
-        back.heard("e too cost", now - 40 * DAY);
+        back.heard("it's too expensive", now - 40 * DAY);
         back.bought(15000, now - 40 * DAY);
         all.add(back);
 

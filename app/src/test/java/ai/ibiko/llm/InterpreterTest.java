@@ -21,14 +21,6 @@ public class InterpreterTest {
     }
 
     @Test
-    public void pidginIsNotTranslated() {
-        // Ibiko speaks standard English only: a Pidgin message goes to the model as it is, and the reply stays English
-        for (String p : new String[]{"Wetin be the capital of Ghana?", "Abeg help me write letter to my landlord", "Wahala dey o"}) {
-            assertNull(p, Interpreter.language(p));
-        }
-    }
-
-    @Test
     public void yorubaAndFrenchAreRecognised() {
         assertEquals(Interpreter.Language.YORUBA, Interpreter.language("Bawo ni, ṣe dáadáa ni?"));
         assertEquals(Interpreter.Language.YORUBA, Interpreter.language("Kini oruko re?"));

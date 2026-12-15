@@ -23,7 +23,7 @@ public class NotAFitTest {
         Customer near = new Customer();
         near.id = "near";
         near.name = "Ada";
-        near.heard("how much? e too cost", now - 10 * 86_400_000L);
+        near.heard("how much? it's too expensive", now - 10 * 86_400_000L);
         List<Customer> all = new ArrayList<Customer>(Arrays.asList(far, near));
         assertEquals(2, Inbox.list(all, Inbox.Tab.LEADS).size());
         assertEquals(2, Readiness.stalled(all, now, null).size());
