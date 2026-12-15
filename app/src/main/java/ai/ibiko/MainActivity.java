@@ -707,6 +707,12 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     }
 
     void sendComposer() {
+        android.widget.EditText box = findViewById(R.id.et_message);
+        if (box != null && editing == null && ai.ibiko.chat.ui.PlanActivity.asked(String.valueOf(box.getText()))) {
+            box.setText(""); // "show my plan": the plan screen, with Approve and Change, instead of a chat answer
+            startActivity(new android.content.Intent(this, ai.ibiko.chat.ui.PlanActivity.class));
+            return;
+        }
         sendQueue.sendComposer();
     }
 
