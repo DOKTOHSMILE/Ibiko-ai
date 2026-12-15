@@ -58,7 +58,7 @@ public final class Results {
             return;
         }
         try {
-            Map<String, Object> root = MiniJson.obj(MiniJson.parse(new String(ai.ibiko.learn.SafeFile.read(file), StandardCharsets.UTF_8)));
+            Map<String, Object> root = MiniJson.obj(ai.ibiko.brain.JsonCache.parse(file, ai.ibiko.learn.SafeFile::read));
             for (Map.Entry<String, Object> e : MiniJson.obj(root.get("posts")).entrySet()) {
                 Map<String, Object> m = MiniJson.obj(e.getValue());
                 Count c = new Count();

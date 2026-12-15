@@ -67,18 +67,23 @@ public final class CampaignStore {
         if (!file.isFile()) {
             return true;
         }
-        byte[] bytes;
+        Object cached;
         try {
             if (file.length() > 16L * 1024 * 1024) {
                 throw new IOException("too big");
             }
-            bytes = Files.readAllBytes(file.toPath());
+            cached = ai.ibiko.brain.JsonCache.parse(file); // parsed once until the file changes
         } catch (IOException e) {
             return false;
+        } catch (RuntimeException e) {
+            cached = null; // unparseable: set aside below, as before
         }
         List<Campaign> read = new ArrayList<Campaign>();
         try {
-            Object parsed = MiniJson.parse(new String(bytes, StandardCharsets.UTF_8));
+            if (cached == null) {
+                throw new IllegalStateException("unparseable");
+            }
+            Object parsed = cached;
             for (Object o : MiniJson.list(MiniJson.obj(parsed).get("campaigns"))) {
                 Campaign c = Campaign.of(o);
                 if (!c.id.isEmpty()) {
