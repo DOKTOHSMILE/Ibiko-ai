@@ -408,7 +408,7 @@ public class DealsActivity extends AppCompatActivity {
         final EditText pct = Ui.field(this, "Percent, e.g. 10", trim(d.marginPercent), false, false);
         pct.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
         final EditText fixed = Ui.field(this, "Plus a fixed amount in naira (optional)", d.marginFixed > 0 ? String.valueOf(d.marginFixed) : "", false, false);
-        fixed.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        Ui.money(fixed);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.addView(pct);
@@ -458,7 +458,7 @@ public class DealsActivity extends AppCompatActivity {
     /** The seller agreed a lower price. */
     private void newPrice(final Deal d, final Deal.Offer o) {
         final EditText amount = Ui.field(this, "The price the seller agreed (₦)", "", false, false);
-        amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        Ui.money(amount);
         new AlertDialog.Builder(this).setTitle("New price from the seller").setView(pad(amount))
                 .setPositiveButton("Save", (dlg, w) -> {
                     String n = amount.getText().toString().replaceAll("\\D", "");
@@ -479,7 +479,7 @@ public class DealsActivity extends AppCompatActivity {
         final EditText amount = Ui.field(this, to == Deal.Stage.PAID_IN ? "What the customer paid you (₦)" : "What you paid the seller (₦)",
                 expect > 0 ? String.valueOf(expect) : "", false, false);
         amount.setTag("deal_amount");
-        amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        Ui.money(amount);
         new AlertDialog.Builder(this).setTitle(to.shown).setView(pad(amount))
                 .setPositiveButton("Save", (dlg, w) -> {
                     String n = amount.getText().toString().replaceAll("\\D", "");

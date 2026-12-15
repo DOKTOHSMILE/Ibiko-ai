@@ -140,6 +140,7 @@ public final class Funnel {
      * %28ref%20V9-7%29"): it goes out as the short one, with the same reference.
      */
     public static String shorten(String text) {
+        text = WhatsApp.fixLinks(text); // "wa.me/+234…" or "wa.me/0803…" would not open a chat
         if (text == null || text.indexOf("%28ref%20") < 0) {
             return text;
         }

@@ -171,6 +171,9 @@ public final class AdPoster {
         String d = whatsapp == null ? "" : whatsapp.replaceAll("(?i)https?://(wa\\.me|api\\.whatsapp\\.com/send\\?phone=)/?", "")
                 .replaceAll("[^0-9+]", "");
         String n = d.replace("+", "");
+        if (!d.startsWith("+") && n.matches("0[789][01]\\d{8}")) {
+            n = "234" + n.substring(1); // 0803… is +234 803…, not "+0803…"
+        }
         if (n.length() < 8 || n.length() > 15) {
             return "";
         }

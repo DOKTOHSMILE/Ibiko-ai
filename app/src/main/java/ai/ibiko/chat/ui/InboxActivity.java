@@ -420,7 +420,7 @@ public class InboxActivity extends TabsActivity {
 
         private void sold(final Customer c) {
             final EditText amount = Ui.field(this, "Amount paid (₦)", "", false, false);
-            amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            Ui.money(amount);
             LinearLayout box = new LinearLayout(this);
             int p = Ui.dp(this, 20);
             box.setPadding(p, Ui.dp(this, 8), p, 0);
