@@ -174,10 +174,15 @@ final class PostGrid {
         } else if (!it.imagePath.isEmpty() && new File(it.imagePath).isFile()) {
             thumb(a, pic, drawing, it.imagePath, 1080);
         } else if (!it.imageHtml.isEmpty()) {
+            // a shimmering card under "Drawing the picture…" while it is made
+            final Shimmer wait = new Shimmer(a);
+            wait.setTag("post_drawing");
+            sq.addView(wait, 0, new FrameLayout.LayoutParams(-1, Ui.dp(a, 160), Gravity.CENTER));
             final android.content.Context app = a.getApplicationContext();
             ai.ibiko.Background.job(() -> {
                 File f = CampaignRunner.pictureOf(app, c, it); // drawn now, kept for the post
                 a.runOnUiThread(() -> {
+                    sq.removeView(wait);
                     if (f != null) {
                         thumb(a, pic, drawing, f.getPath(), 1080);
                     } else {
