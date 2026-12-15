@@ -39,13 +39,12 @@ public class BusinessSwitchTest {
 
         chip.performClick();
         androidx.appcompat.app.AlertDialog d = (androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog();
-        assertEquals(3, d.getListView().getAdapter().getCount());
-        assertEquals("Ada Shoes", String.valueOf(d.getListView().getAdapter().getItem(0)));
-        TextView first = (TextView) d.getListView().getAdapter().getView(0, null, d.getListView());
-        org.junit.Assert.assertNotNull("the business in use has a check icon", first.getCompoundDrawablesRelative()[0]);
-        TextView second = (TextView) d.getListView().getAdapter().getView(1, null, d.getListView());
-        org.junit.Assert.assertNull(second.getCompoundDrawablesRelative()[0]);
-        Shadows.shadowOf(d.getListView()).performItemClick(1);
+        android.view.View rows = d.getWindow().getDecorView();
+        android.view.View first = rows.findViewWithTag("choice_0"), second = rows.findViewWithTag("choice_1");
+        org.junit.Assert.assertNotNull("three rows: two businesses and Add", rows.findViewWithTag("choice_2"));
+        assertEquals("the business in use is marked selected", "Ada Shoes. Selected", first.getContentDescription().toString());
+        assertEquals("Bola Bakes. Not selected", second.getContentDescription().toString());
+        second.performClick();
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
         assertEquals("Bola Bakes", CampaignRunner.brands(c).current().name);
         assertEquals("Bola Bakes", chip.getText().toString());
