@@ -31,12 +31,7 @@ public final class PostPhotosActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         if (saved == null) {
-            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
-                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-            try {
-                startActivityForResult(pick, PICK);
-            } catch (RuntimeException e) {
-                Toast.makeText(this, "No gallery to pick photos from.", Toast.LENGTH_SHORT).show();
+            if (!Gallery.open(this, PICK, 20)) { // the gallery, several photos at once
                 finish();
             }
         }

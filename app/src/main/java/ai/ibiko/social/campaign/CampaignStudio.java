@@ -644,7 +644,7 @@ public final class CampaignStudio {
         for (Campaign.Item it : c.items) {
             if ((it.state == Campaign.State.PLANNED || it.state == Campaign.State.FAILED || ContentCalendar.held(it)) && !it.own) {
                 it.designed = false;
-                it.imageHtml = CampaignPlanner.picture(c, it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
+                it.imageHtml = CampaignPlanner.picture(c, it, Catalog.photoOf(c, it));
                 it.imagePath = "";
                 redrawn++;
             }

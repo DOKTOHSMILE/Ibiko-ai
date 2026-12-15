@@ -42,6 +42,12 @@ public final class CatalogActivity extends AppCompatActivity {
     private Product editing;
     private ImageView photoView;
     private File pickedPhoto;
+    /** The product's other photos: ids already kept, and photos just picked (not saved yet). */
+    private final java.util.List<String> keptMore = new java.util.ArrayList<String>();
+    private final java.util.List<File> newMore = new java.util.ArrayList<File>();
+    private LinearLayout moreStrip;
+    private boolean replaceMain;
+    static final int MOST_MORE = 8;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -148,8 +154,28 @@ public final class CatalogActivity extends AppCompatActivity {
         if (f.isFile()) {
             PostGrid.thumb(this, photoView, null, f.getPath(), Ui.dp(this, 240));
         }
-        photoView.setOnClickListener(v -> pickPhoto());
+        photoView.setOnClickListener(v -> {
+            replaceMain = true;
+            pickPhoto();
+        });
         body.addView(photoView, new LinearLayout.LayoutParams(-1, Ui.dp(this, 220)));
+        keptMore.clear();
+        keptMore.addAll(editing.more);
+        newMore.clear();
+        android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        moreStrip = new LinearLayout(this);
+        moreStrip.setOrientation(LinearLayout.HORIZONTAL);
+        scroll.addView(moreStrip);
+        body.addView(scroll, Ui.wide(this, 8));
+        TextView add = Ui.button(this, "Add photos from the gallery", false);
+        add.setTag("product_add_photos");
+        add.setOnClickListener(v -> {
+            replaceMain = false;
+            pickPhoto();
+        });
+        body.addView(add, Ui.wide(this, 8));
+        drawMore();
         TextView pick = Ui.text(this, f.isFile() ? "Change the photo" : "Choose a photo", 14, Ui.ACCENT, false);
         pick.setMinHeight(Ui.dp(this, 48));
         pick.setGravity(Gravity.CENTER);
@@ -232,6 +258,7 @@ public final class CatalogActivity extends AppCompatActivity {
             }
         }
         editing.photo = catalog.photoFile(editing.id).isFile() ? catalog.photoFile(editing.id).getName() : "";
+        keepMore();
         try {
             catalog.put(editing);
             finish();
@@ -241,31 +268,104 @@ public final class CatalogActivity extends AppCompatActivity {
     }
 
     private void pickPhoto() {
-        Intent pick = new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
-        try {
-            startActivityForResult(pick, PICK);
-        } catch (android.content.ActivityNotFoundException e) {
-            startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), PICK);
+        Gallery.open(this, PICK, 1 + MOST_MORE); // several at once: the first is the main photo when there's none
+    }
+
+    /** The other photos as small tiles; a tap offers to make it the main photo or remove it. */
+    private void drawMore() {
+        if (moreStrip == null) {
+            return;
         }
+        moreStrip.removeAllViews();
+        int side = Ui.dp(this, 76);
+        java.util.List<Object> all = new java.util.ArrayList<Object>(keptMore);
+        all.addAll(newMore);
+        for (final Object o : all) {
+            final File f = o instanceof File ? (File) o : catalog.photoFile((String) o);
+            ImageView t = new ImageView(this);
+            t.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            t.setBackground(Ui.round(this, Ui.FIELD, 0, 12));
+            t.setClipToOutline(true);
+            t.setContentDescription("Another photo of it. Tap to make it the main photo or remove it");
+            PostGrid.thumb(this, t, null, f.getPath(), side);
+            t.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("This photo")
+                    .setItems(new String[] {"Make it the main photo", "Remove it"}, (d, w) -> {
+                        if (w == 0) {
+                            mainFrom(o, f);
+                        } else {
+                            keptMore.remove(o);
+                            newMore.remove(o);
+                        }
+                        drawMore();
+                    }).setNegativeButton("Cancel", null).show());
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(side, side);
+            lp.rightMargin = Ui.dp(this, 8);
+            moreStrip.addView(t, lp);
+        }
+        moreStrip.setVisibility(all.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
+    }
+
+    /** Swaps a tile with the main photo (the main one joins the others). */
+    private void mainFrom(Object o, File f) {
+        File copy = new File(getCacheDir(), "product-" + editing.id + "-main-" + System.nanoTime() + ".jpg");
+        try {
+            java.nio.file.Files.copy(f.toPath(), copy.toPath());
+        } catch (IOException e) {
+            Toast.makeText(this, "That photo couldn't be moved.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        File oldMain = pickedPhoto != null && pickedPhoto.isFile() ? pickedPhoto : catalog.photoFile(editing.id);
+        keptMore.remove(o);
+        newMore.remove(o);
+        if (oldMain.isFile()) {
+            File keep = new File(getCacheDir(), "product-" + editing.id + "-was-" + System.nanoTime() + ".jpg");
+            try {
+                java.nio.file.Files.copy(oldMain.toPath(), keep.toPath());
+                newMore.add(0, keep);
+            } catch (IOException ignored) {
+                // the old main photo is let go
+            }
+        }
+        pickedPhoto = copy;
+        PostGrid.thumb(this, photoView, null, copy.getPath(), Ui.dp(this, 240));
     }
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != PICK || result != RESULT_OK || data == null || data.getData() == null) {
+        final java.util.List<Uri> uris = Gallery.picked(data);
+        if (request != PICK || result != RESULT_OK || uris.isEmpty()) {
             return;
         }
-        final Uri uri = data.getData();
-        final File out = new File(getCacheDir(), "product-" + editing.id + ".jpg");
+        final boolean main = replaceMain || !(pickedPhoto != null && pickedPhoto.isFile()) && !catalog.photoFile(editing.id).isFile();
+        final String stamp = String.valueOf(System.nanoTime());
         ai.ibiko.Background.job(() -> {
-            boolean ok = shrink(uri, out);
+            final java.util.List<File> got = new java.util.ArrayList<File>();
+            for (int i = 0; i < uris.size(); i++) {
+                File out = new File(getCacheDir(), "product-" + editing.id + "-" + stamp + "-" + i + ".jpg");
+                if (shrink(uris.get(i), out)) {
+                    got.add(out);
+                }
+            }
             runOnUiThread(() -> {
-                if (!ok) {
-                    Toast.makeText(this, "That photo couldn't be read.", Toast.LENGTH_SHORT).show();
+                if (got.isEmpty()) {
+                    Toast.makeText(this, uris.size() == 1 ? "That photo couldn't be read." : "Those photos couldn't be read.",
+                            Toast.LENGTH_SHORT).show();
                     return;
                 }
-                pickedPhoto = out;
-                PostGrid.thumb(this, photoView, null, out.getPath(), Ui.dp(this, 240));
+                int from = 0;
+                if (main) {
+                    pickedPhoto = got.get(0);
+                    PostGrid.thumb(this, photoView, null, pickedPhoto.getPath(), Ui.dp(this, 240));
+                    from = 1;
+                }
+                for (int i = from; i < got.size() && keptMore.size() + newMore.size() < MOST_MORE; i++) {
+                    newMore.add(got.get(i));
+                }
+                if (got.size() - from > 0 && keptMore.size() + newMore.size() >= MOST_MORE) {
+                    Toast.makeText(this, "A product keeps up to " + (MOST_MORE + 1) + " photos.", Toast.LENGTH_SHORT).show();
+                }
+                drawMore();
             });
         }, "ibiko-product-photo").start();
     }
@@ -340,5 +440,34 @@ public final class CatalogActivity extends AppCompatActivity {
             o.inSampleSize *= 2;
         }
         return BitmapFactory.decodeFile(f.getPath(), o);
+    }
+
+    /** Saves the other photos beside the main one ("<id>-2"…) and lets go of the ones removed. */
+    private void keepMore() {
+        java.util.List<String> ids = new java.util.ArrayList<String>(keptMore);
+        for (File f : newMore) {
+            String id = null;
+            for (int n = 2; n < 100 && id == null; n++) {
+                String tryId = editing.id + "-" + n;
+                if (!ids.contains(tryId) && !editing.more.contains(tryId) && !catalog.photoFile(tryId).isFile()) {
+                    id = tryId;
+                }
+            }
+            File to = id == null ? null : catalog.photoFile(id);
+            if (to != null && f.isFile()) {
+                to.getParentFile().mkdirs();
+                if (f.renameTo(to)) {
+                    ids.add(id);
+                }
+            }
+        }
+        for (String old : editing.more) {
+            if (!ids.contains(old)) {
+                catalog.photoFile(old).delete();
+            }
+        }
+        editing.more.clear();
+        editing.more.addAll(ids);
+        newMore.clear();
     }
 }

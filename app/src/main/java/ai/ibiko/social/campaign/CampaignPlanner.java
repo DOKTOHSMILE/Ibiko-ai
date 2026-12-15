@@ -713,7 +713,7 @@ public final class CampaignPlanner {
             s.append("\nYour design idea for it: ").append(it.design);
         }
         if (!it.product.isEmpty()) {
-            s.append("\nShow the product photo large, as <img src=\"").append(Catalog.PHOTO).append(Catalog.safe(it.product))
+            s.append("\nShow the product photo large, as <img src=\"").append(Catalog.photoOf(c, it))
                     .append("\"> with object-fit:cover; it is the real product.");
         }
         return s.toString();
@@ -957,7 +957,7 @@ public final class CampaignPlanner {
                         }
                     }
                     it.seed = DesignGen.freshSeed(it.id);
-                    it.imageHtml = picture(it, shown == null || shown.photo.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(shown.id));
+                    it.imageHtml = picture(it, shown == null || shown.photo.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(shown.photoFor(it.id)));
                     CampaignMedia.fromPool(c, it); // a picture the person uploaded, waiting for a post: this one takes it
                     it.at = fit(c.startAt, slot.day, slot.minute, zone, c.postFrom, c.postTo);
                     c.items.add(it);
