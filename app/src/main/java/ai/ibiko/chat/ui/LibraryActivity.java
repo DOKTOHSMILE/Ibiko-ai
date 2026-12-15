@@ -216,7 +216,34 @@ public class LibraryActivity extends TabsActivity {
 
         // ------------------------------------------------------------ results
 
+        /** The Results period in days: 7, 30 or 90. */
+        private int days = 30;
+
+        /** 7, 30 or 90 days: the posting numbers, the posts and the best times all follow it. */
+        private LinearLayout periods() {
+            LinearLayout row = new LinearLayout(this);
+            row.setTag("results_periods");
+            for (final int d : new int[]{7, 30, 90}) {
+                boolean on = d == days;
+                TextView chip = Ui.text(this, d + " days", 14, on ? Ui.TEXT : Ui.SUB, on);
+                chip.setTag("period_" + d);
+                chip.setGravity(android.view.Gravity.CENTER);
+                chip.setMinHeight(Ui.dp(this, 48));
+                chip.setBackground(Ui.round(this, on ? Ui.CARD_ON : Ui.CARD, Ui.BORDER, 22));
+                chip.setContentDescription("Last " + d + " days" + (on ? ", selected" : ""));
+                chip.setOnClickListener(v -> {
+                    days = d;
+                    show(tab);
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+                lp.leftMargin = d == 7 ? 0 : Ui.dp(this, 8);
+                row.addView(chip, lp);
+            }
+            return row;
+        }
+
         private void results(List<Campaign> all) {
+            body.addView(periods(), Ui.wide(this, 8));
             List<ai.ibiko.marketing.Customer> customers = ai.ibiko.marketing.CustomerStore.of(this).all();
             if (!customers.isEmpty()) {
                 LinearLayout funnel = Cards.actionCard(this, "Customer funnel", ai.ibiko.marketing.Prospector.funnel(customers),
@@ -226,9 +253,9 @@ public class LibraryActivity extends TabsActivity {
             }
             // how dependably posts go out, counted on the phone (never uploaded): the last 30 days
             long now = System.currentTimeMillis();
-            ai.ibiko.social.campaign.OnTime ot = ai.ibiko.social.campaign.OnTime.of(all, now - 30L * 86_400_000L, now);
+            ai.ibiko.social.campaign.OnTime ot = ai.ibiko.social.campaign.OnTime.of(all, now - days * 86_400_000L, now);
             if (ot.due > 0) {
-                body.addView(Cards.label(this, "Posting, last 30 days"), Ui.wide(this, 4));
+                body.addView(Cards.label(this, "Posting, last " + days + " days"), Ui.wide(this, 4));
                 LinearLayout tiles = Cards.row(this,
                         Cards.statTile(this, "Planned", String.valueOf(ot.due), "came due"),
                         Cards.statTile(this, "Published", String.valueOf(ot.posted), ot.percent() + "%"),
@@ -255,14 +282,20 @@ public class LibraryActivity extends TabsActivity {
             local.setOnClickListener(v -> startActivity(new Intent(this, LocalSearchActivity.class)));
             body.addView(local, Ui.wide(this, 8));
             Results res = CampaignRunner.results(this);
-            List<Library.Row> rows = Library.results(all, res);
+            List<Library.Row> rows = new java.util.ArrayList<Library.Row>();
+            for (Library.Row r : Library.results(all, res)) {
+                long at = r.item.postedAt > 0 ? r.item.postedAt : r.item.at;
+                if (at >= now - days * 86_400_000L) {
+                    rows.add(r); // only the period's posts, best first as before
+                }
+            }
             int reactions = 0, talk = 0, views = 0;
             for (Library.Row r : rows) {
                 reactions += r.count.reactions;
                 talk += r.count.talk;
                 views += r.count.views;
             }
-            body.addView(Ui.text(this, rows.isEmpty() ? "No post has gone out yet. Results gather here as posts go out."
+            body.addView(Ui.text(this, rows.isEmpty() ? "No post went out in the last " + days + " days. Results gather here as posts go out."
                     : rows.size() + (rows.size() == 1 ? " post" : " posts") + " out · " + reactions + " reactions · "
                     + talk + " comments or shares" + (views > 0 ? " · " + String.format(java.util.Locale.US, "%,d", views) + " views" : "")
                     + ". Best first.", 13, Ui.SUB, false), Ui.wide(this, 4));
