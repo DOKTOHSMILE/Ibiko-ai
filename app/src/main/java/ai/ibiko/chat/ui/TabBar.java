@@ -16,6 +16,8 @@ public final class TabBar {
 
     public static final String HOME = "Home", CALENDAR = "Calendar", CREATE = "Create", INBOX = "Inbox", RESULTS = "Results";
     static final String[] TABS = {HOME, CALENDAR, CREATE, INBOX, RESULTS};
+    /** The bottom bar's height. */
+    static final int HEIGHT_DP = 50;
 
     /** The app's tab screen opened on a tab. Brought forward, and any detail screen sitting on top of it is closed. */
     public static Intent intent(android.content.Context a, String tab) {
@@ -28,16 +30,38 @@ public final class TabBar {
         root.addView(make(a, current == null ? "" : current));
     }
 
+    /** Each tab's icon: a house, a calendar, a plus in a circle, an inbox tray and a bar chart. */
+    static int icon(String tab) {
+        switch (tab) {
+            case HOME: return ai.ibiko.R.drawable.ic_tab_home;
+            case CALENDAR: return ai.ibiko.R.drawable.ic_tab_calendar;
+            case CREATE: return ai.ibiko.R.drawable.ic_tab_create;
+            case INBOX: return ai.ibiko.R.drawable.ic_tab_inbox;
+            default: return ai.ibiko.R.drawable.ic_tab_results;
+        }
+    }
+
     static LinearLayout make(final Activity a, String current) {
         LinearLayout bar = new LinearLayout(a);
         bar.setBackgroundColor(Ui.SURFACE);
         int p = Ui.dp(a, 4);
-        bar.setPadding(p, p, p, p);
+        bar.setPadding(p, 0, p, 0); // the bar is 50dp tall: the tabs fill it
         for (final String tab : TABS) {
             boolean on = tab.equals(current);
             TextView t = Ui.text(a, tab, 13, on ? Ui.ACCENT : Ui.SUB, on);
             t.setGravity(Gravity.CENTER);
-            t.setMinHeight(Ui.dp(a, 52));
+            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11);
+            t.setMaxLines(1);
+            android.graphics.drawable.Drawable icon = a.getDrawable(icon(tab));
+            if (icon != null) {
+                icon = icon.mutate();
+                icon.setTint(on ? Ui.ACCENT : Ui.SUB);
+                int size = Ui.dp(a, 22);
+                icon.setBounds(0, 0, size, size);
+                t.setCompoundDrawablesRelative(null, icon, null, null);
+                t.setCompoundDrawablePadding(Ui.dp(a, 1));
+                t.setPadding(0, Ui.dp(a, 4), 0, Ui.dp(a, 3));
+            }
             t.setTag("tab_" + tab.toLowerCase(java.util.Locale.ROOT));
             t.setContentDescription(tab + (on ? ", selected" : ""));
             if (on) {
@@ -53,7 +77,7 @@ public final class TabBar {
                     a.startActivity(intent(a, tab));
                 }
             });
-            bar.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            bar.addView(t, new LinearLayout.LayoutParams(0, Ui.dp(a, HEIGHT_DP), 1f));
         }
         return bar;
     }
