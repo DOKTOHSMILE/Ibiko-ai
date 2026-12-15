@@ -27,11 +27,11 @@ public final class JsonCache {
         byte[] read(File f) throws IOException;
     }
 
-    private static final class Entry {
+    private static final class Cached {
         final long modified, size;
         final Object key, parsed;
 
-        Entry(long modified, long size, Object key, Object parsed) {
+        Cached(long modified, long size, Object key, Object parsed) {
             this.modified = modified;
             this.size = size;
             this.key = key;
@@ -40,9 +40,9 @@ public final class JsonCache {
     }
 
     private static final int MOST = 48;
-    private static final Map<String, Entry> CACHE = new LinkedHashMap<String, Entry>(16, 0.75f, true) {
+    private static final Map<String, Cached> CACHE = new LinkedHashMap<String, Cached>(16, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Entry> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<String, Cached> eldest) {
             return size() > MOST;
         }
     };
@@ -58,14 +58,14 @@ public final class JsonCache {
         long modified = a.lastModifiedTime().to(TimeUnit.NANOSECONDS);
         Object key = a.fileKey();
         synchronized (CACHE) {
-            Entry e = CACHE.get(path);
+            Cached e = CACHE.get(path);
             if (e != null && e.modified == modified && e.size == a.size() && (key == null ? e.key == null : key.equals(e.key))) {
                 return copy(e.parsed);
             }
         }
         Object parsed = MiniJson.parse(new String(read.read(f), StandardCharsets.UTF_8));
         synchronized (CACHE) {
-            CACHE.put(path, new Entry(modified, a.size(), key, parsed));
+            CACHE.put(path, new Cached(modified, a.size(), key, parsed));
         }
         return copy(parsed);
     }
