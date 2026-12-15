@@ -82,6 +82,11 @@ public final class ProductKitActivity extends AppCompatActivity {
                 + " never shown. Share puts the product's own photo with the words.", 13, Ui.SUB, false), Ui.wide(this, 4));
         final File photo = CampaignRunner.catalog(this).photoFile(p.id);
         body.addView(videoCard(p, brands.isEmpty() ? null : brands.get(0), photo), Ui.wide(this, 12));
+        TextView test = Ui.button(this, "Test 3 versions and see which sells", false);
+        test.setTag("kit_experiment");
+        test.setOnClickListener(v -> startActivity(new Intent(this, ExperimentsActivity.class)
+                .putExtra(ExperimentsActivity.EXTRA_PRODUCT, p.id)));
+        body.addView(test, Ui.wide(this, 12));
         for (final ProductKit.Piece piece : kit) {
             ProductKit.Preview v = ProductKit.preview(piece);
             String shown = (piece.headline.isEmpty() ? "" : piece.headline + "\n\n") + v.shown;

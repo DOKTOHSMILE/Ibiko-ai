@@ -50,6 +50,10 @@ public final class Customer {
             return;
         }
         chat.add("them: " + fromThem.trim());
+        String ref = Experiment.ref(fromThem);
+        if (!ref.isEmpty() && (source.isEmpty() || "WhatsApp".equals(source))) {
+            source = "ref " + ref; // came through a tracking link
+        }
         while (chat.size() > 60) {
             chat.remove(0);
         }
