@@ -54,7 +54,7 @@ public class MarketingA11yTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h740dp-xhdpi-night")
+    @Config(qualifiers = "w360dp-h740dp-night-xhdpi")
     public void darkAtTwiceTheFontSize() throws Exception {
         check();
     }

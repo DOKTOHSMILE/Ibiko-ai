@@ -270,6 +270,7 @@ public class HomeActivity extends TabsActivity {
             q.setTag("home_ask");
             ask.addView(q, new LinearLayout.LayoutParams(0, -2, 1f));
             TextView go = Ui.button(this, "Ask", true);
+            go.setMinWidth(Ui.dp(this, 64));
             go.setOnClickListener(v -> askIbiko(q.getText().toString()));
             LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-2, -2);
             gl.leftMargin = Ui.dp(this, 8);
