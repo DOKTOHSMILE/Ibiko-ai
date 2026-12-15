@@ -87,6 +87,11 @@ public final class ProductKitActivity extends AppCompatActivity {
         test.setOnClickListener(v -> startActivity(new Intent(this, ExperimentsActivity.class)
                 .putExtra(ExperimentsActivity.EXTRA_PRODUCT, p.id)));
         body.addView(test, Ui.wide(this, 12));
+        TextView advertise = Ui.button(this, "Advertise this product", false);
+        advertise.setTag("kit_advertise");
+        advertise.setOnClickListener(v -> startActivity(new Intent(this, AdvertiseActivity.class)
+                .putExtra(AdvertiseActivity.EXTRA_PRODUCT, p.id)));
+        body.addView(advertise, Ui.wide(this, 8));
         for (final ProductKit.Piece piece : kit) {
             ProductKit.Preview v = ProductKit.preview(piece);
             String shown = (piece.headline.isEmpty() ? "" : piece.headline + "\n\n") + v.shown;

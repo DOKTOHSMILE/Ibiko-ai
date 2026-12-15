@@ -224,6 +224,10 @@ public class LibraryActivity extends TabsActivity {
             tests.setTag("results_experiments");
             tests.setOnClickListener(v -> startActivity(new Intent(this, ExperimentsActivity.class)));
             body.addView(tests, Ui.wide(this, 8));
+            TextView ads = Ui.button(this, "Advertise with a budget", false);
+            ads.setTag("results_ads");
+            ads.setOnClickListener(v -> startActivity(new Intent(this, AdvertiseActivity.class)));
+            body.addView(ads, Ui.wide(this, 8));
             Results res = CampaignRunner.results(this);
             List<Library.Row> rows = Library.results(all, res);
             int reactions = 0, talk = 0, views = 0;
