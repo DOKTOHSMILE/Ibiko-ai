@@ -245,4 +245,30 @@ final class Ui {
         t.setAutoSizeTextTypeUniformWithConfiguration(10, size, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         return t;
     }
+
+    /**
+     * Puts a check icon (done, green) or an empty ring (not done, grey) before a line's words, the app's one way of
+     * showing a check: an image, never a ✓ or ○ character. {@code null} takes the icon away.
+     */
+    public static TextView mark(TextView t, Boolean done) {
+        if (done == null) {
+            t.setCompoundDrawablesRelative(null, null, null, null);
+            return t;
+        }
+        android.graphics.drawable.Drawable d = t.getContext().getDrawable(done ? ai.ibiko.R.drawable.ic_check : ai.ibiko.R.drawable.ic_circle_empty);
+        d = d.mutate();
+        d.setTint(done ? GREEN : SUB);
+        int size = Math.round(t.getTextSize() * 1.2f);
+        d.setBounds(0, 0, size, size);
+        t.setCompoundDrawablesRelative(d, null, null, null);
+        t.setCompoundDrawablePadding(dp(t.getContext(), 6));
+        return t;
+    }
+
+    /** A line of words with a check icon or an empty ring before it. */
+    public static TextView checkLine(Context c, String words, boolean done, float sp) {
+        TextView t = text(c, words, sp, done ? TEXT : SUB, false);
+        t.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        return mark(t, done);
+    }
 }

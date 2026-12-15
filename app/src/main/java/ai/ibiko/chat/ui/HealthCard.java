@@ -36,7 +36,7 @@ final class HealthCard {
         TextView title = Ui.text(a, problems > 0 ? "Before it posts" : "Ready to post", 16, Ui.TEXT, true);
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         int tips = issues.size() - problems;
-        TextView pill = Ui.text(a, problems > 0 ? problems + " to fix" : tips > 0 ? "✓ Will post" : "✓ All set", 12,
+        TextView pill = Ui.text(a, problems > 0 ? problems + " to fix" : tips > 0 ? "Will post" : "All set", 12,
                 0xFF1B1B1B, true);
         pill.setBackground(Ui.round(a, tone, 0, 12));
         pill.setPadding(Ui.dp(a, 10), Ui.dp(a, 4), Ui.dp(a, 10), Ui.dp(a, 4));

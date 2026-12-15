@@ -320,8 +320,10 @@ final class ModelMenu {
         dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         if (selected) {
             dot.setColor(accent);
-            radio.setText("\u2713");
-            radio.setTextColor(a.getColor(R.color.on_accent));
+            android.graphics.drawable.Drawable tick = a.getDrawable(R.drawable.ic_check).mutate();
+            tick.setTint(a.getColor(R.color.on_accent));
+            tick.setBounds(0, 0, a.dp(16), a.dp(16));
+            radio.setCompoundDrawables(tick, null, null, null);
         } else {
             dot.setColor(0x00000000);
             dot.setStroke(a.dp(2), a.getColor(R.color.text_secondary));

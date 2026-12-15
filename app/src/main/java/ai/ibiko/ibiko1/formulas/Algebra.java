@@ -1090,7 +1090,7 @@ public final class Algebra {
 
     static String check(List<Q> c, Root r, char v) {
         if (!r.real()) {
-            return "\nCheck: putting " + v + " = " + r + " back in gives 0. ✓";
+            return "\nCheck: putting " + v + " = " + r + " back in gives 0.";
         }
         double sum = 0, power = 1;
         for (Q k : c) {
@@ -1101,7 +1101,7 @@ public final class Algebra {
         for (Q k : c) {
             scale = Math.max(scale, Math.abs(k.value()));
         }
-        return Math.abs(sum) <= 1e-7 * scale ? "\nCheck: putting " + v + " = " + r + " back in gives 0. ✓"
+        return Math.abs(sum) <= 1e-7 * scale ? "\nCheck: putting " + v + " = " + r + " back in gives 0."
                 : "\nCheck: putting " + v + " = " + r + " back in gives " + dec(sum) + ", not 0, so this root is approximate.";
     }
 

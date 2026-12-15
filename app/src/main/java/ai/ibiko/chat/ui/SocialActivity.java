@@ -724,7 +724,7 @@ public final class SocialActivity extends AppCompatActivity {
         String[] names = {"7 days", "30 days", "90 days", "Year", "Any age"};
         for (int i = 0; i < days.length; i++) {
             final int d = days[i];
-            row.addView(chip(ai.ibiko.R.drawable.ic_calendar, (d == cur ? "\u2713 " : "") + names[i], () -> {
+            row.addView(chip(ai.ibiko.R.drawable.ic_calendar, names[i], () -> {
                 ai.ibiko.social.campaign.CampaignStore s = ai.ibiko.social.campaign.CampaignRunner.store(this);
                 try {
                     for (ai.ibiko.social.campaign.Campaign c : s.all()) {
