@@ -55,6 +55,11 @@ public final class MarketingMemory {
 
     private final File file;
 
+    /** The business memory kept on this phone. */
+    public static MarketingMemory of(android.content.Context c) {
+        return new MarketingMemory(new File(new File(c.getFilesDir(), "agent"), "memory.json"));
+    }
+
     public MarketingMemory(File file) {
         this.file = file;
     }

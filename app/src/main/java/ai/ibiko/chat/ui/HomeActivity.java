@@ -142,6 +142,28 @@ public final class HomeActivity extends AppCompatActivity {
                     list.toString(), nextStep.label, v -> openStep(nextStep.key)), Ui.wide(this, 12));
         }
 
+        // the strategy for the goal, to approve or change
+        final ai.ibiko.marketing.StrategyPlanner.Strategy strategy = PlanCard.strategy(this);
+        if (PlanCard.waiting(this, strategy)) {
+            LinearLayout card = Cards.actionCard(this, "Your plan", strategy.card(), null, null);
+            LinearLayout buttons = new LinearLayout(this);
+            TextView yes = Ui.button(this, "Approve", true);
+            yes.setTag("plan_approve");
+            yes.setOnClickListener(v -> {
+                PlanCard.approve(this, strategy);
+                startActivity(new Intent(this, CampaignWizardActivity.class));
+            });
+            TextView change = Ui.button(this, "Change", false);
+            change.setTag("plan_change");
+            change.setOnClickListener(v -> startActivity(new Intent(this, BusinessSetupActivity.class)));
+            buttons.addView(yes, new LinearLayout.LayoutParams(0, -2, 1f));
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -2, 1f);
+            cl.leftMargin = Ui.dp(this, 8);
+            buttons.addView(change, cl);
+            card.addView(buttons, Ui.wide(this, 10));
+            body.addView(card, Ui.wide(this, 12));
+        }
+
         // ask Ibiko anything about the business
         LinearLayout ask = new LinearLayout(this);
         ask.setGravity(Gravity.CENTER_VERTICAL);
