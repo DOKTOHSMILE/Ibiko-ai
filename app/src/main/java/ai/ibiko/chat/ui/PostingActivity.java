@@ -141,7 +141,8 @@ public final class PostingActivity extends Activity {
     private void showSteps(int done) {
         for (int i = 0; i < steps.length; i++) {
             boolean ok = i < done, now = i == done;
-            steps[i].setText((ok ? "✓ " : now ? "• " : "") + PostWindow.STEPS[i]);
+            steps[i].setText((now ? "• " : "") + PostWindow.STEPS[i]);
+            Ui.mark(steps[i], ok ? Boolean.TRUE : null);
             steps[i].setTextColor(ok ? Ui.GREEN : now ? Ui.AMBER : Ui.SUB);
             steps[i].setBackground(Ui.round(this, ok ? 0x225FB37F : now ? 0x22E8B04A : Ui.SURFACE, now ? Ui.AMBER : 0, 12));
         }

@@ -105,7 +105,7 @@ public class MyVoiceActivity extends AppCompatActivity {
         }
         at = Math.max(0, Math.min(lines.size() - 1, i));
         MyVoice.Line l = lines.get(at);
-        number.setText("Sentence " + (at + 1) + " of " + lines.size() + (MyVoice.wav(getFilesDir(), l.id).isFile() ? " · recorded ✓" : ""));
+        number.setText("Sentence " + (at + 1) + " of " + lines.size() + (MyVoice.wav(getFilesDir(), l.id).isFile() ? " · recorded" : ""));
         sentence.setText(l.text);
         verdict.setText(MyVoice.wav(getFilesDir(), l.id).isFile() ? "Tap Record to read it again, or Next." : "Tap Record, read the sentence, then tap Stop.");
         verdict.setTextColor(getColor(ai.ibiko.R.color.text_secondary));
@@ -203,7 +203,7 @@ public class MyVoiceActivity extends AppCompatActivity {
                 try {
                     MyVoice.keep(getFilesDir(), line, trimmed, rate);
                     kept = true;
-                    said = String.format(java.util.Locale.US, "Kept ✓ (%.1f s)", take.seconds);
+                    said = String.format(java.util.Locale.US, "Kept (%.1f s)", take.seconds);
                 } catch (java.io.IOException e) {
                     said = "It couldn't be saved: " + e.getMessage();
                 }

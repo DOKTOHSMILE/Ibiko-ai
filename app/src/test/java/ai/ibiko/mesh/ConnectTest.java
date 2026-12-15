@@ -96,7 +96,7 @@ public class ConnectTest {
         assertTrue(m[0].connections.has(m[1].me));
         assertTrue(m[1].connections.has(m[0].me));
         assertEquals("Warri", lagosSaw.connected);
-        assertTrue(m[0].nearby(now).contains("connected ✓"));
+        assertTrue(m[0].nearby(now).contains(", connected)"));
         assertTrue(m[0].status(now).contains(m[0].id()));
     }
 

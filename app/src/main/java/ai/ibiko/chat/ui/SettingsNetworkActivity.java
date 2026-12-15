@@ -248,7 +248,7 @@ public class SettingsNetworkActivity extends SettingsDataActivity {
             }
             for (NodeDirectory.Node n : near) {
                 boolean linked = m.connections.has(n.id);
-                LinearLayout r = row(n.label(), about(n, now), linked ? "Connected ✓" : "Connect",
+                LinearLayout r = row(n.label(), about(n, now), linked ? "Connected" : "Connect",
                         linked ? null : () -> connect(m, n.id));
                 heard.put(n.id, (TextView) ((LinearLayout) r.getChildAt(0)).getChildAt(1));
                 inReach.addView(r);

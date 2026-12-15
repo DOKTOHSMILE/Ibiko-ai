@@ -85,8 +85,22 @@ public class HomeActivity extends TabsActivity {
             head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
             head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4)); // Home has no close: it's the first screen
             head.addView(Ui.text(this, "Home", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
-            business = Ui.button(this, "", false);
+            business = Ui.text(this, "", 13, Ui.TEXT, true);
             business.setTag("home_business");
+            business.setGravity(Gravity.CENTER_VERTICAL);
+            business.setSingleLine(true);
+            business.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            business.setMaxWidth(Ui.dp(this, 150));
+            business.setMinHeight(Ui.dp(this, 48)); // the tap target stays 48dp; the pill drawn inside it is 32dp
+            business.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
+            business.setBackground(new android.graphics.drawable.InsetDrawable(Ui.round(this, Ui.SURFACE, Ui.LINE, 16), 0,
+                    Ui.dp(this, 8), 0, Ui.dp(this, 8)));
+            android.graphics.drawable.Drawable chevron = getDrawable(ai.ibiko.R.drawable.ic_chevron_down).mutate();
+            chevron.setTint(Ui.SUB);
+            chevron.setBounds(0, 0, Ui.dp(this, 16), Ui.dp(this, 16));
+            business.setCompoundDrawablesRelative(null, null, chevron, null);
+            business.setCompoundDrawablePadding(Ui.dp(this, 4));
+            Ui.press(business);
             business.setOnClickListener(v -> switchBusiness());
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
             bl.rightMargin = Ui.dp(this, 12);
@@ -123,7 +137,7 @@ public class HomeActivity extends TabsActivity {
             business.setVisibility(b == null ? android.view.View.GONE : android.view.View.VISIBLE);
             if (b != null) {
                 String name = b.name.trim().isEmpty() ? "My business" : b.name.trim();
-                business.setText((name.length() > 18 ? name.substring(0, 17) + "…" : name) + " ▾");
+                business.setText(name);
                 business.setContentDescription("Business: " + name + ". Switch business");
             }
         }
@@ -132,12 +146,25 @@ public class HomeActivity extends TabsActivity {
             final List<Brand> all = CampaignRunner.brands(this).all();
             Brand now = CampaignRunner.brands(this).current();
             String[] names = new String[all.size() + 1];
+            int current = -1;
             for (int i = 0; i < all.size(); i++) {
-                String n = all.get(i).name.trim().isEmpty() ? "My business" : all.get(i).name.trim();
-                names[i] = (now != null && now.id.equals(all.get(i).id) ? "✓ " : "") + n;
+                names[i] = all.get(i).name.trim().isEmpty() ? "My business" : all.get(i).name.trim();
+                if (now != null && now.id.equals(all.get(i).id)) {
+                    current = i;
+                }
             }
             names[all.size()] = "+ Add a business";
-            new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Which business?").setItems(names, (d, w) -> {
+            final int on = current;
+            // the business in use has a check icon before it
+            android.widget.ArrayAdapter<String> rows = new android.widget.ArrayAdapter<String>(this,
+                    android.R.layout.simple_list_item_1, names) {
+                @Override
+                public android.view.View getView(int i, android.view.View old, android.view.ViewGroup parent) {
+                    TextView t = (TextView) super.getView(i, old, parent);
+                    return Ui.mark(t, i == on ? Boolean.TRUE : null);
+                }
+            };
+            new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Which business?").setAdapter(rows, (d, w) -> {
                 if (w == all.size()) {
                     startActivity(new Intent(this, BusinessSetupActivity.class).putExtra(BusinessSetupActivity.EXTRA_NEW, true));
                     return;
@@ -315,12 +342,16 @@ public class HomeActivity extends TabsActivity {
             java.util.List<ai.ibiko.marketing.SetupChecklist.Item> setup = checklist(all);
             ai.ibiko.marketing.SetupChecklist.Item nextStep = ai.ibiko.marketing.SetupChecklist.next(setup);
             if (nextStep != null) {
-                StringBuilder list = new StringBuilder();
+                LinearLayout card = Cards.actionCard(this, "Set up (" + ai.ibiko.marketing.SetupChecklist.done(setup) + " of " + setup.size() + ")",
+                        "", nextStep.label, v -> openStep(nextStep.key));
+                card.removeViewAt(1); // the empty body: each step is a line with a check icon or an empty ring
+                int at = 1;
                 for (ai.ibiko.marketing.SetupChecklist.Item i : setup) {
-                    list.append(list.length() == 0 ? "" : "\n").append(i.done ? "\u2713 " : "\u25cb ").append(i.label);
+                    TextView line = Ui.checkLine(this, i.label, i.done, 15);
+                    line.setTag("setup_" + i.key);
+                    card.addView(line, at++, Ui.wide(this, 4));
                 }
-                body.addView(Cards.actionCard(this, "Set up (" + ai.ibiko.marketing.SetupChecklist.done(setup) + " of " + setup.size() + ")",
-                        list.toString(), nextStep.label, v -> openStep(nextStep.key)), Ui.wide(this, 12));
+                body.addView(card, Ui.wide(this, 12));
             }
 
             // the strategy for the goal, to approve or change

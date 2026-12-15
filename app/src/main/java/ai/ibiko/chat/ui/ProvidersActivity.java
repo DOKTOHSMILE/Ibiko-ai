@@ -346,7 +346,8 @@ public final class ProvidersActivity extends AppCompatActivity {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         String place = place(p);
-        TextView radio = Ui.text(this, place != null ? "◉" : "○", 24, place != null ? Ui.CORAL : Ui.GREY, false);
+        android.widget.ImageView radio = Ui.glyph(this, place != null ? ai.ibiko.R.drawable.ic_check : ai.ibiko.R.drawable.ic_circle_empty,
+                place != null ? Ui.CORAL : Ui.GREY, 24);
         row.addView(radio);
         TextView name = Ui.text(this, p.title, 18, Ui.TEXT, true);
         name.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);

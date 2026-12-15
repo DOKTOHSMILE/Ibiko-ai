@@ -305,7 +305,9 @@ public class DealsActivity extends AppCompatActivity {
             LinearLayout next = Cards.box(this);
             next.addView(Cards.label(this, "Before “" + to.shown + "”"));
             for (String check : Deal.checks(to)) {
-                next.addView(Ui.text(this, "✓  " + check, 14, Ui.TEXT, false), Ui.wide(this, 4));
+                TextView line = Ui.checkLine(this, check, false, 14);
+                line.setTextColor(Ui.TEXT);
+                next.addView(line, Ui.wide(this, 4));
             }
             TextView go = Ui.button(this, "Done: " + to.shown.toLowerCase(java.util.Locale.ROOT), true);
             go.setTag("deal_next");

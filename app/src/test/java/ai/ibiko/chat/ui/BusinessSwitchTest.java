@@ -35,15 +35,19 @@ public class BusinessSwitchTest {
         CampaignRunner.brands(c).put(b);
         HomeActivity home = Robolectric.buildActivity(HomeActivity.class).create().start().resume().visible().get();
         TextView chip = (TextView) home.getWindow().getDecorView().findViewWithTag("home_business");
-        assertEquals("Ada Shoes ▾", chip.getText().toString());
+        assertEquals("Ada Shoes", chip.getText().toString());
 
         chip.performClick();
         androidx.appcompat.app.AlertDialog d = (androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog();
         assertEquals(3, d.getListView().getAdapter().getCount());
-        assertTrue(String.valueOf(d.getListView().getAdapter().getItem(0)).startsWith("✓ "));
+        assertEquals("Ada Shoes", String.valueOf(d.getListView().getAdapter().getItem(0)));
+        TextView first = (TextView) d.getListView().getAdapter().getView(0, null, d.getListView());
+        org.junit.Assert.assertNotNull("the business in use has a check icon", first.getCompoundDrawablesRelative()[0]);
+        TextView second = (TextView) d.getListView().getAdapter().getView(1, null, d.getListView());
+        org.junit.Assert.assertNull(second.getCompoundDrawablesRelative()[0]);
         Shadows.shadowOf(d.getListView()).performItemClick(1);
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
         assertEquals("Bola Bakes", CampaignRunner.brands(c).current().name);
-        assertEquals("Bola Bakes ▾", chip.getText().toString());
+        assertEquals("Bola Bakes", chip.getText().toString());
     }
 }

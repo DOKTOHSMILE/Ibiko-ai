@@ -114,13 +114,13 @@ public class CampaignsDashboardTest {
         assertNotNull(byText(page, "What people did each day"));
         assertNotNull(byText(page, "posts out"));
         // the posts are a grid of pictures; a tap opens one full size, with its state and its link
-        View tile = byDescription(page, "Posted ✓");
+        View tile = byDescription(page, "Posted and checked");
         assertNotNull("the posted post is in the grid", tile);
         tile.performClick();
         ShadowLooper.idleMainLooper();
         View post = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
         assertNotNull("a checked post links to itself", byText(post, "Open the post"));
-        assertNotNull(byTextStart(post, "Posted ✓"));
+        assertNotNull(byTextStart(post, "Posted and checked"));
         d.pause().stop().destroy();
         CampaignRunner.store(app).remove("r1");
         CampaignRunner.store(app).remove("p1");
