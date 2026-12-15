@@ -72,6 +72,13 @@ public class InboxActivity extends TabsActivity {
             LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-2, -2);
             fl.leftMargin = Ui.dp(this, 8);
             head.addView(find, fl);
+            TextView refer = Ui.button(this, "Refer", false);
+            refer.setTag("inbox_referrals");
+            refer.setContentDescription("Referrals and newsletter");
+            refer.setOnClickListener(v -> startActivity(new Intent(this, ReferralsActivity.class)));
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2);
+            rl.leftMargin = Ui.dp(this, 8);
+            head.addView(refer, rl);
             root.addView(head);
             body = new LinearLayout(this);
             body.setOrientation(LinearLayout.VERTICAL);
@@ -182,10 +189,19 @@ public class InboxActivity extends TabsActivity {
             final EditText area = Ui.field(this, "Area (e.g. Yaba)", c.area, false, false);
             final EditText product = Ui.field(this, "What they want", c.product, false, false);
             final EditText said = Ui.field(this, "What they said (paste it)", "", false, true);
+            final EditText email = Ui.field(this, "Email (optional)", c.email, false, false);
+            email.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+            final android.widget.CheckBox optIn = new android.widget.CheckBox(this);
+            optIn.setText("Agreed to get news");
+            optIn.setTextColor(Ui.TEXT);
+            optIn.setChecked(c.optIn);
+            optIn.setTag("customer_opt_in");
             box.addView(name);
             box.addView(phone, Ui.wide(this, 6));
             box.addView(area, Ui.wide(this, 6));
             box.addView(product, Ui.wide(this, 6));
+            box.addView(email, Ui.wide(this, 6));
+            box.addView(optIn, Ui.wide(this, 6));
             if (given == null) {
                 box.addView(said, Ui.wide(this, 6));
             }
@@ -204,6 +220,8 @@ public class InboxActivity extends TabsActivity {
                         t.phone = phone.getText().toString().trim();
                         t.area = area.getText().toString().trim();
                         t.product = product.getText().toString().trim();
+                        t.email = email.getText().toString().trim();
+                        t.optIn = optIn.isChecked();
                         t.heard(said.getText().toString(), now);
                         save(t);
                         draw();
