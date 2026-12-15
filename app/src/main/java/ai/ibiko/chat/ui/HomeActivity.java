@@ -106,7 +106,8 @@ public final class HomeActivity extends AppCompatActivity {
         if (all.isEmpty()) {
             body.addView(Cards.emptyState(this, "Your marketing starts here", "Tell Ibiko what you sell and what you want"
                     + " (e.g. \u201cget 30 customers this month\u201d). It plans a week of posts for you to approve.",
-                    "Plan my first week", v -> startActivity(new Intent(this, CampaignsActivity.class))), Ui.wide(this, 12));
+                    "Plan my first week", v -> startActivity(new Intent(this, CampaignRunner.brands(this).all().isEmpty()
+                            ? BusinessSetupActivity.class : CampaignsActivity.class))), Ui.wide(this, 12));
         } else if (goal == null) {
             body.addView(Cards.goalBar(this, "No goal set yet. Plan a week and say what you want, e.g. \u201cget 30 customers this month\u201d.",
                     0, 0, "", sold), Ui.wide(this, 12));
@@ -114,6 +115,31 @@ public final class HomeActivity extends AppCompatActivity {
             body.addView(Cards.goalBar(this, goal.name, goalDone(goal, sales, now), goal.goalTarget, goal.goalKind, sold),
                     Ui.wide(this, 12));
         }
+
+        // what is left to set up, until it is all done
+        java.util.List<ai.ibiko.marketing.SetupChecklist.Item> setup = checklist(all);
+        ai.ibiko.marketing.SetupChecklist.Item nextStep = ai.ibiko.marketing.SetupChecklist.next(setup);
+        if (nextStep != null) {
+            StringBuilder list = new StringBuilder();
+            for (ai.ibiko.marketing.SetupChecklist.Item i : setup) {
+                list.append(list.length() == 0 ? "" : "\n").append(i.done ? "\u2713 " : "\u25cb ").append(i.label);
+            }
+            body.addView(Cards.actionCard(this, "Set up (" + ai.ibiko.marketing.SetupChecklist.done(setup) + " of " + setup.size() + ")",
+                    list.toString(), nextStep.label, v -> openStep(nextStep.key)), Ui.wide(this, 12));
+        }
+
+        // ask Ibiko anything about the business
+        LinearLayout ask = new LinearLayout(this);
+        ask.setGravity(Gravity.CENTER_VERTICAL);
+        final android.widget.EditText q = Ui.field(this, "Ask Ibiko, e.g. \u201cwhat should I post today?\u201d", "", false, false);
+        q.setTag("home_ask");
+        ask.addView(q, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView go = Ui.button(this, "Ask", true);
+        go.setOnClickListener(v -> askIbiko(q.getText().toString()));
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-2, -2);
+        gl.leftMargin = Ui.dp(this, 8);
+        ask.addView(go, gl);
+        body.addView(ask, Ui.wide(this, 12));
 
         // this week at a glance
         int posted = 0, failed = 0;
@@ -172,6 +198,40 @@ public final class HomeActivity extends AppCompatActivity {
         stop.setOnClickListener(v -> stop(all, stopped));
         body.addView(stop, Ui.wide(this, 10));
         body.addView(Ui.text(this, "Products, posts and results: Settings › Social media and campaigns.", 12, Ui.SUB, false), Ui.wide(this, 14));
+    }
+
+    /** The setup checklist from what is saved on the phone. */
+    private java.util.List<ai.ibiko.marketing.SetupChecklist.Item> checklist(List<Campaign> all) {
+        boolean photo = false;
+        List<Product> products = CampaignRunner.catalog(this).all();
+        for (Product p : products) {
+            photo |= !p.photo.isEmpty() && !p.price.trim().isEmpty();
+        }
+        String goalSet = getSharedPreferences(BusinessSetupActivity.PREFS, MODE_PRIVATE).getString(BusinessSetupActivity.GOAL, "");
+        boolean goal = !goalSet.trim().isEmpty();
+        for (Campaign c : all) {
+            goal |= c.goalTarget > 0;
+        }
+        boolean tested = !getSharedPreferences(ai.ibiko.social.campaign.TestPost.PREFS, MODE_PRIVATE)
+                .getString(ai.ibiko.social.campaign.TestPost.URL, "").isEmpty();
+        return ai.ibiko.marketing.SetupChecklist.of(!CampaignRunner.brands(this).all().isEmpty(), photo, goal,
+                ai.ibiko.social.ApiPoster.ready(this, ai.ibiko.social.Platform.FACEBOOK), tested);
+    }
+
+    private void openStep(String key) {
+        Class<?> to = "product".equals(key) ? CatalogActivity.class
+                : "network".equals(key) || "test".equals(key) ? SettingsSocialActivity.class : BusinessSetupActivity.class;
+        startActivity(new Intent(this, to));
+    }
+
+    /** Sends the question to the chat underneath, which answers it as if typed there. */
+    private void askIbiko(String words) {
+        if (words.trim().isEmpty()) {
+            return;
+        }
+        startActivity(new Intent(this, ai.ibiko.MainActivity.class).putExtra(ai.ibiko.MainActivity.ASK, words.trim())
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        finish();
     }
 
     /** How far the goal is: its sales (in naira for a money goal), else every sale this month. */

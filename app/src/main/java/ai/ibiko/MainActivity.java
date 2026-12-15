@@ -3609,6 +3609,28 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         super.onNewIntent(intent);
         setIntent(intent);
         handler.postDelayed(() -> campaignRoom.fromIntent(intent), 300); // a campaign's conversation, opened from elsewhere
+        askFromHome(intent);
+    }
+
+    /** Extra: a question typed in Home's "Ask Ibiko" box, sent in the chat as if typed here. */
+    public static final String ASK = "ai.ibiko.ASK";
+
+    private void askFromHome(android.content.Intent intent) {
+        final String words = intent == null ? null : intent.getStringExtra(ASK);
+        if (words == null || words.trim().isEmpty()) {
+            return;
+        }
+        intent.removeExtra(ASK); // asked once, not again when the screen turns
+        handler.postDelayed(() -> {
+            android.widget.EditText field = findViewById(R.id.et_message);
+            android.view.View send = findViewById(R.id.btn_send);
+            if (field == null || send == null) {
+                return;
+            }
+            field.setText(words.trim());
+            field.setSelection(field.length());
+            send.performClick();
+        }, 300);
     }
 
     @Override
