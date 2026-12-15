@@ -154,4 +154,29 @@ public class DealTest {
         d.agreed(d.offers.get(0), 280000);
         assertEquals("the listing's own price is kept", 320000, d.offers.get(0).listed);
     }
+
+    @Test
+    public void theTradeIsSafeStepByStepAndCountsItsProfit() {
+        Deal d = new Deal();
+        d.offers.add(offer("Jiji", 300000, "Ade", "https://jiji.ng/a"));
+        d.marginPercent = 10;
+        assertEquals(Deal.Stage.QUOTED, d.next());
+        d.step(d.next(), 0, 1);
+        assertEquals("sending the offer fixes the price", 330000, d.quoted);
+        d.step(Deal.Stage.AGREED, 0, 2);
+        assertEquals(Deal.Stage.PAID_IN, d.next());
+        assertEquals(330000, d.expected(Deal.Stage.PAID_IN));
+        assertTrue("check the bank, not a screenshot", String.join(" ", Deal.checks(Deal.Stage.PAID_IN)).contains("not a screenshot"));
+        d.step(Deal.Stage.PAID_IN, 330000, 3);
+        assertTrue("see the item before paying the seller",
+                String.join(" ", Deal.checks(Deal.Stage.SUPPLIER_PAID)).contains("seen the item working"));
+        assertEquals(300000, d.expected(Deal.Stage.SUPPLIER_PAID));
+        d.step(Deal.Stage.SUPPLIER_PAID, 295000, 4);
+        assertEquals(35000, d.realProfit());
+        d.step(Deal.Stage.DELIVERED, 0, 5);
+        assertEquals(5, d.soldAt);
+        assertNull("nothing after delivery", d.next());
+        d.step(Deal.Stage.DELIVERED, 0, 9);
+        assertEquals("counted once", 5, d.soldAt);
+    }
 }

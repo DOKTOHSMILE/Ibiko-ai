@@ -76,4 +76,27 @@ public class DealsScreenTest {
         DealsActivity a = Robolectric.buildActivity(DealsActivity.class).create().start().resume().visible().get();
         assertNotNull(a.getWindow().getDecorView().findViewWithTag("deal_new"));
     }
+
+    @Test
+    public void aDeliveryCountsOnceAsASale() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        DealsActivity a = Robolectric.buildActivity(DealsActivity.class).create().start().resume().visible().get();
+        Deal d = DealStore.of(c).get(a.start("Leather bag", null));
+        Deal.Offer o = new Deal.Offer();
+        o.price = 10000;
+        d.offers.add(o);
+        d.step(Deal.Stage.PAID_IN, 12000, 1);
+        a.stepped(d, Deal.Stage.SUPPLIER_PAID, 10000);
+        a.stepped(d, Deal.Stage.DELIVERED, 0);
+        a.stepped(d, Deal.Stage.DELIVERED, 0);
+        int counted = 0;
+        for (ai.ibiko.social.campaign.Sales.Sale s : ai.ibiko.social.campaign.CampaignRunner.sales(c).all()) {
+            if (s.item.equals("deal:" + d.id)) {
+                counted++;
+                assertEquals(12000, s.amount);
+            }
+        }
+        assertEquals(1, counted);
+        assertEquals(2000, DealStore.of(c).get(d.id).realProfit());
+    }
 }

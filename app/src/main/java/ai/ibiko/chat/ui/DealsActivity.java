@@ -291,19 +291,36 @@ public class DealsActivity extends AppCompatActivity {
             body.addView(Ui.text(this, d.pitch(c == null ? "" : c.name, business()), 13, Ui.SUB, false), Ui.wide(this, 6));
         }
 
-        // where it is
-        body.addView(Cards.label(this, "Stage"), Ui.wide(this, 18));
-        LinearLayout stages = new LinearLayout(this);
-        stages.setOrientation(LinearLayout.VERTICAL);
-        for (final Deal.Stage s : Deal.Stage.values()) {
-            TextView b = Ui.button(this, (s == d.stage ? "● " : "") + s.shown, s == d.stage);
-            b.setOnClickListener(v -> {
-                d.stage = s;
+        // where it is, and the safe next step
+        body.addView(Cards.label(this, "Stage: " + d.stage.shown), Ui.wide(this, 18));
+        if (d.paidIn > 0 || d.paidOut > 0) {
+            body.addView(Cards.row(this,
+                    Cards.statTile(this, "Customer paid", d.paidIn > 0 ? Deal.naira(d.paidIn) : "–", ""),
+                    Cards.statTile(this, "You paid", d.paidOut > 0 ? Deal.naira(d.paidOut) : "–", ""),
+                    Cards.statTile(this, "Profit", Deal.naira(d.realProfit()), d.paidIn > 0 && d.paidOut > 0 ? "made" : "so far")),
+                    Ui.wide(this, 8));
+        }
+        final Deal.Stage to = d.next();
+        if (to != null) {
+            LinearLayout next = Cards.box(this);
+            next.addView(Cards.label(this, "Before “" + to.shown + "”"));
+            for (String check : Deal.checks(to)) {
+                next.addView(Ui.text(this, "✓  " + check, 14, Ui.TEXT, false), Ui.wide(this, 4));
+            }
+            TextView go = Ui.button(this, "Done: " + to.shown.toLowerCase(java.util.Locale.ROOT), true);
+            go.setTag("deal_next");
+            go.setOnClickListener(v -> step(d, to));
+            next.addView(go, Ui.wide(this, 10));
+            body.addView(next, Ui.wide(this, 8));
+        }
+        if (d.stage != Deal.Stage.DELIVERED && d.stage != Deal.Stage.CANCELLED) {
+            TextView off = Ui.button(this, "Call it off", false);
+            off.setOnClickListener(v -> {
+                d.step(Deal.Stage.CANCELLED, 0, System.currentTimeMillis());
                 save(d);
             });
-            stages.addView(b, Ui.wide(this, 6));
+            body.addView(off, Ui.wide(this, 8));
         }
-        body.addView(stages);
         TextView del = Ui.text(this, "Delete this deal", 14, Ui.CORAL, true);
         del.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 12));
         del.setOnClickListener(v -> {
@@ -381,6 +398,53 @@ public class DealsActivity extends AppCompatActivity {
                         save(d);
                     }
                 }).setNegativeButton("Cancel", null).show();
+    }
+
+    /** Takes the next step; money steps ask the amount (the expected one filled in). */
+    void step(final Deal d, final Deal.Stage to) {
+        long expect = d.expected(to);
+        if (expect <= 0 && to != Deal.Stage.PAID_IN && to != Deal.Stage.SUPPLIER_PAID) {
+            stepped(d, to, 0);
+            return;
+        }
+        final EditText amount = Ui.field(this, to == Deal.Stage.PAID_IN ? "What the customer paid you (₦)" : "What you paid the seller (₦)",
+                expect > 0 ? String.valueOf(expect) : "", false, false);
+        amount.setTag("deal_amount");
+        amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        new AlertDialog.Builder(this).setTitle(to.shown).setView(pad(amount))
+                .setPositiveButton("Save", (dlg, w) -> {
+                    String n = amount.getText().toString().replaceAll("\\D", "");
+                    stepped(d, to, n.isEmpty() ? 0 : Long.parseLong(n));
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    /** Records the step: the customer's payment on their card, the delivery as a sale (once). */
+    void stepped(Deal d, Deal.Stage to, long amount) {
+        long now = System.currentTimeMillis();
+        boolean wasSold = d.soldAt > 0;
+        d.step(to, amount, now);
+        Customer c = customer(d);
+        if (to == Deal.Stage.PAID_IN && amount > 0 && c != null) {
+            c.bought(amount, now);
+            try {
+                CustomerStore.of(this).put(c);
+            } catch (IOException ignored) {
+                // the deal still holds it
+            }
+        }
+        if (to == Deal.Stage.DELIVERED && !wasSold) {
+            ai.ibiko.social.campaign.Sales.Sale sale = new ai.ibiko.social.campaign.Sales.Sale();
+            sale.at = now;
+            sale.amount = d.paidIn > 0 ? d.paidIn : d.quoted > 0 ? d.quoted : d.price();
+            sale.item = "deal:" + d.id;
+            try {
+                ai.ibiko.social.campaign.CampaignRunner.sales(this).add(sale);
+                Toast.makeText(this, "Delivered. " + Deal.naira(sale.amount) + " counted in your sales.", Toast.LENGTH_SHORT).show();
+            } catch (IOException e) {
+                Toast.makeText(this, "The sale couldn't be counted.", Toast.LENGTH_SHORT).show();
+            }
+        }
+        save(d);
     }
 
     private void pitch(Deal d, Customer c) {
