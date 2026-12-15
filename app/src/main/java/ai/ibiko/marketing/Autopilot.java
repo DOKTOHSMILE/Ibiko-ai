@@ -23,7 +23,7 @@ public final class Autopilot {
     /** One proposed change, with why, and what approving it does. */
     public static final class Proposal {
         public final String what, why;
-        /** "pause:<campaign id>", "inbox", "experiments" or "" (nothing to run: advice). */
+        /** "pause:<campaign id>", "shift:<paid campaign id>", "inbox", "experiments" or "" (nothing to run: advice). */
         public final String action;
 
         Proposal(String what, String why, String action) {
@@ -63,6 +63,12 @@ public final class Autopilot {
 
     public static Review review(StrategyPlanner.Goal goal, List<Campaign> campaigns, List<Sales.Sale> sales,
                                 List<Customer> customers, List<Experiment> experiments, long now) {
+        return review(goal, campaigns, sales, customers, experiments, new ArrayList<PaidCampaign>(), now);
+    }
+
+    /** As above, and for running ads: move money from an ad that brings no sales to the one that sells (same total). */
+    public static Review review(StrategyPlanner.Goal goal, List<Campaign> campaigns, List<Sales.Sale> sales,
+                                List<Customer> customers, List<Experiment> experiments, List<PaidCampaign> paid, long now) {
         Review r = new Review();
         long from = monthStart(now);
         int days = daysInMonth(now);
@@ -122,6 +128,19 @@ public final class Autopilot {
                         "“" + w.name + "” posted 5 or more times in 30 days with no sale; “" + best.name + "” made "
                                 + sold.get(best.id) + (sold.get(best.id) == 1 ? " sale" : " sales") + " ("
                                 + Sales.naira(money.get(best.id)) + ").", "pause:" + w.id));
+            }
+        }
+        for (PaidCampaign pc : paid) {
+            pc.count(customers);
+            PaidCampaign.Ad[] two = pc.shiftable();
+            if (two != null) {
+                long cash = pc.budget * (two[1].share - PaidCampaign.FLOOR) / 100;
+                r.proposals.add(new Proposal("Move " + Sales.naira(cash) + " of the " + pc.product + " ads from the "
+                        + two[1].angle.toLowerCase(java.util.Locale.ROOT) + " ad to the " + two[0].angle.toLowerCase(java.util.Locale.ROOT) + " ad",
+                        "The " + two[0].angle.toLowerCase(java.util.Locale.ROOT) + " ad made " + two[0].sales
+                                + (two[0].sales == 1 ? " sale" : " sales") + "; the " + two[1].angle.toLowerCase(java.util.Locale.ROOT)
+                                + " ad brought " + two[1].enquiries + (two[1].enquiries == 1 ? " enquiry" : " enquiries")
+                                + " and no sale. The total stays " + Sales.naira(pc.budget) + ".", "shift:" + pc.id));
             }
         }
         for (Experiment e : experiments) {
