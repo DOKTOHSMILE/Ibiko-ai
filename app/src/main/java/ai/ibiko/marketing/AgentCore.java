@@ -43,8 +43,14 @@ public final class AgentCore {
     private final ToolRegistry tools;
     private final ActionLedger ledger;
     public Autonomy autonomy = Autonomy.ASK_OUTWARD;
-    /** Most naira spent in a day and in 30 days without asking (0: never spend without asking). */
-    public long dayCap, monthCap;
+    /** Most naira spent in a day, on one campaign, and in 30 days without asking (0: never spend without asking). */
+    public long dayCap, campaignCap, monthCap;
+    /** Action permissions: tools the owner lets run without asking (spending still keeps to the caps). */
+    public final java.util.Set<String> free = new java.util.HashSet<String>();
+    /** Approval policy: these always need the owner's tap, whatever the level. */
+    public boolean askSpend, askFirstContact = true, askPublish;
+    /** The emergency stop: nothing runs on its own until the owner resumes. */
+    public boolean stopped;
 
     public AgentCore(ToolRegistry tools, ActionLedger ledger) {
         this.tools = tools;
@@ -62,15 +68,10 @@ public final class AgentCore {
                 continue;
             }
             long cost = Math.max(0, t.cost(s.args));
-            String over = overCap(cost, now);
-            if (over != null && t.permission() == Tool.Permission.SPEND) {
-                o.waiting.add(s); // over the cap: only the owner can say yes
-                log(s, t, "waiting", over, cost, now);
-                continue;
-            }
-            if (needsOwner(t.permission())) {
-                o.waiting.add(s);
-                log(s, t, "waiting", "needs your yes", cost, now);
+            String hold = hold(s, t, cost, now);
+            if (hold != null) {
+                o.waiting.add(s); // only the owner can say yes
+                log(s, t, "waiting", hold, cost, now);
                 continue;
             }
             Tool.Result r = t.run(s.args);
@@ -91,6 +92,33 @@ public final class AgentCore {
         return r;
     }
 
+    /** Why this step must wait for the owner, or null when it may run now. */
+    String hold(Step s, Tool t, long cost, long now) {
+        Tool.Permission p = t.permission();
+        if (stopped && p != Tool.Permission.READ) {
+            return "everything is stopped";
+        }
+        if (p == Tool.Permission.SPEND) {
+            if (askSpend) {
+                return "spending always needs your yes";
+            }
+            String over = overCap(cost, now, s.args.get("campaign"));
+            if (over != null) {
+                return over;
+            }
+        }
+        if (askFirstContact && "true".equals(s.args.get("first_contact"))) {
+            return "a first message to someone new needs your yes";
+        }
+        if (askPublish && p == Tool.Permission.PUBLISH) {
+            return "posting publicly needs your yes";
+        }
+        if (free.contains(s.tool)) {
+            return null;
+        }
+        return needsOwner(p) ? "needs your yes" : null;
+    }
+
     boolean needsOwner(Tool.Permission p) {
         switch (autonomy) {
             case ASK_ALL: return p != Tool.Permission.READ;
@@ -101,8 +129,15 @@ public final class AgentCore {
 
     /** Why this spend would break a cap, or null when it fits. */
     String overCap(long cost, long now) {
+        return overCap(cost, now, null);
+    }
+
+    String overCap(long cost, long now, String campaign) {
         if (cost <= 0) {
             return null;
+        }
+        if (campaign != null && !campaign.isEmpty() && ledger.spentOn(campaign) + cost > campaignCap) {
+            return "over the cap of ₦" + campaignCap + " for one campaign";
         }
         if (ledger.spent(now - DAY_MS) + cost > dayCap) {
             return "over the daily cap of ₦" + dayCap;

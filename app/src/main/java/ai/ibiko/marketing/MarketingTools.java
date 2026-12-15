@@ -18,7 +18,9 @@ public final class MarketingTools {
     private MarketingTools() {
     }
 
-    public static final String PREFS = "ibiko_agent", AUTONOMY = "autonomy", DAY_CAP = "day_cap", MONTH_CAP = "month_cap";
+    public static final String PREFS = "ibiko_agent", AUTONOMY = "autonomy", DAY_CAP = "day_cap", MONTH_CAP = "month_cap",
+            CAMPAIGN_CAP = "campaign_cap", FREE = "free_tools", ASK_SPEND = "ask_spend", ASK_FIRST = "ask_first_contact",
+            ASK_PUBLISH = "ask_publish";
 
     public static ToolRegistry registry(final Context c) {
         final Context app = c.getApplicationContext();
@@ -92,6 +94,12 @@ public final class MarketingTools {
         }
         core.dayCap = p.getLong(DAY_CAP, 0);
         core.monthCap = p.getLong(MONTH_CAP, 0);
+        core.campaignCap = p.getLong(CAMPAIGN_CAP, 0);
+        core.free.addAll(p.getStringSet(FREE, new java.util.HashSet<String>()));
+        core.askSpend = p.getBoolean(ASK_SPEND, true);
+        core.askFirstContact = p.getBoolean(ASK_FIRST, true);
+        core.askPublish = p.getBoolean(ASK_PUBLISH, false);
+        core.stopped = c.getSharedPreferences("ibiko_home", Context.MODE_PRIVATE).contains("stopped"); // Home's emergency stop
         return core;
     }
 

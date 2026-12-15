@@ -78,4 +78,41 @@ public class AgentCoreTest {
         assertEquals(3, c.run(plan("read", "draft", "post", "boost"), 1000).waiting.size());
         assertEquals(Arrays.asList("read"), ran);
     }
+
+    @Test
+    public void theControlsHoldWhatTheOwnerChose() throws Exception {
+        File dir = Files.createTempDirectory("core").toFile();
+        List<String> ran = new ArrayList<String>();
+        AgentCore c = core(ran, dir);
+        c.autonomy = AgentCore.Autonomy.AUTO;
+        c.dayCap = 100000;
+        c.monthCap = 100000;
+        c.campaignCap = 8000;
+        List<AgentCore.Step> p = new ArrayList<AgentCore.Step>();
+        for (int i = 0; i < 2; i++) {
+            Map<String, String> a = new HashMap<String, String>();
+            a.put("campaign", "c1");
+            p.add(new AgentCore.Step("boost", a, "because"));
+        }
+        assertEquals(1, c.run(p, 1000).waiting.size()); // the second ₦5,000 passes ₦8,000 for campaign c1
+        assertEquals(5000, new ActionLedger(new File(dir, "ledger.jsonl")).spentOn("c1"));
+        assertEquals(0, new ActionLedger(new File(dir, "ledger.jsonl")).spentOn("c"));
+
+        c.askSpend = true;
+        assertEquals(1, c.run(plan("boost"), 2000).waiting.size());
+        c.askPublish = true;
+        assertEquals(1, c.run(plan("post"), 2000).waiting.size());
+
+        AgentCore ask = core(ran, dir);
+        ask.free.add("post");
+        Map<String, String> first = new HashMap<String, String>();
+        first.put("first_contact", "true");
+        assertEquals(0, ask.run(plan("post"), 3000).waiting.size()); // allowed without asking
+        assertEquals(1, ask.run(java.util.Collections.singletonList(new AgentCore.Step("post", first, "new")), 3000).waiting.size());
+
+        ask.stopped = true;
+        ran.clear();
+        assertEquals(3, ask.run(plan("read", "draft", "post", "boost"), 4000).waiting.size());
+        assertEquals(Arrays.asList("read"), ran);
+    }
 }

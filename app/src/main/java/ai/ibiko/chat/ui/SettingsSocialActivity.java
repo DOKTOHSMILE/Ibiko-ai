@@ -36,6 +36,8 @@ public class SettingsSocialActivity extends SettingsActivity {
                 HomeActivity.FIRST, true, null), Ui.wide(this, 4));
         g.addView(toggle("Show advanced tools in the menu", "Workspace and the Ibiko network in the chat menu; they are always in Settings \u203a Advanced",
                 Advanced.SHOW, false, null), Ui.wide(this, 4));
+        g.addView(link("Autopilot", "How much Ibiko does alone: spending limits, permissions, what always needs your tap",
+                SettingsAutonomyActivity.class), Ui.wide(this, 10));
         g.addView(link("Your plan", "The strategy for your goal, and what Ibiko knows about your market", PlanActivity.class), Ui.wide(this, 10));
         g.addView(link("Today", "What goes out today, and late posts", TodayActivity.class), Ui.wide(this, 10));
         g.addView(link("Products", "What the business sells, with photos and prices", CatalogActivity.class), Ui.wide(this, 10));

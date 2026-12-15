@@ -89,6 +89,18 @@ public final class ActionLedger {
         return out;
     }
 
+    /** Naira spent on one campaign (steps whose arguments name it), by steps that ran. */
+    public synchronized long spentOn(String campaign) {
+        long n = 0;
+        java.util.regex.Pattern named = java.util.regex.Pattern.compile("(^|[{,\\s])campaign=" + java.util.regex.Pattern.quote(campaign) + "([,}]|$)");
+        for (Entry e : all()) {
+            if ("done".equals(e.outcome) && named.matcher(e.args).find()) {
+                n += e.cost;
+            }
+        }
+        return n;
+    }
+
     /** Naira spent since then, by steps that ran. */
     public synchronized long spent(long since) {
         long n = 0;
