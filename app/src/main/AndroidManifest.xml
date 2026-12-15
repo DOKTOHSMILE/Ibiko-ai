@@ -215,6 +215,10 @@
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
         <activity
+            android:name=".chat.ui.ProductKitActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Ibiko" />
+        <activity
             android:name=".chat.ui.PlanActivity"
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
