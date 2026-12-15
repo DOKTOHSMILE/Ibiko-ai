@@ -41,6 +41,36 @@ public class HomeScreenTest {
     }
 
     @Test
+    public void thePlanCardWaitsForTheOwnersYesThenRemembersIt() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        c.getSharedPreferences(BusinessSetupActivity.PREFS, Context.MODE_PRIVATE).edit()
+                .putString(BusinessSetupActivity.GOAL, "30 new customers").putString(BusinessSetupActivity.BUDGET, "\u20a650,000")
+                .putString(BusinessSetupActivity.CITY, "Lekki, Lagos").apply();
+        Product p = new Product();
+        p.id = "p1";
+        p.name = "Ankara gown";
+        p.price = "18000";
+        CampaignRunner.catalog(c).put(p);
+
+        HomeActivity a = Robolectric.buildActivity(HomeActivity.class).create().start().resume().visible().get();
+        String all = texts(a.getWindow().getDecorView());
+        assertTrue(all, all.contains("YOUR PLAN") && all.contains("Goal: 30 customers"));
+        assertTrue(all, all.contains("Boost Ankara gown: \u20a630,000"));
+        assertTrue(all, all.contains("Assumed, please check:"));
+        a.getWindow().getDecorView().findViewWithTag("plan_approve").performClick();
+        assertEquals(CampaignWizardActivity.class.getName(),
+                org.robolectric.Shadows.shadowOf(a).getNextStartedActivity().getComponent().getClassName());
+        boolean remembered = false;
+        for (ai.ibiko.marketing.MarketingMemory.Fact f : ai.ibiko.marketing.MarketingMemory.of(c).all()) {
+            remembered |= "strategy".equals(f.topic) && f.verified && f.text.contains("Ankara gown");
+        }
+        assertTrue("the owner's yes is kept in the business memory", remembered);
+
+        HomeActivity again = Robolectric.buildActivity(HomeActivity.class).create().start().resume().visible().get();
+        assertFalse("the same plan is not asked about again", texts(again.getWindow().getDecorView()).contains("YOUR PLAN"));
+    }
+
+    @Test
     public void showsGoalNeedsAndTodayAndCountsSales() throws Exception {
         Context c = RuntimeEnvironment.getApplication();
         Campaign camp = new Campaign();
