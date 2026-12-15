@@ -30,6 +30,24 @@ public final class MarketingTools {
                         return new Result(true, t.posted + " posted, " + t.toGo + " to go, " + t.failed + " failed today");
                     }
                 })
+                .add(new Simple("research", "web research on a product: online prices and buyer complaints, kept as"
+                        + " assumed facts (args: product, city)", Tool.Permission.READ) {
+                    public Result run(Map<String, String> a) {
+                        final ai.ibiko.net.WebSearch.Settings web = new ai.ibiko.connect.ConnectorStore(app).webSearch();
+                        ResearchAgent.Findings f = ResearchAgent.run(a.getOrDefault("product", ""), a.getOrDefault("city", ""),
+                                (q, most) -> ai.ibiko.net.WebSearch.search(q, ai.ibiko.connect.Connectors.https(), web, most),
+                                System.currentTimeMillis());
+                        MarketingMemory memory = MarketingMemory.of(app);
+                        for (MarketingMemory.Fact fact : f.facts) {
+                            try {
+                                memory.learn(fact);
+                            } catch (IOException e) {
+                                return new Result(false, "the findings couldn't be saved");
+                            }
+                        }
+                        return new Result(true, f.text());
+                    }
+                })
                 .add(new Simple("record_sale", "records a sale (args: amount in naira, product id, campaign id)",
                         Tool.Permission.DRAFT) {
                     public Result run(Map<String, String> a) {
