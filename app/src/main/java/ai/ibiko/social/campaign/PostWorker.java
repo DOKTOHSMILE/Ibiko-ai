@@ -44,6 +44,11 @@ public final class PostWorker extends Worker {
         } catch (RuntimeException ignored) {
             // the alarm still runs; the next backstop looks again
         }
+        try {
+            KeyWatch.daily(c); // a week's warning before the Page key runs out
+        } catch (RuntimeException ignored) {
+            // asked again tomorrow
+        }
         return Result.success();
     }
 
