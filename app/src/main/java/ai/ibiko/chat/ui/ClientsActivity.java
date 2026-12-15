@@ -102,9 +102,8 @@ public class ClientsActivity extends AppCompatActivity {
         names.setOrientation(LinearLayout.VERTICAL);
         for (final Brand b : all) {
             String n = b.name.trim().isEmpty() ? "My business" : b.name.trim();
-            TextView t = Ui.button(this, n + (b.client ? " · client" + (b.fee > 0 ? ", " + Sales.naira(b.fee) + "/month" : "") : ""),
-                    false);
-            Ui.mark(t, b.id.equals(pick.id) ? Boolean.TRUE : null);
+            android.view.View t = Choice.row(this, n + (b.client ? " \u00b7 Client" + (b.fee > 0 ? ", " + Sales.naira(b.fee) + " a month" : "")
+                    : " \u00b7 Your own business"), b.id.equals(pick.id));
             t.setTag("clients_pick_" + b.id);
             t.setOnClickListener(v -> {
                 shown = b.id;

@@ -96,23 +96,15 @@ public final class ModelPicker {
         }
         names.add("Ibiko v1 · built in");
         picks.add(() -> use(a, "ibiko"));
-        names.add("+ Add an AI model (your API key)");
+        names.add("+ Add an AI model \u00b7 with your API key");
         picks.add(() -> a.startActivity(new Intent(a, ProvidersActivity.class)));
         final int current = on;
-        android.widget.ArrayAdapter<String> rows = new android.widget.ArrayAdapter<String>(a,
-                android.R.layout.simple_list_item_1, names) {
-            @Override
-            public android.view.View getView(int i, android.view.View old, android.view.ViewGroup parent) {
-                TextView t = (TextView) super.getView(i, old, parent);
-                return Ui.mark(t, i == current ? Boolean.TRUE : null);
-            }
-        };
-        new androidx.appcompat.app.AlertDialog.Builder(a).setTitle("AI model").setAdapter(rows, (d, w) -> {
+        Choice.show(a, "AI model", names.toArray(new String[0]), current, w -> {
             picks.get(w).run();
             if (changed != null) {
                 changed.run();
             }
-        }).show();
+        });
     }
 
     /** Saves the choice and points the app's brain at it now, so the next plan uses it. */

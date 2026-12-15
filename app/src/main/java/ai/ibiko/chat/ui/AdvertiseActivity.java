@@ -149,7 +149,7 @@ public final class AdvertiseActivity extends AppCompatActivity {
                 continue;
             }
             boolean on = p.id.equals(picked);
-            TextView b = Ui.mark(Ui.button(this, p.name.trim(), on), on ? Boolean.TRUE : null);
+            android.view.View b = Choice.row(this, p.name.trim() + (p.price.isEmpty() ? "" : " \u00b7 " + p.price), on);
             b.setTag("ads_product_" + p.id);
             b.setOnClickListener(v -> {
                 picked = p.id;
@@ -159,7 +159,7 @@ public final class AdvertiseActivity extends AppCompatActivity {
         }
         card.addView(Ui.text(this, "What do you want?", 14, Ui.TEXT, true), Ui.wide(this, 12));
         for (final PaidCampaign.Goal g : PaidCampaign.Goal.values()) {
-            TextView b = Ui.mark(Ui.button(this, g.shown, g == goal), g == goal ? Boolean.TRUE : null);
+            android.view.View b = Choice.row(this, g.shown, g == goal);
             b.setTag("ads_goal_" + g.name().toLowerCase(Locale.ROOT));
             b.setOnClickListener(v -> {
                 goal = g;
