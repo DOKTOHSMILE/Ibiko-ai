@@ -68,7 +68,7 @@ public final class Inbox {
                 continue;
             }
             if (tab == Tab.ALL
-                    || tab == Tab.LEADS && c.stage.ordinal() < Customer.Stage.PAID.ordinal()
+                    || tab == Tab.LEADS && !c.notFit && c.stage.ordinal() < Customer.Stage.PAID.ordinal()
                     || tab == Tab.MESSAGES && !c.chat.isEmpty()) {
                 out.add(c);
             }
@@ -91,8 +91,8 @@ public final class Inbox {
         if (!c.area.trim().isEmpty()) {
             s.append(" · ").append(c.area.trim());
         }
-        s.append('\n').append(c.stage.shown);
-        if (c.stage.ordinal() < Customer.Stage.PAID.ordinal()) {
+        s.append('\n').append(c.notFit ? "Not a fit" : c.stage.shown);
+        if (!c.notFit && c.stage.ordinal() < Customer.Stage.PAID.ordinal()) {
             s.append(" · ready to buy ").append(Readiness.score(c)).append('%');
         }
         if (!c.product.trim().isEmpty()) {

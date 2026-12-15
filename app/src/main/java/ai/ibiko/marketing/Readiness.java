@@ -69,7 +69,7 @@ public final class Readiness {
         List<Stalled> out = new ArrayList<Stalled>();
         for (Customer c : all) {
             int st = c.stage.ordinal();
-            if (st < Customer.Stage.INTEREST.ordinal() || st >= Customer.Stage.PAID.ordinal() || now - c.lastAt < STALL_MS) {
+            if (c.notFit || st < Customer.Stage.INTEREST.ordinal() || st >= Customer.Stage.PAID.ordinal() || now - c.lastAt < STALL_MS) {
                 continue;
             }
             Stalled s = new Stalled();

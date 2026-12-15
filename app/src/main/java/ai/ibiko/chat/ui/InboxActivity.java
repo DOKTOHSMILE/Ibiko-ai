@@ -257,12 +257,20 @@ public class InboxActivity extends TabsActivity {
             optIn.setTextColor(Ui.TEXT);
             optIn.setChecked(c.optIn);
             optIn.setTag("customer_opt_in");
+            final android.widget.CheckBox notFit = new android.widget.CheckBox(this);
+            notFit.setText("Not a fit (won't buy: leave them out of Leads and follow-ups)");
+            notFit.setTextColor(Ui.TEXT);
+            notFit.setChecked(c.notFit);
+            notFit.setTag("customer_not_fit");
             box.addView(name);
             box.addView(phone, Ui.wide(this, 6));
             box.addView(area, Ui.wide(this, 6));
             box.addView(product, Ui.wide(this, 6));
             box.addView(email, Ui.wide(this, 6));
             box.addView(optIn, Ui.wide(this, 6));
+            if (given != null) {
+                box.addView(notFit, Ui.wide(this, 2));
+            }
             if (given == null) {
                 box.addView(said, Ui.wide(this, 6));
             }
@@ -283,6 +291,9 @@ public class InboxActivity extends TabsActivity {
                         t.product = product.getText().toString().trim();
                         t.email = email.getText().toString().trim();
                         t.optIn = optIn.isChecked();
+                        if (given != null) {
+                            t.notFit = notFit.isChecked();
+                        }
                         t.heard(said.getText().toString(), now);
                         save(t);
                         draw();
