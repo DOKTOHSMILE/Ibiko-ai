@@ -75,7 +75,8 @@ public class LibraryActivity extends TabsActivity {
             } else {
                 head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
             }
-            head.addView(Ui.text(this, "Library", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+            head.addView(Ui.text(this, MEDIA.equals(tab) ? "Library" : "Results", 19, Ui.TEXT, true),
+                    new LinearLayout.LayoutParams(0, -2, 1f));
             root.addView(head);
 
             LinearLayout tabs = new LinearLayout(this);

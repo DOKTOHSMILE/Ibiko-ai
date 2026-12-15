@@ -49,6 +49,7 @@ public final class PlanActivity extends AppCompatActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        TabBar.attach(this, root, TabBar.HOME);
         setContentView(root);
         Ui.fitInsets(root);
     }
@@ -76,7 +77,7 @@ public final class PlanActivity extends AppCompatActivity {
             yes.setTag("plan_approve");
             yes.setOnClickListener(v -> {
                 PlanCard.approve(this, s);
-                startActivity(new Intent(this, CampaignWizardActivity.class));
+                startActivity(TabBar.intent(this, TabBar.CREATE));
             });
             buttons.addView(yes, new LinearLayout.LayoutParams(0, -2, 1f));
         }

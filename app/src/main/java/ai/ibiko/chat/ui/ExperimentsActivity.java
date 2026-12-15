@@ -58,6 +58,7 @@ public final class ExperimentsActivity extends AppCompatActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        TabBar.attach(this, root, TabBar.RESULTS);
         setContentView(root);
         Ui.fitInsets(root);
         String id = getIntent().getStringExtra(EXTRA_PRODUCT);

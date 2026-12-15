@@ -30,8 +30,8 @@ public class SettingsSocialActivity extends SettingsActivity {
         g.addView(link("Campaigns", "Every campaign, its posts, calendar and leads", CampaignsActivity.class), Ui.wide(this, 10));
         g.addView(link("Your business", "Name, what you sell, who buys, goal and budget, how you talk",
                 BusinessSetupActivity.class), Ui.wide(this, 10));
-        g.addView(link("Home", "Your goal and sales, what needs a tap, today's posts; Sold, reply drafts, stop everything",
-                HomeActivity.class), Ui.wide(this, 10));
+        g.addView(action("Home", "Your goal and sales, what needs a tap, today's posts; Sold, reply drafts, stop everything",
+                () -> startActivity(TabBar.intent(this, TabBar.HOME))), Ui.wide(this, 10));
         g.addView(toggle("Open Ibiko on Home", "Once a business is set up, Ibiko opens on Home; the chat is one tap away",
                 HomeActivity.FIRST, true, null), Ui.wide(this, 4));
         g.addView(toggle("Show advanced tools in the menu", "Workspace and the Ibiko network in the chat menu; they are always in Settings \u203a Advanced",
@@ -46,7 +46,7 @@ public class SettingsSocialActivity extends SettingsActivity {
         g.addView(action("Media library", "Every picture and video across campaigns", () ->
                 startActivity(LibraryActivity.intent(this, LibraryActivity.MEDIA))), Ui.wide(this, 10));
         g.addView(action("Post results", "Every post that went out, best first, with its link", () ->
-                startActivity(LibraryActivity.intent(this, LibraryActivity.RESULTS))), Ui.wide(this, 10));
+                startActivity(TabBar.intent(this, TabBar.RESULTS))), Ui.wide(this, 10));
         g.addView(action("On-time report", "Of the posts due in the last 14 days: how many went out, failed or waited,"
                 + " and how late. For the tester trial; share it with whoever runs it", () -> {
             final android.content.Context app = getApplicationContext();

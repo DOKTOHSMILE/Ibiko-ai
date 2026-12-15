@@ -114,6 +114,10 @@ public class HomeScreenTest {
         assertTrue(all, all.contains("NEEDS YOU"));
         assertTrue(all, all.contains("TODAY"));
         assertTrue(all, all.contains("Stop everything"));
+        assertTrue(all, all.contains("Your campaigns") && all.contains("Products") && all.contains("Results"));
+        a.getWindow().getDecorView().findViewWithTag("home_plan").performClick();
+        assertEquals("planning a week is the Create tab, not the old campaign list", TabBar.CREATE, a.current());
+        org.junit.Assert.assertNull(org.robolectric.Shadows.shadowOf(a).getNextStartedActivity());
     }
 
     @Test
