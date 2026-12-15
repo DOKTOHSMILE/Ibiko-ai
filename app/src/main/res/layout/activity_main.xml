@@ -376,7 +376,7 @@
                 android:drawablePadding="12dp"
                 android:gravity="center_vertical"
                 android:paddingStart="10dp"
-                android:text="Campaigns"
+                android:text="Marketing home"
                 android:textColor="@color/text_primary"
                 android:textSize="16sp" />
 

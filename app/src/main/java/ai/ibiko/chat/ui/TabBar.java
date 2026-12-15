@@ -10,15 +10,15 @@ import android.widget.TextView;
  * The marketing app's five tabs along the bottom: Home, Calendar, Create, Inbox and Results. In the tab screen
  * ({@link TabsActivity}) a tab switches the page in place; the current one is lit. The chat stays in the chat.
  */
-final class TabBar {
+public final class TabBar {
     private TabBar() {
     }
 
-    static final String HOME = "Home", CALENDAR = "Calendar", CREATE = "Create", INBOX = "Inbox", RESULTS = "Results";
+    public static final String HOME = "Home", CALENDAR = "Calendar", CREATE = "Create", INBOX = "Inbox", RESULTS = "Results";
     static final String[] TABS = {HOME, CALENDAR, CREATE, INBOX, RESULTS};
 
     /** The app's tab screen opened on a tab (brought to the front when it is already open). */
-    static Intent intent(android.content.Context a, String tab) {
+    public static Intent intent(android.content.Context a, String tab) {
         return new Intent(a, HomeActivity.class).putExtra(TabsActivity.EXTRA_TAB, tab)
                 .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
     }

@@ -101,6 +101,23 @@ jobs:
           fi
           chmod +x ./gradlew
 
+      # Robolectric's Android jars are large and come from Maven Central, which answers 429 (Too Many Requests)
+      # when several runs fetch them at once: keep them in a cache keyed on the test setup, and fetch with retries.
+      - name: Cache Robolectric's Android jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/modules-2/files-2.1/org.robolectric
+          key: robolectric-${{ hashFiles('app/tests.gradle') }}
+
+      - name: Fetch Robolectric's Android jars
+        run: |
+          for i in 1 2 3 4; do
+            ./gradlew :app:robolectricJars --no-daemon --stacktrace && exit 0
+            echo "Fetch failed (try $i); waiting before the next try"
+            sleep $((i * 30))
+          done
+          exit 1
+
       - name: Unit tests (crew)
         run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
 

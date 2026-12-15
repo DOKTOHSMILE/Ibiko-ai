@@ -66,8 +66,8 @@ final class ChatChrome {
         if (socialRow != null)
             socialRow.setOnClickListener(v -> {
                 a.closeDrawer();
-                // the social media manager: the campaigns, each opening its studio (accounts are a tap away there)
-                a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.CampaignsActivity.class));
+                // back to marketing: Home, with Calendar, Create, Inbox and Results on its bottom bar
+                a.startActivity(ai.ibiko.chat.ui.TabBar.intent(a, ai.ibiko.chat.ui.TabBar.HOME));
             });
         android.view.View providers = a.findViewById(R.id.btnProviders);
         if (providers != null)

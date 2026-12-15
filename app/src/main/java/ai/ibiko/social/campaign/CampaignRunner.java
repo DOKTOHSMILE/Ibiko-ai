@@ -671,6 +671,20 @@ public final class CampaignRunner extends BroadcastReceiver {
     public static final String AGAIN_NOTE = "Going out again, as you asked.";
 
     /**
+     * The owner's "Post it again": a failed, skipped or posted post is put back to go out at the next run, with its
+     * retries and its check cleared. Posting a posted one again is the owner's own choice, so the store lets it go.
+     */
+    public static void again(Campaign.Item it, long now) {
+        it.repost = it.state == Campaign.State.POSTED; // the owner's own choice: the store lets it go again
+        boolean was = it.state == Campaign.State.POSTED || it.state == Campaign.State.SKIPPED;
+        it.state = Campaign.State.PLANNED; // it goes out at the next run
+        it.result = was ? AGAIN_NOTE : "";
+        it.checked = 0;
+        it.tries = 0;
+        it.at = Math.max(it.at, now);
+    }
+
+    /**
      * Strict about repeats: the same words already out on this account (within the window, from any campaign) are not
      * posted again: the post is skipped and says when it went. The same picture headline with new words gets a headline
      * of its own (the post's first words) and a fresh picture, so the page doesn't show the same graphic twice.

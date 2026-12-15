@@ -97,4 +97,22 @@ public class BrandTest {
         }
         assertEquals(50, store.all().size());
     }
+
+    @Test
+    public void theCurrentBusinessIsTheChosenOneOrTheFirst() throws Exception {
+        Brand.Store store = new Brand.Store(Files.createTempDirectory("brands").toFile());
+        assertEquals(null, store.current());
+        Brand a = new Brand();
+        a.name = "Ada Shoes";
+        store.put(a);
+        Brand b = new Brand();
+        b.name = "Bola Bakes";
+        store.put(b);
+        assertEquals("Ada Shoes", store.current().name);
+        store.use(b.id);
+        assertEquals("Bola Bakes", store.current().name);
+        assertEquals("the marker isn't a business", 2, store.all().size());
+        store.remove(b.id);
+        assertEquals("Ada Shoes", store.current().name);
+    }
 }

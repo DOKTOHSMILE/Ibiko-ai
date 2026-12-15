@@ -38,6 +38,8 @@ public class SettingsSocialActivity extends SettingsActivity {
                 Advanced.SHOW, false, null), Ui.wide(this, 4));
         g.addView(link("Autopilot", "How much Ibiko does alone: spending limits, permissions, what always needs your tap",
                 SettingsAutonomyActivity.class), Ui.wide(this, 10));
+        g.addView(link("Payments", "Bring in Paystack payments: customers marked paid and sales counted", PaymentsActivity.class),
+                Ui.wide(this, 10));
         g.addView(link("Your plan", "The strategy for your goal, and what Ibiko knows about your market", PlanActivity.class), Ui.wide(this, 10));
         g.addView(link("Today", "What goes out today, and late posts", TodayActivity.class), Ui.wide(this, 10));
         g.addView(link("Products", "What the business sells, with photos and prices", CatalogActivity.class), Ui.wide(this, 10));
@@ -192,10 +194,10 @@ public class SettingsSocialActivity extends SettingsActivity {
             return;
         }
         String business = "", whatsapp = "";
-        for (ai.ibiko.social.campaign.Brand b : ai.ibiko.social.campaign.CampaignRunner.brands(this).all()) {
+        ai.ibiko.social.campaign.Brand b = ai.ibiko.social.campaign.CampaignRunner.brands(this).current();
+        if (b != null) {
             business = b.name;
             whatsapp = b.whatsapp;
-            break;
         }
         final android.widget.EditText number = Ui.field(this, "WhatsApp number, e.g. +234 803 123 4567", whatsapp, false, false);
         final String name = business;
