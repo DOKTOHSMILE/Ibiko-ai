@@ -66,7 +66,7 @@ public class HomeScreenTest {
     }
 
     @Test
-    public void ibikoOpensOnHomeOnceABusinessIsSetUp() {
+    public void ibikoOpensOnHomeOnceABusinessIsSetUp() throws Exception {
         Context c = RuntimeEnvironment.getApplication();
         org.junit.Assert.assertFalse("no business yet: the chat opens", HomeActivity.opensFirst(c));
         Campaign camp = new Campaign();
