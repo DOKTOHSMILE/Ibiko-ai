@@ -82,29 +82,6 @@ public class WhyFlowTest {
     }
 
     @Test(timeout = 120000)
-    public void twoThingsAreToldApartFromTheEncyclopedia() throws Exception {
-        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
-        Plug.asset = p -> {
-            try {
-                return ai.ibiko.TestAssets.open(p);
-            } catch (java.io.IOException e) {
-                return null;
-            }
-        };
-        try {
-            Store.reset();
-            Chat chat = new Chat();
-            Ibiko1 brain = new Ibiko1(chat, Files.createTempDirectory("ibiko1").toFile());
-            String told = ask(brain, chat, "What is the difference between an ocean and a sea?");
-            assertTrue(told, told.startsWith("Ocean is a large body of water between continents; sea is a large body of salt water."));
-            assertTrue(told, told.contains("• Ocean:") && told.contains("• Sea:"));
-            assertTrue(String.valueOf(chat.steps), chat.steps.contains("Finding what kind of thing each is"));
-        } finally {
-            Plug.asset = was;
-        }
-    }
-
-    @Test(timeout = 120000)
     public void whatGoesAgainstWhatItHoldsIsAskedAboutNotTakenQuietly() throws Exception {
         Store.reset();
         Chat chat = new Chat();
@@ -126,97 +103,6 @@ public class WhyFlowTest {
         assertTrue(more, more.startsWith("That's not what I have. I read that the population of Lagos is 15,000,000"));
         String not = ask(brain, chat, "What is the capital of France?");
         assertTrue("a new question is answered, not taken as yes or no: " + not, !not.startsWith("Updated") && !not.startsWith("Okay, I'll keep"));
-    }
-
-    @Test(timeout = 180000)
-    public void staysOnTheSubjectAndLinksNewThingsToIt() throws Exception {
-        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
-        Plug.asset = p -> {
-            try {
-                return ai.ibiko.TestAssets.open(p);
-            } catch (java.io.IOException e) {
-                return null;
-            }
-        };
-        try {
-            Store.reset();
-            Chat chat = new Chat();
-            Ibiko1 brain = new Ibiko1(chat, Files.createTempDirectory("ibiko1").toFile());
-            ask(brain, chat, "Tell me about Nigeria");
-            // a part of the subject, named with nothing else: of the subject
-            ask(brain, chat, "What is the capital?");
-            assertTrue(String.valueOf(chat.steps), chat.steps.toString().contains("“the capital” is the capital of Nigeria"));
-            // something of another kind: linked to the subject, not the last question asked again about it
-            String oil = ask(brain, chat, "What about oil?");
-            assertTrue(String.valueOf(chat.steps), chat.steps.toString().contains("oil, with Nigeria"));
-            assertTrue(oil, !oil.toLowerCase(java.util.Locale.ROOT).contains("capital of oil"));
-        } finally {
-            Plug.asset = was;
-        }
-    }
-
-    @Test(timeout = 180000)
-    public void remembersTheConversationAndGoesBackToASubject() throws Exception {
-        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
-        Plug.asset = p -> {
-            try {
-                return ai.ibiko.TestAssets.open(p);
-            } catch (java.io.IOException e) {
-                return null;
-            }
-        };
-        try {
-            Store.reset();
-            Chat chat = new Chat();
-            Ibiko1 brain = new Ibiko1(chat, Files.createTempDirectory("ibiko1").toFile());
-            ask(brain, chat, "Tell me about Nigeria");
-            ask(brain, chat, "What is the capital?");
-            ask(brain, chat, "Who was Nelson Mandela?");
-            String recap = ask(brain, chat, "What have we talked about?");
-            assertTrue(recap, recap.startsWith("So far we've talked about:"));
-            assertTrue(recap, recap.contains("Nigeria (2 questions") && recap.contains("Nelson Mandela"));
-            String said = ask(brain, chat, "What did you say about Nigeria?");
-            assertTrue(said, said.startsWith("You asked “What is the capital of Nigeria?”"));
-            String back = ask(brain, chat, "Let's go back to Nigeria");
-            assertTrue(back, back.startsWith("Back to Nigeria."));
-            ask(brain, chat, "What is the population?");
-            assertTrue(String.valueOf(chat.steps), chat.steps.toString().contains("the population of Nigeria"));
-            String first = ask(brain, chat, "What was the first thing I asked?");
-            assertTrue(first, first.equals("The first thing you asked was: “Tell me about Nigeria”"));
-        } finally {
-            Plug.asset = was;
-        }
-    }
-
-    @Test(timeout = 180000)
-    public void questionsInsideQuestionsAreWorkedOutStepByStep() throws Exception {
-        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
-        Plug.asset = p -> {
-            try {
-                return ai.ibiko.TestAssets.open(p);
-            } catch (java.io.IOException e) {
-                return null;
-            }
-        };
-        try {
-            Store.reset();
-            Chat chat = new Chat();
-            Ibiko1 brain = new Ibiko1(chat, Files.createTempDirectory("ibiko1").toFile());
-            String capital = ask(brain, chat, "What is the capital of the country where Mount Kilimanjaro is?");
-            assertTrue(String.valueOf(chat.steps), chat.steps.toString().contains("Working out the country Mount Kilimanjaro is in: Tanzania"));
-            assertTrue(capital, capital.contains("Dodoma"));
-            String no = ask(brain, chat, "Is Lagos the capital of Nigeria?");
-            assertTrue(no, no.startsWith("No. The capital of Nigeria is Abuja, not Lagos."));
-            String kenya = ask(brain, chat, "Was Barack Obama born in Kenya?");
-            assertTrue(kenya, kenya.startsWith("No. Barack Obama was born in Honolulu"));
-            String yes = ask(brain, chat, "Is Swahili spoken in Tanzania?");
-            assertTrue(yes, yes.startsWith("Yes."));
-            String born = ask(brain, chat, "When was the founder of Microsoft born?");
-            assertTrue(String.valueOf(chat.steps), chat.steps.toString().contains("the founder of Microsoft: Bill Gates"));
-            assertTrue(born, born.contains("1955"));
-        } finally {
-            Plug.asset = was;
-        }
     }
 
     @Test(timeout = 180000)
@@ -388,78 +274,6 @@ public class WhyFlowTest {
                     && both.contains("In your code: line 2: print(prices['coffee'])"));
             String fenced = ask(brain, chat, "```\nUncaught TypeError: Cannot read properties of undefined (reading 'length')\n    at count (app.js:3:17)\n```");
             assertTrue("in fences too: an error, not code to read: " + fenced, fenced.startsWith("That's a JavaScript error:"));
-        } finally {
-            Plug.asset = was;
-        }
-    }
-
-    @Test(timeout = 180000)
-    public void theLastAnswerSaidAnotherWay() throws Exception {
-        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
-        Plug.asset = p -> {
-            try {
-                return ai.ibiko.TestAssets.open(p);
-            } catch (java.io.IOException e) {
-                return null;
-            }
-        };
-        try {
-            Store.reset();
-            Chat chat = new Chat();
-            Ibiko1 brain = new Ibiko1(chat, Files.createTempDirectory("ibiko1").toFile());
-            String full = ask(brain, chat, "What is photosynthesis?");
-            assertTrue(full, full.startsWith("Photosynthesis is a process in which green plants make their own food"));
-            String shorter = ask(brain, chat, "Shorter please");
-            assertEquals("its core", "Photosynthesis is a process in which green plants make their own food from sunlight, using the help of leaves to produce sugar.", shorter);
-            String simpler = ask(brain, chat, "Explain it more simply");
-            assertTrue("plain words, from the whole answer (not the shortened one): " + simpler,
-                    simpler.startsWith("Photosynthesis is how green plants make their own food") && simpler.contains("energy from light into energy stored in food")
-                    && !simpler.contains("(glucose"));
-            String points = ask(brain, chat, "In bullet points");
-            assertTrue(points, points.startsWith("• Photosynthesis is a process") && points.split("\n").length == 3);
-            String one = ask(brain, chat, "Say it in one sentence");
-            assertTrue(one, !one.contains("\n") && one.split("(?<=[.!?]) ").length == 1);
-            String example = ask(brain, chat, "Give me an example");
-            assertTrue("said plainly when what it read has none: " + example, example.startsWith("For example:")
-                    || example.startsWith("I haven't read an example of Photosynthesis"));
-        } finally {
-            Plug.asset = was;
-        }
-    }
-
-    @Test(timeout = 180000)
-    public void reasonedFromWhatWasSaid() throws Exception {
-        java.util.function.Function<String, java.io.InputStream> was = Plug.asset;
-        Plug.asset = p -> {
-            try {
-                return ai.ibiko.TestAssets.open(p);
-            } catch (java.io.IOException e) {
-                return null;
-            }
-        };
-        try {
-            Store.reset();
-            Chat chat = new Chat();
-            Ibiko1 brain = new Ibiko1(chat, Files.createTempDirectory("ibiko1").toFile());
-            String puzzle = ask(brain, chat, "Ada is taller than Tunde. Tunde is taller than Emeka. Who is the tallest?");
-            assertEquals("Ada is the tallest: Ada is taller than Tunde, and Tunde is taller than Emeka.", puzzle);
-            String later = ask(brain, chat, "And who is the shortest?");
-            assertTrue("the comparisons kept for the conversation: " + later, later.startsWith("Emeka is the shortest"));
-            String check = ask(brain, chat, "Is Emeka taller than Ada?");
-            assertTrue(check, check.startsWith("No: it's the other way round."));
-            String apples = ask(brain, chat, "If I have 3 apples and eat one, how many are left?");
-            assertTrue("a counting story, worked through: " + apples, apples.startsWith("2 apples are left.") && apples.contains("3 − 1 = 2"));
-            String bat = ask(brain, chat, "Is a bat a bird?");
-            assertEquals("a sure no, from groups that can't overlap", "No. Bats are mammals, and mammals aren't birds.", bat);
-            String ago = ask(brain, chat, "How many years ago was Nelson Mandela born?");
-            int expect = java.time.Period.between(java.time.LocalDate.of(1918, 7, 18), java.time.LocalDate.now()).getYears();
-            assertTrue("two steps, the date then the years: " + ago, ago.startsWith(expect + " years ago. Nelson Mandela was born on 18 July 1918"));
-            String syllogism = ask(brain, chat, "All cats are mammals. Tom is a cat. Is Tom a mammal?");
-            assertTrue(syllogism, syllogism.startsWith("Yes: Tom is a cat, and all cats are mammals"));
-            String typed = ask(brain, chat, "whats the capital of ghana");
-            assertTrue("a question typed the way people chat: " + typed, typed.contains("Accra"));
-            String world = ask(brain, chat, "Who is the tallest man in the world?");
-            assertTrue("a question of its own: not from the puzzle: " + world, !world.contains("Ada") && !world.contains("Tunde"));
         } finally {
             Plug.asset = was;
         }

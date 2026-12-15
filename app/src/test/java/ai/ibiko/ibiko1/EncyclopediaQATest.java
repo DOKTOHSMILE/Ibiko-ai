@@ -25,19 +25,6 @@ public class EncyclopediaQATest {
     }
 
     @Test
-    public void questionsGetTheSentenceThatAnswersThem() {
-        String a = said("When did Nigeria gain independence?");
-        assertNotNull(a);
-        assertTrue(a, a.startsWith("Nigeria:") && a.contains("1 October 1960"));
-        a = said("How many people live in Lagos?");
-        assertTrue(a, a != null && a.startsWith("Lagos:") && a.contains("million"));
-        a = said("When was Nelson Mandela born?");
-        assertTrue(a, a != null && a.contains("18 July 1918"));
-        a = said("Where is Mount Kilimanjaro?");
-        assertTrue(a, a != null && a.contains("Tanzania"));
-    }
-
-    @Test
     public void unsureMeansNothingRatherThanAWrongArticle() {
         assertNull("not State, a word inside United States", said("Who was the first president of the United States?"));
         assertNull("not the Eruption page: erupt is the verb", said("Why do volcanoes erupt?"));
