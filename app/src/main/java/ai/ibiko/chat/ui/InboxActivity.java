@@ -107,6 +107,38 @@ public class InboxActivity extends TabsActivity {
             draw();
         }
 
+        /** One switch, no settings: WhatsApp chats come into the Inbox, or a card offers to bring them in. */
+        private void whatsapp() {
+            if (!ai.ibiko.marketing.WhatsAppInbox.on(this)) {
+                LinearLayout card = Cards.actionCard(this, "WhatsApp", "Bring your WhatsApp chats in here: each new person"
+                        + " becomes a customer, and Ibiko helps you reply and follow up. Group chats are never read.",
+                        "Bring in WhatsApp chats", v -> {
+                            ai.ibiko.marketing.WhatsAppInbox.set(this, true);
+                            if (!ai.ibiko.social.campaign.WhatsAppChats.allowed(this)) {
+                                ai.ibiko.social.campaign.WhatsAppChats.ask(this);
+                            }
+                            draw();
+                        });
+                card.setTag("inbox_whatsapp_on");
+                body.addView(card, Ui.wide(this, 12));
+            } else if (!ai.ibiko.social.campaign.WhatsAppChats.allowed(this)) {
+                LinearLayout card = Cards.actionCard(this, "WhatsApp", "One step left: allow Ibiko to see notifications, so"
+                        + " new WhatsApp messages can reach your Inbox.", "Allow", v -> ai.ibiko.social.campaign.WhatsAppChats.ask(this));
+                card.setTag("inbox_whatsapp_allow");
+                body.addView(card, Ui.wide(this, 12));
+            } else {
+                TextView off = Ui.text(this, "WhatsApp chats come in here automatically · Turn off", 13, Ui.SUB, false);
+                off.setTag("inbox_whatsapp_off");
+                off.setMinHeight(Ui.dp(this, 48));
+                off.setGravity(Gravity.CENTER_VERTICAL);
+                off.setOnClickListener(v -> {
+                    ai.ibiko.marketing.WhatsAppInbox.set(this, false);
+                    draw();
+                });
+                body.addView(off, Ui.wide(this, 4));
+            }
+        }
+
         void draw() {
             body.removeAllViews();
             LinearLayout chips = new LinearLayout(this);
@@ -132,6 +164,7 @@ public class InboxActivity extends TabsActivity {
                         Ui.wide(this, 12));
                 return;
             }
+            whatsapp();
             List<Customer> all = store.all();
             long now = System.currentTimeMillis();
             if (tab != Inbox.Tab.MESSAGES) {
