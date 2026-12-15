@@ -54,6 +54,13 @@ public final class InboxActivity extends AppCompatActivity {
         add.setTag("inbox_add");
         add.setOnClickListener(v -> edit(null));
         head.addView(add);
+        TextView find = Ui.button(this, "Find", false);
+        find.setTag("inbox_prospect");
+        find.setContentDescription("Find customers");
+        find.setOnClickListener(v -> startActivity(new Intent(this, ProspectorActivity.class)));
+        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-2, -2);
+        fl.leftMargin = Ui.dp(this, 8);
+        head.addView(find, fl);
         root.addView(head);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
