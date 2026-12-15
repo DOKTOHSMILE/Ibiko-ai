@@ -188,6 +188,43 @@ public final class PaidCampaign {
         }
     }
 
+    /** Fewest enquiries before Autopilot compares the ads: under this it's not enough data yet. */
+    public static final int ENOUGH = 10;
+    /** The share a weak ad keeps after a shift, so it can still prove itself. */
+    public static final int FLOOR = 10;
+
+    /**
+     * Once running with enough enquiries: {best, weak} when one ad has sales and another has none and still holds more
+     * than the floor share; null otherwise. Call {@link #count} first.
+     */
+    public Ad[] shiftable() {
+        if (status != Status.LAUNCHED || ads.size() < 2) {
+            return null;
+        }
+        int enq = 0;
+        Ad best = null, weak = null;
+        for (Ad ad : ads) {
+            enq += ad.enquiries;
+            if (best == null || ad.sales > best.sales || ad.sales == best.sales && ad.enquiries > best.enquiries) {
+                best = ad;
+            }
+        }
+        for (Ad ad : ads) {
+            if (ad != best && ad.sales == 0 && ad.share > FLOOR && (weak == null || ad.share > weak.share)) {
+                weak = ad;
+            }
+        }
+        return enq < ENOUGH || best.sales == 0 || weak == null ? null : new Ad[]{best, weak};
+    }
+
+    /** Moves the weak ad's money above the floor to the best ad; the total budget stays the same. Returns the points moved. */
+    public static int shift(Ad best, Ad weak) {
+        int moved = Math.max(0, weak.share - FLOOR);
+        weak.share -= moved;
+        best.share += moved;
+        return moved;
+    }
+
     /** The results line once launched: enquiries, sales and the cost of each customer. */
     public String results() {
         int enq = 0, sales = 0;
