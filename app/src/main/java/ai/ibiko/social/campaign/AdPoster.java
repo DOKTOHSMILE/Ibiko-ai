@@ -241,6 +241,8 @@ public final class AdPoster {
         public String price = "";
         /** The business's own logo (an address), shown in place of its initials; "" for none. */
         public String logo = "";
+        /** The space around the logo on its tile, a percent on each side (0: the logo fills the tile). */
+        public int logoPad = 10;
         /** {address, caption}: each a photo of something the brief says (a product, a benefit). */
         public final List<String[]> tiles = new ArrayList<String[]>();
         /** The creative director's choices ("" or empty: the poster's own): style, trade, colours, call to act, benefits. */
@@ -362,7 +364,7 @@ public final class AdPoster {
                             + ");border:3px solid " + accent + ";display:flex;align-items:center;justify-content:center;font-weight:900;font-size:36px;color:"
                             + accent + "\">" + DesignGen.esc(initials(b.business)) + "</div>"
                             : "<div style=\"width:96px;height:96px;border-radius:22px;background:#fff url('" + DesignGen.esc(art.logo)
-                            + "') center/80% no-repeat;box-shadow:0 4px 14px rgba(0,0,0,.25)\"></div>")
+                            + "') center/" + (100 - 2 * Math.max(0, Math.min(30, art.logoPad))) + "% no-repeat;box-shadow:0 4px 14px rgba(0,0,0,.25)\"></div>")
                     .append("<div style=\"font-weight:800;font-size:").append(name.length() > 22 ? 34 : 42).append("px;line-height:1.05;max-width:")
                     .append(w * 45 / 100).append("px;color:").append(light ? deep : "#fff").append(";text-shadow:0 2px 8px ").append(DesignGen.rgba("#000000", light ? 0 : .35))
                     .append("\">").append(name).append("</div></div>");

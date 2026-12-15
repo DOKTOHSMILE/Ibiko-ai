@@ -2,6 +2,7 @@ package ai.ibiko.social.campaign;
 
 import android.content.Context;
 import java.io.File;
+import java.io.IOException;
 
 /**
  * The campaign's main photograph, made once by the picture model (when one is set up) and kept for every poster, so
@@ -151,6 +152,7 @@ public final class CampaignArt {
         File logo = logo(c, camp);
         if (logo != null) {
             a.logo = address(logo);
+            a.logoPad = logoPad(logo);
         }
         return a;
     }
@@ -161,6 +163,45 @@ public final class CampaignArt {
             return new File(new File(c.getFilesDir(), "brands"), CampaignRunner.safe(b.brandId) + "-logo.png");
         }
         return new File(new File(new File(c.getFilesDir(), "campaigns"), CampaignRunner.safe(campaignId == null ? "" : campaignId)), "logo.png");
+    }
+
+    /** Where a saved business's own logo is kept (every campaign for it uses this one). */
+    public static File brandLogo(Context c, String brandId) {
+        return new File(new File(c.getFilesDir(), "brands"), CampaignRunner.safe(brandId) + "-logo.png");
+    }
+
+    /** The space around a logo on its white tile, as a percent of the tile on each side (0 to 30; 10 unless set). */
+    public static int logoPad(File logo) {
+        File f = new File(logo.getPath() + ".pad");
+        try {
+            if (f.isFile()) {
+                int n = Integer.parseInt(new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim());
+                return Math.max(0, Math.min(30, n));
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // the default below
+        }
+        return 10;
+    }
+
+    public static void setLogoPad(File logo, int pad) {
+        try {
+            java.nio.file.Files.write(new File(logo.getPath() + ".pad").toPath(),
+                    String.valueOf(Math.max(0, Math.min(30, pad))).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (IOException ignored) {
+            // the logo keeps its old space
+        }
+    }
+
+    /** Removes a logo and its setting. */
+    public static void removeLogo(File logo) {
+        logo.delete();
+        new File(logo.getPath() + ".pad").delete();
+    }
+
+    /** Keeps a picked picture as the logo at {@code out}. */
+    public static boolean keepLogoAt(Context c, android.net.Uri picked, File out) {
+        return keepLogo(android.graphics.ImageDecoder.createSource(c.getContentResolver(), picked), out);
     }
 
     /** The business's logo when one was added, else null. */
@@ -181,6 +222,10 @@ public final class CampaignArt {
     }
 
     private static boolean keepLogo(Context c, Campaign.Brief b, String campaignId, android.graphics.ImageDecoder.Source src) {
+        return keepLogo(src, logoFile(c, b, campaignId));
+    }
+
+    private static boolean keepLogo(android.graphics.ImageDecoder.Source src, File out) {
         try {
             android.graphics.Bitmap bmp = android.graphics.ImageDecoder.decodeBitmap(src, (d, info, s) -> {
                 int most = Math.max(info.getSize().getWidth(), info.getSize().getHeight());
@@ -189,7 +234,6 @@ public final class CampaignArt {
                 }
                 d.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
             });
-            File out = logoFile(c, b, campaignId);
             out.getParentFile().mkdirs();
             try (java.io.FileOutputStream o = new java.io.FileOutputStream(out)) {
                 return bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
