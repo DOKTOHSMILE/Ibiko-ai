@@ -79,11 +79,15 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         step("4. How you talk");
         voice = new RadioGroup(this);
         String[] voices = {"Standard English", "Nigerian English", "Pidgin"};
+        int nigerian = 0;
         for (int i = 0; i < voices.length; i++) {
             RadioButton r = new RadioButton(this);
             r.setText(voices[i]);
             r.setTextColor(Ui.TEXT);
-            r.setId(1000 + i);
+            r.setId(android.view.View.generateViewId());
+            if (i == 1) {
+                nigerian = r.getId();
+            }
             r.setMinHeight(Ui.dp(this, 48));
             voice.addView(r);
             if (brand.voice.toLowerCase(java.util.Locale.ROOT).contains(voices[i].toLowerCase(java.util.Locale.ROOT).split(" ")[0])) {
@@ -91,7 +95,7 @@ public final class BusinessSetupActivity extends AppCompatActivity {
             }
         }
         if (voice.getCheckedRadioButtonId() == -1) {
-            voice.check(1001);
+            voice.check(nigerian);
         }
         body.addView(voice, Ui.wide(this, 6));
         colours = field("Brand colours (optional)", "E.g. #7B2CBF, gold", brand.colours, false);
