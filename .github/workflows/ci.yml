@@ -325,6 +325,8 @@ jobs:
           path: |
             logcat.txt
             logcat-screens.txt
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Keep screenshots of the main screens
         if: always()
@@ -332,7 +334,6 @@ jobs:
         with:
           name: emulator-screens
           path: screens/
-          if-no-files-found: ignore
           if-no-files-found: ignore
           retention-days: 7
 
