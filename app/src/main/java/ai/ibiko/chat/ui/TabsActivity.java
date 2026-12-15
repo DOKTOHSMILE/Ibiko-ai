@@ -104,6 +104,19 @@ public class TabsActivity extends AppCompatActivity {
         root.addView(bar);
         setContentView(root);
         Ui.fitInsets(root);
+        // a pager measured too tall draws its page under the tab bar; keep it in the space above the bar
+        root.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (pager == null || bar == null || bar.getTop() <= pager.getTop()) {
+                return;
+            }
+            int space = bar.getTop() - pager.getTop();
+            if (space > 0 && pager.getHeight() != space) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) pager.getLayoutParams();
+                lp.height = space;
+                lp.weight = 0;
+                pager.setLayoutParams(lp);
+            }
+        });
         pager.setCurrentItem(index(current), false);
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override

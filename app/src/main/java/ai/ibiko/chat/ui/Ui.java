@@ -103,9 +103,9 @@ final class Ui {
         b.setContentDescription("Back");
         b.setTag("back");
         int p = dp(c, 12);
-        b.setPadding(p, p, p, p);
         b.setOnClickListener(tap);
         press(b);
+        b.setPadding(p, p, p, p);
         b.setLayoutParams(new android.widget.LinearLayout.LayoutParams(dp(c, 48), dp(c, 48)));
         return b;
     }
@@ -117,16 +117,30 @@ final class Ui {
         v.setImageTintList(android.content.res.ColorStateList.valueOf(color));
         v.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         int pad = dp(c, ai.ibiko.IconSize.pad(ai.ibiko.IconSize.TARGET, size));
-        v.setPadding(pad, pad, pad, pad);
         v.setMinimumWidth(dp(c, ai.ibiko.IconSize.TARGET));
         v.setMinimumHeight(dp(c, ai.ibiko.IconSize.TARGET));
         v.setLayoutParams(new LinearLayout.LayoutParams(dp(c, size) + 2 * pad, dp(c, size) + 2 * pad));
         v.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf((color & 0x00FFFFFF) | 0x33000000), null, null));
+        v.setPadding(pad, pad, pad, pad);
         return v;
     }
 
-    /** An icon shown beside words (no tap of its own): {@code size} dp, tinted, no padding. */
+    /**
+     * A capsule in a top bar. The background is set first, then the padding: applying a background replaces whatever
+     * padding the view already had, which left these pills with the words touching the outline.
+     */
+    static void capsule(TextView t) {
+        Context c = t.getContext();
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setSingleLine(true);
+        t.setMinHeight(dp(c, 48));
+        t.setMinimumWidth(dp(c, 48));
+        t.setBackground(round(c, SURFACE, LINE, 24));
+        press(t);
+        int x = dp(c, 14);
+        t.setPadding(x, dp(c, 10), x, dp(c, 10));
+    }
     public static android.widget.ImageView glyph(Context c, int res, int color, int size) {
         android.widget.ImageView v = new android.widget.ImageView(c);
         v.setImageResource(res);

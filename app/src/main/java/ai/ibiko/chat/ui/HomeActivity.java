@@ -82,32 +82,27 @@ public class HomeActivity extends TabsActivity {
             root.setBackgroundColor(Ui.BG);
             LinearLayout head = new LinearLayout(this);
             head.setGravity(Gravity.CENTER_VERTICAL);
-            head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
-            head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4)); // Home has no close: it's the first screen
+            head.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8)); // Home has no close: it's the first screen
             head.addView(Ui.text(this, "Home", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
             business = Ui.text(this, "", 13, Ui.TEXT, true);
             business.setTag("home_business");
-            business.setGravity(Gravity.CENTER_VERTICAL);
-            business.setSingleLine(true);
             business.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            business.setMaxWidth(Ui.dp(this, 136)); // a long name ends in …
-            business.setMinWidth(Ui.dp(this, 48));
-            business.setMinHeight(Ui.dp(this, 48)); // the tap target stays 48dp
-            business.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 10), 0);
-            business.setBackground(new android.graphics.drawable.InsetDrawable(Ui.round(this, Ui.SURFACE, Ui.LINE, 20), 0,
-                    Ui.dp(this, 4), 0, Ui.dp(this, 4))); // a 40dp pill inside the 48dp tap target
+            business.setMaxWidth(Ui.dp(this, 168));
             android.graphics.drawable.Drawable chevron = getDrawable(ai.ibiko.R.drawable.ic_chevron_down).mutate();
             chevron.setTint(Ui.SUB);
             chevron.setBounds(0, 0, Ui.dp(this, 16), Ui.dp(this, 16));
             business.setCompoundDrawablesRelative(null, null, chevron, null);
-            business.setCompoundDrawablePadding(Ui.dp(this, 4));
-            Ui.press(business);
+            business.setCompoundDrawablePadding(Ui.dp(this, 6));
+            Ui.capsule(business);
             business.setOnClickListener(v -> switchBusiness());
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
-            bl.rightMargin = Ui.dp(this, 6);
+            bl.rightMargin = Ui.dp(this, 8);
             head.addView(business, bl);
             // the AI model that plans the marketing: one tap to change it
-            head.addView(ModelPicker.pill(this, host));
+            TextView model = ModelPicker.pill(this, host);
+            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2);
+            ml.rightMargin = Ui.dp(this, 4);
+            head.addView(model, ml);
             TextView more = Ui.text(this, "\u22EE", 22, Ui.TEXT, true);
             more.setTag("home_menu");
             more.setGravity(Gravity.CENTER);
@@ -126,7 +121,7 @@ public class HomeActivity extends TabsActivity {
             body = new LinearLayout(this);
             body.setOrientation(LinearLayout.VERTICAL);
             int pad = Ui.dp(this, 16);
-            body.setPadding(pad, 0, pad, Ui.dp(this, 24));
+            body.setPadding(pad, 0, pad, Ui.dp(this, 32));
             ScrollView scroll = new ScrollView(this);
             scroll.addView(body);
             root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));

@@ -3,7 +3,6 @@ package ai.ibiko.chat.ui;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.view.Gravity;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -28,26 +27,19 @@ public final class ModelPicker {
     public static TextView pill(final Context c, final Activity host) {
         final TextView t = Ui.text(c, label(c), 13, Ui.TEXT, true);
         t.setTag("model_pick");
-        t.setGravity(Gravity.CENTER_VERTICAL);
-        t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.setMaxWidth(Ui.dp(c, 104));
-        t.setMinWidth(Ui.dp(c, 48));
-        t.setMinHeight(Ui.dp(c, 48));
-        t.setPadding(Ui.dp(c, 14), 0, Ui.dp(c, 10), 0);
-        t.setBackground(new android.graphics.drawable.InsetDrawable(Ui.round(c, Ui.SURFACE, Ui.LINE, 20), 0,
-                Ui.dp(c, 4), 0, Ui.dp(c, 4))); // a 40dp pill inside the 48dp tap target
+        t.setMaxWidth(Ui.dp(c, 120));
         android.graphics.drawable.Drawable chevron = c.getDrawable(ai.ibiko.R.drawable.ic_chevron_down).mutate();
         chevron.setTint(Ui.SUB);
         chevron.setBounds(0, 0, Ui.dp(c, 16), Ui.dp(c, 16));
         t.setCompoundDrawablesRelative(null, null, chevron, null);
-        t.setCompoundDrawablePadding(Ui.dp(c, 4));
+        t.setCompoundDrawablePadding(Ui.dp(c, 6));
+        Ui.capsule(t);
         t.setContentDescription("AI model: " + label(c) + ". Change");
         t.setOnClickListener(v -> show(host, () -> {
             t.setText(label(c));
             t.setContentDescription("AI model: " + label(c) + ". Change");
         }));
-        Ui.press(t);
         // a model picked in Settings or the chat shows here on return
         t.addOnAttachStateChangeListener(new android.view.View.OnAttachStateChangeListener() {
             @Override
