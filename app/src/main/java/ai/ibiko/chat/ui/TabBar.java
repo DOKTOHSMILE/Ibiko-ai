@@ -17,7 +17,7 @@ public final class TabBar {
     public static final String HOME = "Home", CALENDAR = "Calendar", CREATE = "Create", INBOX = "Inbox", RESULTS = "Results";
     static final String[] TABS = {HOME, CALENDAR, CREATE, INBOX, RESULTS};
     /** The bottom bar's height. */
-    static final int HEIGHT_DP = 50;
+    static final int HEIGHT_DP = 64;
 
     /** The app's tab screen opened on a tab. Brought forward, and any detail screen sitting on top of it is closed. */
     public static Intent intent(android.content.Context a, String tab) {
@@ -42,31 +42,35 @@ public final class TabBar {
     }
 
     static LinearLayout make(final Activity a, String current) {
+        // the bar blends with the screen; the tab you're on sits in a soft pill, icon over its name
         LinearLayout bar = new LinearLayout(a);
-        bar.setBackgroundColor(Ui.SURFACE);
-        int p = Ui.dp(a, 4);
-        bar.setPadding(p, 0, p, 0); // the bar is 50dp tall: the tabs fill it
+        bar.setBackgroundColor(Ui.BG);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        int p = Ui.dp(a, 8);
+        bar.setPadding(p, Ui.dp(a, 4), p, Ui.dp(a, 4));
         for (final String tab : TABS) {
             boolean on = tab.equals(current);
-            TextView t = Ui.text(a, tab, 13, on ? Ui.ACCENT : Ui.SUB, on);
+            TextView t = Ui.text(a, tab, 12, on ? Ui.TEXT : Ui.SUB, on);
             t.setGravity(Gravity.CENTER);
-            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11);
+            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12);
             t.setMaxLines(1);
             android.graphics.drawable.Drawable icon = a.getDrawable(icon(tab));
             if (icon != null) {
                 icon = icon.mutate();
-                icon.setTint(on ? Ui.ACCENT : Ui.SUB);
-                int size = Ui.dp(a, 22);
+                icon.setTint(on ? Ui.TEXT : Ui.SUB);
+                int size = Ui.dp(a, 24);
                 icon.setBounds(0, 0, size, size);
                 t.setCompoundDrawablesRelative(null, icon, null, null);
-                t.setCompoundDrawablePadding(Ui.dp(a, 2));
+                t.setCompoundDrawablePadding(Ui.dp(a, 4));
             }
             t.setTag("tab_" + tab.toLowerCase(java.util.Locale.ROOT));
             t.setContentDescription(tab + (on ? ", selected" : ""));
             if (on) {
-                t.setBackground(Ui.round(a, Ui.CARD_ON, 0, 16));
+                t.setBackground(Ui.round(a, Ui.FIELD, 0, 22));
             }
-            t.setPadding(Ui.dp(a, 4), Ui.dp(a, 6), Ui.dp(a, 4), Ui.dp(a, 6));
+            t.setPadding(Ui.dp(a, 14), Ui.dp(a, 7), Ui.dp(a, 14), Ui.dp(a, 7));
+            t.setMinWidth(Ui.dp(a, 64));
+            t.setMinHeight(Ui.dp(a, 56));
             t.setOnClickListener(v -> {
                 if (on && a instanceof TabsActivity && tab.equals(((TabsActivity) a).current())) {
                     return; // already this page
@@ -77,7 +81,12 @@ public final class TabBar {
                     a.startActivity(intent(a, tab));
                 }
             });
-            bar.addView(t, new LinearLayout.LayoutParams(0, Ui.dp(a, HEIGHT_DP), 1f));
+            Ui.press(t);
+            android.widget.FrameLayout cell = new android.widget.FrameLayout(a);
+            cell.setOnClickListener(v -> t.performClick()); // the whole width is the target, the pill only shows it
+            cell.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            cell.addView(t, new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+            bar.addView(cell, new LinearLayout.LayoutParams(0, Ui.dp(a, HEIGHT_DP), 1f));
         }
         return bar;
     }

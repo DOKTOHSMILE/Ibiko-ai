@@ -51,6 +51,7 @@ final class Ui {
             return androidx.core.view.WindowInsetsCompat.CONSUMED;
         });
         androidx.core.view.ViewCompat.requestApplyInsets(root);
+        Toolbar.watch(root); // every screen's top bar in the same look
     }
 
     /** Reads the palette for the screen's current day or night mode. */
