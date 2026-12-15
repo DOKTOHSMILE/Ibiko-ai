@@ -54,6 +54,8 @@ public class ProductKitScreenTest {
         assertTrue(all, all.contains("Leather sandals – ₦15,000"));
         assertTrue(all, all.contains("No WhatsApp link: add your number in Your business"));
         assertTrue("the cost is never shown", !all.contains("9,000") && !all.contains("9000"));
+        assertNotNull(root.findViewWithTag("kit_video"));
+        assertTrue(all, all.contains("Add the product's photo first"));
 
         ProductKitActivity none = Robolectric.buildActivity(ProductKitActivity.class).create().start().resume().visible().get();
         assertTrue(texts(none.getWindow().getDecorView()).contains("Pick a product in Products first."));

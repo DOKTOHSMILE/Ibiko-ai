@@ -81,6 +81,7 @@ public final class ProductKitActivity extends AppCompatActivity {
         body.addView(Ui.text(this, "Made only from what you typed for " + p.name + ": nothing added, and the cost is"
                 + " never shown. Share puts the product's own photo with the words.", 13, Ui.SUB, false), Ui.wide(this, 4));
         final File photo = CampaignRunner.catalog(this).photoFile(p.id);
+        body.addView(videoCard(p, brands.isEmpty() ? null : brands.get(0), photo), Ui.wide(this, 12));
         for (final ProductKit.Piece piece : kit) {
             ProductKit.Preview v = ProductKit.preview(piece);
             String shown = (piece.headline.isEmpty() ? "" : piece.headline + "\n\n") + v.shown;
@@ -101,6 +102,73 @@ public final class ProductKitActivity extends AppCompatActivity {
             card.addView(buttons, Ui.wide(this, 10));
             body.addView(card, Ui.wide(this, 12));
         }
+    }
+
+    /** A video made right now, so a second tap waits for it. */
+    private boolean making;
+
+    /** Short videos from the product's own photo: 5, 15 or 30 seconds, captions set by the app. */
+    private LinearLayout videoCard(final Product p, final Brand b, final File photo) {
+        LinearLayout card = Cards.actionCard(this, "Video", photo.isFile()
+                ? "A short upright video from the product's photo, with its name, price and how to order."
+                : "Add the product's photo first: the video is made from it.", null, null);
+        card.setTag("kit_video");
+        if (!photo.isFile()) {
+            return card;
+        }
+        LinearLayout buttons = new LinearLayout(this);
+        for (final int seconds : ai.ibiko.marketing.ProductVideo.LENGTHS) {
+            TextView go = Ui.button(this, seconds + " s", seconds == 15);
+            go.setTag("video_" + seconds);
+            go.setOnClickListener(x -> video(p, b, photo, seconds));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            lp.leftMargin = buttons.getChildCount() == 0 ? 0 : Ui.dp(this, 8);
+            buttons.addView(go, lp);
+        }
+        card.addView(buttons, Ui.wide(this, 10));
+        return card;
+    }
+
+    private void video(final Product p, final Brand b, final File photo, final int seconds) {
+        if (making) {
+            return;
+        }
+        final ai.ibiko.marketing.ProductVideo.Board board = ai.ibiko.marketing.ProductVideo.of(p, b, seconds);
+        if (board.lines.isEmpty()) {
+            return;
+        }
+        making = true;
+        Toast.makeText(this, "Making the " + seconds + "-second video…", Toast.LENGTH_SHORT).show();
+        final File out = new File(new File(getCacheDir(), "kit"), p.id + "-" + seconds + "s.mp4");
+        new Thread(() -> {
+            out.getParentFile().mkdirs();
+            File made = null;
+            try {
+                made = ai.ibiko.social.campaign.ClipMaker.explainer(java.util.Collections.singletonList(photo),
+                        board.lines, board.ms, out, null);
+            } catch (RuntimeException ignored) {
+                // said below
+            }
+            final File done = made;
+            runOnUiThread(() -> {
+                making = false;
+                if (isFinishing()) {
+                    return;
+                }
+                android.net.Uri u = done == null ? null : ai.ibiko.main.Shareable.uri(this, done);
+                if (u == null) {
+                    Toast.makeText(this, "The video couldn't be made on this phone.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Intent send = new Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, u)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    startActivity(Intent.createChooser(send, p.name + ", " + seconds + " seconds"));
+                } catch (android.content.ActivityNotFoundException e) {
+                    Toast.makeText(this, "Saved; no app here can share a video.", Toast.LENGTH_LONG).show();
+                }
+            });
+        }, "kit-video").start();
     }
 
     private String words(ProductKit.Piece piece) {
