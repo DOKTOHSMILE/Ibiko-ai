@@ -22,7 +22,7 @@ public final class CampaignRoom {
     /** The extra on a chat-screen intent that opens a campaign's conversation. */
     public static final String EXTRA = "open_campaign";
     private static final String PAGE = "campaign_page_", SEEN = "campaign_seen_", PURPOSE = "chat_campaign_",
-            STEPS = "campaign_steps_shown_";
+            STEPS = "campaign_steps_shown_", CARD = "campaign_card_shown_";
 
     /** The extra that puts words in the chat's message box (a campaign is created by asking, not by a form). */
     public static final String COMPOSE = "compose_prompt";
@@ -48,7 +48,6 @@ public final class CampaignRoom {
     private final MainActivity a;
     /** The campaign the studio is working on for a message sent here, or null. */
     private volatile String working;
-    private String planningShown;
     private boolean ticking;
 
     CampaignRoom(MainActivity a) {
@@ -195,12 +194,9 @@ public final class CampaignRoom {
     };
 
     /**
-     * What the studio said that this page doesn't show yet (planning in the background, a plan that's ready), and the
-     * planning under way as working steps.
+     * What the studio said that this page doesn't show yet (a plan that's ready), and the planning under way as one card
+     * that follows it.
      */
-    private static final java.util.regex.Pattern PICTURES = java.util.regex.Pattern.compile("^(Designing|Drawing) pictures (\\d+) of \\d+");
-    /** The last picture a step pointed at, so the next one opens only the pictures made since. */
-    private int picturesShown;
 
     void sync() {
         String id = onScreen();
@@ -212,31 +208,16 @@ public final class CampaignRoom {
             return;
         }
         String planning = CampaignDraft.planning(id);
-        if (working == null && a.chatPane != null) {
-            // every planning step not on this chat yet, in order: steps made while the owner was elsewhere (another chat,
-            // the app closed) are added on return, never jumped over
-            List<String> steps = CampaignDraft.steps(id);
-            int shown = Math.min(a.prefs.getInt(STEPS + id, 0), steps.size());
-            for (int i = shown; i < steps.size(); i++) {
-                String step = steps.get(i);
-                java.util.regex.Matcher pm = PICTURES.matcher(step);
-                if (pm.find()) {
-                    // a pictures step opens the pictures made since the last one
-                    int to = Integer.parseInt(pm.group(2));
-                    int from = picturesShown > 0 && picturesShown < to ? picturesShown + 1 : Math.max(1, to - 5);
-                    step = step + ai.ibiko.agent.StepDetail.pictures(id, from, to);
-                    picturesShown = to;
+        // planned now, or planned while the owner was away (its steps are kept): the card comes once either way
+        if ((planning != null || !CampaignDraft.steps(id).isEmpty()) && !a.prefs.getBoolean(CARD + id, false)) {
+            // planning runs on its own: the chat gets one card that follows it (the step now, the pictures shimmering
+            // until each is made), not a working indicator, so the chat stays free to use meanwhile
+            String page = a.prefs.getString(PAGE + id, null);
+            if (page != null && a.chats.addTo(page, "assistant", "planning", id, "ibiko")) {
+                a.prefs.edit().putBoolean(CARD + id, true).apply();
+                if (a.chatPane != null) {
+                    a.chatPane.show();
                 }
-                a.chatPane.activityStep(step);
-                planningShown = step;
-            }
-            if (steps.size() > shown) {
-                a.prefs.edit().putInt(STEPS + id, steps.size()).apply();
-            }
-            if (planning == null && planningShown != null) {
-                planningShown = null; // done: the steps fold into one line above the plan
-                picturesShown = 0;
-                a.chatPane.activityEnd();
             }
         }
         if (working == null) {

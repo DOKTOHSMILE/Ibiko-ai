@@ -2923,6 +2923,10 @@ public final class ChatPane extends LinearLayout {
 
     private View bubble(ChatBook.Message m) {
         boolean user = "user".equals(m.role);
+        if ("planning".equals(m.kind)) {
+            // a campaign being planned: its progress and its pictures, shimmering until each is made
+            return ai.ibiko.chat.ui.PlanningCard.make(getContext(), m.body == null ? "" : m.body.trim());
+        }
         if ("image".equals(m.kind)) {
             // the picture at its own shape on the sender's side (the user's on the right, as their messages), never
             // stretched across the chat; decoded small for the chat, whole in the viewer

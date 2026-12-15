@@ -97,6 +97,9 @@ public class HomeScreenTest {
         org.junit.Assert.assertEquals("the chat icon opens Ibiko's chat", ai.ibiko.MainActivity.class.getName(),
                 org.robolectric.Shadows.shadowOf(a).getNextStartedActivity().getComponent().getClassName());
         org.junit.Assert.assertEquals(5, HomeActivity.Page.MENU.length);
+        android.widget.TextView model = (android.widget.TextView) a.getWindow().getDecorView().findViewWithTag("model_pick");
+        org.junit.Assert.assertNotNull("Home's top bar shows the AI model", model);
+        org.junit.Assert.assertTrue(model.getText().toString(), model.getText().length() > 0);
         a.page(HomeActivity.Page.class).open("Settings");
         android.content.Intent settings = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
         org.junit.Assert.assertEquals(SettingsActivity.class.getName(), settings.getComponent().getClassName());

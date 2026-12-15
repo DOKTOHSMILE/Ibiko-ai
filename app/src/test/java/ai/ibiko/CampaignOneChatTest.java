@@ -18,7 +18,7 @@ import ai.ibiko.social.campaign.CampaignDraft;
 import ai.ibiko.social.campaign.CampaignRunner;
 import ai.ibiko.social.campaign.CampaignStudio;
 
-/** A campaign asked for in a chat is built in that chat, and planning done while the owner was away is added, not skipped. */
+/** A campaign asked for in a chat is built in that chat: planning shows as one card there (also when done while away), then the plan. */
 @RunWith(RobolectricTestRunner.class)
 @Config(qualifiers = "w320dp-h640dp-xhdpi")
 public class CampaignOneChatTest {
@@ -52,14 +52,17 @@ public class CampaignOneChatTest {
         for (int i = 0; i < page.messages.size(); i++) {
             ai.ibiko.chat.ChatBook.Message m = page.messages.get(i);
             all.append(m.role).append(' ').append(m.kind).append(": ").append(m.body).append('\n');
-            if ("activity".equals(m.kind) && m.body.contains("Writing posts 1-8") && m.body.contains("Writing posts 9-14")) {
-                steps = i;
+            if ("planning".equals(m.kind) && m.body.equals(c.id)) {
+                steps = i; // the planning card, which follows the plan as it's made
             }
             if (m.body.contains("The plan is ready")) {
                 plan = i;
             }
         }
-        assertTrue("every step, none skipped: " + all, steps >= 0);
+        assertTrue("the planning shows as a card in the chat: " + all, steps >= 0);
+        for (ai.ibiko.chat.ChatBook.Message m : page.messages) {
+            assertTrue("no working steps for background planning: " + all, !"activity".equals(m.kind));
+        }
         assertTrue("then the plan: " + all, plan > steps);
         assertTrue("the brief isn't repeated (it was said here): " + all, all.indexOf("Campaign brief") < 0);
         a.pause().stop().destroy();

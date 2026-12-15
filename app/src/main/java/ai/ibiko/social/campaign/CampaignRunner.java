@@ -803,6 +803,11 @@ public final class CampaignRunner extends BroadcastReceiver {
         return made;
     }
 
+    /** Where a post's drawn picture is kept (the file may not be there yet). */
+    public static File drawnFile(Context c, Campaign camp, Campaign.Item it) {
+        return new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + ".jpg");
+    }
+
     /** {@link #picture}, for a share from outside this package. */
     public static File pictureOf(Context c, Campaign camp, Campaign.Item it) {
         return picture(c, camp, it);
