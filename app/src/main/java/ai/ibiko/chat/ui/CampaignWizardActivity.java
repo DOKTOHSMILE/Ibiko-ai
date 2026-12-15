@@ -504,6 +504,7 @@ public class CampaignWizardActivity extends TabsActivity {
             next.setEnabled(false);
             next.setText("Planning…");
             planning = true;
+            showWorking();
             final List<Uri> picked = new ArrayList<Uri>(photos);
             final android.content.Context app = getApplicationContext();
             ai.ibiko.Background.job(() -> {
@@ -532,8 +533,44 @@ public class CampaignWizardActivity extends TabsActivity {
         /** Said with the result when the owner's photos couldn't be brought in. */
         private volatile String photoNote = "";
 
+        /** The steps shown in turn while the campaign is planned (the planner works on its own thread). */
+        static final String[] WORKING = {"Planning your campaign…", "Writing your posts…", "Designing your pictures…",
+                "Choosing the best times…", "Almost ready…"};
+        private LinearLayout working;
+        private final android.os.Handler ticks = new android.os.Handler(android.os.Looper.getMainLooper());
+
+        /** The "working on it" card at the top of the form, its line moving through {@link #WORKING} every few seconds. */
+        private void showWorking() {
+            working = Shimmer.working(this, WORKING[0]);
+            // the screen stays on while it works, so the phone doesn't sleep and pause the job
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            body.addView(working, 0, Ui.wide(this, 12));
+            ((android.view.View) body.getParent()).scrollTo(0, 0);
+            final int[] i = {0};
+            ticks.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (working == null || i[0] >= WORKING.length - 1) {
+                        return;
+                    }
+                    Shimmer.step(working, WORKING[++i[0]]);
+                    ticks.postDelayed(this, 4000);
+                }
+            }, 4000);
+        }
+
+        private void hideWorking() {
+            ticks.removeCallbacksAndMessages(null);
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            if (working != null) {
+                body.removeView(working);
+                working = null;
+            }
+        }
+
         private void planned(CampaignWizard.Started started) {
             planning = false;
+            hideWorking();
             if (host.isDestroyed()) {
                 if (started != null && started.id != null) {
                     android.content.Context app = getApplicationContext();
