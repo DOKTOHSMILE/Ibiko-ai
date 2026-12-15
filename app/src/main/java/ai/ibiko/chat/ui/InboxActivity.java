@@ -57,7 +57,7 @@ public class InboxActivity extends TabsActivity {
             root.setOrientation(LinearLayout.VERTICAL);
             root.setBackgroundColor(Ui.BG);
             int pad = Ui.dp(this, 16);
-            TextView title = Ui.text(this, "Inbox", 22, Ui.TEXT, true);
+            TextView title = Ui.text(this, "Inbox", 19, Ui.TEXT, true);
             title.setPadding(pad, Ui.dp(this, 16), pad, Ui.dp(this, 4));
             root.addView(title);
             LinearLayout head = new LinearLayout(this);

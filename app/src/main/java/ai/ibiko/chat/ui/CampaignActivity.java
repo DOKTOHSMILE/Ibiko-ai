@@ -52,7 +52,7 @@ public final class CampaignActivity extends AppCompatActivity {
         back.setOnClickListener(v -> finish());
         Ui.press(back);
         head.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
-        title = Ui.text(this, "Campaign", 18, Ui.TEXT, true);
+        title = Ui.text(this, "Campaign", 19, Ui.TEXT, true);
         title.setGravity(Gravity.CENTER);
         title.setMaxLines(1);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
