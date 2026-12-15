@@ -67,5 +67,10 @@ public class ProspectorScreenTest {
                 LibraryActivity.intent(c, LibraryActivity.RESULTS)).create().start().resume().visible().get();
         String res = texts(lib.getWindow().getDecorView());
         assertTrue(res, res.contains("CUSTOMER FUNNEL") && res.contains("Ready to buy: 1"));
+        android.view.View libRoot = lib.getWindow().getDecorView();
+        assertTrue(res, res.contains("No post went out in the last 30 days"));
+        libRoot.findViewWithTag("period_7").performClick();
+        res = texts(libRoot);
+        assertTrue(res, res.contains("No post went out in the last 7 days"));
     }
 }

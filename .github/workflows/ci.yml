@@ -104,12 +104,15 @@ jobs:
       # Robolectric's Android jars are large and come from Maven Central, which answers 429 (Too Many Requests)
       # when several runs fetch them at once: keep them in a cache keyed on the test setup, and fetch with retries.
       - name: Cache Robolectric's Android jars
+        id: robolectric-cache
         uses: actions/cache@v4
         with:
-          path: ~/.gradle/caches/modules-2/files-2.1/org.robolectric
-          key: robolectric-${{ hashFiles('app/tests.gradle') }}
+          # the folder the tests read the jars from: with it restored, nothing is asked of Maven Central
+          path: build/robolectric
+          key: robolectric-jars-${{ hashFiles('app/tests.gradle') }}
 
       - name: Fetch Robolectric's Android jars
+        if: steps.robolectric-cache.outputs.cache-hit != 'true'
         run: |
           for i in 1 2 3 4; do
             ./gradlew :app:robolectricJars --no-daemon --stacktrace && exit 0
@@ -311,13 +314,29 @@ jobs:
             if grep -A30 "FATAL EXCEPTION" logcat.txt | grep -q "Process: ai.ibiko"; then echo "::error::Ibiko crashed on the emulator"; grep -A40 "FATAL EXCEPTION" logcat.txt; exit 1; fi
             if [ -z "$(adb shell pidof ai.ibiko)" ]; then echo "::error::Ibiko is not running after start"; tail -200 logcat.txt; exit 1; fi
             echo "Ibiko started and is still running"
+            adb root || true
+            sleep 8
+            mkdir -p screens
+            for s in "HomeActivity --es ibiko_tab Home" "HomeActivity --es ibiko_tab Calendar" "HomeActivity --es ibiko_tab Create" "HomeActivity --es ibiko_tab Inbox" "HomeActivity --es ibiko_tab Results" TodayActivity CampaignsActivity CampaignWizardActivity CatalogActivity BusinessSetupActivity PlanActivity AdvertiseActivity ExperimentsActivity LocalSearchActivity ProspectorActivity ReferralsActivity PaymentsActivity SocialActivity SettingsActivity SettingsAutonomyActivity SettingsSocialActivity; do adb shell am start -W -n ai.ibiko/.chat.ui.$s > /dev/null 2>&1; sleep 4; adb exec-out screencap -p > "screens/$(echo $s | sed 's/ --es ibiko_tab /_/').png"; done || true
+            adb logcat -d > logcat-screens.txt || true
 
       - name: Keep the emulator log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: emulator-logcat
-          path: logcat.txt
+          path: |
+            logcat.txt
+            logcat-screens.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Keep screenshots of the main screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-screens
+          path: screens/
           if-no-files-found: ignore
           retention-days: 7
 

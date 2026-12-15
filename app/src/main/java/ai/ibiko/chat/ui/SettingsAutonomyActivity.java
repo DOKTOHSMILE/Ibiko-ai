@@ -118,9 +118,21 @@ public class SettingsAutonomyActivity extends SettingsActivity {
         return row;
     }
 
+    /** "Record sale: makes a draft", not the tool's code name ("record_sale (draft)"). */
+    static String label(Tool t) {
+        String n = t.name().replace('_', ' ');
+        n = n.isEmpty() ? n : Character.toUpperCase(n.charAt(0)) + n.substring(1);
+        switch (t.permission()) {
+            case READ: return n + ": only reads";
+            case DRAFT: return n + ": makes a draft";
+            case PUBLISH: return n + ": posts publicly";
+            default: return n + ": spends money";
+        }
+    }
+
     private android.view.View freeToggle(final Tool t) {
         android.widget.CheckBox box = new android.widget.CheckBox(this);
-        box.setText(t.name().replace('_', ' ') + " (" + t.permission().name().toLowerCase(java.util.Locale.ROOT) + ")");
+        box.setText(label(t));
         box.setTextColor(Ui.TEXT);
         box.setTag("free_" + t.name());
         box.setChecked(prefs.getStringSet(MarketingTools.FREE, new HashSet<String>()).contains(t.name()));

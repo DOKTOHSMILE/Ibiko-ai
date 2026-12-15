@@ -41,7 +41,7 @@ public final class PostingActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
         int pad = Ui.dp(this, 16);
-        TextView title = Ui.text(this, "Posting for you", 18, Ui.TEXT, true);
+        TextView title = Ui.text(this, "Posting for you", 19, Ui.TEXT, true);
         title.setPadding(pad, pad, pad, Ui.dp(this, 4));
         root.addView(title);
         status = Ui.text(this, "Opening the page…", 14, Ui.SUB, false);

@@ -7,7 +7,11 @@ android {
             // Robolectric runs offline from a jar Gradle downloads (works behind proxies too)
             systemProperty "robolectric.offline", "true"
             systemProperty "robolectric.dependency.dir", "${rootProject.buildDir}/robolectric"
-            dependsOn ":app:robolectricJars"
+            // the jars are fetched only when the folder doesn't hold them yet (CI restores it from its cache), so a
+            // run with them never asks Maven Central, which answers 429 when many runs ask at once
+            if (!robolectricReady()) {
+                dependsOn ":app:robolectricJars"
+            }
             // spread the 289 tests over the cores instead of one serial JVM
             maxParallelForks = (Runtime.runtime.availableProcessors().intdiv(2)) ?: 1
             forkEvery = 50
@@ -17,6 +21,13 @@ android {
 
 configurations {
     robolectricRuntime
+}
+
+/** True when the Android jars Robolectric runs on are already in build/robolectric (both API levels). */
+def robolectricReady() {
+    def dir = file("${rootProject.buildDir}/robolectric")
+    def jars = dir.isDirectory() ? dir.listFiles().findAll { it.name.startsWith("android-all-instrumented-") && it.length() > 0 } : []
+    return jars.size() >= 2
 }
 
 dependencies {
