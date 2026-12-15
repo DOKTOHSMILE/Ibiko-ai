@@ -61,7 +61,7 @@ public final class Sales {
         List<Sale> out = new ArrayList<Sale>();
         try {
             if (file.isFile()) {
-                for (Object o : MiniJson.list(MiniJson.parse(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)))) {
+                for (Object o : MiniJson.list(ai.ibiko.brain.JsonCache.parse(file))) {
                     out.add(Sale.of(o));
                 }
             }

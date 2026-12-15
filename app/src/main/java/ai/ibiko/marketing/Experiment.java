@@ -197,7 +197,7 @@ public final class Experiment {
         List<Experiment> out = new ArrayList<Experiment>();
         try {
             if (file.isFile()) {
-                for (Object o : MiniJson.list(MiniJson.parse(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)))) {
+                for (Object o : MiniJson.list(ai.ibiko.brain.JsonCache.parse(file))) {
                     out.add(fromJson(o));
                 }
             }

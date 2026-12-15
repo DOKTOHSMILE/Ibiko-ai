@@ -38,10 +38,13 @@ public final class Catalog {
         if (!file.isFile()) {
             return;
         }
-        String text = null;
+        Object text = null;
+        boolean unparseable = false;
         if (file.length() <= 4L * 1024 * 1024) {
             try {
-                text = new String(ai.ibiko.learn.SafeFile.read(file), StandardCharsets.UTF_8);
+                text = ai.ibiko.brain.JsonCache.parse(file, ai.ibiko.learn.SafeFile::read); // parsed once until it changes
+            } catch (RuntimeException e) {
+                unparseable = true; // set aside below, as before
             } catch (IOException e) {
                 readFailed = true; // not set aside: the products are likely fine, and the next change reads again
                 return;
@@ -49,9 +52,9 @@ public final class Catalog {
         }
         try {
             if (text == null) {
-                throw new IllegalStateException("too big");
+                throw new IllegalStateException(unparseable ? "unparseable" : "too big");
             }
-            Object parsed = MiniJson.parse(text);
+            Object parsed = text;
             for (Object o : MiniJson.list(MiniJson.obj(parsed).get("products"))) {
                 Product p = Product.of(o);
                 if (!p.id.isEmpty()) {

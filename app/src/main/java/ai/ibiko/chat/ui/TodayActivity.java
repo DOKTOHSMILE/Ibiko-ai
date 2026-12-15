@@ -1,8 +1,6 @@
 package ai.ibiko.chat.ui;
 
 import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -208,10 +206,10 @@ public final class TodayActivity extends AppCompatActivity {
         card.setPadding(p, p, p, p);
         card.setBackground(Ui.round(this, Ui.CARD, Ui.BORDER, 14));
         LinearLayout row = new LinearLayout(this);
-        Bitmap pic = thumb(item);
+        String pic = picture(item);
         if (pic != null) {
             ImageView iv = new ImageView(this);
-            iv.setImageBitmap(pic);
+            PostGrid.thumb(this, iv, null, pic, Ui.dp(this, 144)); // decoded off the main thread
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             iv.setClipToOutline(true);
             iv.setBackground(Ui.round(this, Ui.SURFACE, 0, 10));
@@ -236,23 +234,10 @@ public final class TodayActivity extends AppCompatActivity {
         return card;
     }
 
-    /** The post's picture, small: its drawn picture, else the first photo added to it. */
-    private Bitmap thumb(Campaign.Item it) {
-        String path = !it.imagePath.isEmpty() && new File(it.imagePath).isFile() ? it.imagePath
+    /** The post's picture: its drawn picture, else the first photo added to it; null when none. */
+    private static String picture(Campaign.Item it) {
+        return !it.imagePath.isEmpty() && new File(it.imagePath).isFile() ? it.imagePath
                 : !it.photos.isEmpty() && new File(it.photos.get(0)).isFile() ? it.photos.get(0) : null;
-        if (path == null) {
-            return null;
-        }
-        BitmapFactory.Options o = new BitmapFactory.Options();
-        o.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(path, o);
-        int side = Math.max(o.outWidth, o.outHeight), want = Ui.dp(this, 144);
-        o.inSampleSize = 1;
-        while (side / (o.inSampleSize * 2) >= want) {
-            o.inSampleSize *= 2;
-        }
-        o.inJustDecodeBounds = false;
-        return BitmapFactory.decodeFile(path, o);
     }
 
     private TextView small(String label, View.OnClickListener l) {

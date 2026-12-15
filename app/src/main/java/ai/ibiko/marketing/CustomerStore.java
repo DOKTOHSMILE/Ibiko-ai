@@ -29,7 +29,7 @@ public final class CustomerStore {
             return out;
         }
         try {
-            for (Object o : MiniJson.list(MiniJson.parse(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)))) {
+            for (Object o : MiniJson.list(ai.ibiko.brain.JsonCache.parse(file))) {
                 out.add(Customer.of(o));
             }
         } catch (IOException | RuntimeException ignored) {
