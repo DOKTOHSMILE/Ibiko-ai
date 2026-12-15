@@ -29,7 +29,13 @@ public final class Deal {
     /** One listing found for the product: private to the owner. */
     public static final class Offer {
         public String site = "", title = "", url = "", seller = "", condition = "", place = "";
+        /** The seller's WhatsApp or phone, when the owner has it (marketplaces show it on the listing). */
+        public String phone = "";
         public long price;
+        /** The price on the listing, kept when the seller agrees a lower one (0 when never changed). */
+        public long listed;
+        /** When the seller was last asked (0 never). */
+        public long asked;
         public long at;
 
         Map<String, Object> json() {
@@ -40,7 +46,10 @@ public final class Deal {
             m.put("seller", seller);
             m.put("condition", condition);
             m.put("place", place);
+            m.put("phone", phone);
             m.put("price", price);
+            m.put("listed", listed);
+            m.put("asked", asked);
             m.put("at", at);
             return m;
         }
@@ -54,7 +63,10 @@ public final class Deal {
             f.seller = MiniJson.str(m.get("seller"), "");
             f.condition = MiniJson.str(m.get("condition"), "");
             f.place = MiniJson.str(m.get("place"), "");
+            f.phone = MiniJson.str(m.get("phone"), "");
             f.price = (long) MiniJson.num(m.get("price"), 0);
+            f.listed = (long) MiniJson.num(m.get("listed"), 0);
+            f.asked = (long) MiniJson.num(m.get("asked"), 0);
             f.at = (long) MiniJson.num(m.get("at"), 0);
             return f;
         }
@@ -172,6 +184,49 @@ public final class Deal {
         }
         b.append(" Shall I go ahead?");
         return b.toString();
+    }
+
+    /**
+     * What to ask a seller, as a buyer who pays quickly: is it still there, and their best price. When another
+     * believable listing is cheaper, its price is named as the one to beat; otherwise the ask is about 5% off. It never
+     * names the owner's customer or the price the customer will pay.
+     */
+    public String ask(Offer o) {
+        long other = 0;
+        for (Offer x : offers) {
+            if (x != o && x.price > 0 && !tooCheap(x) && (other == 0 || x.price < other)) {
+                other = x.price;
+            }
+        }
+        String what = o.title.trim().isEmpty() ? product.trim() : o.title.trim();
+        StringBuilder b = new StringBuilder("Hello, is your ").append(what).append(" still available?");
+        b.append(" I'm buying for a client and can pay quickly.");
+        if (other > 0 && other < o.price) {
+            b.append(" I've seen it for ").append(naira(other)).append(" elsewhere. Can you do ").append(naira(other)).append("?");
+        } else if (o.price > 0) {
+            b.append(" Can you do ").append(naira(target(o.price))).append("? What's your best price?");
+        } else {
+            b.append(" What's your best price?");
+        }
+        return b.toString();
+    }
+
+    /** About 5% off a price, rounded down to a round figure (₦500 steps above ₦20,000, ₦100 under). */
+    static long target(long price) {
+        long step = price > 20000 ? 500 : 100;
+        return Math.max(step, (long) (Math.floor(price * 0.95 / step) * step));
+    }
+
+    /** The seller agreed a new price: kept as the price, the listing's own one remembered; the old offer is void. */
+    public void agreed(Offer o, long price) {
+        if (price <= 0) {
+            return;
+        }
+        if (o.listed <= 0) {
+            o.listed = o.price;
+        }
+        o.price = price;
+        quoted = 0; // the customer's price follows the new cost until the offer is sent again
     }
 
     /** "Brand New", "Foreign Used" … as a buyer reads it; anything unknown is left out rather than guessed. */
