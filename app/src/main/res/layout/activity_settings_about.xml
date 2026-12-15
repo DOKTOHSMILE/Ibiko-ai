@@ -15,17 +15,13 @@
         android:paddingEnd="16dp"
         android:paddingBottom="8dp">
 
-        <TextView
+        <ImageView
             android:id="@+id/settings_close"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:contentDescription="Close"
-            android:gravity="center"
-            android:minWidth="48dp"
-            android:minHeight="48dp"
-            android:text="\u2715"
-            android:textColor="@color/text_primary"
-            android:textSize="22sp" />
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="Back"
+            android:padding="8dp"
+            android:src="@drawable/ic_arrow_back" />
 
         <TextView
             android:id="@+id/settings_title"
@@ -38,7 +34,7 @@
             android:textStyle="bold" />
 
         <Space
-            android:layout_width="34dp"
+            android:layout_width="40dp"
             android:layout_height="1dp" />
     </LinearLayout>
 
