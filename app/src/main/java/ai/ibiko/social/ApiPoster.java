@@ -125,6 +125,51 @@ public final class ApiPoster {
         }
     }
 
+    /** What Facebook says of the saved key: whether it works and when it runs out (0: it doesn't). */
+    public static final class Health {
+        public final boolean known, valid;
+        public final long expiresAt;
+        public final String why;
+
+        Health(boolean known, boolean valid, long expiresAt, String why) {
+            this.known = known;
+            this.valid = valid;
+            this.expiresAt = expiresAt;
+            this.why = why;
+        }
+    }
+
+    /** Asks Facebook about the saved Page key, without posting. Off the main thread. */
+    public static Health facebookHealth(android.content.Context c) {
+        String tok = token(c, FB_TOKEN);
+        if (tok.isEmpty()) {
+            return new Health(false, false, 0, "no Facebook key saved");
+        }
+        try {
+            String[] r = get(GRAPH + "debug_token?input_token=" + enc(tok) + "&access_token=" + enc(tok), null);
+            return health(r[0], r[1]);
+        } catch (IOException | RuntimeException e) {
+            return new Health(false, false, 0, "Facebook couldn't be reached");
+        }
+    }
+
+    /** Reads Facebook's answer about a key: is_valid and expires_at (seconds; 0 when it never runs out). */
+    static Health health(String code, String body) {
+        java.util.Map<String, Object> m = json(body);
+        java.util.Map<String, Object> d = MiniJson.obj(m.get("data"));
+        if (code.startsWith("2") && !d.isEmpty()) {
+            boolean valid = Boolean.TRUE.equals(d.get("is_valid"));
+            Object at = d.get("expires_at");
+            long exp = at instanceof Number ? ((Number) at).longValue() * 1000L : 0L;
+            String why = MiniJson.str(MiniJson.obj(d.get("error")).get("message"), "");
+            return new Health(true, valid, exp, valid ? "" : why.isEmpty() ? "the key no longer works" : why);
+        }
+        String msg = MiniJson.str(MiniJson.obj(m.get("error")).get("message"), "");
+        boolean dead = msg.toLowerCase(java.util.Locale.ROOT).contains("expired")
+                || msg.toLowerCase(java.util.Locale.ROOT).contains("invalid") || code.equals("190");
+        return new Health(dead, false, 0, msg.isEmpty() ? "Facebook said " + code : msg);
+    }
+
     /** Posts the words, with the picture when given. Off the main thread. */
     public static Sent post(android.content.Context c, Platform p, String words, File picture) {
         try {
