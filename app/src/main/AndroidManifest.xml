@@ -240,6 +240,7 @@
             android:theme="@style/Theme.Ibiko" />
         <activity
             android:name=".chat.ui.AdvertiseActivity"
+            android:name=".chat.ui.ReferralsActivity"
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
         <activity
