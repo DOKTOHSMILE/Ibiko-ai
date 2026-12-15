@@ -70,7 +70,7 @@ public class InboxScreenTest {
         assertNotNull(root.findViewWithTag("customer_q"));
         assertNull("paid customers leave Leads", root.findViewWithTag("customer_p"));
 
-        a.send(CustomerStore.of(c).get("q"), "Hello Ada");
+        a.page(InboxActivity.Page.class).send(CustomerStore.of(c).get("q"), "Hello Ada");
         Intent open = Shadows.shadowOf(a).getNextStartedActivity();
         assertTrue(String.valueOf(open.getData()), String.valueOf(open.getData()).startsWith("https://wa.me/2348031234567"));
         assertEquals(Customer.Stage.ENGAGED, CustomerStore.of(c).get("q").stage);

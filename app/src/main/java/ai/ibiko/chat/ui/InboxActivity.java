@@ -32,268 +32,278 @@ import ai.ibiko.social.campaign.WhatsApp;
  * stalled customers to approve, and Comments from the social pages. Nothing is sent by Ibiko: an approved reply opens
  * in the owner's own WhatsApp, ready to send.
  */
-public final class InboxActivity extends AppCompatActivity {
-    private LinearLayout body;
-    private Inbox.Tab tab = Inbox.Tab.ALL;
-    private CustomerStore store;
-
+public class InboxActivity extends TabsActivity {
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        Ui.init(this);
-        store = CustomerStore.of(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        int pad = Ui.dp(this, 16);
-        head.setPadding(pad, Ui.dp(this, 16), pad, Ui.dp(this, 4));
-        head.addView(Ui.text(this, "Inbox", 22, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView add = Ui.button(this, "Add a customer", false);
-        add.setTag("inbox_add");
-        add.setOnClickListener(v -> edit(null));
-        head.addView(add);
-        TextView find = Ui.button(this, "Find", false);
-        find.setTag("inbox_prospect");
-        find.setContentDescription("Find customers");
-        find.setOnClickListener(v -> startActivity(new Intent(this, ProspectorActivity.class)));
-        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-2, -2);
-        fl.leftMargin = Ui.dp(this, 8);
-        head.addView(find, fl);
-        root.addView(head);
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(pad, 0, pad, Ui.dp(this, 24));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-        root.addView(TabBar.make(this, TabBar.INBOX));
-        setContentView(root);
-        Ui.fitInsets(root);
+    protected String startTab() {
+        return TabBar.INBOX;
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        draw();
-    }
-
-    void draw() {
-        body.removeAllViews();
-        LinearLayout chips = new LinearLayout(this);
-        for (final Inbox.Tab t : Inbox.Tab.values()) {
-            TextView chip = Ui.text(this, t.shown, 14, t == tab ? Ui.TEXT : Ui.SUB, t == tab);
-            chip.setTag("inbox_" + t.name().toLowerCase(java.util.Locale.ROOT));
-            chip.setGravity(Gravity.CENTER);
-            chip.setMinHeight(Ui.dp(this, 44));
-            chip.setBackground(Ui.round(this, t == tab ? Ui.CARD_ON : Ui.CARD, Ui.BORDER, 22));
-            chip.setOnClickListener(v -> {
-                tab = t;
-                draw();
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-            lp.rightMargin = Ui.dp(this, 6);
-            chips.addView(chip, lp);
+    /** The page itself: the screen's own code, shown in the tab screen's pager. */
+    static final class Page extends TabPage {
+        Page(TabsActivity host) {
+            super(host, TabBar.INBOX);
         }
-        body.addView(chips, Ui.wide(this, 8));
 
-        if (tab == Inbox.Tab.COMMENTS) {
-            body.addView(Cards.actionCard(this, "Comments", "Comments and messages from your Facebook and Instagram posts,"
-                    + " with replies to approve.", "Open comments", v -> startActivity(SocialActivity.leads(this, null))),
-                    Ui.wide(this, 12));
-            return;
+        private LinearLayout body;
+        private Inbox.Tab tab = Inbox.Tab.ALL;
+        private CustomerStore store;
+
+        @Override
+        protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            Ui.init(this);
+            store = CustomerStore.of(this);
+            LinearLayout root = new LinearLayout(this);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setBackgroundColor(Ui.BG);
+            LinearLayout head = new LinearLayout(this);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            int pad = Ui.dp(this, 16);
+            head.setPadding(pad, Ui.dp(this, 16), pad, Ui.dp(this, 4));
+            head.addView(Ui.text(this, "Inbox", 22, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView add = Ui.button(this, "Add a customer", false);
+            add.setTag("inbox_add");
+            add.setOnClickListener(v -> edit(null));
+            head.addView(add);
+            TextView find = Ui.button(this, "Find", false);
+            find.setTag("inbox_prospect");
+            find.setContentDescription("Find customers");
+            find.setOnClickListener(v -> startActivity(new Intent(this, ProspectorActivity.class)));
+            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-2, -2);
+            fl.leftMargin = Ui.dp(this, 8);
+            head.addView(find, fl);
+            root.addView(head);
+            body = new LinearLayout(this);
+            body.setOrientation(LinearLayout.VERTICAL);
+            body.setPadding(pad, 0, pad, Ui.dp(this, 24));
+            ScrollView scroll = new ScrollView(this);
+            scroll.addView(body);
+            root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+            setContentView(root);
         }
-        List<Customer> all = store.all();
-        long now = System.currentTimeMillis();
-        if (tab != Inbox.Tab.MESSAGES) {
-            for (final Readiness.Stalled s : Readiness.stalled(all, now, null)) {
-                String who = s.customer.name.trim().isEmpty() ? s.customer.phone : s.customer.name.trim();
-                LinearLayout card = Cards.actionCard(this, "Follow up", who + " · quiet " + (s.quietMs / 86_400_000L) + " days\n"
-                        + "Likely reason: " + s.objection + "\n\nDraft: " + s.followUp, "Approve and open WhatsApp",
-                        v -> send(s.customer, s.followUp));
-                card.setTag("follow_up");
-                body.addView(card, Ui.wide(this, 12));
+
+        @Override
+        protected void onResume() {
+            super.onResume();
+            draw();
+        }
+
+        void draw() {
+            body.removeAllViews();
+            LinearLayout chips = new LinearLayout(this);
+            for (final Inbox.Tab t : Inbox.Tab.values()) {
+                TextView chip = Ui.text(this, t.shown, 14, t == tab ? Ui.TEXT : Ui.SUB, t == tab);
+                chip.setTag("inbox_" + t.name().toLowerCase(java.util.Locale.ROOT));
+                chip.setGravity(Gravity.CENTER);
+                chip.setMinHeight(Ui.dp(this, 44));
+                chip.setBackground(Ui.round(this, t == tab ? Ui.CARD_ON : Ui.CARD, Ui.BORDER, 22));
+                chip.setOnClickListener(v -> {
+                    tab = t;
+                    draw();
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+                lp.rightMargin = Ui.dp(this, 6);
+                chips.addView(chip, lp);
+            }
+            body.addView(chips, Ui.wide(this, 8));
+
+            if (tab == Inbox.Tab.COMMENTS) {
+                body.addView(Cards.actionCard(this, "Comments", "Comments and messages from your Facebook and Instagram posts,"
+                        + " with replies to approve.", "Open comments", v -> startActivity(SocialActivity.leads(this, null))),
+                        Ui.wide(this, 12));
+                return;
+            }
+            List<Customer> all = store.all();
+            long now = System.currentTimeMillis();
+            if (tab != Inbox.Tab.MESSAGES) {
+                for (final Readiness.Stalled s : Readiness.stalled(all, now, null)) {
+                    String who = s.customer.name.trim().isEmpty() ? s.customer.phone : s.customer.name.trim();
+                    LinearLayout card = Cards.actionCard(this, "Follow up", who + " · quiet " + (s.quietMs / 86_400_000L) + " days\n"
+                            + "Likely reason: " + s.objection + "\n\nDraft: " + s.followUp, "Approve and open WhatsApp",
+                            v -> send(s.customer, s.followUp));
+                    card.setTag("follow_up");
+                    body.addView(card, Ui.wide(this, 12));
+                }
+            }
+            List<Customer> shown = Inbox.list(all, tab);
+            if (shown.isEmpty()) {
+                body.addView(Cards.emptyState(this, tab == Inbox.Tab.LEADS ? "No open leads" : "No customers yet",
+                        "When someone messages you on WhatsApp, add them here and paste what they said. Ibiko tracks how ready they"
+                                + " are to buy and drafts your replies.", "Add a customer", v -> edit(null)), Ui.wide(this, 12));
+                return;
+            }
+            for (final Customer c : shown) {
+                body.addView(card(c), Ui.wide(this, 10));
             }
         }
-        List<Customer> shown = Inbox.list(all, tab);
-        if (shown.isEmpty()) {
-            body.addView(Cards.emptyState(this, tab == Inbox.Tab.LEADS ? "No open leads" : "No customers yet",
-                    "When someone messages you on WhatsApp, add them here and paste what they said. Ibiko tracks how ready they"
-                            + " are to buy and drafts your replies.", "Add a customer", v -> edit(null)), Ui.wide(this, 12));
-            return;
+
+        private LinearLayout card(final Customer c) {
+            LinearLayout card = Cards.box(this);
+            card.setTag("customer_" + c.id);
+            card.addView(Ui.text(this, Inbox.card(c), 15, Ui.TEXT, false));
+            LinearLayout row = new LinearLayout(this);
+            TextView reply = Ui.button(this, "They wrote…", true);
+            reply.setTag("customer_reply");
+            reply.setOnClickListener(v -> heard(c));
+            row.addView(reply, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView sold = Ui.button(this, c.stage.ordinal() >= Customer.Stage.PAID.ordinal() ? "Sold again" : "Sold", false);
+            sold.setTag("customer_sold");
+            sold.setOnClickListener(v -> sold(c));
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1f);
+            sl.leftMargin = Ui.dp(this, 8);
+            row.addView(sold, sl);
+            TextView more = Ui.button(this, "Edit", false);
+            more.setOnClickListener(v -> edit(c));
+            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1f);
+            ml.leftMargin = Ui.dp(this, 8);
+            row.addView(more, ml);
+            card.addView(row, Ui.wide(this, 10));
+            return card;
         }
-        for (final Customer c : shown) {
-            body.addView(card(c), Ui.wide(this, 10));
-        }
-    }
 
-    private LinearLayout card(final Customer c) {
-        LinearLayout card = Cards.box(this);
-        card.setTag("customer_" + c.id);
-        card.addView(Ui.text(this, Inbox.card(c), 15, Ui.TEXT, false));
-        LinearLayout row = new LinearLayout(this);
-        TextView reply = Ui.button(this, "They wrote…", true);
-        reply.setTag("customer_reply");
-        reply.setOnClickListener(v -> heard(c));
-        row.addView(reply, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView sold = Ui.button(this, c.stage.ordinal() >= Customer.Stage.PAID.ordinal() ? "Sold again" : "Sold", false);
-        sold.setTag("customer_sold");
-        sold.setOnClickListener(v -> sold(c));
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1f);
-        sl.leftMargin = Ui.dp(this, 8);
-        row.addView(sold, sl);
-        TextView more = Ui.button(this, "Edit", false);
-        more.setOnClickListener(v -> edit(c));
-        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1f);
-        ml.leftMargin = Ui.dp(this, 8);
-        row.addView(more, ml);
-        card.addView(row, Ui.wide(this, 10));
-        return card;
-    }
-
-    private void save(Customer c) {
-        try {
-            store.put(c);
-        } catch (IOException e) {
-            Toast.makeText(this, "The customer couldn't be saved.", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    /** Add or change a customer card. */
-    void edit(final Customer given) {
-        final Customer c = given == null ? new Customer() : given;
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int p = Ui.dp(this, 20);
-        box.setPadding(p, Ui.dp(this, 8), p, 0);
-        final EditText name = Ui.field(this, "Name", c.name, false, false);
-        final EditText phone = Ui.field(this, "WhatsApp number", c.phone, false, false);
-        phone.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
-        final EditText area = Ui.field(this, "Area (e.g. Yaba)", c.area, false, false);
-        final EditText product = Ui.field(this, "What they want", c.product, false, false);
-        final EditText said = Ui.field(this, "What they said (paste it)", "", false, true);
-        box.addView(name);
-        box.addView(phone, Ui.wide(this, 6));
-        box.addView(area, Ui.wide(this, 6));
-        box.addView(product, Ui.wide(this, 6));
-        if (given == null) {
-            box.addView(said, Ui.wide(this, 6));
-        }
-        new AlertDialog.Builder(this).setTitle(given == null ? "Add a customer" : "Edit customer").setView(box)
-                .setPositiveButton("Save", (d, w) -> {
-                    long now = System.currentTimeMillis();
-                    Customer known = given == null ? store.byPhone(phone.getText().toString()) : null;
-                    Customer t = known != null ? known : c;
-                    if (t.id.isEmpty()) {
-                        t.id = Inbox.newId(now, phone.getText().toString());
-                        t.at = now;
-                        t.lastAt = now;
-                        t.source = "WhatsApp";
-                    }
-                    t.name = name.getText().toString().trim();
-                    t.phone = phone.getText().toString().trim();
-                    t.area = area.getText().toString().trim();
-                    t.product = product.getText().toString().trim();
-                    t.heard(said.getText().toString(), now);
-                    save(t);
-                    draw();
-                }).setNegativeButton("Cancel", null).show();
-    }
-
-    /** The customer's new message: added to their card, then a reply drafted for approval. */
-    private void heard(final Customer c) {
-        final EditText said = Ui.field(this, "Paste what they wrote", "", false, true);
-        LinearLayout box = new LinearLayout(this);
-        int p = Ui.dp(this, 20);
-        box.setPadding(p, Ui.dp(this, 8), p, 0);
-        box.addView(said, new LinearLayout.LayoutParams(-1, -2));
-        new AlertDialog.Builder(this).setTitle("What did they write?").setView(box)
-                .setPositiveButton("Draft a reply", (d, w) -> {
-                    final String text = said.getText().toString();
-                    c.heard(text, System.currentTimeMillis());
-                    save(c);
-                    draw();
-                    draft(c, text);
-                }).setNegativeButton("Cancel", null).show();
-    }
-
-    private void draft(final Customer c, final String message) {
-        final android.content.Context app = getApplicationContext();
-        Toast.makeText(this, "Drafting…", Toast.LENGTH_SHORT).show();
-        ai.ibiko.Background.run("ibiko-inbox-draft", () -> {
-            Brand b = null;
-            for (Brand x : CampaignRunner.brands(app).all()) {
-                b = x;
-                break;
-            }
-            List<Product> products = CampaignRunner.catalog(app).all();
-            SalesBot.Draft dr = null;
+        private void save(Customer c) {
             try {
-                dr = ReplyDraft.draft(ai.ibiko.social.campaign.CampaignStudio.brain(app), b, products, "", message);
-            } catch (RuntimeException ignored) {
-                // shown as not drafted
+                store.put(c);
+            } catch (IOException e) {
+                Toast.makeText(this, "The customer couldn't be saved.", Toast.LENGTH_SHORT).show();
             }
-            final SalesBot.Draft got = dr;
-            runOnUiThread(() -> {
-                if (isFinishing()) {
-                    return;
-                }
-                if (got == null) {
-                    new AlertDialog.Builder(this).setTitle("No draft").setMessage("Ibiko couldn't draft a reply. Check that an AI"
-                            + " model is set up in Settings.").setPositiveButton("OK", null).show();
-                    return;
-                }
-                approve(c, got.reply, got.handover);
-            });
-        });
-    }
-
-    /** The draft to approve (and change) before it opens in WhatsApp. */
-    private void approve(final Customer c, String text, boolean handover) {
-        final EditText words = Ui.field(this, "Reply", text, false, true);
-        LinearLayout box = new LinearLayout(this);
-        int p = Ui.dp(this, 20);
-        box.setPadding(p, Ui.dp(this, 8), p, 0);
-        box.addView(words, new LinearLayout.LayoutParams(-1, -2));
-        new AlertDialog.Builder(this).setTitle(handover ? "Check this one yourself" : "Approve the reply").setView(box)
-                .setPositiveButton("Open in WhatsApp", (d, w) -> send(c, words.getText().toString()))
-                .setNegativeButton("Cancel", null).show();
-    }
-
-    /** Opens the approved words in the owner's WhatsApp to this customer, and notes them on the card. */
-    void send(Customer c, String text) {
-        String link = WhatsApp.link(c.phone, text);
-        Intent open = link != null ? new Intent(Intent.ACTION_VIEW, Uri.parse(link))
-                : new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
-        try {
-            startActivity(link != null ? open : Intent.createChooser(open, "Send with"));
-        } catch (RuntimeException e) {
-            Toast.makeText(this, "WhatsApp couldn't be opened.", Toast.LENGTH_SHORT).show();
-            return;
         }
-        c.said(text, System.currentTimeMillis());
-        save(c);
-    }
 
-    private void sold(final Customer c) {
-        final EditText amount = Ui.field(this, "Amount paid (₦)", "", false, false);
-        amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        LinearLayout box = new LinearLayout(this);
-        int p = Ui.dp(this, 20);
-        box.setPadding(p, Ui.dp(this, 8), p, 0);
-        box.addView(amount, new LinearLayout.LayoutParams(-1, -2));
-        new AlertDialog.Builder(this).setTitle("Record the sale").setView(box)
-                .setPositiveButton("Save", (d, w) -> {
-                    long n = 0;
-                    try {
-                        n = Long.parseLong(amount.getText().toString().replaceAll("\\D", ""));
-                    } catch (NumberFormatException ignored) {
-                        // recorded without an amount
+        /** Add or change a customer card. */
+        void edit(final Customer given) {
+            final Customer c = given == null ? new Customer() : given;
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            int p = Ui.dp(this, 20);
+            box.setPadding(p, Ui.dp(this, 8), p, 0);
+            final EditText name = Ui.field(this, "Name", c.name, false, false);
+            final EditText phone = Ui.field(this, "WhatsApp number", c.phone, false, false);
+            phone.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
+            final EditText area = Ui.field(this, "Area (e.g. Yaba)", c.area, false, false);
+            final EditText product = Ui.field(this, "What they want", c.product, false, false);
+            final EditText said = Ui.field(this, "What they said (paste it)", "", false, true);
+            box.addView(name);
+            box.addView(phone, Ui.wide(this, 6));
+            box.addView(area, Ui.wide(this, 6));
+            box.addView(product, Ui.wide(this, 6));
+            if (given == null) {
+                box.addView(said, Ui.wide(this, 6));
+            }
+            new AlertDialog.Builder(this).setTitle(given == null ? "Add a customer" : "Edit customer").setView(box)
+                    .setPositiveButton("Save", (d, w) -> {
+                        long now = System.currentTimeMillis();
+                        Customer known = given == null ? store.byPhone(phone.getText().toString()) : null;
+                        Customer t = known != null ? known : c;
+                        if (t.id.isEmpty()) {
+                            t.id = Inbox.newId(now, phone.getText().toString());
+                            t.at = now;
+                            t.lastAt = now;
+                            t.source = "WhatsApp";
+                        }
+                        t.name = name.getText().toString().trim();
+                        t.phone = phone.getText().toString().trim();
+                        t.area = area.getText().toString().trim();
+                        t.product = product.getText().toString().trim();
+                        t.heard(said.getText().toString(), now);
+                        save(t);
+                        draw();
+                    }).setNegativeButton("Cancel", null).show();
+        }
+
+        /** The customer's new message: added to their card, then a reply drafted for approval. */
+        private void heard(final Customer c) {
+            final EditText said = Ui.field(this, "Paste what they wrote", "", false, true);
+            LinearLayout box = new LinearLayout(this);
+            int p = Ui.dp(this, 20);
+            box.setPadding(p, Ui.dp(this, 8), p, 0);
+            box.addView(said, new LinearLayout.LayoutParams(-1, -2));
+            new AlertDialog.Builder(this).setTitle("What did they write?").setView(box)
+                    .setPositiveButton("Draft a reply", (d, w) -> {
+                        final String text = said.getText().toString();
+                        c.heard(text, System.currentTimeMillis());
+                        save(c);
+                        draw();
+                        draft(c, text);
+                    }).setNegativeButton("Cancel", null).show();
+        }
+
+        private void draft(final Customer c, final String message) {
+            final android.content.Context app = getApplicationContext();
+            Toast.makeText(this, "Drafting…", Toast.LENGTH_SHORT).show();
+            ai.ibiko.Background.run("ibiko-inbox-draft", () -> {
+                Brand b = null;
+                for (Brand x : CampaignRunner.brands(app).all()) {
+                    b = x;
+                    break;
+                }
+                List<Product> products = CampaignRunner.catalog(app).all();
+                SalesBot.Draft dr = null;
+                try {
+                    dr = ReplyDraft.draft(ai.ibiko.social.campaign.CampaignStudio.brain(app), b, products, "", message);
+                } catch (RuntimeException ignored) {
+                    // shown as not drafted
+                }
+                final SalesBot.Draft got = dr;
+                runOnUiThread(() -> {
+                    if (isFinishing()) {
+                        return;
                     }
-                    c.bought(n, System.currentTimeMillis());
-                    save(c);
-                    draw();
-                }).setNegativeButton("Cancel", null).show();
+                    if (got == null) {
+                        new AlertDialog.Builder(this).setTitle("No draft").setMessage("Ibiko couldn't draft a reply. Check that an AI"
+                                + " model is set up in Settings.").setPositiveButton("OK", null).show();
+                        return;
+                    }
+                    approve(c, got.reply, got.handover);
+                });
+            });
+        }
+
+        /** The draft to approve (and change) before it opens in WhatsApp. */
+        private void approve(final Customer c, String text, boolean handover) {
+            final EditText words = Ui.field(this, "Reply", text, false, true);
+            LinearLayout box = new LinearLayout(this);
+            int p = Ui.dp(this, 20);
+            box.setPadding(p, Ui.dp(this, 8), p, 0);
+            box.addView(words, new LinearLayout.LayoutParams(-1, -2));
+            new AlertDialog.Builder(this).setTitle(handover ? "Check this one yourself" : "Approve the reply").setView(box)
+                    .setPositiveButton("Open in WhatsApp", (d, w) -> send(c, words.getText().toString()))
+                    .setNegativeButton("Cancel", null).show();
+        }
+
+        /** Opens the approved words in the owner's WhatsApp to this customer, and notes them on the card. */
+        void send(Customer c, String text) {
+            String link = WhatsApp.link(c.phone, text);
+            Intent open = link != null ? new Intent(Intent.ACTION_VIEW, Uri.parse(link))
+                    : new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+            try {
+                startActivity(link != null ? open : Intent.createChooser(open, "Send with"));
+            } catch (RuntimeException e) {
+                Toast.makeText(this, "WhatsApp couldn't be opened.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            c.said(text, System.currentTimeMillis());
+            save(c);
+        }
+
+        private void sold(final Customer c) {
+            final EditText amount = Ui.field(this, "Amount paid (₦)", "", false, false);
+            amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            LinearLayout box = new LinearLayout(this);
+            int p = Ui.dp(this, 20);
+            box.setPadding(p, Ui.dp(this, 8), p, 0);
+            box.addView(amount, new LinearLayout.LayoutParams(-1, -2));
+            new AlertDialog.Builder(this).setTitle("Record the sale").setView(box)
+                    .setPositiveButton("Save", (d, w) -> {
+                        long n = 0;
+                        try {
+                            n = Long.parseLong(amount.getText().toString().replaceAll("\\D", ""));
+                        } catch (NumberFormatException ignored) {
+                            // recorded without an amount
+                        }
+                        c.bought(n, System.currentTimeMillis());
+                        save(c);
+                        draw();
+                    }).setNegativeButton("Cancel", null).show();
+        }
     }
 }

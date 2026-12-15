@@ -75,7 +75,7 @@ public class CalendarScreenTest {
         assertTrue(text(root), text(root).contains("New sandals in") && text(root).contains("Hold a post and drag it"));
 
         int later = ai.ibiko.social.campaign.ContentCalendar.day(now + 3L * 24 * 3600_000L, zone);
-        a.moveTo("plan", "plan-1", later);
+        a.page(CalendarActivity.Page.class).moveTo("plan", "plan-1", later);
         Campaign kept = CampaignRunner.store(c).get("plan");
         long moved = 0;
         for (Campaign.Item it : kept.items) {

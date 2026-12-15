@@ -7,8 +7,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * The marketing app's five tabs along the bottom: Home, Calendar, Create, Inbox and Results. A tab opens its screen
- * (brought to the front if already open); the current one is lit. The chat and its other tools stay in the chat.
+ * The marketing app's five tabs along the bottom: Home, Calendar, Create, Inbox and Results. In the tab screen
+ * ({@link TabsActivity}) a tab switches the page in place; the current one is lit. The chat stays in the chat.
  */
 final class TabBar {
     private TabBar() {
@@ -17,15 +17,10 @@ final class TabBar {
     static final String HOME = "Home", CALENDAR = "Calendar", CREATE = "Create", INBOX = "Inbox", RESULTS = "Results";
     static final String[] TABS = {HOME, CALENDAR, CREATE, INBOX, RESULTS};
 
-    /** The screen a tab opens. */
-    static Intent intent(Activity a, String tab) {
-        switch (tab) {
-            case CALENDAR: return new Intent(a, CalendarActivity.class);
-            case CREATE: return new Intent(a, CampaignWizardActivity.class);
-            case INBOX: return new Intent(a, InboxActivity.class);
-            case RESULTS: return LibraryActivity.intent(a, LibraryActivity.RESULTS);
-            default: return new Intent(a, HomeActivity.class);
-        }
+    /** The app's tab screen opened on a tab (brought to the front when it is already open). */
+    static Intent intent(android.content.Context a, String tab) {
+        return new Intent(a, HomeActivity.class).putExtra(TabsActivity.EXTRA_TAB, tab)
+                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
     }
 
     static LinearLayout make(final Activity a, String current) {
@@ -44,7 +39,11 @@ final class TabBar {
                 t.setBackground(Ui.round(a, Ui.CARD_ON, 0, 14));
             } else {
                 t.setOnClickListener(v -> {
-                    a.startActivity(intent(a, tab).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                    if (a instanceof TabsActivity) {
+                        ((TabsActivity) a).showTab(tab); // the page changes in place: no new screen
+                    } else {
+                        a.startActivity(intent(a, tab));
+                    }
                 });
             }
             bar.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));

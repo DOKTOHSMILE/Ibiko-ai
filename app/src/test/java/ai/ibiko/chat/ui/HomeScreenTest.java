@@ -58,8 +58,8 @@ public class HomeScreenTest {
         assertTrue(all, all.contains("Boost Ankara gown: \u20a630,000"));
         assertTrue(all, all.contains("Assumed, please check:"));
         a.getWindow().getDecorView().findViewWithTag("plan_approve").performClick();
-        assertEquals(CampaignWizardActivity.class.getName(),
-                org.robolectric.Shadows.shadowOf(a).getNextStartedActivity().getComponent().getClassName());
+        assertEquals("the plan's yes opens the Create tab in place, not a new screen", TabBar.CREATE, a.current());
+        org.junit.Assert.assertNull(org.robolectric.Shadows.shadowOf(a).getNextStartedActivity());
         boolean remembered = false;
         for (ai.ibiko.marketing.MarketingMemory.Fact f : ai.ibiko.marketing.MarketingMemory.of(c).all()) {
             remembered |= "strategy".equals(f.topic) && f.verified && f.text.contains("Ankara gown");
