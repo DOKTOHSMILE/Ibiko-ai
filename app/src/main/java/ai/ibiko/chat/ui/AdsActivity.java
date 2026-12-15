@@ -60,7 +60,7 @@ public final class AdsActivity extends AppCompatActivity {
         scroll.addView(body);
         setContentView(scroll);
         Ui.fitInsets(scroll);
-        body.addView(Ui.text(this, "Run as paid ads", 19, Ui.TEXT, true));
+        body.addView(Ui.text(this, "Run as paid ads", 24, Ui.TEXT, true));
         body.addView(Ui.text(this, "Ibiko writes each network's ad to its limits, suggests who to target and shares your budget"
                 + " out. You set it up and pay in each network's own Ads Manager, opened from here: nothing is spent in Ibiko.",
                 14, Ui.SUB, false), Ui.wide(this, 8));
