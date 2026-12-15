@@ -405,7 +405,11 @@ public class CalendarActivity extends TabsActivity {
                 PostGrid.add(host, c, next, results, grid, this::draw);
             }
             if (!any) {
-                grid.addView(Ui.text(this, "No posts in the next 30 days.", 14, Ui.SUB, false), Ui.wide(this, 8));
+                LinearLayout empty = Cards.emptyState(this, "No posts in the next 30 days",
+                        "Plan a week of posts and they appear here as pictures, the way your feed will look.", "New campaign",
+                        v -> startActivity(new Intent(this, CampaignWizardActivity.class)));
+                empty.setTag("grid_empty");
+                grid.addView(empty, Ui.wide(this, 8));
             }
         }
 
