@@ -34,6 +34,7 @@ public class ModePromptTest {
             assertTrue(s.contains("Viktor Frankl") && s.contains("Daniel Kahneman") && s.contains("Myles Munroe") && s.contains("Stoic"));
             assertTrue(s.contains("never preach")); // a manner, not a sermon
             assertTrue(s.contains("standard English") && s.contains("never Pidgin"));
+            assertTrue(s.contains("brand voice is Pidgin")); // a business's own posts and replies may be in Pidgin
             assertTrue(s.contains("be quietly present"));
             assertTrue(s.endsWith("/no_think"));
         }
