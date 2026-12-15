@@ -224,6 +224,24 @@ public class LibraryActivity extends TabsActivity {
                 funnel.setTag("results_funnel");
                 body.addView(funnel, Ui.wide(this, 8));
             }
+            // how dependably posts go out, counted on the phone (never uploaded): the last 30 days
+            long now = System.currentTimeMillis();
+            ai.ibiko.social.campaign.OnTime ot = ai.ibiko.social.campaign.OnTime.of(all, now - 30L * 86_400_000L, now);
+            if (ot.due > 0) {
+                body.addView(Cards.label(this, "Posting, last 30 days"), Ui.wide(this, 4));
+                LinearLayout tiles = Cards.row(this,
+                        Cards.statTile(this, "Planned", String.valueOf(ot.due), "came due"),
+                        Cards.statTile(this, "Published", String.valueOf(ot.posted), ot.percent() + "%"),
+                        Cards.statTile(this, "Typical delay", ot.medianLate < 0 ? "–" : ot.medianLate + " min",
+                                ot.worstLate < 0 ? "" : "worst " + ot.worstLate + " min"));
+                tiles.setTag("results_ontime");
+                body.addView(tiles, Ui.wide(this, 8));
+                if (!ot.reasons.isEmpty()) {
+                    TextView why = Ui.text(this, "Why posts failed: " + ot.failures(), 14, Ui.SUB, false);
+                    why.setTag("results_failures");
+                    body.addView(why, Ui.wide(this, 8));
+                }
+            }
             TextView tests = Ui.button(this, "Experiments: which version sells", false);
             tests.setTag("results_experiments");
             tests.setOnClickListener(v -> startActivity(new Intent(this, ExperimentsActivity.class)));
