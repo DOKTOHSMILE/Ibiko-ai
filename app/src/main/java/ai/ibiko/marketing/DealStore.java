@@ -20,7 +20,7 @@ public final class DealStore {
     }
 
     public static DealStore of(android.content.Context c) {
-        return new DealStore(new File(new File(c.getFilesDir(), "agent"), "deals.json"));
+        return new DealStore(Workspace.file(c, "agent/deals.json"));
     }
 
     /** Every deal, the latest first. */

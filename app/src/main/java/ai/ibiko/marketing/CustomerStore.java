@@ -20,7 +20,7 @@ public final class CustomerStore {
     }
 
     public static CustomerStore of(android.content.Context c) {
-        return new CustomerStore(new File(new File(c.getFilesDir(), "agent"), "customers.json"));
+        return new CustomerStore(Workspace.file(c, "agent/customers.json"));
     }
 
     public synchronized List<Customer> all() {

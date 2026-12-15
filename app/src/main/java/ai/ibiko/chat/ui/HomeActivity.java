@@ -181,7 +181,7 @@ public class HomeActivity extends TabsActivity {
         }
 
         /** The main menu: everything that isn't one of the five tabs, so no screen is out of reach from Home. */
-        static final String[] MENU = {"Chat with Ibiko", "Today's posts", "Campaigns", "Deals", "Catalog", "Library", "Notifications",
+        static final String[] MENU = {"Chat with Ibiko", "Today's posts", "Campaigns", "Deals", "Clients and reports", "Catalog", "Library", "Notifications",
                 "Your business", "Social accounts", "Autopilot and limits", "Payments", "Settings"};
 
         void menu(android.view.View anchor) {
@@ -211,6 +211,7 @@ public class HomeActivity extends TabsActivity {
                 case "Campaigns": to = CampaignsActivity.class; break;
                 case "Catalog": to = CatalogActivity.class; break;
                 case "Deals": to = DealsActivity.class; break;
+                case "Clients and reports": to = ClientsActivity.class; break;
                 case "Notifications": to = NotificationsActivity.class; break;
                 case "Your business": to = BusinessSetupActivity.class; break;
                 case "Social accounts": to = SettingsSocialActivity.class; break;

@@ -65,7 +65,7 @@ public final class CampaignRunner extends BroadcastReceiver {
 
     /** The sales the owner tapped Sold for. */
     public static Sales sales(Context c) {
-        return new Sales(new File(c.getFilesDir(), "sales.json"));
+        return new Sales(ai.ibiko.marketing.Workspace.file(c, "sales.json"));
     }
 
     /** The business's products and their photos. */

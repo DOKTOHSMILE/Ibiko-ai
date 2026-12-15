@@ -26,6 +26,10 @@ public final class Brand {
     public String watch = "";
     /** When the competitors were last checked (0: never). */
     public long watchedAt;
+    /** A client's business the owner runs for a fee: its customers, deals and sales are kept apart from the owner's. */
+    public boolean client;
+    /** What the client pays the owner each month, in naira (0 when not set). */
+    public long fee;
     public String id = "", name = "", about = "", audience = "", voice = "", facts = "", avoid = "", competitors = "",
             colours = "", link = "", whatsapp = "";
 
@@ -44,6 +48,8 @@ public final class Brand {
         m.put("colours", colours);
         m.put("link", link);
         m.put("whatsapp", whatsapp);
+        m.put("client", client);
+        m.put("fee", (double) fee);
         return m;
     }
 
@@ -63,6 +69,8 @@ public final class Brand {
         b.colours = MiniJson.str(m.get("colours"), "");
         b.link = MiniJson.str(m.get("link"), "");
         b.whatsapp = MiniJson.str(m.get("whatsapp"), "");
+        b.client = Boolean.TRUE.equals(m.get("client"));
+        b.fee = (long) MiniJson.num(m.get("fee"), 0);
         return b;
     }
 
