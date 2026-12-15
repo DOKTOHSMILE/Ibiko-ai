@@ -111,6 +111,23 @@ public class CampaignWizardActivity extends TabsActivity {
         }
 
         @Override
+        protected void onResume() {
+            super.onResume();
+            List<Product> fresh = CampaignRunner.catalog(this).all();
+            boolean changed = fresh.size() != products.size();
+            if (!changed) {
+                for (int i = 0; i < fresh.size(); i++) {
+                    changed = !fresh.get(i).id.equals(products.get(i).id);
+                }
+            }
+            if (changed && body != null) {
+                gather();
+                products = fresh;
+                show();
+            }
+        }
+
+        @Override
         protected void onSaveInstanceState(Bundle out) {
             gather();
             super.onSaveInstanceState(out);
@@ -314,6 +331,14 @@ public class CampaignWizardActivity extends TabsActivity {
                 }
                 body.addView(wrap);
             }
+            TextView productsLink = Ui.text(this, products.isEmpty() ? "Add a product" : "Edit products", 14, Ui.ACCENT, true);
+            productsLink.setTag("wizard_products");
+            productsLink.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
+            productsLink.setOnClickListener(v -> {
+                gather();
+                startActivity(new Intent(this, CatalogActivity.class));
+            });
+            body.addView(productsLink);
         }
 
         private void showFacts() {

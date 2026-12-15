@@ -59,6 +59,8 @@ public final class SocialActivity extends AppCompatActivity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         if (leadsOnly()) {
             root.addView(TabBar.make(this, TabBar.INBOX));
+        } else {
+            TabBar.attach(this, root, "");
         }
         setContentView(root);
         Ui.fitInsets(root);

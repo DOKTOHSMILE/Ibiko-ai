@@ -77,7 +77,7 @@ public final class PlanActivity extends AppCompatActivity {
             yes.setTag("plan_approve");
             yes.setOnClickListener(v -> {
                 PlanCard.approve(this, s);
-                startActivity(new Intent(this, CampaignWizardActivity.class));
+                startActivity(TabBar.intent(this, TabBar.CREATE));
             });
             buttons.addView(yes, new LinearLayout.LayoutParams(0, -2, 1f));
         }

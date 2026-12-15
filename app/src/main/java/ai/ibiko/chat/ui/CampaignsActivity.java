@@ -214,10 +214,10 @@ public final class CampaignsActivity extends AppCompatActivity {
         quick.addView(chip("New campaign", true, v -> newCampaign()), new LinearLayout.LayoutParams(-2, -2));
         quick.addView(chip("Ask in chat", false, v -> startActivity(ai.ibiko.CampaignRoom.create(this))), marginStart(8));
         quick.addView(chip("Today", false, v -> startActivity(new Intent(this, TodayActivity.class))), marginStart(8));
-        quick.addView(chip("Calendar", false, v -> startActivity(new Intent(this, CalendarActivity.class))), marginStart(8));
+        quick.addView(chip("Calendar", false, v -> startActivity(TabBar.intent(this, TabBar.CALENDAR))), marginStart(8));
         quick.addView(chip("Products", false, v -> startActivity(new Intent(this, CatalogActivity.class))), marginStart(8));
         quick.addView(chip("Media", false, v -> startActivity(LibraryActivity.intent(this, LibraryActivity.MEDIA))), marginStart(8));
-        quick.addView(chip("Results", false, v -> startActivity(LibraryActivity.intent(this, LibraryActivity.RESULTS))), marginStart(8));
+        quick.addView(chip("Results", false, v -> startActivity(TabBar.intent(this, TabBar.RESULTS))), marginStart(8));
         final int leadCount = waitingLeads;
         quick.addView(chip(leadCount > 0 ? "Leads · " + leadCount : "Leads", false,
                 v -> startActivity(SocialActivity.leads(this, null))), marginStart(8));
@@ -755,8 +755,8 @@ public final class CampaignsActivity extends AppCompatActivity {
         startActivity(ai.ibiko.CampaignRoom.intent(this, c.id));
     }
 
-    /** The wizard collects the brief. Asking in the chat is still there, beside it. */
+    /** The wizard is the Create tab of the one shell, not a second copy of the app. */
     private void newCampaign() {
-        startActivity(new Intent(this, CampaignWizardActivity.class));
+        startActivity(TabBar.intent(this, TabBar.CREATE));
     }
 }
