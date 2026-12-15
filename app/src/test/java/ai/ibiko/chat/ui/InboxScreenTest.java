@@ -56,6 +56,7 @@ public class InboxScreenTest {
         paid.name = "Bayo";
         paid.heard("i have paid", now);
         paid.bought(15000, now);
+        paid.source = "ref P-4K2Z9A";
         CustomerStore.of(c).put(paid);
 
         InboxActivity a = Robolectric.buildActivity(InboxActivity.class).create().start().resume().visible().get();
@@ -65,6 +66,12 @@ public class InboxScreenTest {
         assertNotNull(root.findViewWithTag("customer_q"));
         assertNotNull(root.findViewWithTag("customer_p"));
         assertNotNull(root.findViewWithTag("tab_inbox"));
+
+        root.findViewWithTag("from_posts").performClick();
+        assertNull("filtered to Posts", root.findViewWithTag("customer_q"));
+        assertNotNull(root.findViewWithTag("customer_p"));
+        root.findViewWithTag("from_all").performClick();
+        assertNotNull(root.findViewWithTag("customer_q"));
 
         root.findViewWithTag("inbox_leads").performClick();
         assertNotNull(root.findViewWithTag("customer_q"));
