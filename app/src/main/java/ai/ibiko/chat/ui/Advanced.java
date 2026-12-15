@@ -45,6 +45,6 @@ public final class Advanced {
     }
 
     static final String WHATS_NEW = "Ibiko is now your marketing manager. Home shows your goal, what needs you and"
-            + " your week. Coding, the shell, the Ibiko network and model settings moved to Settings › Advanced;"
-            + " nothing was removed.";
+            + " your week. Coding, the Ibiko network and model settings are in Settings › Advanced. The ⋮ menu on Home"
+            + " opens everything else.";
 }

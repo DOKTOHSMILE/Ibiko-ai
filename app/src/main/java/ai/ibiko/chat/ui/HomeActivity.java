@@ -91,6 +91,14 @@ public class HomeActivity extends TabsActivity {
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
             bl.rightMargin = Ui.dp(this, 12);
             head.addView(business, bl);
+            TextView more = Ui.text(this, "\u22EE", 22, Ui.TEXT, true);
+            more.setTag("home_menu");
+            more.setGravity(Gravity.CENTER);
+            more.setMinWidth(Ui.dp(this, 48));
+            more.setMinHeight(Ui.dp(this, 48));
+            more.setContentDescription("Menu");
+            more.setOnClickListener(this::menu);
+            head.addView(more);
             root.addView(head);
             body = new LinearLayout(this);
             body.setOrientation(LinearLayout.VERTICAL);
@@ -142,6 +150,46 @@ public class HomeActivity extends TabsActivity {
                 showBusiness();
                 draw();
             }).setNegativeButton("Cancel", null).show();
+        }
+
+        /** The main menu: everything that isn't one of the five tabs, so no screen is out of reach from Home. */
+        static final String[] MENU = {"Chat with Ibiko", "Today's posts", "Campaigns", "Catalog", "Library", "Notifications",
+                "Your business", "Social accounts", "Autopilot and limits", "Payments", "Settings"};
+
+        void menu(android.view.View anchor) {
+            android.widget.PopupMenu m = new android.widget.PopupMenu(this, anchor);
+            for (int i = 0; i < MENU.length; i++) {
+                m.getMenu().add(0, i, i, MENU[i]);
+            }
+            m.setOnMenuItemClickListener(item -> {
+                open(MENU[item.getItemId()]);
+                return true;
+            });
+            m.show();
+        }
+
+        /** Opens one of the menu's items by its name. */
+        void open(String item) {
+            Class<?> to;
+            switch (item) {
+                case "Chat with Ibiko":
+                    startActivity(new Intent(this, ai.ibiko.MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                            | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                    return;
+                case "Library":
+                    startActivity(LibraryActivity.intent(this, LibraryActivity.MEDIA));
+                    return;
+                case "Today's posts": to = TodayActivity.class; break;
+                case "Campaigns": to = CampaignsActivity.class; break;
+                case "Catalog": to = CatalogActivity.class; break;
+                case "Notifications": to = NotificationsActivity.class; break;
+                case "Your business": to = BusinessSetupActivity.class; break;
+                case "Social accounts": to = SettingsSocialActivity.class; break;
+                case "Autopilot and limits": to = SettingsAutonomyActivity.class; break;
+                case "Payments": to = PaymentsActivity.class; break;
+                default: to = SettingsActivity.class; break;
+            }
+            startActivity(new Intent(this, to));
         }
 
         /** The Autopilot card: progress against the month's goal and what to change, each approved by the owner. */

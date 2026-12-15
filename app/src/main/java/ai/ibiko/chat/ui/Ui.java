@@ -231,4 +231,15 @@ final class Ui {
         v.setLayoutParams(new LinearLayout.LayoutParams(1, dp(c, h)));
         return v;
     }
+
+    /**
+     * Keeps a short label on one line: the text shrinks (to 10sp at the least) instead of breaking a word in two on a
+     * narrow phone ("Mon / th", "tomorro / w").
+     */
+    static TextView oneLine(TextView t) {
+        t.setMaxLines(1);
+        int size = Math.max(11, Math.round(t.getTextSize() / t.getResources().getDisplayMetrics().scaledDensity));
+        t.setAutoSizeTextTypeUniformWithConfiguration(10, size, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        return t;
+    }
 }

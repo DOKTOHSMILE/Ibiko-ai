@@ -38,6 +38,7 @@ public class AutonomyScreenTest {
         ((EditText) root.findViewWithTag("cap_" + MarketingTools.CAMPAIGN_CAP)).setText("₦20,000");
         CheckBox draft = root.findViewWithTag("free_post");
         assertNotNull(draft);
+        org.junit.Assert.assertEquals("a plain label, not the tool's code name", "Post: posts publicly", draft.getText().toString());
         draft.setChecked(true);
         assertNotNull(root.findViewWithTag("autonomy_stop_state"));
 
