@@ -155,6 +155,90 @@ public final class Deal {
         return 0;
     }
 
+    /** How long a deal may sit at a stage before it needs a nudge (ms): a day while money is involved, else two. */
+    static long patience(Stage s) {
+        switch (s) {
+            case SOURCING: case AGREED: case PAID_IN: return 86_400_000L;
+            case QUOTED: case SUPPLIER_PAID: return 2 * 86_400_000L;
+            default: return Long.MAX_VALUE;
+        }
+    }
+
+    /** True when the deal is still open and nothing has happened on it for longer than its stage allows. */
+    public boolean quiet(long now) {
+        long since = lastAt > 0 ? lastAt : at;
+        long wait = patience(stage);
+        return wait != Long.MAX_VALUE && since > 0 && now - since > wait;
+    }
+
+    /** What the owner should do next on a quiet deal, in a few words. */
+    public String nudge() {
+        switch (stage) {
+            case SOURCING: return "Send the customer your offer";
+            case QUOTED: return "Ask the customer if they still want it";
+            case AGREED: return "Remind the customer to pay";
+            case PAID_IN: return "The customer has paid: check the item and pay the seller";
+            case SUPPLIER_PAID: return "Get it delivered to the customer";
+            default: return "";
+        }
+    }
+
+    /**
+     * A friendly reminder to the customer for a quiet offer or an unpaid agreement (null at other stages). Like the
+     * pitch, it never names the supplier, the site or the cost.
+     */
+    public String followUp(String customerName) {
+        String hi = customerName == null || customerName.trim().isEmpty() ? "Hello" : "Hello " + customerName.trim().split("\\s+")[0];
+        long price = quoted > 0 ? quoted : price();
+        if (stage == Stage.QUOTED) {
+            return hi + ", just checking in on the " + product + " at " + naira(price) + ". It's still available. Shall I"
+                    + " hold it for you?";
+        }
+        if (stage == Stage.AGREED) {
+            return hi + ", the " + product + " (" + naira(price) + ") is ready for you. Once the payment is in, I'll arrange"
+                    + " delivery the same day.";
+        }
+        return null;
+    }
+
+    /** The deals that need a nudge, the longest waiting first. */
+    public static List<Deal> quiet(List<Deal> all, long now) {
+        List<Deal> out = new ArrayList<Deal>();
+        for (Deal d : all) {
+            if (d.quiet(now)) {
+                out.add(d);
+            }
+        }
+        java.util.Collections.sort(out, (a, b) -> Long.compare(a.lastAt > 0 ? a.lastAt : a.at, b.lastAt > 0 ? b.lastAt : b.at));
+        return out;
+    }
+
+    /** Deals over a period, for Results. */
+    public static final class Summary {
+        /** Deals delivered in the period, their profit, deals still open, and customers' money held before paying a seller. */
+        public int delivered, open;
+        public long profit, held;
+    }
+
+    /** Totals the deals delivered since {@code since}, and what is open now. */
+    public static Summary summary(List<Deal> all, long since) {
+        Summary s = new Summary();
+        for (Deal d : all) {
+            if (d.stage == Stage.DELIVERED) {
+                if (d.soldAt >= since) {
+                    s.delivered++;
+                    s.profit += d.realProfit();
+                }
+            } else if (d.stage != Stage.CANCELLED) {
+                s.open++;
+                if (d.stage == Stage.PAID_IN) {
+                    s.held += d.paidIn > 0 ? d.paidIn : d.expected(Stage.PAID_IN);
+                }
+            }
+        }
+        return s;
+    }
+
     /** The profit from the money recorded, else as priced. */
     public long realProfit() {
         long in = paidIn > 0 ? paidIn : quoted > 0 ? quoted : price();

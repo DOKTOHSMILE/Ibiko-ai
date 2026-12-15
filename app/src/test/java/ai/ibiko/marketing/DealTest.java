@@ -219,4 +219,52 @@ public class DealTest {
         assertTrue(post, post.startsWith("Available now: Leather bag (foreign used) for ₦12,000."));
         assertFalse(post.contains("Jiji") || post.contains("Ade") || post.contains("10,000"));
     }
+
+    @Test
+    public void aDealThatSitsTooLongNeedsANudge() {
+        long day = 86_400_000L;
+        Deal d = new Deal();
+        d.product = "iPhone 12";
+        d.offers.add(offer("Jiji", 300000, "Ade Gadgets", "https://jiji.ng/a"));
+        d.step(Deal.Stage.QUOTED, 0, 10 * day);
+        assertFalse("an offer gets two days", d.quiet(11 * day));
+        assertTrue(d.quiet(12 * day + 1));
+        assertEquals("Ask the customer if they still want it", d.nudge());
+        String hi = d.followUp("Bola Ade");
+        assertTrue(hi, hi.startsWith("Hello Bola, just checking in on the iPhone 12 at ₦330,000."));
+        assertFalse("never the supplier, the site or the cost", hi.contains("Jiji") || hi.contains("Ade Gadgets")
+                || hi.contains("300,000"));
+        d.step(Deal.Stage.PAID_IN, 330000, 20 * day);
+        assertTrue("the customer's money waits a day at most", d.quiet(21 * day + 1));
+        assertNull("no message to the customer while the owner pays the seller", d.followUp("Bola"));
+        d.step(Deal.Stage.DELIVERED, 0, 22 * day);
+        assertFalse("a delivered deal is done", d.quiet(100 * day));
+        Deal off = new Deal();
+        off.step(Deal.Stage.CANCELLED, 0, day);
+        assertFalse(off.quiet(100 * day));
+        assertTrue(Deal.quiet(java.util.Arrays.asList(d, off), 100 * day).isEmpty());
+    }
+
+    @Test
+    public void resultsCountProfitOpenDealsAndMoneyHeld() {
+        long day = 86_400_000L;
+        Deal sold = new Deal();
+        sold.offers.add(offer("Jiji", 10000, "A", ""));
+        sold.step(Deal.Stage.PAID_IN, 12000, day);
+        sold.step(Deal.Stage.SUPPLIER_PAID, 10000, day);
+        sold.step(Deal.Stage.DELIVERED, 0, 40 * day);
+        Deal old = new Deal();
+        old.offers.add(offer("Jiji", 10000, "A", ""));
+        old.step(Deal.Stage.DELIVERED, 0, 2 * day);
+        Deal paid = new Deal();
+        paid.offers.add(offer("Jiji", 20000, "A", ""));
+        paid.step(Deal.Stage.PAID_IN, 25000, 41 * day);
+        Deal off = new Deal();
+        off.step(Deal.Stage.CANCELLED, 0, 41 * day);
+        Deal.Summary s = Deal.summary(java.util.Arrays.asList(sold, old, paid, off), 30 * day);
+        assertEquals("delivered before the period doesn't count", 1, s.delivered);
+        assertEquals(2000, s.profit);
+        assertEquals(1, s.open);
+        assertEquals("paid in, seller not paid yet", 25000, s.held);
+    }
 }

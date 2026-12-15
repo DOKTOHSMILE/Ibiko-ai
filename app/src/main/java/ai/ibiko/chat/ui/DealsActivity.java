@@ -42,6 +42,11 @@ public class DealsActivity extends AppCompatActivity {
         return new Intent(c, DealsActivity.class);
     }
 
+    /** One deal, opened straight to its page. */
+    public static Intent open(Context c, String dealId) {
+        return new Intent(c, DealsActivity.class).putExtra(DEAL, dealId);
+    }
+
     /** A new deal for a customer who wants a product. */
     public static Intent forCustomer(Context c, String customerId, String product) {
         return new Intent(c, DealsActivity.class).putExtra(CUSTOMER, customerId).putExtra(PRODUCT, product);
@@ -141,6 +146,9 @@ public class DealsActivity extends AppCompatActivity {
             String line = (c == null ? "" : c.name + " · ") + x.offers.size() + " listing" + (x.offers.size() == 1 ? "" : "s")
                     + (x.cost() > 0 ? " · profit " + Deal.naira(x.profit()) : "");
             card.addView(Ui.text(this, line, 13, Ui.SUB, false));
+            if (x.quiet(System.currentTimeMillis())) {
+                card.addView(Ui.text(this, "Needs a nudge: " + x.nudge(), 13, Ui.AMBER, true), Ui.wide(this, 4));
+            }
             card.setTag("deal_" + x.id);
             card.setOnClickListener(v -> {
                 dealId = x.id;
@@ -329,6 +337,19 @@ public class DealsActivity extends AppCompatActivity {
 
         // where it is, and the safe next step
         body.addView(Cards.label(this, "Stage: " + d.stage.shown), Ui.wide(this, 18));
+        if (d.quiet(System.currentTimeMillis())) {
+            LinearLayout nudge = Cards.box(this);
+            nudge.setTag("deal_nudge");
+            nudge.addView(Cards.chip(this, "Gone quiet", Cards.Tone.WARN), new LinearLayout.LayoutParams(-2, -2));
+            nudge.addView(Ui.text(this, d.nudge(), 15, Ui.TEXT, true), Ui.wide(this, 6));
+            if (d.followUp("") != null) {
+                TextView remind = Ui.button(this, "Send a reminder", true);
+                remind.setTag("deal_remind");
+                remind.setOnClickListener(v -> remind(d));
+                nudge.addView(remind, Ui.wide(this, 10));
+            }
+            body.addView(nudge, Ui.wide(this, 8));
+        }
         if (d.paidIn > 0 || d.paidOut > 0) {
             body.addView(Cards.row(this,
                     Cards.statTile(this, "Customer paid", d.paidIn > 0 ? Deal.naira(d.paidIn) : "–", ""),
@@ -530,6 +551,29 @@ public class DealsActivity extends AppCompatActivity {
             }
         } catch (RuntimeException | IOException e) {
             Toast.makeText(this, "The offer couldn't be sent.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Sends the customer a friendly reminder (on WhatsApp when their number is known); the deal counts as touched. */
+    private void remind(Deal d) {
+        Customer c = customer(d);
+        String text = d.followUp(c == null ? "" : c.name);
+        if (text == null) {
+            return;
+        }
+        save(d);
+        String link = c == null ? null : WhatsApp.link(c.phone, text);
+        try {
+            if (link != null) {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)));
+                c.said(text, System.currentTimeMillis());
+                CustomerStore.of(this).put(c);
+            } else {
+                startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, text), "Send the reminder with"));
+            }
+        } catch (RuntimeException | IOException e) {
+            Toast.makeText(this, "The reminder couldn't be sent.", Toast.LENGTH_SHORT).show();
         }
     }
 

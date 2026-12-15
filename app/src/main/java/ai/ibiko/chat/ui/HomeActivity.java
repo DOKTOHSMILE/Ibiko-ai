@@ -323,6 +323,27 @@ public class HomeActivity extends TabsActivity {
                         list.toString(), nextStep.label, v -> openStep(nextStep.key)), Ui.wide(this, 12));
             }
 
+            // deals that have gone quiet: a customer waiting on an offer, a payment, or delivery
+            List<ai.ibiko.marketing.Deal> quiet = ai.ibiko.marketing.Deal.quiet(ai.ibiko.marketing.DealStore.of(this).all(),
+                    System.currentTimeMillis());
+            if (!quiet.isEmpty()) {
+                LinearLayout deals = Cards.actionCard(this, "Deals to follow up (" + quiet.size() + ")", "",
+                        "Open deals", v -> startActivity(DealsActivity.intent(this)));
+                deals.removeViewAt(1);
+                deals.setTag("home_deals");
+                for (int k = 0; k < Math.min(3, quiet.size()); k++) {
+                    final ai.ibiko.marketing.Deal d = quiet.get(k);
+                    TextView line = Ui.text(this, d.product + ": " + d.nudge(), 15, Ui.TEXT, false);
+                    line.setTag("home_deal_" + d.id);
+                    line.setMinHeight(Ui.dp(this, 48));
+                    line.setGravity(Gravity.CENTER_VERTICAL);
+                    line.setOnClickListener(v -> startActivity(DealsActivity.open(this, d.id)));
+                    Ui.press(line);
+                    deals.addView(line, 1 + k, Ui.wide(this, 2));
+                }
+                body.addView(deals, Ui.wide(this, 12));
+            }
+
             // the strategy for the goal, to approve or change
             final ai.ibiko.marketing.StrategyPlanner.Strategy strategy = PlanCard.strategy(this);
             if (PlanCard.waiting(this, strategy)) {
