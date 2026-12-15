@@ -19,6 +19,22 @@ public final class Campaign {
     /** Where one planned post stands. */
     public enum State { PLANNED, POSTED, FAILED, SKIPPED }
 
+    /**
+     * The seven steps a post goes through, as the owner sees them (plus Skipped): Draft until the week is approved,
+     * Approved while the campaign is held, Scheduled while it runs, Posting, then Posted, Waiting (a retry is set)
+     * or Failed (with its fix). Saved posts keep their {@link State}; this is worked out from it, so nothing migrates.
+     */
+    public enum Stage {
+        DRAFT("Draft"), APPROVED("Approved"), SCHEDULED("Scheduled"), POSTING("Posting"), POSTED("Posted"),
+        WAITING("Waiting"), FAILED("Failed"), SKIPPED("Skipped");
+
+        public final String shown;
+
+        Stage(String shown) {
+            this.shown = shown;
+        }
+    }
+
     /** What the person asked for, in their words. */
     public static final class Brief {
         public String business = "", offer = "", audience = "", goal = "", tone = "", link = "";
@@ -151,6 +167,26 @@ public final class Campaign {
             return "P-" + b;
         }
         public State state = State.PLANNED;
+
+        /** Where a post stands as the owner sees it, worked out from its state, its note and its campaign. */
+        public Stage stage(Campaign c) {
+            switch (state) {
+                case POSTED: return Stage.POSTED;
+                case FAILED: return Stage.FAILED;
+                case SKIPPED: return Stage.SKIPPED;
+                default:
+                    if (result.startsWith("posting")) {
+                        return Stage.POSTING;
+                    }
+                    if (result.startsWith("waiting")) {
+                        return Stage.WAITING;
+                    }
+                    if (c == null || c.status == Status.DRAFT) {
+                        return Stage.DRAFT;
+                    }
+                    return c.status == Status.ACTIVE ? Stage.SCHEDULED : Stage.APPROVED;
+            }
+        }
         /** The picture's words, the model's design for it, and the seed its fresh design is drawn from. */
         public String headline = "", line = "", design = "";
         /** What the owner asked this post's picture or video to show, in their words ("" when they didn't say). */
