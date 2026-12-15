@@ -65,12 +65,18 @@ public final class CampaignRunner extends BroadcastReceiver {
 
     /** The sales the owner tapped Sold for. */
     public static Sales sales(Context c) {
-        return new Sales(new File(c.getFilesDir(), "sales.json"));
+        return new Sales(ai.ibiko.marketing.Workspace.file(c, "sales.json"));
     }
 
     /** The business's products and their photos. */
     public static Catalog catalog(Context c) {
-        return new Catalog(new File(c.getFilesDir(), "catalog"));
+        return new Catalog(ai.ibiko.marketing.Workspace.file(c, "catalog"));
+    }
+
+    /** The products of the business a campaign is for (its client's, when it's a client's campaign). */
+    public static Catalog catalog(Context c, Campaign camp) {
+        String id = camp == null || camp.brief == null ? "" : camp.brief.brandId;
+        return new Catalog(ai.ibiko.marketing.Workspace.file(c, ai.ibiko.marketing.Workspace.brand(c, id), "catalog"));
     }
 
     /** A run is going: an alarm that comes meanwhile steps aside (the run sets the next alarm when it ends). */
@@ -821,7 +827,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             // picture model when one is set up; without one, the drawn scene
             it.imageHtml = AdPoster.make(camp, it, CampaignArt.art(c, camp, it), CampaignImage.SIDE, CampaignImage.SIDE);
         }
-        CampaignImage.Drawn d = CampaignImage.drawn(c, CampaignArt.inline(c, camp, catalog(c).inline(it.imageHtml)), out, CampaignImage.SIDE, CampaignImage.SIDE);
+        CampaignImage.Drawn d = CampaignImage.drawn(c, CampaignArt.inline(c, camp, catalog(c, camp).inline(it.imageHtml)), out, CampaignImage.SIDE, CampaignImage.SIDE);
         // strict about the words: a picture whose words still collide or run off it after the layout check is not
         // posted; the formula, whose layout keeps its words clear, draws it again (a few fresh seeds at most)
         for (int tries = 0; d.file != null && d.problem != null && tries < 3; tries++) {
@@ -831,7 +837,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             it.seed = DesignGen.freshSeed(it.id + tries);
             it.designed = false;
             it.imageHtml = CampaignPlanner.picture(camp, it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
-            d = CampaignImage.drawn(c, CampaignArt.inline(c, camp, catalog(c).inline(it.imageHtml)), out, CampaignImage.SIDE, CampaignImage.SIDE);
+            d = CampaignImage.drawn(c, CampaignArt.inline(c, camp, catalog(c, camp).inline(it.imageHtml)), out, CampaignImage.SIDE, CampaignImage.SIDE);
         }
         File made = d.file;
         if (made != null) {
@@ -902,7 +908,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         try {
             archive(c).remove(camp.id);
             store(c).remove(camp.id);
-            LeadSender.store(c).forget(camp.id);
+            LeadSender.store(c, camp).forget(camp.id);
             Results r = results(c);
             r.forget(camp);
             r.save();

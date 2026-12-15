@@ -28,9 +28,12 @@ public final class BusinessSetupActivity extends AppCompatActivity {
     public static final String PREFS = "ibiko_business", GOAL = "goal", BUDGET = "budget", CITY = "city";
     /** Starts a new business instead of editing the current one. */
     public static final String EXTRA_NEW = "new_business";
+    /** With {@link #EXTRA_NEW}: the new business is a client's, run for a fee. */
+    public static final String EXTRA_CLIENT = "client_business";
 
     private LinearLayout body;
-    private EditText name, sells, buyers, whatsapp, city, product, price, goal, budget, colours;
+    private EditText name, sells, buyers, whatsapp, city, product, price, goal, budget, colours, fee;
+    private android.widget.Switch client;
     private RadioGroup voice;
     private Brand brand;
 
@@ -67,6 +70,18 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         whatsapp = field("WhatsApp number for orders", "E.g. 0803 123 4567", brand.whatsapp, false);
         whatsapp.setInputType(InputType.TYPE_CLASS_PHONE);
         city = field("City or area you serve", "E.g. Lekki, Lagos; nationwide delivery", p.getString(CITY, ""), false);
+        client = new android.widget.Switch(this);
+        client.setText("A client's business: I run it for them");
+        client.setTextColor(Ui.TEXT);
+        client.setMinHeight(Ui.dp(this, 48));
+        client.setTag("setup_client");
+        client.setChecked(brand.client || (getIntent().getBooleanExtra(EXTRA_NEW, false) && getIntent().getBooleanExtra(EXTRA_CLIENT, false)));
+        body.addView(client, Ui.wide(this, 12));
+        fee = field("What they pay you each month, in naira", "E.g. 30000", brand.fee > 0 ? String.valueOf(brand.fee) : "", false);
+        fee.setInputType(InputType.TYPE_CLASS_NUMBER);
+        fee.setTag("setup_fee");
+        body.addView(Ui.text(this, "A client's customers, deals and sales are kept apart from yours.", 12, Ui.SUB, false),
+                Ui.wide(this, 4));
 
         step("2. Your first product");
         product = field("Product name", "E.g. Leather block heels", "", false);
@@ -151,6 +166,12 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         brand.audience = t(buyers);
         brand.whatsapp = t(whatsapp);
         brand.colours = t(colours);
+        brand.client = client.isChecked();
+        try {
+            brand.fee = t(fee).isEmpty() ? 0 : Long.parseLong(t(fee).replaceAll("[^0-9]", ""));
+        } catch (NumberFormatException e) {
+            brand.fee = 0;
+        }
         RadioButton picked = findViewById(voice.getCheckedRadioButtonId());
         brand.voice = voiceLine(picked == null ? "" : picked.getText().toString(), brand.voice);
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(GOAL, t(goal)).putString(BUDGET, t(budget))
