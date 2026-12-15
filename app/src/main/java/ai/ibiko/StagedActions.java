@@ -68,10 +68,19 @@ final class StagedActions {
 
     /** The brain asked to share, post or copy (§AC): the action is shown first, and waits for the pilot's yes. */
     void stageAction(String what) {
-        PendingAction p = a.stager.plan(what == null ? "" : what.trim(), a.lastReply(), System.currentTimeMillis());
+        String[] pic = ai.ibiko.brain.PostText.picture(what);
+        PendingAction p = a.stager.plan(pic[0], a.lastReply(), System.currentTimeMillis());
         if (p == null) {
             a.play(LocalTurn.speakAs(a.stage.agent(), "I couldn't tell what to share or where."), null);
             return;
+        }
+        // the code carries the post on one line: the copy written in the chat keeps its paragraphs
+        String full = ai.ibiko.brain.PostText.paragraphs(p.content, a.recentSaid());
+        if (!full.equals(p.content) || !pic[1].isEmpty()) {
+            PendingAction q = new PendingAction(p.kind, full, p.app, p.createdAt, p.tags, p.target);
+            q.picture = p.kind == PendingAction.Kind.COPY ? "" : pic[1];
+            a.stager.offer(q);
+            p = q;
         }
         if (a.prefs.getBoolean("actions_auto", false) || a.autoPost() && p.kind != PendingAction.Kind.COPY) {
             a.takeStaged();
@@ -79,18 +88,21 @@ final class StagedActions {
             return;
         }
         showStaged(p);
-        boolean direct = p.kind != PendingAction.Kind.COPY
-                && ai.ibiko.social.SocialPoster.ready(a, ai.ibiko.social.SocialPoster.direct(p.app));
+        boolean direct = p.kind != PendingAction.Kind.COPY && ready(p);
         // said as the card says it: Ibiko presses Post when the account is signed in, the pilot does otherwise
         a.play(LocalTurn.speakAs(a.stage.agent(), ai.ibiko.brain.ActionPlanner.question(p, direct)), null);
     }
 
     void showStaged(final PendingAction p) {
         closeStaged();
-        boolean direct = p.kind != PendingAction.Kind.COPY
-                && ai.ibiko.social.SocialPoster.ready(a, ai.ibiko.social.SocialPoster.direct(p.app));
+        boolean direct = p.kind != PendingAction.Kind.COPY && ready(p);
+        boolean api = p.kind == PendingAction.Kind.SHARE && api(p) != null;
         String where = p.kind == PendingAction.Kind.COPY ? "To: your clipboard"
+                : api ? "To: " + (api(p) == ai.ibiko.social.Platform.FACEBOOK ? "your Facebook Page" : p.appName())
+                + ", through its API (Ibiko posts it)"
+                + (p.picture.isEmpty() ? "" : "\nWith a picture of " + p.picture + ", made when you press Send it")
                 : direct ? "To: " + p.appName() + ", from your signed-in account (Ibiko presses Post)"
+                + (p.picture.isEmpty() ? "" : "\nWith a picture of " + p.picture + ", made when you press Send it")
                 + (p.tags.isEmpty() ? "" : "\nTagging: " + String.join(", ", p.tags))
                 + (p.kind == PendingAction.Kind.COMMENT ? "\nUnder: " + p.target : "")
                 : "To: " + p.appName() + " (it opens with this text; you press send there)";
@@ -125,7 +137,13 @@ final class StagedActions {
             return;
         }
         final ai.ibiko.social.Platform net = p.kind == PendingAction.Kind.SHARE ? ai.ibiko.social.SocialPoster.direct(p.app) : null;
-        if (net != null && ai.ibiko.social.SocialPoster.ready(a, net)) {
+        if (net != null && !firstTime(p)) {
+            // the same post asked for again (or still on its way): never twice, never handed to the app as well
+            a.play(LocalTurn.speakAs(a.stage.agent(), "This post was already sent to " + p.appName()
+                    + " in the last day, so I didn't send it again. Check " + p.appName() + " for it."), null);
+            return;
+        }
+        if (net != null && ready(p)) {
             // the pilot said yes: Ibiko posts it from their signed-in account, and says only what the network showed
             final String agent = a.stage.agent();
             a.note("Posting on " + net.shown + "\u2026");
@@ -147,7 +165,38 @@ final class StagedActions {
 
     /** Posts it from the signed-in account, checks the profile and says what happened. Off the main thread. */
     private void postNow(final PendingAction p, final ai.ibiko.social.Platform net, final String agent, final boolean auto) {
-        ai.ibiko.social.SocialPoster.Result r = ai.ibiko.social.SocialPoster.post(a, net, p.content, p.tags, null);
+        java.io.File image = null;
+        String noPicture = "";
+        if (!p.picture.isEmpty()) {
+            a.handler.post(() -> a.note("Making the picture of " + p.picture + "\u2026"));
+            String[] made = picture(p.picture);
+            image = made[0] == null ? null : new java.io.File(made[0]);
+            if (image == null) {
+                // a post the pilot asked to carry a picture never goes out without one
+                final String why = made[1];
+                ai.ibiko.act.ActionLog.add(a.getFilesDir(), "share", p.appName(), auto ? "auto-approved" : "approved",
+                        "failed (no picture)", p.content);
+                forget(p);
+                a.handler.post(() -> a.play(LocalTurn.speakAs(agent, "I couldn't make the picture (" + why
+                        + "), so nothing was posted. Ask again once that's fixed, or ask me to post it without a picture."), null));
+                return;
+            }
+        }
+        if (api(p) != null) {
+            // the Page's own API: posts to the Page, with its picture, and says where it went
+            ai.ibiko.social.ApiPoster.Sent s = ai.ibiko.social.ApiPoster.post(a, net, p.content, image);
+            ai.ibiko.act.ActionLog.add(a.getFilesDir(), "share", p.appName(), auto ? "auto-approved" : "approved",
+                    s.ok ? "posted (API)" : "failed", p.content);
+            if (!s.ok) {
+                forget(p);
+            }
+            final String said = s.ok ? "Posted on your " + (net == ai.ibiko.social.Platform.FACEBOOK ? "Facebook Page" : net.shown)
+                    + (image == null ? "" : " with the picture") + "." + (s.url == null || s.url.isEmpty() ? "" : "\n" + s.url)
+                    : "It wasn't posted: " + s.why + ". To fix: " + ai.ibiko.social.campaign.Fix.hint(s.why);
+            a.handler.post(() -> a.play(LocalTurn.speakAs(agent, said), null));
+            return;
+        }
+        ai.ibiko.social.SocialPoster.Result r = ai.ibiko.social.SocialPoster.post(a, net, p.content, p.tags, null, image);
         String checked = null;
         if (r.posted) {
             a.ibiko1().readReply(p.content); // Ibiko v1 learns the language of what the pilot approved
@@ -165,9 +214,18 @@ final class StagedActions {
                 a.play(LocalTurn.speakAs(agent, said), null);
                 return;
             }
+            if (r.said != null && r.said.contains("Pacing like a person")) {
+                // only waiting its turn: handing it to the app as well could post it twice
+                forget(p);
+                a.play(LocalTurn.speakAs(agent, r.said + " Nothing was sent; ask again then."), null);
+                return;
+            }
             boolean handed = ai.ibiko.act.Actions.share(a, p); // couldn't do it here: the app, for the pilot to press Post
             ai.ibiko.act.ActionLog.add(a.getFilesDir(), "share", p.appName(), auto ? "auto-approved" : "approved",
                     handed ? "handed off" : "failed", p.content);
+            if (!handed) {
+                forget(p);
+            }
             a.play(LocalTurn.speakAs(agent, r.said + (handed ? " I've opened " + p.appName() + " with it ready; press Post there."
                     : " Nothing was sent.")), null);
         });
@@ -181,5 +239,52 @@ final class StagedActions {
                 : p.kind == PendingAction.Kind.COPY ? "Copied to your clipboard."
                 : "Handed to " + p.appName() + " with your post. Press send there; I can't see whether it went out.";
         a.play(LocalTurn.speakAs(a.stage.agent(), said), null);
+    }
+
+    /** The network's API, when the post can go through it (a Facebook Page or X with keys saved); else null. */
+    private ai.ibiko.social.Platform api(PendingAction p) {
+        ai.ibiko.social.Platform n = ai.ibiko.social.SocialPoster.direct(p.app);
+        return n != null && p.tags.isEmpty() && ai.ibiko.social.ApiPoster.ready(a, n) ? n : null;
+    }
+
+    /** Whether Ibiko can post it itself: through the API or from the signed-in account. */
+    private boolean ready(PendingAction p) {
+        ai.ibiko.social.Platform n = ai.ibiko.social.SocialPoster.direct(p.app);
+        return n != null && (api(p) != null || ai.ibiko.social.SocialPoster.ready(a, n));
+    }
+
+    private android.content.SharedPreferences sent() {
+        return a.getSharedPreferences("ibiko_sent_posts", android.content.Context.MODE_PRIVATE);
+    }
+
+    /** True the first time this post goes to this network in a day, and remembers it; false when it already went. */
+    private synchronized boolean firstTime(PendingAction p) {
+        String k = ai.ibiko.brain.PostText.key(p.app, p.content);
+        long now = System.currentTimeMillis();
+        if (now - sent().getLong(k, 0L) < ai.ibiko.brain.PostText.AGAIN_MS) {
+            return false;
+        }
+        sent().edit().putLong(k, now).apply();
+        return true;
+    }
+
+    /** It didn't go: it may be asked for again. */
+    private void forget(PendingAction p) {
+        sent().edit().remove(ai.ibiko.brain.PostText.key(p.app, p.content)).apply();
+    }
+
+    /** Makes the post's picture: {path, ""} or {null, why}. Off the main thread. */
+    private String[] picture(String what) {
+        java.util.List<ai.ibiko.llm.ImageMaker.Source> sources = ai.ibiko.llm.ImageMaker.sources(new ai.ibiko.llm.ProviderStore(a),
+                a.getSharedPreferences("ibiko", android.content.Context.MODE_PRIVATE).getString("image_model", ""));
+        if (sources.isEmpty()) {
+            return new String[] {null, "no picture model is set up; add an image key in Settings"};
+        }
+        java.io.File dir = new java.io.File(a.getCacheDir(), "post-pictures");
+        dir.mkdirs();
+        ai.ibiko.llm.ImageMaker.Result r = ai.ibiko.llm.ImageMaker.make(sources, "A clear, high-quality social media image of " + what
+                + ". Accurate details and colours. No text, no letters, no watermark.", dir, ai.ibiko.llm.ImageMaker.WEB);
+        return r.file != null && r.file.isFile() ? new String[] {r.file.getPath(), ""}
+                : new String[] {null, r.error == null || r.error.isEmpty() ? "the picture model gave nothing back" : r.error};
     }
 }

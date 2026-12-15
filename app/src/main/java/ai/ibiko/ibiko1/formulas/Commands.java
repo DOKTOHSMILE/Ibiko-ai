@@ -25,7 +25,7 @@ public final class Commands {
             {"PH", Pattern.compile("^(?:please )?show(?: me)? (?:a |some )?(?:photos?|pictures?|images?) of (.{2,120})$"), 1},
             {"MF", Pattern.compile("^(?:please )?(?:make|save|export)(?: that| this| it)?(?: as| into| to)? (?:a |an )?(pdf|docx|xlsx|csv|md|html|txt)(?: (?:file )?of (?:that|this|it))?$"), 1},
             {"SP", Pattern.compile("^(?:please )?show(?: me)? (?:my |the )?scheduled posts$"), -1},
-            {"AC", Pattern.compile("^(?:please )?(post on \\w+: .{1,2000}|share: .{1,2000}|copy: .{1,2000})$"), 1},
+            {"AC", Pattern.compile("^(?:please )?(post on \\w+(?: with (?:an? )?(?:image|picture|photo) of [^:]{2,200})?: .{1,2000}|share: .{1,2000}|copy: .{1,2000})$"), 1},
             // the rest of the app's controls (docs/APP_FUNCTIONS.md)
             {"YS", Pattern.compile("^(?:yes,? )?(?:go ahead|do it|confirm(?: it)?|send it|post it)$"), 0},
             {"CX", Pattern.compile("^(?:cancel(?: it| that)?|don'?t (?:send|post|do) (?:it|that)|drop it)$"), 0},
