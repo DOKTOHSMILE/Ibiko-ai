@@ -103,31 +103,55 @@ public final class HomeActivity extends AppCompatActivity {
             }
         }
         String sold = "Sold this week: " + Sales.count(sales, week) + " (" + Sales.naira(Sales.total(sales, week)) + ")";
-        card("Goal", goal == null ? "No goal set yet. Plan a week and say what you want, e.g. “get 30 customers this month”."
-                : goal.goalTarget + " " + goal.goalKind + " (" + goal.name + ")", sold);
+        if (all.isEmpty()) {
+            body.addView(Cards.emptyState(this, "Your marketing starts here", "Tell Ibiko what you sell and what you want"
+                    + " (e.g. \u201cget 30 customers this month\u201d). It plans a week of posts for you to approve.",
+                    "Plan my first week", v -> startActivity(new Intent(this, CampaignsActivity.class))), Ui.wide(this, 12));
+        } else if (goal == null) {
+            body.addView(Cards.goalBar(this, "No goal set yet. Plan a week and say what you want, e.g. \u201cget 30 customers this month\u201d.",
+                    0, 0, "", sold), Ui.wide(this, 12));
+        } else {
+            body.addView(Cards.goalBar(this, goal.name, goalDone(goal, sales, now), goal.goalTarget, goal.goalKind, sold),
+                    Ui.wide(this, 12));
+        }
+
+        // this week at a glance
+        int posted = 0, failed = 0;
+        for (Campaign c : all) {
+            for (Campaign.Item it : c.items) {
+                if (it.state == Campaign.State.POSTED && it.postedAt >= week) {
+                    posted++;
+                } else if (it.state == Campaign.State.FAILED && it.at >= week) {
+                    failed++;
+                }
+            }
+        }
+        body.addView(Cards.row(this, Cards.statTile(this, "Posted", String.valueOf(posted), "this week"),
+                Cards.statTile(this, "Sold", Sales.naira(Sales.total(sales, week)), Sales.count(sales, week) + " sales"),
+                Cards.statTile(this, "Failed", String.valueOf(failed), failed == 0 ? "all good" : "see Today")), Ui.wide(this, 12));
 
         // 2. what needs a tap
         TodayPlan plan = TodayPlan.of(all, now, zone);
         StringBuilder need = new StringBuilder();
         for (int i = 0; i < plan.needs.size() && i < 3; i++) {
-            need.append(i == 0 ? "" : "\n").append("• ").append(TodayPlan.why(plan.needs.get(i)));
+            need.append(i == 0 ? "" : "\n").append("\u2022 ").append(TodayPlan.why(plan.needs.get(i)));
         }
         if (plan.needs.size() > 3) {
-            need.append("\n… and ").append(plan.needs.size() - 3).append(" more");
+            need.append("\n\u2026 and ").append(plan.needs.size() - 3).append(" more");
         }
-        TextView needCard = card("Needs you", plan.needs.isEmpty() ? "Nothing right now." : need.toString(),
-                plan.needs.isEmpty() ? "" : "Tap to review and approve");
-        if (!plan.needs.isEmpty()) {
-            needCard.setOnClickListener(v -> startActivity(new Intent(this, TodayActivity.class)));
-        }
+        body.addView(Cards.actionCard(this, "Needs you", plan.needs.isEmpty() ? "Nothing right now." : need.toString(),
+                plan.needs.isEmpty() ? null : "Review and approve",
+                v -> startActivity(new Intent(this, TodayActivity.class))), Ui.wide(this, 12));
 
         // 3. today
         TodaySummary t = TodaySummary.of(all, now, zone);
         String next = t.next > 0 ? "Next: " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date(t.next))
                 + (t.nextNetwork.isEmpty() ? "" : " on " + CampaignRunner.shown(t.nextNetwork)) : "";
-        TextView today = card("Today", t.posted + " posted, " + t.toGo + " to go" + (t.failed > 0 ? ", " + t.failed + " failed" : "")
-                + (t.late > 0 ? ", " + t.late + " late" : ""), next);
+        android.widget.LinearLayout today = Cards.actionCard(this, "Today", t.posted + " posted, " + t.toGo + " to go"
+                + (t.failed > 0 ? ", " + t.failed + " failed" : "") + (t.late > 0 ? ", " + t.late + " late" : "")
+                + (next.isEmpty() ? "" : "\n" + next), null, null);
         today.setOnClickListener(v -> startActivity(new Intent(this, TodayActivity.class)));
+        body.addView(today, Ui.wide(this, 12));
 
         // actions
         TextView chat = Ui.button(this, "Chat with Ibiko", false);
@@ -150,14 +174,20 @@ public final class HomeActivity extends AppCompatActivity {
         body.addView(Ui.text(this, "Products, posts and results: Settings › Social media and campaigns.", 12, Ui.SUB, false), Ui.wide(this, 14));
     }
 
-    private TextView card(String title, String main, String sub) {
-        TextView v = Ui.text(this, title.toUpperCase(java.util.Locale.ROOT) + "\n" + main + (sub.isEmpty() ? "" : "\n" + sub), 15, Ui.TEXT, false);
-        int p = Ui.dp(this, 14);
-        v.setPadding(p, p, p, p);
-        v.setBackground(Ui.round(this, Ui.CARD, Ui.BORDER, 16));
-        v.setLineSpacing(0, 1.15f);
-        body.addView(v, Ui.wide(this, 12));
-        return v;
+    /** How far the goal is: its sales (in naira for a money goal), else every sale this month. */
+    static double goalDone(Campaign goal, List<Sales.Sale> sales, long now) {
+        boolean money = goal.goalKind.contains("\u20a6") || goal.goalKind.toLowerCase(java.util.Locale.ROOT).contains("naira");
+        double tagged = 0, month = 0;
+        for (Sales.Sale s : sales) {
+            double v = money ? s.amount : 1;
+            if (goal.id.equals(s.campaign)) {
+                tagged += v;
+            }
+            if (s.at >= now - 30L * 24 * 3600_000L) {
+                month += v;
+            }
+        }
+        return tagged > 0 ? tagged : month;
     }
 
     /** Emergency stop: pauses every running campaign at once; Resume starts the same ones again. */
