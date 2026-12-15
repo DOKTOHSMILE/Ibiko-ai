@@ -179,4 +179,44 @@ public class DealTest {
         d.step(Deal.Stage.DELIVERED, 0, 9);
         assertEquals("counted once", 5, d.soldAt);
     }
+
+    private static Customer who(String id, String product, String interest) {
+        Customer c = new Customer();
+        c.id = id;
+        c.name = "Customer " + id;
+        c.phone = "0803123456" + id.length();
+        c.product = product;
+        c.interest = interest;
+        return c;
+    }
+
+    @Test
+    public void othersWhoAskedForItAreFound() {
+        Deal d = new Deal();
+        d.product = "iPhone 12 128GB";
+        d.customerId = "own";
+        Customer close = who("a", "iphone 12", "");
+        Customer closer = who("bb", "iPhone 12 128GB blue", "");
+        Customer other = who("c", "Samsung A54", "phones");
+        Customer notFit = who("d", "iPhone 12", "");
+        notFit.notFit = true;
+        Customer own = who("own", "iPhone 12", "");
+        java.util.List<Customer> got = d.prospects(java.util.Arrays.asList(close, closer, other, notFit, own));
+        assertEquals(2, got.size());
+        assertEquals("the closest first", "bb", got.get(0).id);
+        assertEquals("a", got.get(1).id);
+        d.pitchedTo.add("bb");
+        assertEquals("sent once", 1, d.prospects(java.util.Arrays.asList(close, closer)).size());
+    }
+
+    @Test
+    public void thePostNamesNoSupplier() {
+        Deal d = new Deal();
+        d.product = "Leather bag";
+        d.offers.add(offer("Jiji", 10000, "Ade", "https://jiji.ng/a"));
+        d.marginPercent = 20;
+        String post = d.post("Bola Bags");
+        assertTrue(post, post.startsWith("Available now: Leather bag (foreign used) for ₦12,000."));
+        assertFalse(post.contains("Jiji") || post.contains("Ade") || post.contains("10,000"));
+    }
 }

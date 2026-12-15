@@ -85,6 +85,8 @@ public final class Deal {
     public long at, lastAt;
     /** Money as it moved: what the customer paid the owner, what the owner paid the supplier (0 until recorded). */
     public long paidIn, paidOut;
+    /** The other customers this deal's offer was sent to (ids). */
+    public final List<String> pitchedTo = new ArrayList<String>();
     /** When the deal was delivered and counted as a sale (0 before). */
     public long soldAt;
 
@@ -305,6 +307,58 @@ public final class Deal {
         quoted = 0; // the customer's price follows the new cost until the offer is sent again
     }
 
+    private static final java.util.Set<String> SMALL = new java.util.HashSet<String>(java.util.Arrays.asList(
+            "the", "and", "for", "with", "new", "used", "one", "pcs", "piece", "pieces", "size", "colour", "color", "any"));
+
+    /** The words that name a product: lower case, 2+ letters or any digits, without filler. */
+    static java.util.Set<String> words(String s) {
+        java.util.Set<String> out = new java.util.HashSet<String>();
+        for (String w : (s == null ? "" : s.toLowerCase(Locale.ROOT)).split("[^a-z0-9]+")) {
+            if ((w.length() >= 3 || w.matches(".*[0-9].*")) && !SMALL.contains(w)) {
+                out.add(w.endsWith("s") && w.length() > 3 ? w.substring(0, w.length() - 1) : w);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Other customers who asked for something like this deal's product, the closest first: every word of the product
+     * they share counts, the most recent breaks ties. Left out: the deal's own customer, anyone marked not a fit,
+     * anyone without a phone and anyone already sent this offer.
+     */
+    public List<Customer> prospects(List<Customer> all) {
+        final java.util.Set<String> want = words(product);
+        final Map<String, Integer> score = new java.util.HashMap<String, Integer>();
+        List<Customer> out = new ArrayList<Customer>();
+        if (want.isEmpty()) {
+            return out;
+        }
+        for (Customer c : all) {
+            if (c.id.equals(customerId) || c.notFit || c.phone.trim().isEmpty() || pitchedTo.contains(c.id)) {
+                continue;
+            }
+            java.util.Set<String> has = words(c.product + " " + c.interest);
+            has.retainAll(want);
+            if (has.size() >= Math.min(2, want.size())) {
+                score.put(c.id, has.size());
+                out.add(c);
+            }
+        }
+        out.sort((a, b) -> score.get(a.id).equals(score.get(b.id)) ? Long.compare(b.lastAt, a.lastAt)
+                : Integer.compare(score.get(b.id), score.get(a.id)));
+        return out;
+    }
+
+    /** A post or status for the find: the product, its condition and the owner's price, no supplier. */
+    public String post(String business) {
+        Offer s = source();
+        String cond = s == null ? "" : plainCondition(s.condition);
+        String what = product.trim().isEmpty() && s != null ? s.title : product.trim();
+        return "Available now: " + what + (cond.isEmpty() ? "" : " (" + cond + ")") + " for " + naira(quoted > 0 ? quoted : price())
+                + ". Message me to order. Pay when I confirm it's ready, delivery or pickup."
+                + (business == null || business.trim().isEmpty() ? "" : " " + business.trim());
+    }
+
     /** "Brand New", "Foreign Used" … as a buyer reads it; anything unknown is left out rather than guessed. */
     static String plainCondition(String c) {
         String s = c == null ? "" : c.toLowerCase(Locale.ROOT);
@@ -351,6 +405,7 @@ public final class Deal {
         m.put("paidIn", paidIn);
         m.put("paidOut", paidOut);
         m.put("soldAt", soldAt);
+        m.put("pitchedTo", new ArrayList<Object>(pitchedTo));
         return m;
     }
 
@@ -378,6 +433,7 @@ public final class Deal {
         d.paidIn = (long) MiniJson.num(m.get("paidIn"), 0);
         d.paidOut = (long) MiniJson.num(m.get("paidOut"), 0);
         d.soldAt = (long) MiniJson.num(m.get("soldAt"), 0);
+        d.pitchedTo.addAll(MiniJson.strings(m.get("pitchedTo")));
         return d;
     }
 }
