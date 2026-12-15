@@ -63,6 +63,10 @@ public class HomeScreenTest {
         for (String tab : new String[] {"tab_home", "tab_calendar", "tab_create", "tab_inbox", "tab_results"}) {
             org.junit.Assert.assertNotNull(tab, a.getWindow().getDecorView().findViewWithTag(tab));
         }
+        assertTrue(all, all.contains("WHAT'S NEW") && all.contains("Settings \u203a Advanced"));
+        a.getWindow().getDecorView().findViewWithTag("whats_new_ok").performClick();
+        assertTrue("closed for good", !Advanced.whatsNew(a));
+        org.junit.Assert.assertNull(a.getWindow().getDecorView().findViewWithTag("whats_new_ok"));
         assertTrue(all, all.contains("30 customers"));
         assertTrue(all, all.contains("Sold this week: 1 (₦18,000)"));
         assertTrue(all, all.contains("NEEDS YOU"));

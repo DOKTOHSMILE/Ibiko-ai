@@ -34,6 +34,8 @@ public class SettingsSocialActivity extends SettingsActivity {
                 HomeActivity.class), Ui.wide(this, 10));
         g.addView(toggle("Open Ibiko on Home", "Once a business is set up, Ibiko opens on Home; the chat is one tap away",
                 HomeActivity.FIRST, true, null), Ui.wide(this, 4));
+        g.addView(toggle("Show advanced tools in the menu", "Workspace and the Ibiko network in the chat menu; they are always in Settings \u203a Advanced",
+                Advanced.SHOW, false, null), Ui.wide(this, 4));
         g.addView(link("Today", "What goes out today, and late posts", TodayActivity.class), Ui.wide(this, 10));
         g.addView(link("Products", "What the business sells, with photos and prices", CatalogActivity.class), Ui.wide(this, 10));
         g.addView(action("Media library", "Every picture and video across campaigns", () ->

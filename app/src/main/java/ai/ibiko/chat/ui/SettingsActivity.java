@@ -161,7 +161,44 @@ public class SettingsActivity extends AppCompatActivity {
 
     /** Settings' first page: one row a section; a tap opens that section on its own page. */
     protected void home() {
+        final java.util.List<View> advanced = new java.util.ArrayList<View>();
         for (final String[] s : SECTIONS) {
+            if (Advanced.isAdvanced(s[0])) {
+                continue;
+            }
+            body.addView(sectionRow(s), Ui.wide(this, 10));
+        }
+        // the tools that are not marketing: folded under one row, opened with a tap
+        LinearLayout head = card();
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.setMinimumHeight(Ui.dp(this, 64));
+        head.addView(Ui.text(this, "Advanced", 16, Ui.TEXT, true));
+        head.addView(Ui.text(this, "Chat, learning, models, coding, the Ibiko network", 13, Ui.SUB, false), Ui.wide(this, 2));
+        head.setContentDescription("Advanced");
+        Ui.press(head);
+        body.addView(head, Ui.wide(this, 10));
+        for (final String[] s : SECTIONS) {
+            if (Advanced.isAdvanced(s[0])) {
+                View row = sectionRow(s);
+                row.setVisibility(opened.contains("Advanced") ? View.VISIBLE : View.GONE);
+                advanced.add(row);
+                body.addView(row, Ui.wide(this, 10));
+            }
+        }
+        head.setOnClickListener(v -> {
+            boolean open = !opened.remove("Advanced");
+            if (open) {
+                opened.add("Advanced");
+            }
+            for (View row : advanced) {
+                row.setVisibility(open ? View.VISIBLE : View.GONE);
+            }
+        });
+    }
+
+    /** One section's row in the list: its icon, name, what is inside and a chevron; a tap opens its page. */
+    private LinearLayout sectionRow(final String[] s) {
+        {
             LinearLayout row = card();
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -179,7 +216,7 @@ public class SettingsActivity extends AppCompatActivity {
             row.setContentDescription(s[0]);
             Ui.press(row);
             row.setOnClickListener(v -> startActivity(intentFor(this, s[0])));
-            body.addView(row, Ui.wide(this, 10));
+            return row;
         }
     }
 

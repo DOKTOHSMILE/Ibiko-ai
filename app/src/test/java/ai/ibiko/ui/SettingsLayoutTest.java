@@ -34,13 +34,22 @@ public class SettingsLayoutTest {
     }
 
     @Test
-    public void sectionsAreClosedAndAdvancedIsGone() {
+    public void sectionsAreClosedAndAdvancedIsFolded() {
         ActivityController<SettingsActivity> c = Robolectric.buildActivity(SettingsActivity.class).create().start().resume().visible();
         ShadowLooper.idleMainLooper();
         View root = c.get().getWindow().getDecorView();
         java.util.ArrayList<View> found = new java.util.ArrayList<View>();
+        // the non-marketing sections are folded under one Advanced row (no sliders: its numbers are fixed in the app)
         root.findViewsWithText(found, "Advanced", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
-        assertTrue("no Advanced section: its numbers are fixed in the app", found.isEmpty());
+        assertEquals(1, found.size());
+        View advanced = found.get(0);
+        found.clear();
+        root.findViewsWithText(found, "Coding", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        assertTrue("folded until opened", found.isEmpty());
+        advanced.performClick();
+        root.findViewsWithText(found, "Coding", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        assertEquals(1, found.size());
+        found.clear();
         root.findViewsWithText(found, "Appearance", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
         assertFalse(found.isEmpty());
         assertEquals("the list builds no section's controls", 0, seekBars(root));

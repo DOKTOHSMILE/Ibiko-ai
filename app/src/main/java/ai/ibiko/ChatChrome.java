@@ -41,12 +41,17 @@ final class ChatChrome {
                 }
             });
         android.view.View workspaceRow = a.findViewById(R.id.btnDrawerWorkspace);
+        boolean advanced = ai.ibiko.chat.ui.Advanced.inMenu(a);
+        if (workspaceRow != null)
+            workspaceRow.setVisibility(advanced ? android.view.View.VISIBLE : android.view.View.GONE);
         if (workspaceRow != null)
             workspaceRow.setOnClickListener(v -> {
                 a.closeDrawer();
                 a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.WorkspaceActivity.class));
             });
         android.view.View networkRow = a.findViewById(R.id.btnDrawerNetwork);
+        if (networkRow != null)
+            networkRow.setVisibility(advanced ? android.view.View.VISIBLE : android.view.View.GONE);
         if (networkRow != null)
             networkRow.setOnClickListener(v -> {
                 a.closeDrawer();

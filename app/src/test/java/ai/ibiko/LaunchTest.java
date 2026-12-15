@@ -327,7 +327,11 @@ public class LaunchTest {
         java.io.File phi = null;
         try {
             java.util.ArrayList<android.view.View> found = new java.util.ArrayList<android.view.View>();
-            // the sections are closed until tapped: open Models first
+            // the sections are closed until tapped: open Advanced, then Models
+            c.get().getWindow().getDecorView().findViewsWithText(found, "Advanced", android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+            org.junit.Assert.assertFalse(found.isEmpty());
+            found.get(0).performClick();
+            found.clear();
             c.get().getWindow().getDecorView().findViewsWithText(found, "Models", android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
             org.junit.Assert.assertFalse(found.isEmpty());
             found.get(0).performClick(); // Models opens on its own page
