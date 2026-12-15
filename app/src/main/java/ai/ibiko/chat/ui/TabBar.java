@@ -59,14 +59,14 @@ public final class TabBar {
                 int size = Ui.dp(a, 22);
                 icon.setBounds(0, 0, size, size);
                 t.setCompoundDrawablesRelative(null, icon, null, null);
-                t.setCompoundDrawablePadding(Ui.dp(a, 1));
-                t.setPadding(0, Ui.dp(a, 4), 0, Ui.dp(a, 3));
+                t.setCompoundDrawablePadding(Ui.dp(a, 2));
             }
             t.setTag("tab_" + tab.toLowerCase(java.util.Locale.ROOT));
             t.setContentDescription(tab + (on ? ", selected" : ""));
             if (on) {
-                t.setBackground(Ui.round(a, Ui.CARD_ON, 0, 14));
+                t.setBackground(Ui.round(a, Ui.CARD_ON, 0, 16));
             }
+            t.setPadding(Ui.dp(a, 4), Ui.dp(a, 6), Ui.dp(a, 4), Ui.dp(a, 6));
             t.setOnClickListener(v -> {
                 if (on && a instanceof TabsActivity && tab.equals(((TabsActivity) a).current())) {
                     return; // already this page

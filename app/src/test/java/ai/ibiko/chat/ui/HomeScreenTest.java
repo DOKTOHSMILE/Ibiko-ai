@@ -100,6 +100,11 @@ public class HomeScreenTest {
         android.widget.TextView model = (android.widget.TextView) a.getWindow().getDecorView().findViewWithTag("model_pick");
         org.junit.Assert.assertNotNull("Home's top bar shows the AI model", model);
         org.junit.Assert.assertTrue(model.getText().toString(), model.getText().length() > 0);
+        org.junit.Assert.assertTrue("the model pill has padding inside its outline",
+                model.getPaddingLeft() >= Ui.dp(a, 12) && model.getPaddingRight() >= Ui.dp(a, 12));
+        android.widget.TextView business = (android.widget.TextView) a.getWindow().getDecorView().findViewWithTag("home_business");
+        org.junit.Assert.assertTrue("the business pill has padding inside its outline",
+                business.getPaddingLeft() >= Ui.dp(a, 12) && business.getPaddingRight() >= Ui.dp(a, 12));
         a.page(HomeActivity.Page.class).open("Settings");
         android.content.Intent settings = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
         org.junit.Assert.assertEquals(SettingsActivity.class.getName(), settings.getComponent().getClassName());
