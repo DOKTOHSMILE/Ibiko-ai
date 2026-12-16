@@ -119,8 +119,12 @@ final class Select {
             redraw.run();
         });
         f.addView(cover, new FrameLayout.LayoutParams(-1, -1));
-        TextView tick = Ui.text(a, marked ? "✓" : "", 16, Color.WHITE, true);
-        tick.setGravity(Gravity.CENTER);
+        // the app's check icon (an image, never a character): ticked when marked, an empty ring when not
+        android.widget.ImageView tick = new android.widget.ImageView(a);
+        tick.setImageResource(marked ? ai.ibiko.R.drawable.ic_check : ai.ibiko.R.drawable.ic_circle_empty);
+        tick.setColorFilter(Color.WHITE);
+        int ip = Ui.dp(a, 4);
+        tick.setPadding(ip, ip, ip, ip);
         tick.setBackground(Ui.round(a, marked ? Ui.ACCENT : 0x66000000, Color.WHITE, 14));
         int d = Ui.dp(a, 28);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(d, d, Gravity.TOP | Gravity.END);
