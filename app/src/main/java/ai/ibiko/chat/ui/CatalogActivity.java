@@ -119,6 +119,16 @@ public final class CatalogActivity extends AppCompatActivity implements Refresha
             });
             body.addView(re, Ui.wide(this, 8));
         }
+        body.addView(select.bar(this, Select.ids(catalog.all(), x -> x.id), "product", "products",
+                "Their photos go too. Campaigns already planned keep their words.", this::list, ids -> {
+                    for (String id : ids) {
+                        try {
+                            catalog.remove(id);
+                        } catch (java.io.IOException e) {
+                            android.widget.Toast.makeText(this, "A product couldn't be deleted.", android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                }), Ui.wide(this, 8));
         for (final Product p : catalog.all()) {
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -145,9 +155,11 @@ public final class CatalogActivity extends AppCompatActivity implements Refresha
             row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
             Ui.press(row);
             row.setOnClickListener(v -> startActivity(new Intent(this, CatalogActivity.class).putExtra(EXTRA_ID, p.id)));
-            body.addView(row);
+            body.addView(select.item(this, p.id, row, this::list));
         }
     }
+
+    final Select select = new Select();
 
     private EditText name, price, about, cost, stock, variants, faqs;
 

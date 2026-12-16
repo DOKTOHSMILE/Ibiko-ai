@@ -22,6 +22,8 @@ public final class DesignGen {
      */
     public static final class Spec {
         String mood = "", background = "", layout = "", font = "", accent = "";
+        /** The plain dark colour the campaign chose to lay the picture on ("" for the formula's own); not saved with a design. */
+        String ground = "";
         final List<String> colors = new ArrayList<String>(), shapes = new ArrayList<String>();
         Boolean upper;
 
@@ -157,6 +159,13 @@ public final class DesignGen {
         }
         if (spec.colors.size() > 2) {
             p.a3 = spec.colors.get(2);
+        }
+        if (spec.ground != null && spec.ground.matches("#[0-9a-fA-F]{6}")) {
+            p.dark = true; // the campaign's chosen dark ground, with white words on it
+            p.bg = spec.ground;
+            p.bg2 = spec.ground;
+            p.text = "#ffffff";
+            p.soft = "rgba(255,255,255,.82)";
         }
         return p;
     }

@@ -133,6 +133,7 @@ public class CampaignWizardActivity extends TabsActivity {
             out.putString("avoid", draft.avoid);
             out.putString("competitors", draft.competitors);
             out.putString("colours", draft.colours);
+            out.putString("ground", draft.ground);
             out.putString("link", draft.link);
             out.putString("whatsapp", draft.whatsapp);
             out.putString("hashtags", draft.hashtags);
@@ -179,6 +180,7 @@ public class CampaignWizardActivity extends TabsActivity {
             draft.avoid = in.getString("avoid", "");
             draft.competitors = in.getString("competitors", "");
             draft.colours = in.getString("colours", "");
+            draft.ground = in.getString("ground", "Brand colour");
             draft.link = in.getString("link", "");
             draft.whatsapp = in.getString("whatsapp", "");
             draft.hashtags = in.getString("hashtags", "");
@@ -475,6 +477,9 @@ public class CampaignWizardActivity extends TabsActivity {
                 }
             }));
             if (!Campaign.FORMAT_TEXT.equals(draft.format)) {
+                body.addView(label("Background colour"));
+                body.addView(groundRow());
+                body.addView(note("One plain colour behind the words on every picture. Brand colour uses your brand's own."));
                 body.addView(toggleChip("Explainer video (slides, captions, a voice)", draft.explainer, on -> draft.explainer = on));
             }
             if (Campaign.FORMAT_VIDEO.equals(draft.format) || Campaign.FORMAT_MIX.equals(draft.format) || draft.explainer) {
@@ -911,6 +916,34 @@ public class CampaignWizardActivity extends TabsActivity {
             lp.bottomMargin = Ui.dp(this, 8);
             t.setLayoutParams(lp);
             return t;
+        }
+
+        /** The plain dark colours to lay the pictures on, each chip with a dot of its colour. */
+        private View groundRow() {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (String[] g : ai.ibiko.social.campaign.AdPoster.GROUNDS) {
+                TextView t = pick(g[0], g[0].equalsIgnoreCase(draft.ground), () -> {
+                    gather();
+                    draft.ground = g[0];
+                    show();
+                });
+                if (!g[1].isEmpty()) {
+                    android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+                    dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                    dot.setColor(android.graphics.Color.parseColor(g[1]));
+                    dot.setStroke(Ui.dp(this, 1), 0x66FFFFFF);
+                    int d = Ui.dp(this, 16);
+                    dot.setSize(d, d);
+                    t.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
+                    t.setCompoundDrawablePadding(Ui.dp(this, 6));
+                }
+                row.addView(t);
+            }
+            android.widget.HorizontalScrollView sc = new android.widget.HorizontalScrollView(this);
+            sc.setHorizontalScrollBarEnabled(false);
+            sc.addView(row);
+            return sc;
         }
 
         private View choiceRow(String[] values, String current, java.util.function.Consumer<String> tap) {

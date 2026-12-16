@@ -53,6 +53,16 @@ public final class HistoryActivity extends AppCompatActivity {
             return;
         }
         list.removeAllViews();
+        java.util.List<String> ids = new java.util.ArrayList<String>();
+        for (ChatBook.Section s : book.sections()) {
+            ids.add(s.id);
+        }
+        list.addView(select.bar(this, ids, "chat", "chats", "The whole conversation goes.", this::fill, gone -> {
+            for (String id : gone) {
+                book.delete(id);
+            }
+            setResult(RESULT_OK);
+        }));
         for (ChatBook.Section s : book.sections()) {
             String title = s.title == null ? "Chat" : s.title;
             if (!query.isEmpty() && !title.toLowerCase(java.util.Locale.ROOT).contains(query) && !preview(s).toLowerCase(java.util.Locale.ROOT).contains(query)) {
@@ -66,9 +76,11 @@ public final class HistoryActivity extends AppCompatActivity {
             int pad = (int) (12 * getResources().getDisplayMetrics().density);
             row.setPadding(pad, pad, pad, pad);
             row.setOnClickListener(v -> choose(s));
-            list.addView(row);
+            list.addView(select.item(this, s.id, row, this::fill));
         }
     }
+
+    final Select select = new Select();
 
     private void choose(ChatBook.Section s) {
         String[] items = new String[] { "Open", "Rename", s.pinned ? "Unpin" : "Pin",

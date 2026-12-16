@@ -723,7 +723,7 @@ public final class CampaignPlanner {
             // a product's own photo always goes on the poster layout as it is, with its real price: never redrawn
             return AdPoster.make(c, it, photo, wh[0], wh[1]);
         }
-        return picture(it, photo, wh[0], wh[1]);
+        return picture(it, photo, wh[0], wh[1], c == null ? "" : AdPoster.ground(c.brief));
     }
 
     /** The post shows a catalog product and its real photo is on hand: the photo is placed, never redrawn. */
@@ -738,13 +738,20 @@ public final class CampaignPlanner {
 
     /** As above, {@code w} by {@code h}. */
     static String picture(Campaign.Item it, String photo, int w, int h) {
+        return picture(it, photo, w, h, "");
+    }
+
+    /** As above, laid on {@code ground} (a plain dark colour; "" for the formula's own). */
+    static String picture(Campaign.Item it, String photo, int w, int h, String ground) {
         Object spec = null;
         try {
             spec = it.design.isEmpty() ? null : MiniJson.parse(it.design);
         } catch (RuntimeException ignored) {
             // the formula chooses
         }
-        return DesignGen.make(it.seed, it.headline, it.line, it.theme, photo, w, h, DesignGen.Spec.of(spec));
+        DesignGen.Spec sp = DesignGen.Spec.of(spec);
+        sp.ground = ground == null ? "" : ground;
+        return DesignGen.make(it.seed, it.headline, it.line, it.theme, photo, w, h, sp);
     }
 
     /** True when the campaign already has these words for this account. */

@@ -52,6 +52,8 @@ public final class Campaign {
         public String facts = "", avoid = "", competitors = "", colours = "";
         /** What the competitors were last seen posting, and gaps to stand apart in (from the business's competitor check). */
         public String market = "";
+        /** The plain dark colour the pictures are laid on (a name from {@link AdPoster#GROUNDS}); "" for the brand's own. */
+        public String ground = "";
 
         Map<String, Object> json() {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -75,6 +77,7 @@ public final class Campaign {
             m.put("competitors", competitors);
             m.put("market", market);
             m.put("colours", colours);
+            m.put("ground", ground);
             return m;
         }
 
@@ -99,6 +102,7 @@ public final class Campaign {
             b.competitors = MiniJson.str(m.get("competitors"), "");
             b.market = MiniJson.str(m.get("market"), "");
             b.colours = MiniJson.str(m.get("colours"), "");
+            b.ground = MiniJson.str(m.get("ground"), "");
             return b;
         }
 

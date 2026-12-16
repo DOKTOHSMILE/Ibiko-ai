@@ -84,11 +84,41 @@ public final class AdPoster {
         return TRADES[TRADES.length - 1];
     }
 
+    /** Ways to ask for the call, taken in turn across a campaign's posters (each fits the button). */
+    static final String[] CALLS = {"Chat with us on WhatsApp", "Call or WhatsApp for more info", "WhatsApp us for details",
+            "Call us today", "Call or chat to order", "Message us on WhatsApp"};
+
+    /** The plain dark colours a campaign's pictures may be laid on: {name, colour}. "Brand colour" leaves it to the brand. */
+    public static final String[][] GROUNDS = {
+            {"Brand colour", ""}, {"Navy", "#0b1f3a"}, {"Forest green", "#0c3b24"}, {"Maroon", "#4a0d1a"}, {"Charcoal", "#1c1f24"},
+            {"Deep purple", "#2a1240"}, {"Teal", "#063a3d"}, {"Chocolate", "#3a2213"}, {"Black", "#0a0a0a"},
+    };
+
+    /** The names of {@link #GROUNDS}, for a choice row. */
+    public static String[] groundNames() {
+        String[] out = new String[GROUNDS.length];
+        for (int i = 0; i < GROUNDS.length; i++) {
+            out[i] = GROUNDS[i][0];
+        }
+        return out;
+    }
+
+    /** The colour a campaign chose to lay its pictures on, or "" for the brand's own. */
+    public static String ground(Campaign.Brief b) {
+        String n = b == null || b.ground == null ? "" : b.ground.trim();
+        for (String[] g : GROUNDS) {
+            if (g[0].equalsIgnoreCase(n)) {
+                return g[1];
+            }
+        }
+        return "";
+    }
+
     /** The colours a brief's ads use: {deep, main, accent, call to act}: the brand's own when it has them, else its trade's. */
     static String[] palette(Campaign.Brief b) {
         Trade t = trade(b);
         List<String> own = brandColours(b.colours);
-        String deep = own.size() > 1 ? DesignGen.hsl(DesignGen.hue(own.get(0)), 70, 14) : t.deep;
+        String deep = !ground(b).isEmpty() ? ground(b) : own.size() > 1 ? DesignGen.hsl(DesignGen.hue(own.get(0)), 70, 14) : t.deep;
         return new String[] {deep, own.isEmpty() ? t.main : own.get(0), own.size() > 1 ? own.get(1) : t.accent, t.cta};
     }
 
@@ -301,7 +331,11 @@ public final class AdPoster {
             deep = "#0c0c0c";
             accent = own.size() > 1 ? accent : "#d4af37";
         }
-        boolean light = "minimal".equals(style);
+        String chosen = ground(b);
+        if (!chosen.isEmpty()) {
+            deep = chosen; // the dark colour the campaign chose
+        }
+        boolean light = "minimal".equals(style) && chosen.isEmpty();
         String ink = light ? deep : "#ffffff";
         String font = "luxury".equals(style) ? "Playfair Display" : "minimal".equals(style) ? "Outfit"
                 : "corporate".equals(style) ? "Poppins" : "Montserrat";
@@ -345,9 +379,11 @@ public final class AdPoster {
                 goods.add(t2);
             }
         }
-        String phone = phone(b.whatsapp), site = site(b.link);
-        String act = wantCta.length() >= 3 && wantCta.length() <= 32 ? wantCta
-                : !phone.isEmpty() ? "Chat with us on WhatsApp" : !site.isEmpty() ? "Visit " + site : "Message us today";
+        // the banner gives the phone number only: no web address, in the contact bar or the call to act
+        String phone = phone(b.whatsapp), site = "";
+        boolean linky = wantCta.matches("(?i).*(https?:|www\\.|\\.(com|ng|net|org|co|io|shop|store)\\b).*");
+        String act = wantCta.length() >= 3 && wantCta.length() <= 32 && !linky ? wantCta
+                : !phone.isEmpty() ? CALLS[(int) Math.floorMod(it.seed, (long) CALLS.length)] : "Message us today";
 
         StringBuilder s = new StringBuilder("<!doctype html><html><head><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=")
                 .append(font.replace(' ', '+')).append(":ital,wght@0,600;0,800;0,900;1,700&family=Inter:wght@500;600;700&display=swap\"><style>")
@@ -660,6 +696,20 @@ public final class AdPoster {
         if ("hero".equals(comp)) {
             s.append(onDark);
             int size = (int) Math.max(56, Math.min(w * 0.15, Math.min(w * 0.86 / (longest * k), w * 0.86 * 3 / (chars * k))));
+            // and down: the headline, the line, the call to act and the chips all fit between the brand and the contact bar
+            int room = h - bottomBar - 36 - (pad + 120) - 8 - 28 * 4 - (line.isEmpty() ? 0 : 70) - 90 - (chips.length() == 0 ? 0 : 60);
+            for (; size > 44; size -= 2) {
+                int across = (int) Math.max(1, w * 0.86 / (size * k)); // letters a line holds
+                int lines = 0;
+                for (String part : lit.replaceAll("<[^>]+>", "\n").split("\n")) {
+                    if (!part.trim().isEmpty()) {
+                        lines += (int) Math.ceil(part.trim().length() / (double) across);
+                    }
+                }
+                if (Math.max(2, lines) * size * 1.04 <= room) {
+                    break;
+                }
+            }
             s.append("<div class='abs' style=\"inset:0;background:radial-gradient(ellipse at 50% 48%,").append(DesignGen.rgba(deep, hasPhoto ? .72 : .55))
                     .append(" 0%,").append(DesignGen.rgba(deep, .15)).append(" 70%)\"></div>");
             s.append("<div class='abs' style=\"left:").append(pad).append("px;right:").append(pad).append("px;top:").append(pad + 120).append("px;bottom:")
@@ -676,8 +726,20 @@ public final class AdPoster {
                     : h * (h > w * 1.5 ? 44 : h > w * 1.2 ? 34 : 38) / 100;
             int room = h - bottomBar - 30 - (panelTop + h * 6 / 100); // the panel's height for its words
             boolean roomy = room > 640;
-            int words4 = room - 110 - (line.isEmpty() ? 0 : 70) - (roomy ? 70 : 0); // what the headline may take
+            int words4 = room - 110 - (line.isEmpty() ? 0 : 70) - (roomy ? 140 : 0); // what the headline may take (the chips can wrap to two rows)
             int size = (int) Math.max(44, Math.min(Math.min(w * 0.12, words4 / 2.2), Math.min(w * 0.84 / (longest * k), w * 0.84 * 2.6 / (chars * k))));
+            for (; size > 44; size -= 2) { // by the lines it really takes, so the call to act stays above the contact bar
+                int across = (int) Math.max(1, (w - 2 * pad) / (size * k));
+                int lines = 0;
+                for (String part : lit.replaceAll("<[^>]+>", "\n").split("\n")) {
+                    if (!part.trim().isEmpty()) {
+                        lines += (int) Math.ceil(part.trim().length() / (double) across);
+                    }
+                }
+                if (lines * size * 1.04 <= words4) {
+                    break;
+                }
+            }
             if (!light) {
                 s.append(onDark);
             }

@@ -28,14 +28,15 @@ public final class AdDirector {
             + " JSON object only: {\"concept\":\"one sentence\",\"trade\":\"property|tech|food|health|luxury|fashion|beauty|"
             + "education|auto|events|travel|finance|farm|services|faith|general\",\"style\":\"bold|luxury|minimal|corporate\","
             + "\"colors\":[\"#rrggbb main\",\"#rrggbb accent\"],\"kicker\":\"2 to 4 words over the corner\",\"headline\":\"3 to 6"
-            + " punchy words\",\"line\":\"at most 9 words under it\",\"benefits\":[\"...\"],\"cta\":\"2 to 5 words\",\"photo\":\"the"
+            + " punchy words\",\"line\":\"at most 9 words under it\",\"benefits\":[\"...\"],\"cta\":\"2 to 6 words to call or WhatsApp, no web address\",\"photo\":\"the"
             + " main photograph to make: subject, setting, people, light, framing with calm space on the left, no text\","
             + "\"tiles\":[{\"label\":\"a benefit from the list\",\"photo\":\"a photograph showing it, no text\"}]}";
 
     /** Added to the request for campaign posts: the model directs each post's poster. */
     public static final String POST_HOW = "For each post also direct its poster as \"poster\": {\"style\":\"bold, luxury,"
-            + " minimal or corporate\",\"layout\":\"classic, hero, split or stamp\",\"cta\":\"2 to 5 words, an action the brief"
-            + " supports\"}; vary the styles and layouts across posts so no two posters look alike.";
+            + " minimal or corporate\",\"layout\":\"classic, hero, split or stamp\",\"cta\":\"2 to 6 words asking"
+            + " them to call or WhatsApp (e.g. Call or WhatsApp for more info), never a web address\"}; vary the styles,"
+            + " layouts and call-to-act wording across posts so no two posters look alike.";
 
     /** The plan, checked against the brief. */
     public static final class Plan {
