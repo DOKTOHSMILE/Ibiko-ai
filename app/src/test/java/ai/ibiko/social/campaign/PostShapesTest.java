@@ -81,4 +81,21 @@ public class PostShapesTest {
         }
         assertTrue(!html.contains("radial-gradient("));
     }
+
+    @Test
+    public void theChosenDarkColourIsTheGround() {
+        Campaign c = AdPosterTest.land();
+        c.brief.ground = "Maroon";
+        Campaign.Item it = on("facebook");
+        it.headline = "Plots for sale";
+        assertTrue(AdPoster.make(c, it, new AdPoster.Art(), 1080, 1350).contains("background:#4a0d1a"));
+        String card = CampaignPlanner.picture(it, "", 1080, 1080, AdPoster.ground(c.brief));
+        assertTrue(card.contains("background:#4a0d1a"));
+        c.brief.ground = "";
+        assertTrue("brand colour: nothing forced", AdPoster.ground(c.brief).isEmpty());
+        Campaign back = Campaign.of(ai.ibiko.brain.MiniJson.parse(ai.ibiko.brain.MiniJson.write(c.json())));
+        assertTrue(back.brief.ground.isEmpty());
+        c.brief.ground = "Navy";
+        assertTrue(Campaign.of(ai.ibiko.brain.MiniJson.parse(ai.ibiko.brain.MiniJson.write(c.json()))).brief.ground.equals("Navy"));
+    }
 }

@@ -57,6 +57,8 @@ public final class CampaignWizard {
         public String brandId = "";
         public String business = "", offer = "", audience = "", goal = "", tone = "";
         public String facts = "", avoid = "", competitors = "", colours = "", link = "", whatsapp = "";
+        /** The plain dark colour the pictures are laid on (a name from {@link AdPoster#GROUNDS}); "Brand colour" by default. */
+        public String ground = "Brand colour";
         /** Tags the owner wants used. The planner may add tags people actually use; it does not replace these. */
         public String hashtags = "";
         public int days = 7, perDay = 1, goalTarget;
@@ -324,6 +326,7 @@ public final class CampaignWizard {
         c.brief.avoid = d.avoid.trim();
         c.brief.competitors = d.competitors.trim();
         c.brief.colours = d.colours.trim();
+        c.brief.ground = "Brand colour".equals(d.ground) ? "" : d.ground;
         c.brief.link = d.link.trim();
         c.brief.whatsapp = WhatsApp.link(d.whatsapp, null) == null ? "" : d.whatsapp.trim();
         c.brief.hashtags = Hashtags.joinTags(d.hashtags, "");
