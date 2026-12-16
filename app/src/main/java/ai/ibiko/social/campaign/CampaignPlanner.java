@@ -788,7 +788,11 @@ public final class CampaignPlanner {
         List<String> kept = new ArrayList<String>();
         for (String p : out) {
             if (p != null && !p.trim().isEmpty() && !CampaignMedia.moving(p) && kept.size() < AdDirector.MOST_PHOTOS) {
-                kept.add(p.trim());
+                // a file on the phone goes by the address the poster page can show (a campaign picture's own name)
+                String a = p.trim().startsWith("/") ? CampaignMedia.address(p.trim()) : p.trim();
+                if (!kept.contains(a)) {
+                    kept.add(a);
+                }
             }
         }
         return kept;
