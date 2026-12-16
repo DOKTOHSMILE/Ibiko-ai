@@ -22,6 +22,8 @@ final class TopBar {
     private final TabPage page;
     private final TextView business;
     private final Runnable switched;
+    private TextView count;
+    private android.widget.ImageView bell;
 
     private TopBar(TabPage page, TextView business, Runnable switched) {
         this.page = page;
@@ -58,6 +60,11 @@ final class TopBar {
         // Ibiko's chat, one tap from every tab's top bar
         android.widget.ImageView chat = Ui.iconLook(root.findViewById(ai.ibiko.R.id.home_chat), Ui.ACCENT);
         chat.setOnClickListener(v -> open(page, "Chat with Ibiko"));
+        // notifications, one tap from every tab, with the number not yet read
+        android.widget.ImageView bell = Ui.iconLook(root.findViewById(ai.ibiko.R.id.home_notices), Ui.TEXT);
+        bell.setOnClickListener(v -> open(page, "Notifications"));
+        bar.count = root.findViewById(ai.ibiko.R.id.home_notices_count);
+        bar.bell = bell;
         if (page.host.closable(page)) { // a page opened on its own: a back arrow before its name
             head.setPadding(Ui.dp(page, 4), head.getPaddingTop(), head.getPaddingRight(), head.getPaddingBottom());
             head.addView(Ui.back(page, v -> page.finish()), 0);
@@ -66,8 +73,27 @@ final class TopBar {
         return bar;
     }
 
+    /** The bell's number: notifications not yet read ("9+" past nine), hidden when all are read. */
+    void showNotices() {
+        if (count == null) {
+            return;
+        }
+        int n = ai.ibiko.main.Notices.unread(page);
+        count.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
+        count.setText(badge(n));
+        count.setTextColor(0xFFFFFFFF);
+        count.setBackground(Ui.round(page, 0xFFE5484D, 0, 9));
+        bell.setContentDescription(n > 0 ? "Notifications, " + n + " unread" : "Notifications");
+    }
+
+    /** The badge's words for {@code n} unread notifications. */
+    static String badge(int n) {
+        return n <= 0 ? "" : n > 9 ? "9+" : String.valueOf(n);
+    }
+
     /** The business being worked on; tapping it switches to another or adds one. Call when the page shows again. */
     void showBusiness() {
+        showNotices();
         Brand b = CampaignRunner.brands(page).current();
         business.setVisibility(b == null ? View.GONE : View.VISIBLE);
         if (b != null) {

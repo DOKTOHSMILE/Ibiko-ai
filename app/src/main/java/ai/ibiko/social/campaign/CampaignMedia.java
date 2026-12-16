@@ -279,4 +279,113 @@ public final class CampaignMedia {
             }
         }
     }
+
+    /** What deleting one file from the phone touches, across the campaigns. */
+    public static final class Uses {
+        /** Posts that already went out with it (they stay on the networks). */
+        public int posted;
+        /** Posts still to go out that show it. */
+        public int coming;
+        /** Campaigns keeping it for posts still to be written. */
+        public int pool;
+        /** The campaigns these are in, by name. */
+        public final List<String> campaigns = new ArrayList<String>();
+    }
+
+    /** Where {@code path} is used: posts out, posts to come and campaign pools (deleted campaigns left out). */
+    public static Uses uses(List<Campaign> all, String path) {
+        Uses u = new Uses();
+        for (Campaign c : all) {
+            if (c.deletedAt != 0) {
+                continue;
+            }
+            boolean here = false;
+            for (Campaign.Item it : c.items) {
+                if (!path.equals(it.imagePath) && !path.equals(it.ownPhoto) && !it.photos.contains(path)) {
+                    continue;
+                }
+                here = true;
+                if (it.state == Campaign.State.POSTED) {
+                    u.posted++;
+                } else {
+                    u.coming++;
+                }
+            }
+            if (c.media.contains(path)) {
+                u.pool++;
+                here = true;
+            }
+            if (here && !u.campaigns.contains(c.name)) {
+                u.campaigns.add(c.name);
+            }
+        }
+        return u;
+    }
+
+    /**
+     * The warning before deleting: what happens to the posts that use it. {@code video}: it is a video; {@code made}:
+     * a video Ibiko made for a post (made again before that post goes out).
+     */
+    public static String warning(Uses u, boolean video, boolean made) {
+        StringBuilder s = new StringBuilder();
+        if (made) {
+            s.append("This is the video Ibiko made for a post. If the post hasn't gone out yet, Ibiko makes the video"
+                    + " again before it does (a paid video service may be used again).");
+        }
+        if (u.coming > 0) {
+            s.append(s.length() == 0 ? "" : "\n\n").append(u.coming).append(u.coming == 1 ? " post" : " posts")
+                    .append(" still to go out ").append(u.coming == 1 ? "uses" : "use").append(" it. ")
+                    .append(video ? "Ibiko makes their picture or video itself instead."
+                            : "Ibiko will draw a new picture for them before they go out.");
+        }
+        if (u.posted > 0) {
+            s.append(s.length() == 0 ? "" : "\n\n").append(u.posted).append(u.posted == 1 ? " post" : " posts")
+                    .append(" that already went out used it. They stay on the networks; only the copy on this phone goes,"
+                            + " so their thumbnails in your history will be empty.");
+        }
+        if (u.pool > 0) {
+            s.append(s.length() == 0 ? "" : "\n\n").append("It is waiting to be used on ").append(u.pool)
+                    .append(u.pool == 1 ? " campaign" : " campaigns").append("; it is taken off.");
+        }
+        if (s.length() == 0) {
+            s.append("No post uses it. It is removed from this phone.");
+        }
+        return s.append("\n\nThis can't be undone.").toString();
+    }
+
+    /**
+     * Takes {@code path} off the campaign: posts still to go out lose it (a drawn picture is drawn again; the owner's
+     * own picture or video makes way for one Ibiko draws), and the pool lets it go. Posts already out keep their record.
+     * Whether anything changed (the campaign then needs saving).
+     */
+    public static boolean forget(Campaign c, String path) {
+        boolean changed = c.media.remove(path);
+        for (Campaign.Item it : c.items) {
+            if (it.state == Campaign.State.POSTED) {
+                continue;
+            }
+            if (it.photos.remove(path)) {
+                changed = true;
+            }
+            if (path.equals(it.ownPhoto)) {
+                it.ownPhoto = "";
+                it.designed = false;
+                it.imageHtml = CampaignPlanner.picture(c, it, "");
+                changed = true;
+            }
+            if (path.equals(it.imagePath)) {
+                it.imagePath = "";
+                if (it.own || it.imageHtml.isEmpty()) {
+                    it.own = false;
+                    it.designed = false;
+                    if (it.headline == null || it.headline.trim().isEmpty()) {
+                        it.headline = Grounded.headline(c.brief, productOf(c, it));
+                    }
+                    it.imageHtml = CampaignPlanner.picture(c, it, "");
+                }
+                changed = true;
+            }
+        }
+        return changed;
+    }
 }
