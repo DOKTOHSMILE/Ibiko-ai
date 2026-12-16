@@ -206,8 +206,8 @@ public final class CampaignArt {
         }
         File busy = new File(dir, kept.getName() + ".busy");
         if (!busy.isFile()) {
-            if (cutHere(photo, kept)) {
-                return kept; // a plain background taken away on the phone: free, no picture service asked
+            if (cutHere(c, photo, kept)) {
+                return kept; // the background taken away on the phone: free, no picture service asked
             }
             mark(busy); // its background isn't plain: not tried on the phone again
         }
@@ -235,8 +235,11 @@ public final class CampaignArt {
         return kept;
     }
 
-    /** Cuts the product out of {@code photo} on the phone ({@link PlainCut}) into {@code out}; false when it can't. */
-    static boolean cutHere(File photo, File out) {
+    /**
+     * Cuts the product out of {@code photo} on the phone into {@code out}: a plain background by its colour
+     * ({@link PlainCut}), a busy one by MediaPipe's segmenter ({@link SmartCut}); false when neither can.
+     */
+    static boolean cutHere(Context c, File photo, File out) {
         LiveMaking.stage("Cutting the product out of its photo");
         android.graphics.Bitmap b = null, cut = null;
         try {
@@ -257,6 +260,9 @@ public final class CampaignArt {
             int[] px = new int[w * h];
             b.getPixels(px, 0, w, 0, 0, w, h);
             PlainCut.Cut done = PlainCut.cut(px, w, h);
+            if (done == null && c != null) {
+                done = SmartCut.cut(c, b, px);
+            }
             if (done == null) {
                 return false;
             }
