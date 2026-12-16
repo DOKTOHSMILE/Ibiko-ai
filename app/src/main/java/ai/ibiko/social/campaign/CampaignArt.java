@@ -98,6 +98,7 @@ public final class CampaignArt {
             return null;
         }
         dir.mkdirs();
+        LiveMaking.stage("The AI picture model is drawing a photo for this post");
         ai.ibiko.llm.ImageMaker.Result r = ai.ibiko.llm.ImageMaker.make(sources, prompt(camp.brief, it), dir, ai.ibiko.llm.ImageMaker.WEB);
         if (r.file != null && r.file.isFile() && r.file.renameTo(kept)) {
             return kept;
@@ -213,6 +214,7 @@ public final class CampaignArt {
             return null;
         }
         dir.mkdirs();
+        LiveMaking.stage("Cutting the product out of its photo");
         ai.ibiko.llm.ImageMaker.Result r = ai.ibiko.llm.ImageMaker.cutout(sources, photo, kept, ai.ibiko.llm.ImageMaker.WEB);
         if (r.file == null) {
             mark(tried); // a passing failure: asked again in a few hours
