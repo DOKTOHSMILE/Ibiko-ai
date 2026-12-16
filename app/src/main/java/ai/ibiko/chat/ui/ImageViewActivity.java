@@ -33,6 +33,7 @@ public final class ImageViewActivity extends AppCompatActivity {
         root.setBackgroundColor(0xFF000000); // a picture is shown on black, in light and dark
         image = s.find(R.id.image_view);
         ImageButton close = s.find(R.id.image_close);
+        close.setColorFilter(0xFFFFFFFF); // white on the black backdrop
         close.setOnClickListener(v -> finish());
         setContentView(root);
         Ui.fitInsets(((android.view.ViewGroup) findViewById(android.R.id.content)).getChildAt(0)); // below the status bar, above the navigation bar

@@ -21,6 +21,5 @@
         android:layout_marginTop="36dp"
         android:background="@android:drawable/screen_background_dark_transparent"
         android:contentDescription="Close"
-        android:src="@drawable/ic_close"
-        android:tint="#FFFFFFFF" />
+        android:src="@drawable/ic_close" />
 </FrameLayout>
