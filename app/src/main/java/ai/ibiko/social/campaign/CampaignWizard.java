@@ -360,7 +360,8 @@ public final class CampaignWizard {
         c.textOnly = Campaign.FORMAT_TEXT.equals(fmt);
         c.explainer = d.explainer && !c.textOnly;
         c.aiVideo = d.aiVideo && !c.textOnly;
-        c.clips = Campaign.FORMAT_VIDEO.equals(fmt) || c.explainer;
+        c.mixed = Campaign.FORMAT_MIX.equals(fmt);
+        c.clips = Campaign.FORMAT_VIDEO.equals(fmt) || c.mixed || c.explainer;
         String music = d.music == null ? "" : d.music.trim().toLowerCase(Locale.US);
         c.music = "calm".equals(music) || "none".equals(music) ? music : "upbeat";
         c.engage = d.engage;
@@ -592,6 +593,9 @@ public final class CampaignWizard {
         }
         if (d != null && Campaign.FORMAT_TEXT.equals(d.format)) {
             return Campaign.FORMAT_TEXT;
+        }
+        if (d != null && Campaign.FORMAT_MIX.equals(d.format)) {
+            return Campaign.FORMAT_MIX;
         }
         return Campaign.FORMAT_PICTURE;
     }

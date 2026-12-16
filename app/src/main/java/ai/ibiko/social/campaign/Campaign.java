@@ -345,20 +345,39 @@ public final class Campaign {
     public boolean aiLabel = false;
     /** Posts go out as a short video made from their pictures (better reach on Reels, TikTok and Shorts). */
     public boolean clips = false;
+    /** Its posts take turns: a short video, then a picture (the owner chose both); {@link #clips} is on with it. */
+    public boolean mixed = false;
     /** Posts go out as words only, no picture (Instagram and TikTok posts keep theirs: they need one). */
     public boolean textOnly = false;
 
     /** What this post is made as: its own format when it has one, else the campaign's. */
     public String formatOf(Item it) {
-        return it == null || it.format.isEmpty() ? format() : it.format;
+        if (it != null && !it.format.isEmpty()) {
+            return it.format;
+        }
+        if (mixed && it != null) {
+            // the post's time slot in turn: the first slot a video, the next a picture, and so on; one slot's posts on
+            // several networks are made the same way
+            long at = it.firstAt > 0 ? it.firstAt : it.at;
+            java.util.Set<Long> before = new java.util.HashSet<Long>();
+            for (Item o : items) {
+                long t = o.firstAt > 0 ? o.firstAt : o.at;
+                if (t < at) {
+                    before.add(t);
+                }
+            }
+            return before.size() % 2 == 0 ? FORMAT_VIDEO : FORMAT_PICTURE;
+        }
+        return format();
     }
 
     /** What its posts are made as: "Videos", "Text only" or "Pictures". */
     public String format() {
-        return clips ? FORMAT_VIDEO : textOnly ? FORMAT_TEXT : FORMAT_PICTURE;
+        return mixed ? FORMAT_MIX : clips ? FORMAT_VIDEO : textOnly ? FORMAT_TEXT : FORMAT_PICTURE;
     }
 
-    public static final String FORMAT_PICTURE = "Pictures", FORMAT_VIDEO = "Videos", FORMAT_TEXT = "Text only";
+    public static final String FORMAT_PICTURE = "Pictures", FORMAT_VIDEO = "Videos", FORMAT_TEXT = "Text only",
+            FORMAT_MIX = "Videos and pictures";
     /** The music under the clips: upbeat or calm (composed on the phone), own ({@link #song}) or none. */
     public String music = "upbeat";
     /** The owner's own song for the clips, kept with the campaign. */
@@ -454,6 +473,7 @@ public final class Campaign {
         m.put("whatsappShare", whatsappShare);
         m.put("aiLabel", aiLabel);
         m.put("clips", clips);
+        m.put("mixed", mixed);
         m.put("textOnly", textOnly);
         m.put("music", music);
         m.put("song", song);
@@ -509,6 +529,7 @@ public final class Campaign {
         c.whatsappShare = Boolean.TRUE.equals(m.get("whatsappShare"));
         c.aiLabel = Boolean.TRUE.equals(m.get("aiLabel"));
         c.clips = Boolean.TRUE.equals(m.get("clips"));
+        c.mixed = Boolean.TRUE.equals(m.get("mixed"));
         c.textOnly = Boolean.TRUE.equals(m.get("textOnly"));
         c.music = MiniJson.str(m.get("music"), "upbeat");
         c.song = MiniJson.str(m.get("song"), "");

@@ -25,7 +25,7 @@ public final class CampaignCommand {
             + " reply with one JSON object only: {\"reply\":\"one or two friendly sentences\",\"do\":\"new|change|list|digest|ads|brand|rivals|none\","
             + "\"campaign\":\"<id from the list>\",\"instruction\":\"<for change: what to do to that campaign, in plain words>\","
             + "\"brief\":{\"business\":\"\",\"offer\":\"\",\"audience\":\"\",\"goal\":\"\",\"tone\":\"\",\"link\":\"\",\"whatsapp\":\"\","
-            + "\"facts\":\"\",\"avoid\":\"\",\"hashtags\":\"\",\"name\":\"\",\"postFrom\":\"\",\"postTo\":\"\",\"days\":7,\"perDay\":1,\"videos\":false,\"explainer\":false,\"networks\":[\"<only the networks listed as signed in, unless the owner names others>\"],\"brand\":\"<id>\"},"
+            + "\"facts\":\"\",\"avoid\":\"\",\"hashtags\":\"\",\"name\":\"\",\"postFrom\":\"\",\"postTo\":\"\",\"days\":7,\"perDay\":1,\"videos\":false,\"mix\":false,\"explainer\":false,\"networks\":[\"<only the networks listed as signed in, unless the owner names others>\"],\"brand\":\"<id>\"},"
             + "\"ads\":{\"budget\":50000,\"currency\":\"NGN\",\"days\":7,\"networks\":[\"META\",\"GOOGLE\",\"TIKTOK\",\"LINKEDIN\",\"X\"],"
             + "\"launched\":[\"META\"]},\"images\":\"use|generate\",\"music\":\"upbeat|calm|own|none|<empty when not mentioned>\","
             + "\"brand\":{\"id\":\"<id, or empty for a new business>\",\"name\":\"\",\"about\":\"\",\"voice\":\"\",\"audience\":\"\","
@@ -42,7 +42,7 @@ public final class CampaignCommand {
             + " spends; the owner pays and runs them in each network's own ads account; launched lists networks the owner"
             + " says they have paid for and started). images: use when they sent pictures in this chat and did not ask for"
             + " new ones to be drawn (videos they sent count too), generate when they want them made. brief.videos: true when they"
-            + " want videos, reels or TikToks: each post then goes out as a short video made from its pictures. music: what plays"
+            + " want videos, reels or TikToks: each post then goes out as a short video made from its pictures. brief.mix: true when they want videos and pictures mixed in one campaign (posts take turns). music: what plays"
             + " under those videos (own: the song they sent in this chat); it turns the videos on. brief.explainer: true when"
             + " they want presentation or explainer videos: slides with captions, read aloud by a voice. brand: save or change a business profile. rivals: check what the competitors are posting (brand.id: the business;"
             + " brand.competitors: any competitor names they give now). none: just"
@@ -629,7 +629,8 @@ public final class CampaignCommand {
         }
         c.days = clamp((int) MiniJson.num(b.get("days"), 7), 1, CampaignPlanner.MOST_DAYS);
         c.explainer = Boolean.TRUE.equals(b.get("explainer"));
-        c.clips = Boolean.TRUE.equals(b.get("videos")) || c.explainer;
+        c.mixed = Boolean.TRUE.equals(b.get("mix")); // the owner asked for videos and pictures together
+        c.clips = Boolean.TRUE.equals(b.get("videos")) || c.mixed || c.explainer;
         // the number the owner said ("10 posts a day") wins over the model's reading of it, which sometimes dropped it
         int asked = askedPerDay(said);
         asked = asked > 0 ? asked : askedPerDay(everything);

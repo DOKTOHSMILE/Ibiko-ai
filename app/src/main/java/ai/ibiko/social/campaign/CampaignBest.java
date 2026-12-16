@@ -94,7 +94,9 @@ public final class CampaignBest {
         if (f.hour >= 0) {
             s.append(". Post mostly in the ").append(f.part).append(", around ").append(String.format(Locale.US, "%02d:00", f.hour));
         }
-        if (c.clips) {
+        if (c.mixed) {
+            s.append(". Mix short videos and pictures");
+        } else if (c.clips) {
             s.append(". Make the posts short videos");
         }
         return s.append(".").toString();

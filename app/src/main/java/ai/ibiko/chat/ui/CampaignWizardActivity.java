@@ -468,7 +468,7 @@ public class CampaignWizardActivity extends TabsActivity {
             body.addView(note(windowNote()));
             body.addView(note(estimateNote()));
             body.addView(label("Format"));
-            body.addView(choiceRow(new String[]{Campaign.FORMAT_PICTURE, Campaign.FORMAT_VIDEO, Campaign.FORMAT_TEXT}, draft.format, f -> {
+            body.addView(choiceRow(new String[]{Campaign.FORMAT_PICTURE, Campaign.FORMAT_VIDEO, Campaign.FORMAT_MIX, Campaign.FORMAT_TEXT}, draft.format, f -> {
                 draft.format = f;
                 if (Campaign.FORMAT_TEXT.equals(f)) {
                     draft.explainer = false;
@@ -477,7 +477,7 @@ public class CampaignWizardActivity extends TabsActivity {
             if (!Campaign.FORMAT_TEXT.equals(draft.format)) {
                 body.addView(toggleChip("Explainer video (slides, captions, a voice)", draft.explainer, on -> draft.explainer = on));
             }
-            if (Campaign.FORMAT_VIDEO.equals(draft.format) || draft.explainer) {
+            if (Campaign.FORMAT_VIDEO.equals(draft.format) || Campaign.FORMAT_MIX.equals(draft.format) || draft.explainer) {
                 body.addView(label("Music under the videos"));
                 body.addView(choiceRow(CampaignWizard.MUSIC, draft.music, m -> draft.music = m));
                 body.addView(toggleChip("Animate scenes with AI video (OpenAI Sora or Google Veo; they charge per clip)", draft.aiVideo,

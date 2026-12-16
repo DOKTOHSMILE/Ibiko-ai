@@ -95,14 +95,14 @@ public final class CampaignMenu {
                 .show();
     }
 
-    static final String[] FORMATS = { Campaign.FORMAT_PICTURE, Campaign.FORMAT_VIDEO, Campaign.FORMAT_TEXT };
+    static final String[] FORMATS = { Campaign.FORMAT_PICTURE, Campaign.FORMAT_VIDEO, Campaign.FORMAT_MIX, Campaign.FORMAT_TEXT };
 
     /** Pictures, videos or text only for the posts still to go; the one now is ticked. */
     public static void chooseFormat(final Activity a, final Campaign c, final Runnable done) {
         String now = c.format();
         int at = java.util.Arrays.asList(FORMATS).indexOf(now);
         String[] shown = { "Pictures · a designed picture with each post", "Videos · short clips with music, for Reels,"
-                + " Shorts and TikTok", "Text only · words alone (Instagram and TikTok keep a picture)" };
+                + " Shorts and TikTok", "Videos and pictures · posts take turns: a short video, then a picture", "Text only · words alone (Instagram and TikTok keep a picture)" };
         Choice.show(a, "Make its posts as", shown, at, which -> {
                     if (which == at) {
                         return;
