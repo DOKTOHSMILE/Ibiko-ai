@@ -65,7 +65,7 @@ public final class NotificationsActivity extends AppCompatActivity {
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(pad, 0, pad, Ui.dp(this, 24));
-        ScrollView scroll = new ScrollView(this);
+        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
         scroll.addView(list);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);

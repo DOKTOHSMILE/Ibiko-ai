@@ -76,7 +76,7 @@ public class DealsActivity extends AppCompatActivity implements Refreshable {
         head.addView(Ui.back(this, v -> finish()));
         head.addView(Ui.text(this, "Deals", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
         root.addView(head);
-        ScrollView scroll = new ScrollView(this);
+        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(this, 16);

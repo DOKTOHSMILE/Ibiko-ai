@@ -81,7 +81,7 @@ public final class CatalogActivity extends AppCompatActivity implements Refresha
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         head.addView(new android.view.View(this), new LinearLayout.LayoutParams(Ui.dp(this, 48), 1));
         root.addView(head);
-        ScrollView scroll = new ScrollView(this);
+        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(this, 16);

@@ -118,7 +118,7 @@ public final class CampaignsActivity extends AppCompatActivity implements Refres
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
         sp.setMargins(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 8));
         root.addView(search, sp);
-        ScrollView scroll = new ScrollView(this);
+        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(this, 16);

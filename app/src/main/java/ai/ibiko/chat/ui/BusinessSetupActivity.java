@@ -34,7 +34,7 @@ public final class BusinessSetupActivity extends AppCompatActivity {
 
     private LinearLayout body;
     private EditText name, sells, buyers, whatsapp, city, product, price, goal, budget, colours, fee;
-    private android.widget.Switch client;
+    private com.google.android.material.switchmaterial.SwitchMaterial client;
     private RadioGroup voice;
     private Brand brand;
     private TextView logoRow;
@@ -100,7 +100,7 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         body.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(this, 16);
         body.setPadding(pad, pad, pad, Ui.dp(this, 32));
-        ScrollView scroll = new ScrollView(this);
+        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         TabBar.attach(this, root, TabBar.HOME);
@@ -134,7 +134,7 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         whatsapp = field("WhatsApp number for orders, with + and country code", "E.g. +234 803 123 4567", brand.whatsapp, false);
         whatsapp.setInputType(InputType.TYPE_CLASS_PHONE);
         city = field("City or area you serve", "E.g. Lekki, Lagos; nationwide delivery", p.getString(CITY, ""), false);
-        client = new android.widget.Switch(this);
+        client = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         client.setText("A client's business: I run it for them");
         client.setTextColor(Ui.TEXT);
         client.setMinHeight(Ui.dp(this, 48));

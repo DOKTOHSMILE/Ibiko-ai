@@ -26,7 +26,7 @@ public class SettingsNetworkActivity extends SettingsDataActivity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private LinearLayout inReach, connected, requests;
     private TextView status, map;
-    private android.widget.Switch onSwitch;
+    private com.google.android.material.switchmaterial.SwitchMaterial onSwitch;
     private android.widget.EditText nameBox;
     /** What the lists show (who, connected or not, requests); while it is the same, only the seconds change. */
     private String shown;
@@ -54,7 +54,7 @@ public class SettingsNetworkActivity extends SettingsDataActivity {
         LinearLayout net = group("Ibiko network", "Ibikos in reach, connections, LoRa radio, the map");
         LinearLayout on = (LinearLayout) toggle("Ibiko network", "Other phones with Ibiko, over Bluetooth: no internet"
                 + " needed. Connected Ibikos share knowledge, models and internet.", MeshService.PREF_ON, false, this::turn);
-        onSwitch = (android.widget.Switch) on.getChildAt(on.getChildCount() - 1);
+        onSwitch = (com.google.android.material.switchmaterial.SwitchMaterial) on.getChildAt(on.getChildCount() - 1);
         net.addView(on);
         net.addView(Ui.text(this, "This Ibiko's name", 16, Ui.TEXT, false), Ui.wide(this, 6));
         final android.widget.EditText name = nameBox = Ui.field(this, "As other Ibikos see it",

@@ -57,41 +57,21 @@ public class LibraryActivity extends TabsActivity {
             super.onCreate(savedInstanceState);
             Ui.init(this);
             tab = MEDIA.equals(getIntent().getStringExtra(EXTRA_TAB)) ? MEDIA : RESULTS; // a tab of the app shows the results
-            LinearLayout root = new LinearLayout(this);
-            root.setOrientation(LinearLayout.VERTICAL);
+            // the frame (title bar, Media / Post results, scroll, body) is res/layout/page_results.xml
+            LinearLayout root = (LinearLayout) inflate(ai.ibiko.R.layout.page_results);
             root.setBackgroundColor(Ui.BG);
-
-            LinearLayout head = new LinearLayout(this);
-            head.setGravity(Gravity.CENTER_VERTICAL);
-            head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
+            LinearLayout head = root.findViewById(ai.ibiko.R.id.page_head);
+            TextView title = Ui.look(root.findViewById(ai.ibiko.R.id.page_title), 19, Ui.TEXT, true);
+            title.setText(MEDIA.equals(tab) ? "Library" : "Results");
             if (host.closable(this)) { // opened on its own (the media library); as a tab it has none
-                head.addView(Ui.back(this, v -> finish()));
-            } else {
-                head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
+                head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
+                head.addView(Ui.back(this, v -> finish()), 0);
             }
-            head.addView(Ui.text(this, MEDIA.equals(tab) ? "Library" : "Results", 19, Ui.TEXT, true),
-                    new LinearLayout.LayoutParams(0, -2, 1f));
-            root.addView(head);
-
-            LinearLayout tabs = new LinearLayout(this);
-            tabs.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 8));
-            mediaTab = Ui.button(this, "Media", false);
-            resultsTab = Ui.button(this, "Post results", false);
+            mediaTab = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.results_media), false);
+            resultsTab = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.results_posts), false);
             mediaTab.setOnClickListener(v -> show(MEDIA));
             resultsTab.setOnClickListener(v -> show(RESULTS));
-            tabs.addView(mediaTab, new LinearLayout.LayoutParams(0, -2, 1f));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-            lp.setMarginStart(Ui.dp(this, 8));
-            tabs.addView(resultsTab, lp);
-            root.addView(tabs);
-
-            body = new LinearLayout(this);
-            body.setOrientation(LinearLayout.VERTICAL);
-            int pad = Ui.dp(this, 16);
-            body.setPadding(pad, 0, pad, Ui.dp(this, 24));
-            ScrollView scroll = new ScrollView(this);
-            scroll.addView(body);
-            root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+            body = root.findViewById(ai.ibiko.R.id.page_body);
             setContentView(root);
         }
 

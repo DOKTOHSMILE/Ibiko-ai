@@ -115,12 +115,20 @@ final class Ui {
         size = ai.ibiko.IconSize.STANDARD; // a tappable icon is always the standard size
         android.widget.ImageView v = new android.widget.ImageView(c);
         v.setImageResource(res);
+        int pad = dp(c, ai.ibiko.IconSize.pad(ai.ibiko.IconSize.TARGET, size));
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(c, size) + 2 * pad, dp(c, size) + 2 * pad));
+        return iconLook(v, color);
+    }
+
+    /** Makes an icon (one made here or one from an XML layout) a tappable one: tinted, standard size, 48dp, a ripple. */
+    public static android.widget.ImageView iconLook(android.widget.ImageView v, int color) {
+        Context c = v.getContext();
+        int size = ai.ibiko.IconSize.STANDARD;
         v.setImageTintList(android.content.res.ColorStateList.valueOf(color));
         v.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         int pad = dp(c, ai.ibiko.IconSize.pad(ai.ibiko.IconSize.TARGET, size));
         v.setMinimumWidth(dp(c, ai.ibiko.IconSize.TARGET));
         v.setMinimumHeight(dp(c, ai.ibiko.IconSize.TARGET));
-        v.setLayoutParams(new LinearLayout.LayoutParams(dp(c, size) + 2 * pad, dp(c, size) + 2 * pad));
         v.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf((color & 0x00FFFFFF) | 0x33000000), null, null));
         v.setPadding(pad, pad, pad, pad);
@@ -174,6 +182,12 @@ final class Ui {
     static TextView text(Context c, String s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
+        return look(t, sp, color, bold);
+    }
+
+    /** Gives a text (one made here or one from an XML layout) the app's size, colour, weight and line spacing. */
+    static TextView look(TextView t, float sp, int color, boolean bold) {
+        Context c = t.getContext();
         t.setTextSize(sp);
         t.setTextColor(color);
         if (bold) {
@@ -280,9 +294,43 @@ final class Ui {
 
     /** A full-width button, 48 dp tall: coral when it is the main action, outlined otherwise. */
     static TextView button(Context c, String label, boolean primary) {
-        TextView b = text(c, label, 16, primary ? ON_CORAL : TEXT, true);
+        TextView b;
+        try {
+            b = new com.google.android.material.button.MaterialButton(c); // a Material button
+        } catch (IllegalArgumentException notMaterial) { // a context without the app's theme (a widget, a service)
+            b = new TextView(c);
+        }
+        b.setText(label);
+        return buttonLook(b, primary);
+    }
+
+    /** Makes a text (one made here or one from an XML layout) a button: the app's colours, 48dp tall, a ripple. */
+    static TextView buttonLook(TextView b, boolean primary) {
+        Context c = b.getContext();
+        look(b, 16, primary ? ON_CORAL : TEXT, true);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(c, 48));
+        if (b instanceof com.google.android.material.button.MaterialButton) {
+            // Material: its own shape, outline and ripple, in the app's colours; no capitals, no shadow, no extra insets
+            com.google.android.material.button.MaterialButton m = (com.google.android.material.button.MaterialButton) b;
+            m.setAllCaps(false);
+            m.setLetterSpacing(0f);
+            m.setStateListAnimator(null);
+            m.setElevation(0f);
+            m.setInsetTop(0);
+            m.setInsetBottom(0);
+            m.setMinWidth(0);
+            m.setMinimumWidth(0);
+            m.setMinimumHeight(dp(c, 48));
+            m.setCornerRadius(dp(c, 16));
+            m.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary ? CORAL : SURFACE));
+            m.setStrokeColor(android.content.res.ColorStateList.valueOf(primary ? CORAL : LINE));
+            m.setStrokeWidth(primary ? 0 : dp(c, 1.5f));
+            m.setRippleColor(android.content.res.ColorStateList.valueOf(((primary ? ON_CORAL : TEXT) & 0x00FFFFFF) | 0x33000000));
+            m.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
+            m.setClickable(true);
+            return m;
+        }
         b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
         b.setBackground(primary ? glow(c, CORAL, 16) : round(c, SURFACE, LINE, 16));
         press(b); // the same ripple on every button

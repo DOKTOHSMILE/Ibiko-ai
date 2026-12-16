@@ -39,7 +39,7 @@ public final class SetupActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         Ui.init(this);
         hub = ModelHub.get(this);
-        ScrollView scroll = new ScrollView(this);
+        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(Ui.BG);
         LinearLayout page = new LinearLayout(this);

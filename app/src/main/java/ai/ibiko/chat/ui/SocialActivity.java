@@ -57,7 +57,7 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         head.addView(new android.view.View(this), new LinearLayout.LayoutParams(Ui.dp(this, 48), 1)); // as wide as Close: the title centred
         root.addView(head);
-        ScrollView scroll = new ScrollView(this);
+        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(pad, 0, pad, Ui.dp(this, 32));
@@ -862,7 +862,7 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
         words.addView(Ui.text(this, title, 16, Ui.TEXT, false));
         words.addView(Ui.text(this, about, 13, Ui.SUB, false), Ui.wide(this, 4));
         r.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
-        final android.widget.Switch sw = new android.widget.Switch(this);
+        final com.google.android.material.switchmaterial.SwitchMaterial sw = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         sw.setChecked(prefs.getBoolean(key, def));
         sw.setContentDescription(title);
         sw.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},

@@ -69,7 +69,7 @@ public final class WorkspaceActivity extends AppCompatActivity {
         where = Ui.text(this, "", 13, Ui.SUB, false);
         where.setPadding(pad + Ui.dp(this, 6), 0, pad, Ui.dp(this, 8));
         page.addView(where);
-        ScrollView scroll = new ScrollView(this);
+        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(pad, 0, pad, Ui.dp(this, 32));

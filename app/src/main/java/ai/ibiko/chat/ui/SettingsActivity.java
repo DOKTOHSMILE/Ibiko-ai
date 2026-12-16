@@ -398,7 +398,7 @@ public class SettingsActivity extends AppCompatActivity {
             words.addView(Ui.text(this, about, 13, Ui.SUB, false), Ui.wide(this, 4));
         }
         r.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Switch sw = new android.widget.Switch(this);
+        com.google.android.material.switchmaterial.SwitchMaterial sw = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         sw.setChecked(prefs.getBoolean(key, def));
         sw.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
                 new int[]{Ui.CORAL, Ui.FIELD}));

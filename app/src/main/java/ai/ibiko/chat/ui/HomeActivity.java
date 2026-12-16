@@ -77,17 +77,12 @@ public class HomeActivity extends TabsActivity {
         protected void onCreate(Bundle savedInstanceState) {
             super.onCreate(savedInstanceState);
             Ui.init(this);
-            LinearLayout root = new LinearLayout(this);
-            root.setOrientation(LinearLayout.VERTICAL);
+            // the frame (top bar, scroll, body) is res/layout/page_home.xml; the cards are drawn into the body
+            LinearLayout root = (LinearLayout) inflate(ai.ibiko.R.layout.page_home);
             root.setBackgroundColor(Ui.BG);
-            LinearLayout head = new LinearLayout(this);
-            head.setGravity(Gravity.CENTER_VERTICAL);
-            head.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8)); // Home has no close: it's the first screen
-            head.addView(Ui.text(this, "Home", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
-            business = Ui.text(this, "", 13, Ui.TEXT, true);
-            business.setTag("home_business");
-            business.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            business.setMaxWidth(Ui.dp(this, 116));
+            LinearLayout head = root.findViewById(ai.ibiko.R.id.page_head); // Home has no close: it's the first screen
+            Ui.look(root.findViewById(ai.ibiko.R.id.page_title), 19, Ui.TEXT, true);
+            business = Ui.look(root.findViewById(ai.ibiko.R.id.home_business), 13, Ui.TEXT, true);
             android.graphics.drawable.Drawable chevron = getDrawable(ai.ibiko.R.drawable.ic_chevron_down).mutate();
             chevron.setTint(Ui.SUB);
             chevron.setBounds(0, 0, Ui.dp(this, 16), Ui.dp(this, 16));
@@ -95,36 +90,17 @@ public class HomeActivity extends TabsActivity {
             business.setCompoundDrawablePadding(Ui.dp(this, 6));
             Ui.capsule(business);
             business.setOnClickListener(v -> switchBusiness());
-            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, Ui.dp(this, Toolbar.TARGET_DP));
-            bl.rightMargin = Ui.dp(this, 6);
-            head.addView(business, bl);
             // the AI model that plans the marketing: one tap to change it
             TextView model = ModelPicker.pill(this, host);
             LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, Ui.dp(this, Toolbar.TARGET_DP));
             ml.rightMargin = Ui.dp(this, 2);
-            head.addView(model, ml);
-            TextView more = Ui.text(this, "\u22EE", 22, Ui.TEXT, true);
-            more.setTag("home_menu");
-            more.setGravity(Gravity.CENTER);
-            more.setMinWidth(Ui.dp(this, 48));
-            more.setMinHeight(Ui.dp(this, 48));
-            more.setContentDescription("Menu");
+            head.addView(model, head.indexOfChild(business) + 1, ml);
+            TextView more = Ui.look(root.findViewById(ai.ibiko.R.id.home_menu), 22, Ui.TEXT, true);
             more.setOnClickListener(this::menu);
             // Ibiko's chat, one tap from Home's top bar
-            android.widget.ImageView chat = Ui.icon(this, ai.ibiko.R.drawable.ic_ibiko_chat, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-            chat.setTag("home_chat");
-            chat.setContentDescription("Chat with Ibiko");
+            android.widget.ImageView chat = Ui.iconLook(root.findViewById(ai.ibiko.R.id.home_chat), Ui.ACCENT);
             chat.setOnClickListener(v -> open("Chat with Ibiko"));
-            head.addView(chat);
-            head.addView(more);
-            root.addView(head);
-            body = new LinearLayout(this);
-            body.setOrientation(LinearLayout.VERTICAL);
-            int pad = Ui.dp(this, 16);
-            body.setPadding(pad, 0, pad, Ui.dp(this, 32));
-            ScrollView scroll = new ScrollView(this);
-            scroll.addView(body);
-            root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+            body = root.findViewById(ai.ibiko.R.id.page_body);
             setContentView(root);
         }
 

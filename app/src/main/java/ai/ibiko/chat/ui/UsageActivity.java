@@ -51,7 +51,7 @@ public final class UsageActivity extends AppCompatActivity {
         head.addView(refresh);
         root.addView(head);
 
-        ScrollView scroll = new ScrollView(this);
+        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(pad, 0, pad, Ui.dp(this, 32));
@@ -192,7 +192,7 @@ public final class UsageActivity extends AppCompatActivity {
         LinearLayout sw = new LinearLayout(this);
         sw.setGravity(Gravity.CENTER_VERTICAL);
         sw.addView(Ui.text(this, "Learn from the API models", 16, Ui.TEXT, false), new LinearLayout.LayoutParams(0, -2, 1f));
-        android.widget.Switch toggle = new android.widget.Switch(this);
+        com.google.android.material.switchmaterial.SwitchMaterial toggle = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         toggle.setChecked(learningOn(prefs));
         toggle.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
                 new int[]{Ui.CORAL, Ui.FIELD}));
@@ -206,7 +206,7 @@ public final class UsageActivity extends AppCompatActivity {
         LinearLayout ask = new LinearLayout(this);
         ask.setGravity(Gravity.CENTER_VERTICAL);
         ask.addView(Ui.text(this, "Ibiko v1 asks your API model", 16, Ui.TEXT, false), new LinearLayout.LayoutParams(0, -2, 1f));
-        android.widget.Switch asks = new android.widget.Switch(this);
+        com.google.android.material.switchmaterial.SwitchMaterial asks = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         asks.setChecked(prefs.getBoolean("ibiko1_asks_api", true));
         asks.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
                 new int[]{Ui.CORAL, Ui.FIELD}));

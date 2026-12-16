@@ -32,7 +32,7 @@ public class MyVoiceActivity extends AppCompatActivity {
     private List<MyVoice.Line> lines;
     private int at;
     private TextView progress, number, sentence, verdict, recordButton;
-    private android.widget.Switch useMine;
+    private com.google.android.material.switchmaterial.SwitchMaterial useMine;
     private volatile boolean recording;
     private Thread recorder;
     private short[] lastTake;

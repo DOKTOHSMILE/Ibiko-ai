@@ -102,7 +102,7 @@ public final class ProvidersActivity extends AppCompatActivity {
         autoText.addView(Ui.text(this, "When one runs out of its free limit, is out of credit or goes quiet, the next in your"
                 + " order answers, and it rests until its limit resets.", 12, Ui.SUB, false));
         auto.addView(autoText, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Switch toggle = new android.widget.Switch(this);
+        com.google.android.material.switchmaterial.SwitchMaterial toggle = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         toggle.setChecked(store.autoSwitch());
         toggle.setThumbTintList(android.content.res.ColorStateList.valueOf(Ui.TEXT));
         toggle.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
@@ -127,7 +127,7 @@ public final class ProvidersActivity extends AppCompatActivity {
         routeText.addView(Ui.text(this, "Quick questions go to the fast model; writing, coding, analysis and Ibiko's work to the strong one.",
                 12, Ui.SUB, false));
         route.addView(routeText, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Switch routeToggle = new android.widget.Switch(this);
+        com.google.android.material.switchmaterial.SwitchMaterial routeToggle = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         routeToggle.setChecked(store.smartRouting());
         routeToggle.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
                 new int[]{Ui.CORAL, Ui.FIELD}));
@@ -135,7 +135,7 @@ public final class ProvidersActivity extends AppCompatActivity {
         route.addView(routeToggle);
         settings.addView(route);
 
-        ScrollView scroll = new ScrollView(this);
+        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
         LinearLayout inner = new LinearLayout(this);
         inner.setOrientation(LinearLayout.VERTICAL);
         inner.addView(settings);

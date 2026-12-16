@@ -110,6 +110,7 @@ apply from: "tests.gradle"
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.12.0' // Material buttons, switches and cards
     implementation 'androidx.viewpager2:viewpager2:1.1.0' // the tab pages above the bottom bar
     implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0' // drag down to refresh a page
     implementation 'androidx.core:core:1.12.0'

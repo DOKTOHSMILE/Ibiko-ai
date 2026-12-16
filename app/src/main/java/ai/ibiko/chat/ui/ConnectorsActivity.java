@@ -54,7 +54,7 @@ public final class ConnectorsActivity extends AppCompatActivity {
                 14, Ui.SUB, false);
         lead.setPadding(pad + Ui.dp(this, 6), Ui.dp(this, 4), pad, Ui.dp(this, 8));
         root.addView(lead);
-        ScrollView scroll = new ScrollView(this);
+        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(pad, 0, pad, Ui.dp(this, 32));
@@ -137,7 +137,7 @@ public final class ConnectorsActivity extends AppCompatActivity {
             row.addView(go, new LinearLayout.LayoutParams(Ui.dp(this, ai.ibiko.IconSize.STANDARD), Ui.dp(this, ai.ibiko.IconSize.STANDARD)));
         } else {
             // the switch, like the other connectors: off keeps the account signed in but Ibiko doesn't use it
-            android.widget.Switch toggle = new android.widget.Switch(this);
+            com.google.android.material.switchmaterial.SwitchMaterial toggle = new com.google.android.material.switchmaterial.SwitchMaterial(this);
             toggle.setChecked(switchedOn);
             toggle.setContentDescription(p.shown + " on or off");
             toggle.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
@@ -176,7 +176,7 @@ public final class ConnectorsActivity extends AppCompatActivity {
         words.addView(Ui.text(this, k.title, 16, Ui.TEXT, true));
         words.addView(Ui.text(this, status(k), 12, store.ready(k) ? Ui.CORAL : Ui.SUB, false));
         row.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Switch toggle = new android.widget.Switch(this);
+        com.google.android.material.switchmaterial.SwitchMaterial toggle = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         toggle.setChecked(store.on(k));
         toggle.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
                 new int[]{Ui.CORAL, Ui.FIELD}));

@@ -51,7 +51,7 @@ public final class AdsActivity extends AppCompatActivity {
             finish();
             return;
         }
-        ScrollView scroll = new ScrollView(this);
+        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
         scroll.setBackgroundColor(Ui.BG);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);

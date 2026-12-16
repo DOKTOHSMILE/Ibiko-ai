@@ -53,51 +53,22 @@ public class InboxActivity extends TabsActivity {
             super.onCreate(savedInstanceState);
             Ui.init(this);
             store = CustomerStore.of(this);
-            LinearLayout root = new LinearLayout(this);
-            root.setOrientation(LinearLayout.VERTICAL);
+            // the frame (title, Add / Find / Refer, scroll, body) is res/layout/page_inbox.xml; customers go in the body
+            LinearLayout root = (LinearLayout) inflate(ai.ibiko.R.layout.page_inbox);
             root.setBackgroundColor(Ui.BG);
-            int pad = Ui.dp(this, 16);
-            TextView title = Ui.text(this, "Inbox", 19, Ui.TEXT, true);
-            title.setPadding(pad, Ui.dp(this, 16), pad, Ui.dp(this, 4));
+            LinearLayout top = root.findViewById(ai.ibiko.R.id.page_head);
+            Ui.look(root.findViewById(ai.ibiko.R.id.page_title), 19, Ui.TEXT, true);
             if (host.closable(this)) { // its own screen: a back arrow before the title
-                LinearLayout top = new LinearLayout(this);
-                top.setGravity(Gravity.CENTER_VERTICAL);
-                top.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), 0, 0);
-                top.addView(Ui.back(this, v -> finish()));
-                title.setPadding(0, 0, pad, 0);
-                top.addView(title);
-                root.addView(top);
-            } else {
-                root.addView(title);
+                top.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 16), 0);
+                top.addView(Ui.back(this, v -> finish()), 0);
             }
-            LinearLayout head = new LinearLayout(this);
-            head.setGravity(Gravity.CENTER_VERTICAL);
-            head.setPadding(pad, Ui.dp(this, 4), pad, Ui.dp(this, 4));
-            TextView add = Ui.button(this, "Add a customer", false);
-            add.setTag("inbox_add");
+            TextView add = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.inbox_add), false);
             add.setOnClickListener(v -> edit(null));
-            head.addView(add, new LinearLayout.LayoutParams(0, -2, 1.4f));
-            TextView find = Ui.button(this, "Find", false);
-            find.setTag("inbox_prospect");
-            find.setContentDescription("Find customers");
+            TextView find = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.inbox_prospect), false);
             find.setOnClickListener(v -> startActivity(new Intent(this, ProspectorActivity.class)));
-            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(0, -2, 1f);
-            fl.leftMargin = Ui.dp(this, 8);
-            head.addView(find, fl);
-            TextView refer = Ui.button(this, "Refer", false);
-            refer.setTag("inbox_referrals");
-            refer.setContentDescription("Referrals and newsletter");
+            TextView refer = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.inbox_referrals), false);
             refer.setOnClickListener(v -> startActivity(new Intent(this, ReferralsActivity.class)));
-            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, -2, 1f);
-            rl.leftMargin = Ui.dp(this, 8);
-            head.addView(refer, rl);
-            root.addView(head);
-            body = new LinearLayout(this);
-            body.setOrientation(LinearLayout.VERTICAL);
-            body.setPadding(pad, 0, pad, Ui.dp(this, 24));
-            ScrollView scroll = new ScrollView(this);
-            scroll.addView(body);
-            root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+            body = root.findViewById(ai.ibiko.R.id.page_body);
             setContentView(root);
         }
 

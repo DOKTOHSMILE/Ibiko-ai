@@ -288,7 +288,7 @@ final class ToolsMenu {
                         });
             case SHARE:
                 return () -> {
-                    final android.widget.Switch auto = new android.widget.Switch(a);
+                    final com.google.android.material.switchmaterial.SwitchMaterial auto = new com.google.android.material.switchmaterial.SwitchMaterial(a);
                     auto.setText("Share and post without asking me first");
                     auto.setChecked(a.prefs.getBoolean("actions_auto", false));
                     auto.setPadding(a.dp(20), a.dp(12), a.dp(20), a.dp(4));
