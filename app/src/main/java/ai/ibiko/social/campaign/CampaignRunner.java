@@ -837,6 +837,11 @@ public final class CampaignRunner extends BroadcastReceiver {
         return redraw(c, camp, it, null);
     }
 
+    /** A campaign's picture page with its photos put in (as the drawing step does), for showing it on screen. */
+    public static String forDrawing(Context c, Campaign camp, String html) {
+        return CampaignArt.inline(c, camp, catalog(c, camp).inline(html));
+    }
+
     /** As above, with {@code page} (a picture the model designed) in place of the formula's when given. */
     public static File redraw(Context c, Campaign camp, Campaign.Item it, String page) {
         if (it.headline.isEmpty()) {
@@ -929,6 +934,13 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
             LiveMaking.stage("Moving words that overlapped, so every word reads clearly");
             it.seed = DesignGen.freshSeed(it.id + tries);
+            it.designed = false;
+            it.imageHtml = CampaignPlanner.picture(camp, it, Catalog.photoOf(camp, it));
+            at = CampaignImage.sizeOf(it.imageHtml);
+            d = CampaignImage.drawn(c, CampaignArt.inline(c, camp, catalog(c, camp).inline(it.imageHtml)), out, at[0], at[1]);
+        }
+        if (d.file == null && it.designed && !it.headline.isEmpty()) {
+            // the model's design couldn't be drawn at all (no library, a broken page): Ibiko's own, as the last resort
             it.designed = false;
             it.imageHtml = CampaignPlanner.picture(camp, it, Catalog.photoOf(camp, it));
             at = CampaignImage.sizeOf(it.imageHtml);

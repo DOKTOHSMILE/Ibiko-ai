@@ -305,6 +305,26 @@ public final class MediaViewActivity extends AppCompatActivity {
         }).show();
     }
 
+    private static final int EDIT_DESIGN = 41;
+
+    /** The post this picture was drawn for, when its picture is a flier the model designed; null otherwise. */
+    private Campaign.Item flierItem(Campaign c) {
+        for (Campaign.Item it : c.items) {
+            if (file.getPath().equals(it.imagePath) && !ai.ibiko.social.campaign.FlierDesign.layersOf(it.imageHtml).isEmpty()) {
+                return it;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == EDIT_DESIGN && result == RESULT_OK) {
+            recreate(); // the flier was drawn again: show it as it is now
+        }
+    }
+
     /** Turn a picture, or change the post it belongs to (its words, design or video) on its campaign's page. */
     private void edit() {
         final List<String> labels = new ArrayList<String>();
@@ -317,6 +337,11 @@ public final class MediaViewActivity extends AppCompatActivity {
         }
         Library.Media m = media();
         final Campaign c = m == null || m.campaign.isEmpty() ? null : CampaignRunner.store(this).get(m.campaign);
+        final Intent design = c == null || video ? null : FlierEditActivity.of(this, c, flierItem(c));
+        if (design != null) {
+            labels.add("Edit the design (move, resize, retype)");
+            does.add(() -> startActivityForResult(design, EDIT_DESIGN));
+        }
         if (c != null) {
             labels.add(video ? "Change the post's words or video" : "Change the post's words or design");
             does.add(() -> startActivity(new Intent(this, CampaignActivity.class).putExtra(CampaignActivity.EXTRA_ID, c.id)));
