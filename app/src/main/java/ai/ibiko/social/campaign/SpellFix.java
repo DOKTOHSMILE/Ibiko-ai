@@ -115,7 +115,7 @@ public final class SpellFix {
     public static void redraw(Campaign c, List<Campaign.Item> items) {
         for (Campaign.Item it : items) {
             it.designed = false;
-            it.imageHtml = CampaignPlanner.picture(c, it, it.product.isEmpty() ? "" : Catalog.PHOTO + Catalog.safe(it.product));
+            it.imageHtml = CampaignPlanner.picture(c, it, Catalog.photoOf(c, it)); // the photo this post was given, of the product's several
             it.imagePath = "";
         }
     }
