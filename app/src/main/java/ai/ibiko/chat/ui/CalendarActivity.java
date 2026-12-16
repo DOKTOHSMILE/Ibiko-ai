@@ -35,6 +35,7 @@ public class CalendarActivity extends TabsActivity {
 
     /** The page itself: the screen's own code, shown in the tab screen's pager. */
     static final class Page extends TabPage {
+        private TopBar bar;
         Page(TabsActivity host) {
             super(host, TabBar.CALENDAR);
         }
@@ -62,12 +63,8 @@ public class CalendarActivity extends TabsActivity {
             // the frame (title bar, scroll, body) is res/layout/page_calendar.xml; the calendar is drawn into the body
             LinearLayout root = (LinearLayout) inflate(ai.ibiko.R.layout.page_calendar);
             root.setBackgroundColor(Ui.BG);
-            LinearLayout head = root.findViewById(ai.ibiko.R.id.page_head);
-            Ui.look(root.findViewById(ai.ibiko.R.id.page_title), 19, Ui.TEXT, true);
-            if (host.closable(this)) { // its own screen: a back arrow; as a tab it has none
-                head.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 4));
-                head.addView(Ui.back(this, v -> finish()), 0);
-            }
+            // the top bar (business, model, chat, menu) is the same on every tab: res/layout/top_bar.xml
+            bar = TopBar.bind(this, root, "Calendar", this::draw);
             LinearLayout body = root.findViewById(ai.ibiko.R.id.page_body);
 
             // Month, Week or Grid; posts are dragged to another day in Month and Week
@@ -136,6 +133,7 @@ public class CalendarActivity extends TabsActivity {
         @Override
         protected void onResume() {
             super.onResume();
+            bar.showBusiness(); // switched on another tab, it shows here too
             draw(); // back from a campaign or an edit
         }
 

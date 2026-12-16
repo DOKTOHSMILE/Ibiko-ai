@@ -11,6 +11,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import ai.ibiko.social.campaign.Campaign;
+import ai.ibiko.social.campaign.CampaignBoard;
 import ai.ibiko.social.campaign.CampaignMedia;
 import ai.ibiko.social.campaign.CampaignRunner;
 import ai.ibiko.social.campaign.Library;
@@ -19,8 +20,9 @@ import java.io.File;
 import java.util.List;
 
 /**
- * Two lists from all campaigns, each its own tab: the media library (every picture and video, to reuse on another
- * campaign or share) and the results (every post that went out, best first, with its numbers and a link to it).
+ * The Activity tab, what the business has going on, in three lists from all campaigns: the campaigns (running first,
+ * then coming up, each one tap from its page), the results (every post that went out, best first, with its numbers and
+ * a link to it) and the media library (every picture and video, to view full size, reuse on another campaign or share).
  */
 public class LibraryActivity extends TabsActivity {
     @Override
@@ -29,7 +31,7 @@ public class LibraryActivity extends TabsActivity {
     }
 
     public static final String EXTRA_TAB = Page.EXTRA_TAB;
-    public static final String MEDIA = Page.MEDIA, RESULTS = Page.RESULTS;
+    public static final String MEDIA = Page.MEDIA, RESULTS = Page.RESULTS, CAMPAIGNS = Page.CAMPAIGNS;
 
     public static Intent intent(android.content.Context c, String tab) {
         return Page.intent(c, tab);
@@ -42,11 +44,12 @@ public class LibraryActivity extends TabsActivity {
         }
 
         public static final String EXTRA_TAB = "tab";
-        public static final String MEDIA = "media", RESULTS = "results";
+        public static final String MEDIA = "media", RESULTS = "results", CAMPAIGNS = "campaigns";
 
         private LinearLayout body;
         private String tab = MEDIA;
-        private TextView mediaTab, resultsTab;
+        private TextView campaignsTab, mediaTab, resultsTab;
+        private TopBar bar;
 
         public static Intent intent(android.content.Context c, String tab) {
             return new Intent(c, LibraryActivity.class).putExtra(EXTRA_TAB, tab);
@@ -56,17 +59,15 @@ public class LibraryActivity extends TabsActivity {
         protected void onCreate(Bundle savedInstanceState) {
             super.onCreate(savedInstanceState);
             Ui.init(this);
-            tab = MEDIA.equals(getIntent().getStringExtra(EXTRA_TAB)) ? MEDIA : RESULTS; // a tab of the app shows the results
-            // the frame (title bar, Media / Post results, scroll, body) is res/layout/page_results.xml
+            String asked = getIntent().getStringExtra(EXTRA_TAB);
+            tab = MEDIA.equals(asked) || RESULTS.equals(asked) ? asked : CAMPAIGNS; // a tab of the app opens on the campaigns
+            // the frame (top bar, Campaigns / Results / Media, scroll, body) is res/layout/page_results.xml
             LinearLayout root = (LinearLayout) inflate(ai.ibiko.R.layout.page_results);
             root.setBackgroundColor(Ui.BG);
-            LinearLayout head = root.findViewById(ai.ibiko.R.id.page_head);
-            TextView title = Ui.look(root.findViewById(ai.ibiko.R.id.page_title), 19, Ui.TEXT, true);
-            title.setText(MEDIA.equals(tab) ? "Library" : "Results");
-            if (host.closable(this)) { // opened on its own (the media library); as a tab it has none
-                head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
-                head.addView(Ui.back(this, v -> finish()), 0);
-            }
+            // the top bar (business, model, chat, menu) is the same on every tab: res/layout/top_bar.xml
+            bar = TopBar.bind(this, root, MEDIA.equals(asked) && host.closable(this) ? "Library" : "Activity", () -> show(tab));
+            campaignsTab = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.results_campaigns), false);
+            campaignsTab.setOnClickListener(v -> show(CAMPAIGNS));
             mediaTab = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.results_media), false);
             resultsTab = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.results_posts), false);
             mediaTab.setOnClickListener(v -> show(MEDIA));
@@ -78,20 +79,99 @@ public class LibraryActivity extends TabsActivity {
         @Override
         protected void onResume() {
             super.onResume();
+            bar.showBusiness(); // switched on another tab, it shows here too
             show(tab);
         }
 
         private void show(String which) {
             tab = which;
+            campaignsTab.setAlpha(CAMPAIGNS.equals(tab) ? 1f : 0.55f);
             mediaTab.setAlpha(MEDIA.equals(tab) ? 1f : 0.55f);
             resultsTab.setAlpha(RESULTS.equals(tab) ? 1f : 0.55f);
             body.removeAllViews();
             List<Campaign> all = CampaignRunner.store(this).all();
-            if (MEDIA.equals(tab)) {
+            if (CAMPAIGNS.equals(tab)) {
+                campaigns(all);
+            } else if (MEDIA.equals(tab)) {
                 media(all);
             } else {
                 results(all);
             }
+        }
+
+        // ------------------------------------------------------------ campaigns
+
+        /** The campaigns: running first, then coming up, then the latest finished; each opens its own page. */
+        private void campaigns(List<Campaign> all) {
+            long now = System.currentTimeMillis();
+            java.util.Set<String> planning = new java.util.HashSet<String>();
+            for (Campaign c : all) {
+                if (ai.ibiko.social.campaign.CampaignDraft.planning(c.id) != null) {
+                    planning.add(c.id);
+                }
+            }
+            List<Campaign> running = CampaignBoard.of(all, CampaignBoard.Bucket.RUNNING, planning, now);
+            List<Campaign> upcoming = CampaignBoard.of(all, CampaignBoard.Bucket.UPCOMING, planning, now);
+            List<Campaign> past = CampaignBoard.of(all, CampaignBoard.Bucket.PAST, planning, now);
+            if (all.isEmpty()) {
+                body.addView(Ui.text(this, "No campaigns yet. Tap + below to plan your first one; it shows here while it runs.",
+                        13, Ui.SUB, false), Ui.wide(this, 4));
+                return;
+            }
+            section("Running now", running, planning, now, "Nothing is running right now.");
+            section("Coming up", upcoming, planning, now, null);
+            section("Finished", past.subList(0, Math.min(3, past.size())), planning, now, null);
+            TextView every = Ui.button(this, "All campaigns", false);
+            every.setTag("activity_all_campaigns");
+            every.setOnClickListener(v -> startActivity(new Intent(this, CampaignsActivity.class)));
+            body.addView(every, Ui.wide(this, 16));
+        }
+
+        private void section(String title, List<Campaign> list, java.util.Set<String> planning, long now, String none) {
+            if (list.isEmpty() && none == null) {
+                return;
+            }
+            body.addView(Ui.text(this, title, 15, Ui.TEXT, true), Ui.wide(this, body.getChildCount() == 0 ? 4 : 18));
+            if (list.isEmpty()) {
+                body.addView(Ui.text(this, none, 13, Ui.SUB, false), Ui.wide(this, 4));
+                return;
+            }
+            for (Campaign c : list) {
+                body.addView(campaignCard(c, planning.contains(c.id), now), Ui.wide(this, 8));
+            }
+        }
+
+        /** One campaign: its name and state, how many posts went out, and when the next one goes. */
+        private android.view.View campaignCard(final Campaign c, boolean planning, long now) {
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+            card.setBackground(Ui.round(this, Ui.CARD, Ui.LINE, 16));
+            Ui.press(card);
+            card.setTag("activity_campaign_" + c.id);
+            LinearLayout top = new LinearLayout(this);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            String name = c.name == null || c.name.trim().isEmpty() ? "Campaign" : c.name.trim();
+            TextView n = Ui.text(this, name, 15, Ui.TEXT, true);
+            n.setMaxLines(1);
+            n.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            top.addView(n, new LinearLayout.LayoutParams(0, -2, 1f));
+            String state = CampaignBoard.state(c, planning, now);
+            top.addView(Ui.text(this, state, 12, "Running".equals(state) ? Ui.GREEN : Ui.SUB, true));
+            card.addView(top);
+            int posted = CampaignBoard.posted(c);
+            StringBuilder line = new StringBuilder(posted + " of " + c.items.size() + (c.items.size() == 1 ? " post" : " posts")
+                    + " out");
+            Campaign.Item next = CampaignBoard.next(c);
+            if (next != null) {
+                line.append(" \u00B7 next ").append(android.text.format.DateUtils.getRelativeTimeSpanString(next.at, now,
+                        android.text.format.DateUtils.MINUTE_IN_MILLIS)).append(" on ").append(CampaignRunner.shown(next.network));
+            }
+            card.addView(Ui.text(this, line.toString(), 13, Ui.SUB, false), Ui.wide(this, 4));
+            card.setContentDescription(name + ", " + state + ". " + line + ". Open the campaign");
+            card.setOnClickListener(v -> startActivity(new Intent(this, CampaignActivity.class)
+                    .putExtra(CampaignActivity.EXTRA_ID, c.id)));
+            return card;
         }
 
         // ------------------------------------------------------------ media
@@ -100,7 +180,8 @@ public class LibraryActivity extends TabsActivity {
             List<Library.Media> files = Library.media(all, p -> new File(p).isFile());
             body.addView(Ui.text(this, files.isEmpty() ? "No pictures or videos yet. Add photos to a campaign, or let"
                     + " Ibiko draw its posts; they all gather here." : files.size() + (files.size() == 1 ? " file" : " files")
-                    + " across your campaigns. Tap one to use it again or share it.", 13, Ui.SUB, false), Ui.wide(this, 4));
+                    + " across your campaigns. Tap one to see it full size (pinch to zoom); press and hold it to use it"
+                    + " again or share it.", 13, Ui.SUB, false), Ui.wide(this, 4));
             int side = Ui.dp(this, 104);
             LinearLayout row = null;
             for (int i = 0; i < files.size(); i++) {
@@ -125,7 +206,13 @@ public class LibraryActivity extends TabsActivity {
                 TextView used = Ui.text(this, m.usedBy.size() == 1 ? m.usedBy.get(0) : m.usedBy.size() + " uses", 11, Ui.SUB, false);
                 used.setMaxLines(2);
                 cell.addView(used, Ui.wide(this, 2));
-                cell.setOnClickListener(v -> mediaMenu(m));
+                cell.setOnClickListener(v -> view(m)); // full size: pictures zoom, videos play
+                cell.setOnLongClickListener(v -> {
+                    mediaMenu(m);
+                    return true;
+                });
+                cell.setContentDescription((CampaignMedia.moving(m.path) ? "Video" : "Picture") + " from "
+                        + (m.usedBy.isEmpty() ? "a campaign" : m.usedBy.get(0)) + ". Tap to view, press and hold for more");
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
                 lp.setMarginStart(i % 3 == 0 ? 0 : Ui.dp(this, 8));
                 row.addView(cell, lp);
@@ -139,9 +226,24 @@ public class LibraryActivity extends TabsActivity {
             }
         }
 
+        /** Shows a picture full screen to pinch and zoom, or plays a video. */
+        private void view(Library.Media m) {
+            if (CampaignMedia.moving(m.path)) {
+                startActivity(new Intent(this, MediaPlayActivity.class).putExtra(MediaPlayActivity.EXTRA_PATH, m.path)
+                        .putExtra(MediaPlayActivity.EXTRA_VIDEO, true));
+            } else {
+                startActivity(new Intent(this, ImageViewActivity.class).putExtra(ImageViewActivity.EXTRA_PATH, m.path));
+            }
+        }
+
         private void mediaMenu(final Library.Media m) {
-            String[] labels = {"Use on a campaign's next posts", "Share", "Where it's used"};
+            String[] labels = {"View full size", "Use on a campaign's next posts", "Share", "Where it's used"};
             new androidx.appcompat.app.AlertDialog.Builder(this).setItems(labels, (d, which) -> {
+                if (which == 0) {
+                    view(m);
+                    return;
+                }
+                which--;
                 if (which == 0) {
                     pickCampaign(m);
                 } else if (which == 1) {
