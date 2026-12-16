@@ -139,7 +139,7 @@ public final class TabBar {
                 t.setCompoundDrawablesRelative(null, icon, null, null);
                 t.setCompoundDrawablePadding(Ui.dp(a, 4));
             }
-            t.setTag("tab_" + tab.toLowerCase(java.util.Locale.ROOT));
+            t.setTag(RESULTS.equals(tab) ? "tab_results" : "tab_" + tab.toLowerCase(java.util.Locale.ROOT)); // stable tag after the rename to Activity
             t.setContentDescription(tab + (on ? ", selected" : ""));
             if (on) {
                 t.setBackground(Ui.round(a, Ui.FIELD, 0, 22));
