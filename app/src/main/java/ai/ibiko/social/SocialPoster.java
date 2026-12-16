@@ -619,6 +619,9 @@ public final class SocialPoster {
                 s.setAllowFileAccess(false);
                 s.setAllowContentAccess(true);
                 s.setUserAgentString(SocialWeb.userAgent(app));
+                // Facebook text only: other people's pictures aren't fetched, so the page loads fast on a slow line;
+                // the post's own picture is a file on the phone, so it still shows and uploads
+                s.setBlockNetworkImage(SocialWeb.textOnly(p));
                 CookieManager.getInstance().setAcceptCookie(true);
                 w.setWebChromeClient(new android.webkit.WebChromeClient() {
                     @Override

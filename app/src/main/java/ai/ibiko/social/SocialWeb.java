@@ -644,6 +644,14 @@ public final class SocialWeb {
             + "||l.indexOf('/status/')>=0||l.indexOf('/comments/')>=0)n++;}return n;})()";
 
     /** The page in a WebView that isn't shown: where it ended up and its text, or null when it didn't load. */
+    /**
+     * Whether Ibiko loads this network's pages as text only (no pictures fetched): Facebook, for speed on small phones
+     * and slow lines. Its basic HTML site (mbasic.facebook.com) is closed to browsers now, so this is the fast way.
+     */
+    public static boolean textOnly(Platform p) {
+        return p == Platform.FACEBOOK;
+    }
+
     static String[] load(Context c, final Platform p, final String url) {
         return load(c, p, url, PAGE_MS);
     }
@@ -667,6 +675,7 @@ public final class SocialWeb {
                 s.setAllowFileAccess(false);
                 s.setAllowContentAccess(false);
                 s.setUserAgentString(userAgent(app));
+                s.setBlockNetworkImage(textOnly(p)); // reading a page needs its words, not its pictures
                 CookieManager.getInstance().setAcceptCookie(true);
                 w.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
                         android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY));
