@@ -150,10 +150,7 @@ public final class CampaignMedia {
             if (it.own) {
                 continue;
             }
-            it.own = true;
-            it.imagePath = left.remove(0);
-            it.imageHtml = "";
-            it.designed = false;
+            take(c, it, left.remove(0));
             on.add(it);
         }
         c.media.addAll(left);
@@ -172,7 +169,9 @@ public final class CampaignMedia {
             for (int i = 0; i < on.size(); i++) {
                 s.append(i == 0 ? "" : ", ").append(when.format(new java.util.Date(on.get(i).at)));
             }
-            s.append(", posted as they are.");
+            s.append(moving > 0 && still == 0 ? ", posted as they are." : moving > 0
+                    ? ": pictures set in a banner with the sale details, videos posted as they are."
+                    : ", each set in a banner with the sale details.");
         }
         if (!left.isEmpty()) {
             s.append(' ').append(left.size()).append(left.size() == 1 ? " waits" : " wait")
@@ -181,15 +180,101 @@ public final class CampaignMedia {
         return s.toString();
     }
 
+    /**
+     * A post takes the person's file: a still picture goes inside the post's banner (its headline, price and contacts
+     * around it, framed alone or in a collage with the campaign's other photos); a video or animation goes as it is.
+     */
+    static void take(Campaign c, Campaign.Item it, String file) {
+        it.imageHtml = "";
+        it.designed = false;
+        if (moving(file)) {
+            it.own = true;
+            it.imagePath = file;
+            it.ownPhoto = "";
+            return;
+        }
+        frame(c, it, file);
+    }
+
+    /** Sets {@code file} inside the post's banner (it is drawn when shown or posted). */
+    public static void frame(Campaign c, Campaign.Item it, String file) {
+        it.own = false;
+        it.ownPhoto = file;
+        it.imagePath = "";
+        it.designed = false;
+        if (it.headline == null || it.headline.trim().isEmpty()) {
+            it.headline = Grounded.headline(c.brief, productOf(c, it));
+        }
+        it.imageHtml = CampaignPlanner.picture(c, it, "");
+    }
+
+    /** The post's photo back as it was, posted without the banner. */
+    public static void plain(Campaign.Item it) {
+        if (it.ownPhoto.isEmpty()) {
+            return;
+        }
+        it.own = true;
+        it.imagePath = it.ownPhoto;
+        it.ownPhoto = "";
+        it.imageHtml = "";
+        it.designed = false;
+    }
+
+    private static Product productOf(Campaign c, Campaign.Item it) {
+        for (Product p : c.brief.products) {
+            if (p.id.equals(it.product)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The banner's pictures for a post with the person's photo: that photo first, then the post's added photos, then
+     * the campaign's other photos in turn (so posts differ), four at most; with the product's real price.
+     */
+    static AdPoster.Art framedArt(Campaign c, Campaign.Item it) {
+        AdPoster.Art a = new AdPoster.Art();
+        java.util.LinkedHashSet<String> pics = new java.util.LinkedHashSet<String>();
+        pics.add(it.ownPhoto);
+        for (String p : it.photos) {
+            if (!moving(p)) {
+                pics.add(p);
+            }
+        }
+        List<String> others = new ArrayList<String>();
+        for (Campaign.Item o : c.items) {
+            if (!o.ownPhoto.isEmpty() && !o.ownPhoto.equals(it.ownPhoto) && !others.contains(o.ownPhoto)) {
+                others.add(o.ownPhoto);
+            }
+        }
+        int from = Math.floorMod(it.id.hashCode(), Math.max(1, others.size()));
+        for (int i = 0; i < others.size() && pics.size() < 4; i++) {
+            pics.add(others.get((from + i) % others.size()));
+        }
+        for (String p : pics) {
+            if (a.framed.size() < 4 && !p.isEmpty()) {
+                a.framed.add(address(p));
+            }
+        }
+        a.price = AdPoster.priceOf(c, it);
+        return a;
+    }
+
+    /** How the poster names a picture: in the campaign's media folder by name (put in when drawn), else its path. */
+    static String address(String path) {
+        File f = new File(path);
+        File dir = f.getParentFile();
+        return dir != null && "media".equals(dir.getName()) && f.getName().matches("[\\w-][\\w.-]*")
+                ? CampaignArt.ART + "media/" + f.getName() : "file://" + path;
+    }
+
     /** A post just written takes the next picture waiting in the pool, if any. */
     static void fromPool(Campaign c, Campaign.Item it) {
         while (!c.media.isEmpty()) {
             String f = c.media.remove(0);
             if (new File(f).isFile()) {
-                it.own = true;
-                it.imagePath = f;
-                it.imageHtml = "";
-                it.designed = false;
+                take(c, it, f);
                 return;
             }
         }

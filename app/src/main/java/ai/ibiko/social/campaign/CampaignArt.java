@@ -182,7 +182,9 @@ public final class CampaignArt {
     /** Everything a poster may show for this campaign: the main photo and the tiles (made on first use). */
     public static AdPoster.Art art(Context c, Campaign camp, Campaign.Item it) {
         AdPoster.Art a = new AdPoster.Art();
-        if (!it.product.isEmpty()) {
+        if (!it.ownPhoto.isEmpty()) {
+            a = CampaignMedia.framedArt(camp, it); // the person's own photos, framed in the banner
+        } else if (!it.product.isEmpty()) {
             a.hero = Catalog.photoOf(camp, it); // the real product leads (one of its photos)
         } else {
             File h = heroFor(c, camp, it); // a photo of its own for each post, so no two posts look alike
@@ -294,7 +296,8 @@ public final class CampaignArt {
             return html;
         }
         File dir = new File(new File(c.getFilesDir(), "campaigns"), CampaignRunner.safe(camp.id));
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(ART) + "([\\w.-]+)").matcher(html);
+        // a campaign photo by its name, or a picture the person added (in its media folder)
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(ART) + "((?:media/)?[\\w-][\\w.-]*)").matcher(html);
         StringBuffer out = new StringBuffer();
         while (m.find()) {
             File f = new File(dir, m.group(1));
