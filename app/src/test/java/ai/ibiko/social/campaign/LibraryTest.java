@@ -33,6 +33,18 @@ public class LibraryTest {
     }
 
     @Test
+    public void madeVideosShowInTheMediaToo() {
+        Campaign c = new Campaign();
+        c.id = "c2";
+        c.name = "Land";
+        c.items.add(item("v", "tiktok", "/m/v.jpg", Campaign.State.PLANNED, 1));
+        c.items.add(item("p", "x", "/m/p.jpg", Campaign.State.PLANNED, 2));
+        List<Library.Media> m = Library.media(Arrays.asList(c), p -> true, (camp, it) -> "v".equals(it.id) ? "/m/v-studio.mp4" : null);
+        assertEquals("/m/v-studio.mp4", m.get(0).path);
+        assertEquals(3, m.size());
+    }
+
+    @Test
     public void resultsBestFirst() {
         Campaign c = new Campaign();
         c.items.add(item("low", "x", "", Campaign.State.POSTED, 1));

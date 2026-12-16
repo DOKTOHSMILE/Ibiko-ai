@@ -105,6 +105,11 @@ public final class PlanningCard {
             made += picture(c, camp, it) != null ? 1 : 0;
         }
         boolean planning = now != null;
+        if (!planning && made == pictured.size() && !camp.aiVideo) {
+            // the plan's pictures are drawn: its videos are made now too, ready to play when it is reviewed (paid AI
+            // video clips wait for approval)
+            CampaignRunner.videosAhead(c, camp);
+        }
         title.setText(planning ? "Planning " + name : "The plan for " + name + " is ready");
         line.setText(planning ? now : camp.items.size() + (camp.items.size() == 1 ? " post" : " posts")
                 + (pictured.isEmpty() ? "" : ", " + made + " of " + pictured.size() + " pictures made") + ". Tap to review.");
@@ -140,7 +145,8 @@ public final class PlanningCard {
         for (int i = 0; i < n; i++) {
             Campaign.Item it = i < pictured.size() ? pictured.get(i) : null;
             File f = it == null ? null : picture(c, camp, it);
-            want.add(f != null ? f.getPath() : "");
+            File v = it == null || !CampaignRunner.isVideo(camp, it) ? null : CampaignRunner.madeVideo(c, camp, it);
+            want.add((f != null ? f.getPath() : "") + (v != null ? "|" + v.getPath() : "")); // a video made: the tile shows it
         }
         if (want.equals(shown) && grid.getChildCount() > 0) {
             return;
@@ -168,6 +174,9 @@ public final class PlanningCard {
                 tile.setTag("planning_picture");
                 if (c instanceof Activity) {
                     PostGrid.thumb((Activity) c, pic, null, f.getPath(), side);
+                    if (CampaignRunner.isVideo(camp, it)) {
+                        VideoTile.dress((Activity) c, tile, pic, null, CampaignRunner.madeVideo(c, camp, it), false, 0);
+                    }
                 }
             } else {
                 tile.addView(new Shimmer(c), new FrameLayout.LayoutParams(-1, -1));

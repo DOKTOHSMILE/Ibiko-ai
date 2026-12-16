@@ -222,7 +222,13 @@ public class LibraryActivity extends TabsActivity {
         // ------------------------------------------------------------ media
 
         private void media(List<Campaign> all) {
-            List<Library.Media> files = Library.media(all, p -> new File(p).isFile());
+            List<Library.Media> files = Library.media(all, p -> new File(p).isFile(), (c, it) -> {
+                if (!CampaignRunner.isVideo(c, it)) {
+                    return null;
+                }
+                File v = CampaignRunner.madeVideo(host, c, it);
+                return v == null ? null : v.getPath();
+            });
             body.addView(Ui.text(this, files.isEmpty() ? "No pictures or videos yet. Add photos to a campaign, or let"
                     + " Ibiko draw its posts; they all gather here." : files.size() + (files.size() == 1 ? " file" : " files")
                     + " across your campaigns. Tap one to see it full size (pinch to zoom); press and hold it to use it"
@@ -241,12 +247,16 @@ public class LibraryActivity extends TabsActivity {
                 pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 pic.setBackground(Ui.round(this, Ui.CARD, 0, 12));
                 pic.setClipToOutline(true);
-                TextView instead = Ui.text(this, CampaignMedia.moving(m.path) ? "▶ Video" : "Picture", 12, Ui.SUB, false);
+                TextView instead = Ui.text(this, CampaignMedia.moving(m.path) ? "Video" : "Picture", 12, Ui.SUB, false);
                 instead.setGravity(Gravity.CENTER);
                 android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
                 frame.addView(instead, new android.widget.FrameLayout.LayoutParams(-1, -1));
                 frame.addView(pic, new android.widget.FrameLayout.LayoutParams(-1, -1));
-                PostGrid.thumb(host, pic, instead, m.path, side);
+                if (CampaignMedia.moving(m.path)) {
+                    VideoTile.dress(host, frame, pic, instead, new File(m.path), false, 0); // first frame, play button, length
+                } else {
+                    PostGrid.thumb(host, pic, instead, m.path, side);
+                }
                 cell.addView(frame, new LinearLayout.LayoutParams(-1, side));
                 TextView used = Ui.text(this, m.usedBy.size() == 1 ? m.usedBy.get(0) : m.usedBy.size() + " uses", 11, Ui.SUB, false);
                 used.setMaxLines(2);

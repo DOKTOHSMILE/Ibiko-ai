@@ -45,11 +45,20 @@ public final class Library {
 
     /** Every file in the campaigns (paths that exist, as {@code exists} says), each once. */
     public static List<Media> media(List<Campaign> campaigns, java.util.function.Predicate<String> exists) {
+        return media(campaigns, exists, null);
+    }
+
+    /** As above, with each post's made video too ({@code video}: its file's path, or null when it isn't made). */
+    public static List<Media> media(List<Campaign> campaigns, java.util.function.Predicate<String> exists,
+            java.util.function.BiFunction<Campaign, Campaign.Item, String> video) {
         Map<String, Media> out = new LinkedHashMap<String, Media>();
         List<Campaign> newest = new ArrayList<Campaign>(campaigns);
         newest.sort((a, b) -> Long.compare(b.createdAt, a.createdAt));
         for (Campaign c : newest) {
             for (Campaign.Item it : c.items) {
+                if (video != null) {
+                    add(out, c, video.apply(c, it), c.name + ": " + CampaignRunner.shown(it.network) + " " + it.code(), exists);
+                }
                 add(out, c, it.imagePath, c.name + ": " + CampaignRunner.shown(it.network) + " " + it.code(), exists);
                 for (String p : it.photos) {
                     add(out, c, p, c.name + ": " + CampaignRunner.shown(it.network) + " " + it.code(), exists);
