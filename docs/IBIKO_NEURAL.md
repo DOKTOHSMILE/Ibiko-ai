@@ -100,7 +100,6 @@ happens only if it measures better there too.
 | Unknown words | frequency pieces | **real word parts that rebuild the word exactly** (un- + friendliness, over- + thinking), else BPE pieces, else UTF-8 bytes |
 | Numbers | pieces | **digit by digit** |
 | Tokens per word, English sample | 1.53 | **1.03** |
-| Tokens per word, Pidgin sample | 1.38 | **0.94** |
 | Splits that fall on real word parts (24-word set) | 22/35 (63%) | **4/4 (100%)** |
 
 Notes on the measurements:

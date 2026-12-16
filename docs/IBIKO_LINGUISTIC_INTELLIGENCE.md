@@ -107,7 +107,7 @@ gives the words it is in, what is meant, why it was read so, and how sure the cl
 
 | Figure | Example | Classifier |
 |---|---|---|
-| Idiom | break the ice → start a conversation | the sayings table (`knowledge/language/expressions.tsv`, Wiktionary + Nigerian and Pidgin sayings), when the saying is a phrase |
+| Idiom | break the ice → start a conversation | the sayings table (`knowledge/language/expressions.tsv`, Wiktionary + Nigerian English sayings), when the saying is a phrase |
 | Proverb | actions speak louder than words | a saying that is a whole statement of general truth or advice (a subject and a simple-aspect verb, or "don't…/never…/a…/the early…") |
 | Metaphor | my boss is a dragon; time is money | "X is a N" where X and N are different kinds (person ≠ animal; an idea ≠ a substance), or a conventional one from the table |
 | Simile | brave as a lion; runs like the wind | "as ADJ as a N" / "VERB like a N" where N is an animal, a thing or nature; a person compared with a person ("as tall as his brother") is a plain comparison, and "I like a challenge" is liking |

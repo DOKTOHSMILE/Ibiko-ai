@@ -17,7 +17,7 @@ public class MoodTest {
     @Test
     public void readsTheLastThingTheySaid() {
         assertEquals("", Mood.of(new Customer()));
-        assertEquals(Mood.CURIOUS, Mood.of(said("them: how much be the black one?")));
+        assertEquals(Mood.CURIOUS, Mood.of(said("them: how much is the black one?")));
         assertEquals(Mood.CURIOUS, Mood.of(said("them: is it original?")));
         assertEquals(Mood.KEEN, Mood.of(said("them: how much?", "us: ₦15,000", "them: ok send account number")));
         assertEquals(Mood.KEEN, Mood.of(said("them: I want two, deliver to Yaba")));

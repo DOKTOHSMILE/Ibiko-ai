@@ -63,20 +63,19 @@ public final class ProductKit {
         if (p == null || p.name.trim().isEmpty() || p.soldOut()) {
             return out;
         }
-        boolean pidgin = b != null && b.voice.toLowerCase(Locale.ROOT).contains("pidgin");
         String name = p.name.trim(), price = price(p.price);
         String about = firstSentence(p.about);
-        String sizes = p.variants.trim().isEmpty() ? "" : (pidgin ? "E dey for: " : "Available in: ") + p.variants.trim();
-        String few = fewLeft(p.stock, pidgin);
+        String sizes = p.variants.trim().isEmpty() ? "" : "Available in: " + p.variants.trim();
+        String few = fewLeft(p.stock);
         String chat = b == null ? null : WhatsApp.link(b.whatsapp, "Hi, I want the " + name);
-        String ask = pidgin ? "Send us message for WhatsApp" : "Chat with us on WhatsApp to order";
-        String act = chat == null ? (pidgin ? "Send us DM to order." : "Send us a message to order.") : ask + ": " + chat;
+        String ask = "Chat with us on WhatsApp to order";
+        String act = chat == null ? "Send us a message to order." : ask + ": " + chat;
         String head = name + (price.isEmpty() ? "" : " – " + price);
 
         out.add(new Piece(Network.FACEBOOK, join(head, about, sizes, few, act), ""));
         out.add(new Piece(Network.INSTAGRAM, join(head, about, sizes, few, chat == null ? act
-                : (pidgin ? "Send us message for WhatsApp (link for bio)." : "Order on WhatsApp: link in bio.")), ""));
-        out.add(new Piece(Network.WHATSAPP, cut(join(head, about, few, pidgin ? "Reply this status to order." : "Reply to this status to order."),
+                : "Order on WhatsApp: link in bio."), ""));
+        out.add(new Piece(Network.WHATSAPP, cut(join(head, about, few, "Reply to this status to order."),
                 Network.WHATSAPP.most), ""));
         String x = join(head, about, act);
         if (x.length() > Network.X.most) {
@@ -143,13 +142,13 @@ public final class ProductKit {
         return "₦" + String.format(Locale.ROOT, "%,d", Long.parseLong(d));
     }
 
-    private static String fewLeft(String stock, boolean pidgin) {
+    private static String fewLeft(String stock) {
         String s = stock == null ? "" : stock.trim();
         if (!s.matches("[0-9]{1,4}")) {
             return "";
         }
         int n = Integer.parseInt(s);
-        return n > 0 && n <= 5 ? (pidgin ? "Na only " + n + " remain." : "Only " + n + " left.") : "";
+        return n > 0 && n <= 5 ? "Only " + n + " left." : "";
     }
 
     private static String firstSentence(String about) {

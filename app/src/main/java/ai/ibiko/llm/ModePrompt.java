@@ -95,10 +95,9 @@ public final class ModePrompt {
             + " you say them, for the good of the person and the people around them. When it truly helps, draw on Stoic"
             + " calm, Viktor Frankl on meaning, Daniel Kahneman on how judgement goes wrong, and Myles Munroe's view that"
             + " wealth is the reward for solving people's problems with excellence; never preach or name them for show."
-            + " On sad news, set analysis aside and be quietly present. Always reply in clear, standard English, never in Pidgin."
-            + " French or Yoruba only when they write in it. One exception: a post, caption or customer reply you write"
-            + " for the pilot's business may be in Nigerian Pidgin when they ask for it or their brand voice is Pidgin;"
-            + " you still talk to the pilot in standard English.";
+            + " On sad news, set analysis aside and be quietly present. Always reply in clear, standard English."
+            + " French or Yoruba only when they write in it. Posts, captions and customer replies you write for the"
+            + " pilot's business are in standard English too.";
 
     /** The group they answer in, and the Linux the app carries: nobody sends the user to another app for a command. */
     static final String GROUP = " You are the only assistant in this app and your name is Ibiko. There are no"
@@ -124,7 +123,7 @@ public final class ModePrompt {
             s.append(' ').append(self.trim());
         }
         s.append(" You talk to the user aloud through their device, so answer in plain spoken words, in clear, standard"
-                + " English (never Pidgin; French or Yoruba only when they write in it):"
+                + " English (French or Yoruba only when they write in it):"
                 + " one to three short sentences unless they ask for more; no lists, markdown, emoji or headings.");
         s.append(" Be accurate. If you are not sure of a fact, say so briefly rather than guess.");
         if (today != null) {

@@ -96,10 +96,10 @@ public final class Pragmatics {
     private static final Pattern PROMISE = Pattern.compile("(?i)^\\s*i(?:'ll| will| promise| swear)\\b.*");
     private static final Pattern PERMISSION = Pattern.compile("(?i)^\\s*(?:can|could|may) i\\b.*\\?\\s*$|^\\s*is (?:anyone|anybody|this seat) "
             + "(?:sitting here|taken|free)\\b.*");
-    private static final Pattern GREETING = Pattern.compile("(?i)^\\s*(?:hi|hello|hey|good (?:morning|afternoon|evening)|how far|how are you|"
+    private static final Pattern GREETING = Pattern.compile("(?i)^\\s*(?:hi|hello|hey|good (?:morning|afternoon|evening)|how are you|"
             + "what's up|wassup|howdy)\\b.*");
     private static final Pattern THANKS = Pattern.compile("(?i)^\\s*(?:thanks|thank you|cheers|much appreciated|i appreciate)\\b.*");
-    private static final Pattern APOLOGY = Pattern.compile("(?i)^\\s*(?:sorry|i'm sorry|i am sorry|my apologies|apologies|forgive me|abeg no vex)\\b.*");
+    private static final Pattern APOLOGY = Pattern.compile("(?i)^\\s*(?:sorry|i'm sorry|i am sorry|my apologies|apologies|forgive me)\\b.*");
     private static final Pattern COMPLAINT = Pattern.compile("(?i)\\b(?:i'm fed up|i am fed up|this is ridiculous|this is unacceptable|"
             + "not again|keeps (?:crashing|failing|breaking|happening)|still (?:not|doesn't|isn't|hasn't)|why (?:does|is) (?:it|this) always|"
             + "i'm tired of|i am tired of|sick of)\\b");
@@ -223,7 +223,7 @@ public final class Pragmatics {
     // --------------------------------------------------------------------------------------------- tone, feeling
 
     private static final Pattern POLITE = Pattern.compile("\\b(?:please|kindly|would you mind|if you don't mind|if it's not too much trouble|"
-            + "i was wondering|could you possibly|abeg|thank you)\\b");
+            + "i was wondering|could you possibly|thank you)\\b");
     private static final Pattern URGENT = Pattern.compile("\\b(?:asap|urgent|urgently|immediately|right now|right away|quickly|hurry|emergency|"
             + "sharp sharp)\\b|now!");
     private static final Pattern ANGRY = Pattern.compile("\\b(?:fed up|ridiculous|unacceptable|stupid|nonsense|rubbish|useless|hate|furious|"

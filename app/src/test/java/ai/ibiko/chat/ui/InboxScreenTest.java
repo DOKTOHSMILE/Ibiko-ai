@@ -49,7 +49,7 @@ public class InboxScreenTest {
         quiet.name = "Ada";
         quiet.phone = "08031234567";
         quiet.product = "Leather sandals";
-        quiet.heard("how much? e too cost", now - 3 * 86_400_000L);
+        quiet.heard("how much? it's too expensive", now - 3 * 86_400_000L);
         CustomerStore.of(c).put(quiet);
         Customer paid = new Customer();
         paid.id = "p";

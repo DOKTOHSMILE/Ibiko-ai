@@ -159,7 +159,7 @@ public final class BusinessSetupActivity extends AppCompatActivity {
 
         step("4. How you talk");
         voice = new RadioGroup(this);
-        String[] voices = {"Standard English", "Nigerian English", "Pidgin"};
+        String[] voices = {"Standard English", "Nigerian English"};
         int nigerian = 0;
         for (int i = 0; i < voices.length; i++) {
             RadioButton r = new RadioButton(this);

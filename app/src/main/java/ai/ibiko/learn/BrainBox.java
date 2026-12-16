@@ -629,7 +629,7 @@ public final class BrainBox {
         }
         String t = (text == null ? "" : text).toLowerCase(Locale.US).trim();
         boolean smallTalk = t.matches("^(hi|hello|hey|hiya|howdy|good (morning|afternoon|evening|night)|morning|evening|thanks?|"
-                + "thank you|thanks a lot|ok|okay|cool|nice|great|lol|yes|yeah|no|nope|how are you|how far|wetin dey|sup|what'?s up)"
+                + "thank you|thanks a lot|ok|okay|cool|nice|great|lol|yes|yeah|no|nope|how are you|sup|what'?s up)"
                 + "\\b[\\s\\p{P}\\p{So}]*(there|ibiko|bro|sis|friend|dear|o)?[\\s\\p{P}\\p{So}]*$");
         String needs;
         switch (kindName) {

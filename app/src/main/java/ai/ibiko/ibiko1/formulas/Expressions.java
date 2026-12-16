@@ -139,8 +139,8 @@ public final class Expressions {
     }
 
     /**
-     * A quoted phrase read piece by piece, when its words are sayings of their own ("Abeg, fire up the gen": "abeg" is
-     * please, "fire up the gen" is start the generator): what it says in plain words, and what each piece means. Null when
+     * A quoted phrase read piece by piece, when its words are sayings of their own ("Oga, fire up the gen": "oga" is
+     * boss, "fire up the gen" is start the generator): what it says in plain words, and what each piece means. Null when
      * fewer than two of its pieces are known, or one whole saying covers it (that is {@link #explain}'s).
      */
     public String gloss(String phrase) {

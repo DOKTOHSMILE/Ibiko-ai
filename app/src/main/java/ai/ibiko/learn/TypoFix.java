@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  * <li>a word is known in any of its forms ("pushed", "children", "went"), so a word that is merely inflected is never
  * "fixed";</li>
  * <li>short words, names, capitals, contractions, numbers, links, paths and anything that looks like code are left alone,
- * and so are Pidgin and Yoruba words and the person's own words ({@link #own}): a word they keep using is theirs.</li>
+ * and so are Yoruba, Igbo and Hausa words and the person's own words ({@link #own}): a word they keep using is theirs.</li>
  * </ul>
  * Pure Java: the dictionary is behind {@link Dict}.
  */
@@ -58,12 +58,12 @@ public final class TypoFix {
         }
     }
 
-    /** Words never changed: Pidgin, Yoruba, Igbo and Hausa words heard in Nigerian chat, and everyday tech and chat words. */
+    /** Words never changed: Yoruba, Igbo and Hausa words heard in Nigerian chat, and everyday tech and chat words. */
     static final Set<String> KEEP = new HashSet<String>(Arrays.asList(
-            "wahala", "abeg", "dey", "wey", "sha", "oya", "biko", "abi", "abeg", "jare", "jor", "shey", "sabi", "pikin",
-            "oga", "madam", "wetin", "nawa", "chai", "haba", "ehen", "una", "dem", "dis", "dat", "wan", "fit", "go", "na",
-            "o", "ooo", "sef", "kuku", "gist", "japa", "naija", "danfo", "okada", "kobo", "naira", "jollof", "suya", "garri",
-            "ibiko", "talk", "create", "lagos", "abuja", "yoruba", "igbo", "hausa", "pidgin",
+            "wahala", "sha", "oya", "biko", "abi", "jare", "jor", "shey",
+            "oga", "madam", "chai", "haba", "ehen", "fit", "go",
+            "o", "ooo", "kuku", "gist", "japa", "naija", "danfo", "okada", "kobo", "naira", "jollof", "suya", "garri",
+            "ibiko", "talk", "create", "lagos", "abuja", "yoruba", "igbo", "hausa",
             "app", "apps", "repo", "repos", "github", "gitlab", "login", "logout", "signup", "username", "email", "emails",
             "wifi", "online", "offline", "inbox", "selfie", "emoji", "emojis", "hashtag", "website", "webpage", "blog",
             "android", "iphone", "ios", "laptop", "smartphone", "chatbot", "chatgpt", "claude", "gemini", "qwen", "llama",

@@ -28,7 +28,7 @@ public class WorkshopStoryTest {
             + "cables to restock the shelf.\n"
             + "In the afternoon, a regular client named Zainab brought in 4 tablets for screen replacement. Standard screen replacement costs 18,000 "
             + "naira per tablet, but Chinedu gave her a 15% loyalty discount on the total bill. Just before closing, power went out, and Chinedu "
-            + "laughed and said, \"Abeg, fire up the gen, work must go on.\" He finished repairing 5 laptops before locking up.\n"
+            + "laughed and said, \"Please, fire up the gen, work must go on.\" He finished repairing 5 laptops before locking up.\n"
             + "Chinedu has more years of experience than Zainab, while Musa has fewer years of experience than Zainab. Every technician at the plaza "
             + "must wear a safety badge. Musa is an apprentice, not a certified technician.\n"
             + "**Tasks:**\n"
@@ -39,7 +39,7 @@ public class WorkshopStoryTest {
             + " 5. How much did Zainab pay in total for the 4 tablet screen replacements after the discount?\n"
             + " 6. Rank Chinedu, Musa, and Zainab from least experienced to most experienced.\n"
             + " 7. Is Musa required by plaza rules to wear a safety badge?\n"
-            + " 8. What does \"Abeg, fire up the gen\" mean in this context?\n"
+            + " 8. What does \"Please, fire up the gen\" mean in this context?\n"
             + " 9. Is Onitsha the capital of Anambra State? (Check carefully!)\n"
             + " 10. Summarise the story in one sentence without confusing the characters' roles.";
 

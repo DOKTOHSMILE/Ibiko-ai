@@ -92,7 +92,7 @@ OWN = [
     ("you can lead a horse to water, but you can't make it drink", "You can give someone a chance, but you can't make them take it.", ""),
     ("fomo", "Fear of missing out: worry that others are having fun or chances without you.", ""),
     # Nigerian English words, one at a time
-    ("biko", "Please.", "Igbo, used in Nigerian English and Pidgin."),
+    ("biko", "Please.", "Igbo, used in Nigerian English."),
     ("gen", "Generator.", "Nigerian short for a power generator, started when the grid power goes off."),
     ("fire up", "Start; switch on.", "Said of an engine, a generator or a machine."),
     ("fire up the gen", "Start the generator.", "Said when the power goes off: get the generator running."),

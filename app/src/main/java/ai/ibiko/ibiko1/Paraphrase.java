@@ -52,8 +52,8 @@ public final class Paraphrase {
 
     /** Greetings, fillers and the assistant's own name, at the start or the end: not part of what is asked. */
     private static final String LEAD = "^(?:(?:hey|hi|hello|yo|ok|okay|alright|so|well|um+|uh+|hmm+|and|but|then|oh|ah|now|listen|"
-            + "look|please|kindly|ibiko|dear ibiko|my friend|friend|bro|sis|boss|abeg)\\b[\\s,.!:;-]*)+";
-    private static final String TAIL = "(?:[\\s,]+(?:please|ibiko|my friend|friend|bro|abeg|then|now|exactly|actually|really|again|o|oh))+$";
+            + "look|please|kindly|ibiko|dear ibiko|my friend|friend|bro|sis|boss)\\b[\\s,.!:;-]*)+";
+    private static final String TAIL = "(?:[\\s,]+(?:please|ibiko|my friend|friend|bro|then|now|exactly|actually|really|again|o|oh))+$";
     private static final String WRAP = "^(?:(?:can|could|would|will) you (?:please )?(?:tell me|let me know|say)|tell me|let me know|"
             + "i (?:want|would like|wanna|'d like|need) to know|i wonder|i'm wondering|i am wondering|i was wondering|"
             + "do you mind telling me|any idea|you know)\\s+(?=(?:what|who|how|where|when|why|which)\\b)";

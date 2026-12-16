@@ -14,8 +14,8 @@ public final class SpellFix {
 
     public static final String SYSTEM = "You correct spelling mistakes and obvious typos in a small business's social"
             + " media post. Change nothing else: keep the wording, tone, emojis, line breaks, hashtags, @names, links,"
-            + " prices, numbers, phone numbers and the business's name exactly as they are, and keep Nigerian Pidgin"
-            + " and local words. Reply with the corrected post only, no notes.";
+            + " prices, numbers, phone numbers and the business's name exactly as they are, and keep local"
+            + " words. Reply with the corrected post only, no notes.";
 
     /** True for a post that may still change (not out yet, not the owner's own words). */
     static boolean open(Campaign.Item it) {

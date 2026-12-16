@@ -60,7 +60,7 @@ public final class Brand {
         b.name = MiniJson.str(m.get("name"), "");
         b.about = MiniJson.str(m.get("about"), "");
         b.audience = MiniJson.str(m.get("audience"), "");
-        b.voice = MiniJson.str(m.get("voice"), "");
+        b.voice = MiniJson.str(m.get("voice"), "").replaceAll("(?i)\\bpidgin\\b[.;,]?\\s*", "").trim(); // posts are in standard English
         b.facts = MiniJson.str(m.get("facts"), "");
         b.avoid = MiniJson.str(m.get("avoid"), "");
         b.competitors = MiniJson.str(m.get("competitors"), "");

@@ -17,7 +17,7 @@ import java.util.Map;
  * T2  case & space   a word's case and the space before it are flags on its token, not separate vocabulary:
  *                    "The", "the" and " THE" are one id with different flags
  * T3  units          multi-word units are one token: phrasal verbs, sayings, names ("give up", "Chinua Achebe")
- * T4  whole words    a word the vocabulary knows (English, and Nigerian words: wahala, abeg, japa) is one token
+ * T4  whole words    a word the vocabulary knows (English, and Nigerian words: wahala, oga, japa) is one token
  * T5  word parts     an unknown word is split at its real parts when they rebuild it exactly: un + happy + -ness,
  *                    re + build, care + -ful + -ly; the spelling rules (happi-ness, runn-ing, mak-ing) are applied
  *                    when it is put back together

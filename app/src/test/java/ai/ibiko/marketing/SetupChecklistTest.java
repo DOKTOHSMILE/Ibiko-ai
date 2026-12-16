@@ -17,7 +17,7 @@ public class SetupChecklistTest {
 
     @Test
     public void theChosenLanguageLeadsTheVoice() {
-        assertEquals("Pidgin. Warm and funny", ai.ibiko.chat.ui.BusinessSetupActivity.voiceLine("Pidgin", "Nigerian English. Warm and funny"));
+        assertEquals("Standard English. Warm and funny", ai.ibiko.chat.ui.BusinessSetupActivity.voiceLine("Standard English", "Pidgin. Warm and funny")); // an old Pidgin voice is replaced
         assertEquals("Standard English", ai.ibiko.chat.ui.BusinessSetupActivity.voiceLine("Standard English", ""));
     }
 }

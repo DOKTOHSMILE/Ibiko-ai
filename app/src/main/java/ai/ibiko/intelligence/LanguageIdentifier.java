@@ -20,7 +20,6 @@ public final class LanguageIdentifier {
         CUES.put("ha",set("sannu yaya lafiya ina wannan kuma saboda yanzu don allah na gode akwai gida mutum ruwa"));
         CUES.put("yo",set("bawo ejo se mo ni ati fun nitori kini eniyan eniyan kaabo pele daradara jowo"));
         CUES.put("ig",set("kedu ndewo anyi bụ nke maka gị unu onye kedu odi dị ezigbo daalụ"));
-        CUES.put("pcm",set("wetin dey abi wahala oga dem una una no wahala how far make we na so sef don chop"));
     }
     private LanguageIdentifier(){}
     public static Detection detect(String text){String s=text==null?"":text.toLowerCase(Locale.ROOT);String[] words=s.replaceAll("[^\\p{L}\\p{N}]+"," ").trim().split("\\s+");if(s.trim().isEmpty())return new Detection("undetermined",0,"empty input");

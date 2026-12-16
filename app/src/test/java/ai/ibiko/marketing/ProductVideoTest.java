@@ -53,8 +53,8 @@ public class ProductVideoTest {
         Product gone = sandals();
         gone.stock = "0";
         assertTrue(ProductVideo.of(gone, null, 15).lines.isEmpty());
-        Brand pidgin = new Brand();
-        pidgin.voice = "Pidgin";
-        assertTrue(ProductVideo.of(sandals(), pidgin, 30).lines.contains("E dey for: 40 to 45"));
+        Brand old = new Brand();
+        old.voice = "Pidgin"; // a voice saved before Pidgin was removed: still standard English
+        assertTrue(ProductVideo.of(sandals(), old, 30).lines.contains("Available in: 40 to 45"));
     }
 }

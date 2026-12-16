@@ -27,7 +27,6 @@ public class UnderstandingEngineTest {
         assertEquals("yo", new UnderstandingEngine().analyze("Ẹ káàbọ̀", null).languageHint);
         assertEquals("ha", new UnderstandingEngine().analyze("Sannu, yaya lafiya?", null).languageHint);
         assertEquals("ig", new UnderstandingEngine().analyze("Kedu, onye ọma", null).languageHint);
-        assertEquals("pcm", new UnderstandingEngine().analyze("Wetin you dey do?", null).languageHint);
         assertEquals("undetermined", new UnderstandingEngine().analyze("Unfamiliar sample", null).languageHint);
     }
 }

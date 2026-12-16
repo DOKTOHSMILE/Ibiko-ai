@@ -1095,7 +1095,7 @@ public final class Ibiko1 {
         if (tasks != null) {
             // what a task asks that the passage only uses ("what does 'no wahala' mean?"): its sayings and words
             tasks.also = q -> {
-                // a quoted phrase made of sayings ("Abeg, fire up the gen"): read piece by piece
+                // a quoted phrase made of sayings ("Oga, fire up the gen"): read piece by piece
                 java.util.regex.Matcher quoted = java.util.regex.Pattern.compile("[\"“]([^\"”]{2,80})[\"”]").matcher(q);
                 if (quoted.find()) {
                     String glossed = expressions().gloss(quoted.group(1));
