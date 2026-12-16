@@ -91,7 +91,7 @@ android {
         }
     }
     androidResources {
-        noCompress += ["bz2", "gz"] // already compressed: stored as they are, so they are read straight out of the APK
+        noCompress += ["bz2", "gz", "tflite"] // stored as they are, so they are read straight out of the APK
     }
 
     // the brain's engine is also kept ready-built in src/main/jniLibs, so a build without the C++ toolchain
