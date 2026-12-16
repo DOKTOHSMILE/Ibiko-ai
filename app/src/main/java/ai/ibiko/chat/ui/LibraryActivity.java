@@ -118,6 +118,7 @@ public class LibraryActivity extends TabsActivity {
                         13, Ui.SUB, false), Ui.wide(this, 4));
                 return;
             }
+            accounts();
             section("Running now", running, planning, now, "Nothing is running right now.");
             section("Coming up", upcoming, planning, now, null);
             section("Finished", past.subList(0, Math.min(3, past.size())), planning, now, null);
@@ -125,6 +126,41 @@ public class LibraryActivity extends TabsActivity {
             every.setTag("activity_all_campaigns");
             every.setOnClickListener(v -> startActivity(new Intent(this, CampaignsActivity.class)));
             body.addView(every, Ui.wide(this, 16));
+        }
+
+        /** The accounts Ibiko posts with: a badge for each signed-in network, tapping opens the accounts. */
+        private void accounts() {
+            java.util.List<String> on = new java.util.ArrayList<String>();
+            for (ai.ibiko.social.SocialAccounts.Account a : ai.ibiko.social.SocialWeb.accounts(this).all()) {
+                String n = a.platform.name().toLowerCase(java.util.Locale.ROOT);
+                if (a.signedIn && !on.contains(n)) {
+                    on.add(n);
+                }
+            }
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+            row.setBackground(Ui.round(this, Ui.CARD, Ui.LINE, 16));
+            row.setTag("activity_accounts");
+            StringBuilder names = new StringBuilder();
+            for (String n : on) {
+                names.append(names.length() == 0 ? "" : " \u00B7 ").append(CampaignRunner.shown(n));
+            }
+            if (on.isEmpty()) {
+                row.addView(Ui.text(this, "No accounts connected. Tap to connect Facebook or X.", 13, Ui.SUB, false),
+                        new LinearLayout.LayoutParams(0, -2, 1f));
+            } else {
+                row.addView(NetBadges.stack(this, on, 28, Ui.CARD));
+                TextView t = Ui.text(this, "Posting to " + names, 13, Ui.TEXT, false);
+                t.setMaxLines(2);
+                LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
+                tl.leftMargin = Ui.dp(this, 10);
+                row.addView(t, tl);
+            }
+            row.setMinimumHeight(Ui.dp(this, 48));
+            row.setOnClickListener(v -> startActivity(new Intent(this, SocialActivity.class)));
+            Ui.press(row);
+            body.addView(row, Ui.wide(this, 4));
         }
 
         private void section(String title, List<Campaign> list, java.util.Set<String> planning, long now, String none) {
@@ -156,6 +192,15 @@ public class LibraryActivity extends TabsActivity {
             n.setMaxLines(1);
             n.setEllipsize(android.text.TextUtils.TruncateAt.END);
             top.addView(n, new LinearLayout.LayoutParams(0, -2, 1f));
+            java.util.List<String> nets = NetBadges.networks(c);
+            if (!nets.isEmpty()) {
+                LinearLayout stack = NetBadges.stack(this, nets, 22, Ui.CARD);
+                stack.setTag("campaign_networks_" + c.id);
+                LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
+                sl.leftMargin = Ui.dp(this, 8);
+                sl.rightMargin = Ui.dp(this, 8);
+                top.addView(stack, sl);
+            }
             String state = CampaignBoard.state(c, planning, now);
             top.addView(Ui.text(this, state, 12, "Running".equals(state) ? Ui.GREEN : Ui.SUB, true));
             card.addView(top);

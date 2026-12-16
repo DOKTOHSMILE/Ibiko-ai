@@ -52,6 +52,11 @@ public class ActivityTabTest {
         View root = a.getWindow().getDecorView();
         View card = root.findViewWithTag("activity_campaign_run1");
         assertNotNull("the running campaign is on the tab", card);
+        View nets = root.findViewWithTag("campaign_networks_run1");
+        assertNotNull("the campaign row shows its networks", nets);
+        assertEquals("Facebook", nets.getContentDescription().toString());
+        View accounts = root.findViewWithTag("activity_accounts");
+        assertNotNull("the connected accounts strip is on the tab", accounts);
         card.performClick();
         Intent opened = Shadows.shadowOf(a).getNextStartedActivity();
         assertEquals(CampaignActivity.class.getName(), opened.getComponent().getClassName());
