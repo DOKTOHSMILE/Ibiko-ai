@@ -132,15 +132,26 @@ public final class MarketWorker extends Worker {
         }
     }
 
-    private static Constraints online() {
-        return new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
+    /** Online; on Wi-Fi only (an unmetered network) while Data saver is on. */
+    private static Constraints online(Context c) {
+        return new Constraints.Builder().setRequiredNetworkType(ai.ibiko.main.DataMeter.saver(c)
+                ? NetworkType.UNMETERED : NetworkType.CONNECTED).build();
     }
 
     /** Keeps the 6-hourly check scheduled (once; later calls leave it as it is). */
     public static void keep(Context c) {
+        schedule(c, ExistingPeriodicWorkPolicy.KEEP);
+    }
+
+    /** Schedules it again with the network it now needs (after Data saver is switched). */
+    public static void reschedule(Context c) {
+        schedule(c, ExistingPeriodicWorkPolicy.UPDATE);
+    }
+
+    private static void schedule(Context c, ExistingPeriodicWorkPolicy policy) {
         try {
-            WorkManager.getInstance(c.getApplicationContext()).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP,
-                    new PeriodicWorkRequest.Builder(MarketWorker.class, 6, TimeUnit.HOURS).setConstraints(online()).build());
+            WorkManager.getInstance(c.getApplicationContext()).enqueueUniquePeriodicWork(NAME, policy,
+                    new PeriodicWorkRequest.Builder(MarketWorker.class, 6, TimeUnit.HOURS).setConstraints(online(c)).build());
         } catch (RuntimeException ignored) {
             // WorkManager not ready (a test, an odd phone): "Check now" still works from the deal
         }
@@ -150,7 +161,7 @@ public final class MarketWorker extends Worker {
     public static boolean now(Context c, String dealId) {
         try {
             WorkManager.getInstance(c.getApplicationContext()).enqueueUniqueWork(NOW + "-" + dealId, ExistingWorkPolicy.KEEP,
-                    new OneTimeWorkRequest.Builder(MarketWorker.class).setConstraints(online())
+                    new OneTimeWorkRequest.Builder(MarketWorker.class).setConstraints(online(c))
                             .setInputData(new androidx.work.Data.Builder().putString(DEAL, dealId).build()).build());
             return true;
         } catch (RuntimeException e) {

@@ -164,6 +164,31 @@ public final class UsageActivity extends AppCompatActivity {
         brain.addView(change);
         body.addView(brain, Ui.wide(this, 8));
 
+        // ---- data
+        section("Data");
+        LinearLayout data = card();
+        long[] bytes = ai.ibiko.main.DataMeter.used(this);
+        data.addView(row("Used by Ibiko today", ai.ibiko.main.DataMeter.size(bytes[0])));
+        data.addView(row("Last 7 days", ai.ibiko.main.DataMeter.size(bytes[1])), Ui.wide(this, 8));
+        LinearLayout saverRow = new LinearLayout(this);
+        saverRow.setGravity(Gravity.CENTER_VERTICAL);
+        saverRow.addView(Ui.text(this, "Data saver", 16, Ui.TEXT, false), new LinearLayout.LayoutParams(0, -2, 1f));
+        com.google.android.material.switchmaterial.SwitchMaterial saver = new com.google.android.material.switchmaterial.SwitchMaterial(this);
+        saver.setTag("data_saver");
+        saver.setChecked(ai.ibiko.main.DataMeter.saver(this));
+        saver.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{Ui.CORAL, Ui.FIELD}));
+        saver.setOnCheckedChangeListener((b, on) -> {
+            ai.ibiko.main.DataMeter.setSaver(this, on);
+            ai.ibiko.marketing.MarketWorker.reschedule(this);
+        });
+        saverRow.addView(saver);
+        data.addView(saverRow, Ui.wide(this, 12));
+        data.addView(Ui.text(this, "When on, pictures stay off when Ibiko reads pages, and the marketplace check waits for Wi-Fi. "
+                + "Posting is not affected. Counted by Android; your network's own count may differ a little.", 13, Ui.SUB, false),
+                Ui.wide(this, 6));
+        body.addView(data, Ui.wide(this, 8));
+
         // ---- learning
         section("Learning");
         LinearLayout learn = card();
