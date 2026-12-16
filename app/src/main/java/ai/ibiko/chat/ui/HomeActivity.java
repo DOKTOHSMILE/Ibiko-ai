@@ -520,7 +520,9 @@ public class HomeActivity extends TabsActivity {
                         }
                         try {
                             CampaignRunner.sales(this).add(s);
-                            android.widget.Toast.makeText(this, "Sale saved. Next week's plan learns from it.", android.widget.Toast.LENGTH_SHORT).show();
+                            String left = ai.ibiko.social.campaign.Stock.sold(this, s.product); // the count follows the sale
+                            android.widget.Toast.makeText(this, "Sale saved." + (left.isEmpty() ? " Next week's plan learns from it." : " " + left),
+                                    android.widget.Toast.LENGTH_LONG).show();
                         } catch (java.io.IOException e) {
                             android.widget.Toast.makeText(this, "The sale couldn't be saved.", android.widget.Toast.LENGTH_SHORT).show();
                         }

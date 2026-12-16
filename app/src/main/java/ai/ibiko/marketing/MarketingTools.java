@@ -67,7 +67,8 @@ public final class MarketingTools {
                         } catch (IOException e) {
                             return new Result(false, "the sale couldn't be saved");
                         }
-                        return new Result(true, "sale of " + Sales.naira(s.amount) + " recorded");
+                        String left = ai.ibiko.social.campaign.Stock.sold(app, s.product); // the count follows the sale
+                        return new Result(true, "sale of " + Sales.naira(s.amount) + " recorded" + (left.isEmpty() ? "" : ". " + left));
                     }
                 })
                 .add(new Simple("post", "posts on the Facebook Page or X through its API (args: network facebook|x, text)",
