@@ -95,9 +95,9 @@ public class ReleaseOneTest {
 
     @Test
     public void postsAreNeverInPidgin() {
-        assertFalse(CampaignPlanner.language("Friendly, in Pidgin").contains("Pidgin"));
-        assertTrue(CampaignPlanner.language("Nigerian English").contains("Nigerian English"));
-        assertEquals("", CampaignPlanner.language("playful"));
+        for (String tone : new String[] {"Friendly, in Pidgin", "Nigerian English", "playful", ""}) {
+            assertTrue(tone, CampaignPlanner.language(tone).contains("standard English, never Pidgin"));
+        }
     }
 
     @Test
@@ -114,7 +114,7 @@ public class ReleaseOneTest {
         String pr = ReplyDraft.prompt(b, ps, "", "How much are the loafers?");
         assertTrue(pr, pr.contains("Loafers, \u20A618,000"));
         assertTrue(pr, pr.contains("How much are the loafers?"));
-        assertTrue(ReplyDraft.system(b).contains("Nigerian English") && !ReplyDraft.system(b).contains("Pidgin"));
+        assertTrue(ReplyDraft.system(b), ReplyDraft.system(b).contains("Reply in clear standard English, never Pidgin"));
         SalesBot.Draft d = ReplyDraft.draft((sys, ask, t) -> "{\"reply\":\"It is \u20A618,000\",\"kind\":\"price\",\"handover\":false}",
                 b, ps, "p1", "How much?");
         assertEquals("It is \u20A618,000", d.reply);
