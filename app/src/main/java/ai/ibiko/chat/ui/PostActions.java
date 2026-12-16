@@ -169,6 +169,8 @@ final class PostActions {
         }
     }
 
+    static final String PHOTO_PLAIN = "Post my photo as it is (no banner)", PHOTO_BANNER = "Put my photo in a banner with the sale details";
+
     static void menu(final Activity a, final Campaign c, final Campaign.Item it, final Runnable redraw) {
         final List<String> labels = new ArrayList<String>();
         boolean planned = it.state == Campaign.State.PLANNED || it.state == Campaign.State.FAILED;
@@ -188,6 +190,11 @@ final class PostActions {
             labels.add("Edit the words");
             labels.add("Change the date and time");
             labels.add("New picture");
+            if (!it.ownPhoto.isEmpty()) {
+                labels.add(PHOTO_PLAIN);
+            } else if (it.own && !it.imagePath.isEmpty() && !ai.ibiko.social.campaign.CampaignMedia.moving(it.imagePath)) {
+                labels.add(PHOTO_BANNER);
+            }
             labels.add(MAKE_AS + c.formatOf(it).toLowerCase(java.util.Locale.ROOT) + ")");
             labels.add("Add your photos" + (it.photos.isEmpty() ? "" : " (" + it.photos.size() + " added)"));
             if (!it.photos.isEmpty()) {
@@ -240,6 +247,15 @@ final class PostActions {
                     }
                     if (l.equals(EVERY_SIZE)) {
                         everySize(a, c, it);
+                        return;
+                    }
+                    if (l.equals(PHOTO_PLAIN) || l.equals(PHOTO_BANNER)) {
+                        if (l.equals(PHOTO_PLAIN)) {
+                            ai.ibiko.social.campaign.CampaignMedia.plain(it);
+                        } else {
+                            ai.ibiko.social.campaign.CampaignMedia.frame(c, it, it.imagePath);
+                        }
+                        save(a, c, redraw);
                         return;
                     }
                     if (l.equals("Remove the added photos")) {

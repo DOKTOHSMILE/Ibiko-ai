@@ -17,7 +17,8 @@ public final class Grounded {
             + " comes with it, how to buy or see it). Never invent a selling point, story, comparison or claim the brief"
             + " doesn't state: no \"no middleman\", \"no agent fee\", \"owner direct\", \"prices are rising\", \"selling"
             + " fast\", \"verified\", \"a friend nearly paid…\" unless the brief says it. No filler about the advert itself"
-            + " (\"real photos\", \"real plots\", \"see the pictures\").";
+            + " (\"real photos\", \"real plots\", \"see the pictures\"). Never write a website, web address or social handle"
+            + " the brief doesn't give: only its own link and WhatsApp chat link.";
 
     /** {claim, the brief words that back it}; a claim with no backing word may never be made. */
     private static final String[][] CLAIMS = {
@@ -41,6 +42,10 @@ public final class Grounded {
         if (text == null || text.trim().isEmpty()) {
             return "";
         }
+        String site = madeUpSite(text, brief);
+        if (!site.isEmpty()) {
+            return site;
+        }
         String t = text.toLowerCase(Locale.ROOT);
         // the links' own words ("…/land-and-plots-for-sale…", "?text=Hello I saw your post") are not claims
         t = t.replaceAll("https?://\\S+|wa\\.me/\\S+|www\\.\\S+", " ");
@@ -48,6 +53,33 @@ public final class Grounded {
         for (String[] c : CLAIMS) {
             Matcher m = Pattern.compile(c[0]).matcher(t);
             if (m.find() && !Pattern.compile(c[1]).matcher(b).find()) {
+                return m.group().trim();
+            }
+        }
+        return "";
+    }
+
+    /** A web address: a link, or a bare name with a web ending ("valineto3.com", "www.shop.ng"). */
+    private static final Pattern SITE = Pattern.compile("(?i)(?:https?://)?(?:www\\.)?((?:[a-z0-9][a-z0-9-]*\\.)+"
+            + "(?:com|ng|net|org|co|io|shop|store|biz|info|online|site|africa|uk|us))\\b(?:/\\S*)?");
+
+    /** Hosts that are never made up: WhatsApp's own chat links. */
+    private static final String[] ALWAYS = {"wa.me", "api.whatsapp.com", "chat.whatsapp.com", "whatsapp.com"};
+
+    /** The first web address in {@code text} the brief doesn't give (its host not in the brief), or "". */
+    public static String madeUpSite(String text, String brief) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        String b = brief == null ? "" : brief.toLowerCase(Locale.ROOT);
+        Matcher m = SITE.matcher(text);
+        while (m.find()) {
+            String host = m.group(1).toLowerCase(Locale.ROOT);
+            boolean known = b.contains(host);
+            for (String a : ALWAYS) {
+                known |= host.equals(a) || host.endsWith("." + a);
+            }
+            if (!known && host.matches(".*[a-z].*\\.[a-z]{2,}")) {
                 return m.group().trim();
             }
         }
