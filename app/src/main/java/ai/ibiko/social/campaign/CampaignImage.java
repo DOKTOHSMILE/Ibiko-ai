@@ -128,7 +128,7 @@ public final class CampaignImage {
                         String scheme = request.getUrl().getScheme();
                         WebResourceResponse bundled = bundled(app, request);
                         if (bundled != null) {
-                            return bundled; // a library the app carries (the flier's Fabric.js), served offline
+                            return bundled; // a library the app carries (Fabric.js, Tone.js), served offline
                         }
                         if ("data".equals(scheme) || "about".equals(scheme)
                                 || ai.ibiko.chat.ui.HtmlViewActivity.libraryRequest(request)) {
@@ -263,7 +263,7 @@ public final class CampaignImage {
             return null;
         }
         String path = u.getPath().replaceFirst("^/", "");
-        if (!java.util.Arrays.asList(FlierDesign.ASSETS).contains(path)) {
+        if (!java.util.Arrays.asList(FlierDesign.ASSETS).contains(path) && !ToneSong.ASSET.equals(path)) {
             return null;
         }
         try {
