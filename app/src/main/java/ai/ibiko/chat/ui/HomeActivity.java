@@ -217,6 +217,16 @@ public class HomeActivity extends TabsActivity {
                         Ui.wide(this, 12));
             }
 
+            // posts held back by no internet: they wait on the phone and go out by themselves once it is back
+            int offline = CampaignRunner.waitingForInternet(all);
+            if (offline > 0) {
+                LinearLayout wait = Cards.actionCard(this, "Waiting for internet", offline + (offline == 1 ? " post is" : " posts are")
+                        + " waiting on your phone. " + (offline == 1 ? "It goes" : "They go") + " out by " + (offline == 1 ? "itself" : "themselves")
+                        + " as soon as the internet is back. Nothing is lost.", null, null);
+                wait.setTag("offline_waiting");
+                body.addView(wait, Ui.wide(this, 12));
+            }
+
             // what changed in this release, until it is closed
             if (Advanced.whatsNew(this)) {
                 LinearLayout news = Cards.actionCard(this, "What's new", Advanced.WHATS_NEW, "Got it", null);
