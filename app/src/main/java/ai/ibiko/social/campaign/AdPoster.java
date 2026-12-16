@@ -84,6 +84,10 @@ public final class AdPoster {
         return TRADES[TRADES.length - 1];
     }
 
+    /** Ways to ask for the call, taken in turn across a campaign's posters (each fits the button). */
+    static final String[] CALLS = {"Chat with us on WhatsApp", "Call or WhatsApp for more info", "WhatsApp us for details",
+            "Call us today", "Call or chat to order", "Message us on WhatsApp"};
+
     /** The plain dark colours a campaign's pictures may be laid on: {name, colour}. "Brand colour" leaves it to the brand. */
     public static final String[][] GROUNDS = {
             {"Brand colour", ""}, {"Navy", "#0b1f3a"}, {"Forest green", "#0c3b24"}, {"Maroon", "#4a0d1a"}, {"Charcoal", "#1c1f24"},
@@ -379,7 +383,7 @@ public final class AdPoster {
         String phone = phone(b.whatsapp), site = "";
         boolean linky = wantCta.matches("(?i).*(https?:|www\\.|\\.(com|ng|net|org|co|io|shop|store)\\b).*");
         String act = wantCta.length() >= 3 && wantCta.length() <= 32 && !linky ? wantCta
-                : !phone.isEmpty() ? "Chat with us on WhatsApp" : "Message us today";
+                : !phone.isEmpty() ? CALLS[(int) Math.floorMod(it.seed, (long) CALLS.length)] : "Message us today";
 
         StringBuilder s = new StringBuilder("<!doctype html><html><head><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=")
                 .append(font.replace(' ', '+')).append(":ital,wght@0,600;0,800;0,900;1,700&family=Inter:wght@500;600;700&display=swap\"><style>")
