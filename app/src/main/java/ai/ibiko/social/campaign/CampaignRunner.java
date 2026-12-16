@@ -882,7 +882,17 @@ public final class CampaignRunner extends BroadcastReceiver {
 
     /** {@link #picture}, for a share from outside this package. */
     public static File pictureOf(Context c, Campaign camp, Campaign.Item it) {
-        return picture(c, camp, it);
+        if (LiveMaking.current() != null) {
+            return picture(c, camp, it); // part of a bigger making (a video): it reports there
+        }
+        LiveMaking.State live = LiveMaking.begin(it.id, "picture");
+        File made = null;
+        try {
+            made = picture(c, camp, it);
+            return made;
+        } finally {
+            LiveMaking.end(live, made != null);
+        }
     }
 
     /** The post's picture, drawn now if it wasn't yet; null when there is none or it couldn't be drawn. */
@@ -899,6 +909,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             return kept;
         }
         File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + ".jpg");
+        LiveMaking.stage("Designing the picture");
         int[] wh = CampaignImage.size(camp, it); // the shape of where it goes: tall for Status, TikTok and videos
         if (!it.designed && (camp.posters || CampaignPlanner.realPhoto(it, Catalog.photoOf(camp, it)))) {
             // the poster with the post's photo: made for it by the picture model when one is set up (the campaign's
@@ -908,6 +919,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             it.imageHtml = CampaignPlanner.picture(camp, it, Catalog.photoOf(camp, it)); // the formula's, at this shape
         }
         int[] at = CampaignImage.sizeOf(it.imageHtml); // a design the model wrote keeps the size it was laid out for
+        LiveMaking.stage("Setting the words, price and colours");
         CampaignImage.Drawn d = CampaignImage.drawn(c, CampaignArt.inline(c, camp, catalog(c, camp).inline(it.imageHtml)), out, at[0], at[1]);
         // strict about the words: a picture whose words still collide or run off it after the layout check is not
         // posted; the formula, whose layout keeps its words clear, draws it again (a few fresh seeds at most)
@@ -915,6 +927,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             if (it.headline.isEmpty()) {
                 break; // nothing for the formula to set: the checked picture stands
             }
+            LiveMaking.stage("Moving words that overlapped, so every word reads clearly");
             it.seed = DesignGen.freshSeed(it.id + tries);
             it.designed = false;
             it.imageHtml = CampaignPlanner.picture(camp, it, Catalog.photoOf(camp, it));
@@ -1287,6 +1300,19 @@ public final class CampaignRunner extends BroadcastReceiver {
      * Null when the post isn't a video, or it couldn't be made. Off the main thread: making one takes a while.
      */
     public static File videoOf(Context c, Campaign camp, Campaign.Item it) {
+        LiveMaking.State live = LiveMaking.begin(it.id, "video");
+        File made = null;
+        try {
+            made = videoNow(c, camp, it);
+            return made;
+        } finally {
+            LiveMaking.end(live, made != null);
+        }
+    }
+
+    private static File videoNow(Context c, Campaign camp, Campaign.Item it) {
+        LiveMaking.stage("Gathering your photos and words");
+        LiveMaking.progress(0f, 0.03f, 1f);
         java.util.List<File> files = pictures(picture(c, camp, it), it);
         for (File f : files) {
             if (CampaignMedia.moving(f.getPath())) {
@@ -1494,6 +1520,9 @@ public final class CampaignRunner extends BroadcastReceiver {
         }
         for (int i = 0; i < plan.scenes.size(); i++) {
             VideoPlan.Scene sc = plan.scenes.get(i);
+            LiveMaking.stage(sc.endCard ? "Designing the end card with your phone number"
+                    : "Designing scene " + (i + 1) + " of " + plan.scenes.size());
+            LiveMaking.progress(0.03f, 0.18f, i / (float) Math.max(1, plan.scenes.size()));
             File pic = base.isEmpty() ? null : base.get(i % base.size());
             if (sc.picture.startsWith(VideoPlan.OWN)) {
                 File own = new File(sc.picture.substring(VideoPlan.OWN.length()));
@@ -1507,6 +1536,7 @@ public final class CampaignRunner extends BroadcastReceiver {
                                 c.getSharedPreferences("ibiko", Context.MODE_PRIVATE).getString("image_model", ""));
                     }
                     if (!sources.isEmpty()) {
+                        LiveMaking.stage("The AI picture model is drawing scene " + (i + 1));
                         ai.ibiko.llm.ImageMaker.Result r = ai.ibiko.llm.ImageMaker.make(sources, sc.picture + "."
                                 + (plan.style.isEmpty() ? "" : " " + plan.style + ".")
                                 + " Photorealistic, cinematic. No text, no letters, no logos, no watermark.", home,
@@ -1522,6 +1552,8 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
             pictures.add(sc.endCard ? null : pic);
         }
+        LiveMaking.stage(camp.explainer ? "Recording the voice and mixing the music" : "Mixing the music");
+        LiveMaking.progress(0.18f, 0.2f, 1f);
         File voice = null;
         if (camp.explainer) {
             voice = new File(c.getCacheDir(), "studio-voice-" + System.nanoTime());

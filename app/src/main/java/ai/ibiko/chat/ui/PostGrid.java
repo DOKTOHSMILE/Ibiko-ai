@@ -117,7 +117,7 @@ final class PostGrid {
         }
         if (CampaignRunner.isVideo(c, it)) {
             // a video post looks like a video: its own first frame, a play button and its length
-            VideoTile.dress(a, sq, pic, words, CampaignRunner.madeVideo(a, c, it), false, Ui.dp(a, 20));
+            VideoTile.dress(a, sq, pic, words, CampaignRunner.madeVideo(a, c, it), false, Ui.dp(a, 20), it.id);
             sq.setContentDescription("Video. " + sq.getContentDescription());
         }
         return sq;
@@ -182,22 +182,25 @@ final class PostGrid {
         });
         box.addView(sq, new LinearLayout.LayoutParams(-1, -2));
         if (video) {
-            VideoTile.dress(a, sq, pic, drawing, CampaignRunner.madeVideo(a, c, it), true, 0);
+            VideoTile.dress(a, sq, pic, drawing, CampaignRunner.madeVideo(a, c, it), true, 0, it.id);
         }
         if (!CampaignRunner.showsPicture(c, it)) {
             drawing.setText("Text only: this post goes out as words, no picture");
         } else if (!it.imagePath.isEmpty() && new File(it.imagePath).isFile()) {
             thumb(a, pic, drawing, it.imagePath, 1080);
         } else if (!it.imageHtml.isEmpty()) {
-            // a shimmering card under "Drawing the picture…" while it is made
+            // a shimmering card under "Drawing the picture…" while it is made, and the making live under it
             final Shimmer wait = new Shimmer(a);
             wait.setTag("post_drawing");
             sq.addView(wait, 0, new FrameLayout.LayoutParams(-1, Ui.dp(a, 160), Gravity.CENTER));
+            final LiveMakingView live = new LiveMakingView(a, it.id, false, true, null);
+            box.addView(live, Ui.wide(a, 10));
             final android.content.Context app = a.getApplicationContext();
             ai.ibiko.Background.job(() -> {
                 File f = CampaignRunner.pictureOf(app, c, it); // drawn now, kept for the post
                 a.runOnUiThread(() -> {
                     sq.removeView(wait);
+                    box.removeView(live);
                     if (f != null) {
                         thumb(a, pic, drawing, f.getPath(), 1080);
                     } else {
@@ -339,8 +342,35 @@ final class PostGrid {
 
     /** Makes the post's video (kept, so posting reuses it) and plays it. */
     static void previewVideo(final android.app.Activity a, final Campaign c, final Campaign.Item it, final TextView button) {
-        button.setEnabled(false);
-        button.setText("Making the video\u2026 (up to a minute)");
+        File ready = CampaignRunner.madeVideo(a, c, it);
+        if (ready != null) {
+            VideoTile.play(a, ready);
+            return;
+        }
+        // the video builds on screen: its frames as they are drawn, the step, how far along, tips while it works
+        ai.ibiko.social.campaign.LiveMaking.State going = ai.ibiko.social.campaign.LiveMaking.of(it.id);
+        final boolean already = going != null && !going.finished; // made ahead in the background now: watch that one
+        button.setVisibility(android.view.View.GONE);
+        final android.view.ViewGroup holder = (android.view.ViewGroup) button.getParent();
+        final LiveMakingView[] live = new LiveMakingView[1];
+        live[0] = new LiveMakingView(a, it.id, true, !already, ok -> {
+            if (!already) {
+                return; // this screen's own making ends below, with the file in hand
+            }
+            holder.removeView(live[0]);
+            button.setVisibility(android.view.View.VISIBLE);
+            File made = CampaignRunner.madeVideo(a, c, it);
+            button.setText(made != null ? "Play video" : "Make the video now");
+            if (made != null) {
+                VideoTile.play(a, made);
+            }
+        });
+        if (holder != null) {
+            holder.addView(live[0], holder.indexOfChild(button), Ui.wide(a, 12));
+        }
+        if (already) {
+            return;
+        }
         final android.content.Context app = a.getApplicationContext();
         ai.ibiko.Background.job(() -> {
             File f;
@@ -351,14 +381,26 @@ final class PostGrid {
             }
             final File video = f;
             a.runOnUiThread(() -> {
-                button.setEnabled(true);
-                button.setText("Play video");
+                Runnable back = () -> {
+                    if (holder != null) {
+                        holder.removeView(live[0]);
+                    }
+                    button.setVisibility(android.view.View.VISIBLE);
+                    button.setEnabled(true);
+                    button.setText(video != null ? "Play video" : "Make the video now");
+                };
                 if (video == null || !video.isFile()) {
+                    back.run();
                     android.widget.Toast.makeText(a, "The video couldn't be made. Its picture posts instead.",
                             android.widget.Toast.LENGTH_LONG).show();
                     return;
                 }
-                VideoTile.play(a, video);
+                live[0].postDelayed(() -> { // the cheer shows a moment, then it plays
+                    back.run();
+                    if (!a.isFinishing()) {
+                        VideoTile.play(a, video);
+                    }
+                }, 900);
             });
         }, "ibiko-video-preview").start();
     }

@@ -175,7 +175,7 @@ public final class PlanningCard {
                 if (c instanceof Activity) {
                     PostGrid.thumb((Activity) c, pic, null, f.getPath(), side);
                     if (CampaignRunner.isVideo(camp, it)) {
-                        VideoTile.dress((Activity) c, tile, pic, null, CampaignRunner.madeVideo(c, camp, it), false, 0);
+                        VideoTile.dress((Activity) c, tile, pic, null, CampaignRunner.madeVideo(c, camp, it), false, 0, it.id);
                     }
                 }
             } else {

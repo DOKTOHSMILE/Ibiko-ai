@@ -209,6 +209,8 @@ public final class VideoStudio {
                 File f = clips.get(i);
                 p.clips[i] = f != null && f.isFile() ? Clip.open(f) : null;
             }
+            boolean watched = LiveMaking.current() != null;
+            float look = Math.min(1f, 360f / Math.max(w, h)); // the live frame: small, for the screen to show
             for (int f = 0, total = plan.frames(); f < total; f++) {
                 Canvas cv = surface.lockHardwareCanvas();
                 try {
@@ -217,7 +219,24 @@ public final class VideoStudio {
                     surface.unlockCanvasAndPost(cv);
                 }
                 d.drain(false);
+                if (watched && f % 6 == 0) { // the video as it builds, for the screen
+                    int k = (int) plan.at(f)[0];
+                    LiveMaking.stage(plan.scenes.get(k).endCard ? "Building the end card"
+                            : "Building scene " + (k + 1) + " of " + n);
+                    LiveMaking.progress(0.2f, 0.98f, f / (float) total);
+                    try {
+                        Bitmap shot = Bitmap.createBitmap(Math.max(1, Math.round(w * look)), Math.max(1, Math.round(h * look)),
+                                Bitmap.Config.ARGB_8888);
+                        Canvas pc = new Canvas(shot);
+                        pc.scale(look, look);
+                        p.frame(pc, f);
+                        LiveMaking.preview(shot);
+                    } catch (RuntimeException | OutOfMemoryError skipped) {
+                        // the screen keeps the last frame it had
+                    }
+                }
             }
+            LiveMaking.stage("Saving the video");
             codec.signalEndOfInputStream();
             d.drain(true);
             ok = d.written > 0;

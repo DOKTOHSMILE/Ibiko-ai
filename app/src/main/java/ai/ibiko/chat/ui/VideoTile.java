@@ -40,6 +40,15 @@ final class VideoTile {
      * {@code video} null: the video is still being made. {@code big}: the size for a full post, not a grid.
      */
     static void dress(Activity a, FrameLayout tile, ImageView into, View instead, java.io.File video, boolean big, int lift) {
+        dress(a, tile, into, instead, video, big, lift, null);
+    }
+
+    /**
+     * As above for post {@code item}: while its video is being made, the tile shows it building (the newest frame and
+     * how far along, "Making video 42%"), a few times a second while it is on screen.
+     */
+    static void dress(Activity a, FrameLayout tile, ImageView into, View instead, java.io.File video, boolean big, int lift,
+            String item) {
         ImageView play = new ImageView(a);
         play.setImageResource(ai.ibiko.R.drawable.ic_play);
         play.setColorFilter(0xFFFFFFFF);
@@ -58,6 +67,9 @@ final class VideoTile {
         FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
         cp.setMargins(0, 0, Ui.dp(a, 6), lift + Ui.dp(a, 6));
         tile.addView(corner, cp);
+        if (video == null && item != null) {
+            live(corner, into, instead, item);
+        }
         if (video == null || !video.isFile()) {
             return;
         }
@@ -110,6 +122,36 @@ final class VideoTile {
             LENGTHS.put(key, length);
             a.runOnUiThread(() -> show(into, instead, f, corner, length));
         }, "ibiko-video-frame").start();
+    }
+
+    /** The corner says how far along the making is, and the newest frame shows, while the tile is on screen. */
+    private static void live(final TextView corner, final ImageView into, final View instead, final String item) {
+        final Object[] shown = {null};
+        corner.post(new Runnable() {
+            @Override
+            public void run() {
+                ai.ibiko.social.campaign.LiveMaking.State s = ai.ibiko.social.campaign.LiveMaking.of(item);
+                if (s != null && !s.finished) {
+                    String pct = ai.ibiko.social.campaign.LiveMaking.percent(s.done);
+                    corner.setText(pct.isEmpty() ? "Making video\u2026" : "Making video " + pct);
+                    Object p = s.preview;
+                    if (into != null && p instanceof Bitmap && p != shown[0]) {
+                        shown[0] = p;
+                        into.setImageBitmap((Bitmap) p);
+                        if (instead != null) {
+                            instead.setVisibility(View.GONE);
+                        }
+                    }
+                } else if (s != null && s.ok) {
+                    corner.setText("Ready: tap to play");
+                } else {
+                    corner.setText("Making video\u2026");
+                }
+                if (corner.isAttachedToWindow()) {
+                    corner.postDelayed(this, 500);
+                }
+            }
+        });
     }
 
     private static void show(ImageView into, View instead, Bitmap frame, TextView corner, long ms) {
