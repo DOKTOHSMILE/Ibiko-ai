@@ -23,6 +23,36 @@ import java.util.concurrent.TimeUnit;
  */
 public final class CampaignImage {
     public static final int SIDE = 1080;
+
+    /**
+     * The shape a post's picture is drawn at for where it goes, so nothing is cut off: tall (9:16) for a video, WhatsApp
+     * Status and TikTok; portrait (4:5) for the Instagram, Facebook and Threads feeds; square elsewhere. {width, height}.
+     */
+    public static int[] size(Campaign camp, Campaign.Item it) {
+        String n = it == null || it.network == null ? "" : it.network.toLowerCase(java.util.Locale.ROOT);
+        if (camp != null && it != null && CampaignRunner.isVideo(camp, it) || "whatsapp".equals(n) || "tiktok".equals(n)) {
+            return new int[]{SIDE, SIDE * 16 / 9};
+        }
+        if ("instagram".equals(n) || "facebook".equals(n) || "threads".equals(n)) {
+            return new int[]{SIDE, SIDE * 5 / 4};
+        }
+        return new int[]{SIDE, SIDE};
+    }
+
+    private static final java.util.regex.Pattern BODY = java.util.regex.Pattern.compile(
+            "body\\s*\\{[^}]*?width:\\s*(\\d{3,4})px;[^}]*?height:\\s*(\\d{3,4})px");
+
+    /** The size a page was laid out for (its body's width and height); square when it doesn't say. */
+    public static int[] sizeOf(String html) {
+        java.util.regex.Matcher m = BODY.matcher(html == null ? "" : html);
+        if (m.find()) {
+            int w = Integer.parseInt(m.group(1)), h = Integer.parseInt(m.group(2));
+            if (w >= 320 && w <= 4096 && h >= 320 && h <= 4096) {
+                return new int[]{w, h};
+            }
+        }
+        return new int[]{SIDE, SIDE};
+    }
     /** How long a page may take to load and draw. */
     static final long WAIT_MS = 20_000;
     /** After the page says it loaded: a moment for web fonts to arrive and the layout to settle. */

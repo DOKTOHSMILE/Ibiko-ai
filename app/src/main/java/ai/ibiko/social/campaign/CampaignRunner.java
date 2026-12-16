@@ -899,12 +899,16 @@ public final class CampaignRunner extends BroadcastReceiver {
             return kept;
         }
         File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + ".jpg");
+        int[] wh = CampaignImage.size(camp, it); // the shape of where it goes: tall for Status, TikTok and videos
         if (camp.posters && !it.designed) {
-            // the poster with the campaign's photos: the main one and a tile for each benefit, made once by the
-            // picture model when one is set up; without one, the drawn scene
-            it.imageHtml = AdPoster.make(camp, it, CampaignArt.art(c, camp, it), CampaignImage.SIDE, CampaignImage.SIDE);
+            // the poster with the post's photo: made for it by the picture model when one is set up (the campaign's
+            // when it can't be), a product's or the person's own; without one, the drawn scene
+            it.imageHtml = AdPoster.make(camp, it, CampaignArt.art(c, camp, it), wh[0], wh[1]);
+        } else if (!it.designed && !java.util.Arrays.equals(CampaignImage.sizeOf(it.imageHtml), wh)) {
+            it.imageHtml = CampaignPlanner.picture(camp, it, Catalog.photoOf(camp, it)); // the formula's, at this shape
         }
-        CampaignImage.Drawn d = CampaignImage.drawn(c, CampaignArt.inline(c, camp, catalog(c, camp).inline(it.imageHtml)), out, CampaignImage.SIDE, CampaignImage.SIDE);
+        int[] at = CampaignImage.sizeOf(it.imageHtml); // a design the model wrote keeps the size it was laid out for
+        CampaignImage.Drawn d = CampaignImage.drawn(c, CampaignArt.inline(c, camp, catalog(c, camp).inline(it.imageHtml)), out, at[0], at[1]);
         // strict about the words: a picture whose words still collide or run off it after the layout check is not
         // posted; the formula, whose layout keeps its words clear, draws it again (a few fresh seeds at most)
         for (int tries = 0; d.file != null && d.problem != null && tries < 3; tries++) {
@@ -914,7 +918,8 @@ public final class CampaignRunner extends BroadcastReceiver {
             it.seed = DesignGen.freshSeed(it.id + tries);
             it.designed = false;
             it.imageHtml = CampaignPlanner.picture(camp, it, Catalog.photoOf(camp, it));
-            d = CampaignImage.drawn(c, CampaignArt.inline(c, camp, catalog(c, camp).inline(it.imageHtml)), out, CampaignImage.SIDE, CampaignImage.SIDE);
+            at = CampaignImage.sizeOf(it.imageHtml);
+            d = CampaignImage.drawn(c, CampaignArt.inline(c, camp, catalog(c, camp).inline(it.imageHtml)), out, at[0], at[1]);
         }
         File made = d.file;
         if (made != null) {
@@ -1365,9 +1370,39 @@ public final class CampaignRunner extends BroadcastReceiver {
         plan.height = (Integer) format[2];
         java.util.List<ai.ibiko.llm.ImageMaker.Source> sources = null;
         java.util.List<File> pictures = new java.util.ArrayList<File>();
+        // the scenes show clean photos (the studio sets the words on them): the post's added photos, its product's
+        // photos, the photo made for it; the poster, words and all, only when there is nothing else
+        java.util.List<File> clean = new java.util.ArrayList<File>();
+        if (!it.own) {
+            for (String p : it.photos) {
+                if (!CampaignMedia.moving(p) && new File(p).isFile()) {
+                    clean.add(new File(p));
+                }
+            }
+            for (Product p : camp.brief.products) {
+                if (p.id.equals(it.product)) {
+                    java.util.List<String> ids = new java.util.ArrayList<String>();
+                    ids.add(p.id);
+                    ids.addAll(p.more);
+                    for (String id : ids) {
+                        File f = catalog(c, camp).photoFile(id);
+                        if (f.isFile()) {
+                            clean.add(f);
+                        }
+                    }
+                }
+            }
+            if (it.product.isEmpty() && clean.isEmpty()) {
+                File h = CampaignArt.heroFor(c, camp, it);
+                if (h != null) {
+                    clean.add(h);
+                }
+            }
+        }
+        java.util.List<File> base = clean.isEmpty() ? stills : clean;
         for (int i = 0; i < plan.scenes.size(); i++) {
             VideoPlan.Scene sc = plan.scenes.get(i);
-            File pic = stills.isEmpty() ? null : stills.get(i % stills.size());
+            File pic = base.isEmpty() ? null : base.get(i % base.size());
             if (sc.picture.startsWith(VideoPlan.OWN)) {
                 File own = new File(sc.picture.substring(VideoPlan.OWN.length()));
                 pic = own.isFile() ? own : pic; // the owner chose this photo for the scene

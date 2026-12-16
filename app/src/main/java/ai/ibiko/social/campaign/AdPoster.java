@@ -663,7 +663,7 @@ public final class AdPoster {
             }
             s.append(ctaHtml).append("<div style=\"display:flex;flex-wrap:wrap;justify-content:center;gap:12px\">").append(chips).append("</div></div>");
         } else if ("split".equals(comp)) {
-            int panelTop = h * (h > w * 1.2 ? 44 : 38) / 100;
+            int panelTop = h * (h > w * 1.5 ? 44 : h > w * 1.2 ? 34 : 38) / 100;
             int room = h - bottomBar - 30 - (panelTop + h * 6 / 100); // the panel's height for its words
             boolean roomy = room > 640;
             int words4 = room - 110 - (line.isEmpty() ? 0 : 70) - (roomy ? 70 : 0); // what the headline may take
