@@ -287,7 +287,7 @@ public final class CampaignCommand {
     static List<String> away(Context app, String said) {
         java.util.Set<String> reach = new java.util.HashSet<String>(shareable(app, said));
         for (SocialAccounts.Account a : usable(app)) {
-            reach.add(a.platform == Platform.X ? "x" : a.platform == Platform.INSTAGRAM ? "instagram" : "facebook");
+            reach.add(a.platform.name().toLowerCase(Locale.ROOT));
         }
         List<String> out = new ArrayList<String>();
         for (String n : new String[]{"facebook", "x", "instagram", "reddit", "telegram", "whatsapp", "linkedin", "tiktok", "threads"}) {
@@ -315,6 +315,9 @@ public final class CampaignCommand {
         List<String> out = shareable(in, apps, said);
         if (ai.ibiko.social.ApiPoster.ready(app, Platform.INSTAGRAM)) {
             out.remove("instagram"); // posted through the Meta key, not handed over
+        }
+        if (ai.ibiko.social.ApiPoster.ready(app, Platform.THREADS)) {
+            out.remove("threads"); // posted through the Threads key
         }
         return out;
     }

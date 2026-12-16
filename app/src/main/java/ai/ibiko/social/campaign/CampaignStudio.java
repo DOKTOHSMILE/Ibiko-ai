@@ -244,8 +244,7 @@ public final class CampaignStudio {
             SocialAccounts.Account acc = all.get(id);
             boolean api = acc != null && ai.ibiko.social.ApiPoster.ready(ctx, acc.platform);
             if (acc != null && (acc.signedIn || api) && (acc.platform == Platform.X || acc.platform == Platform.FACEBOOK || api)) {
-                out.add(new CampaignPlanner.Seat(acc.id, acc.platform == Platform.X ? "x"
-                        : acc.platform == Platform.INSTAGRAM ? "instagram" : "facebook", acc.label));
+                out.add(new CampaignPlanner.Seat(acc.id, acc.platform.name().toLowerCase(java.util.Locale.ROOT), acc.label));
             }
         }
         return out;
