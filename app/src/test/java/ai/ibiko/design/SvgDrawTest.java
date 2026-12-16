@@ -51,6 +51,17 @@ public class SvgDrawTest {
     }
 
     @Test
+    public void clipPathsAreHonoured() {
+        String svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><defs><clipPath id=\"c\">"
+                + "<circle cx=\"50\" cy=\"50\" r=\"20\"/></clipPath></defs>"
+                + "<rect width=\"100\" height=\"100\" fill=\"#ff0000\" clip-path=\"url(#c)\"/></svg>";
+        Bitmap b = SvgDraw.render(svg, 100);
+        assertNotNull(b);
+        assertEquals("inside the clip", 0xffff0000, b.getPixel(50, 50));
+        assertEquals("outside the clip", 0, b.getPixel(5, 5));
+    }
+
+    @Test
     public void readsColoursAndTransforms() {
         assertEquals(0xffff0000, SvgDraw.color("#f00"));
         assertEquals(0xff123456, SvgDraw.color("#123456"));

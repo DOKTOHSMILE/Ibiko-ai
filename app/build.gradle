@@ -116,6 +116,7 @@ dependencies {
     implementation 'androidx.core:core:1.12.0'
     implementation 'androidx.work:work-runtime:2.9.1' // a backstop for the posting alarm (PostWorker)
     implementation 'com.github.PhilJay:MPAndroidChart:v3.1.0' // the standard Android charts (Apache 2.0)
+    implementation 'com.caverock:androidsvg-aar:1.4' // draws the AI's SVG designs (Apache 2.0)
     implementation 'io.noties.markwon:core:4.6.2' // replies' Markdown: lists, tables, code, links (Apache 2.0)
     implementation 'io.noties.markwon:ext-tables:4.6.2'
     implementation 'io.noties.markwon:ext-strikethrough:4.6.2'
