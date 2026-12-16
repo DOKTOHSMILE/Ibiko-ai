@@ -106,6 +106,7 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
         }
         body.removeAllViews();
         if (leadsOnly()) {
+            KeepOnline.card(this, body); // lead finding stays online while Ibiko is minimised
             leadsScreen();
             return;
         }

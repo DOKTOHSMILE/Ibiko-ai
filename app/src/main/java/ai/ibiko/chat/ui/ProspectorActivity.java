@@ -66,6 +66,7 @@ public final class ProspectorActivity extends AppCompatActivity implements Refre
 
     void draw() {
         body.removeAllViews();
+        KeepOnline.card(this, body);
         List<ai.ibiko.marketing.Customer> customers = CustomerStore.of(this).all();
         long now = System.currentTimeMillis();
         section("Opportunity alerts", "prospect_alerts", Prospector.alerts(customers, CampaignRunner.catalog(this).all(), now),
@@ -122,7 +123,7 @@ public final class ProspectorActivity extends AppCompatActivity implements Refre
         draw();
         final android.content.Context app = getApplicationContext();
         final long price = parse(p.price);
-        new Thread(() -> {
+        new Thread(() -> ai.ibiko.main.NetKeep.run(app, "leads-search", "Ibiko is finding buyers", () -> {
             final ai.ibiko.net.WebSearch.Settings web = new ai.ibiko.connect.ConnectorStore(app).webSearch();
             ai.ibiko.marketing.ResearchAgent.Search s =
                     (q, most) -> ai.ibiko.net.WebSearch.search(q, ai.ibiko.connect.Connectors.https(), web, most);
@@ -140,7 +141,7 @@ public final class ProspectorActivity extends AppCompatActivity implements Refre
                     }
                 }
             });
-        }, "prospector").start();
+        }), "prospector").start();
     }
 
     private static long parse(String s) {

@@ -103,6 +103,17 @@ final class SocialCampaigns {
         optimize(ctx, c, brain);
         long now = System.currentTimeMillis();
         long day = now - 24 * 3_600_000L;
+        final int[] waiting = {0};
+        final CampaignPlanner.Brain b2 = brain;
+        ai.ibiko.main.NetKeep.run(ctx, "leads-" + c.id, "Ibiko is finding leads",
+                () -> waiting[0] = leads(ctx, c, seats, reader, b2, store, now, day));
+        return waiting[0];
+    }
+
+    /** One round of answering and finding leads, kept online by the caller ({@link ai.ibiko.main.NetKeep}). */
+    private static int leads(android.content.Context ctx, Campaign c, List<CampaignPlanner.Seat> seats,
+            ai.ibiko.social.campaign.Prospector.Reader reader, CampaignPlanner.Brain brain,
+            ai.ibiko.social.campaign.LeadStore store, long now, long day) {
         int waiting = 0;
         if (c.engage) {
             for (ai.ibiko.social.campaign.Lead l : ai.ibiko.social.campaign.Prospector.engage(c, seats, reader, brain, store, now)) {
