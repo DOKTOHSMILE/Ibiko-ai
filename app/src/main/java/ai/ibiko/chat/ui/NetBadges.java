@@ -68,6 +68,8 @@ final class NetBadges {
                 return ai.ibiko.R.drawable.ic_net_reddit;
             case "telegram":
                 return ai.ibiko.R.drawable.ic_net_telegram;
+            case "threads":
+                return ai.ibiko.R.drawable.ic_net_threads;
             default:
                 return 0;
         }

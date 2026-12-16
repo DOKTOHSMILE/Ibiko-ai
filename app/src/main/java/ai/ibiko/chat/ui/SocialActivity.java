@@ -648,6 +648,8 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
                 return ai.ibiko.R.drawable.ic_net_reddit;
             case TELEGRAM:
                 return ai.ibiko.R.drawable.ic_net_telegram;
+            case THREADS:
+                return ai.ibiko.R.drawable.ic_net_threads;
             default:
                 return ai.ibiko.R.drawable.ic_people;
         }

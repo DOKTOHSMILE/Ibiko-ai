@@ -29,6 +29,9 @@ public final class ApiPoster {
     /** The Instagram professional account linked to the Page (found with the Page's key), and its handle. */
     static final String IG_USER = "ig_user", IG_NAME = "ig_name";
     static final String GRAPH_VIDEO = "https://graph-video.facebook.com/v21.0/";
+    /** The Threads API's key (from the Meta app's Threads use case) and the account's handle. */
+    public static final String THREADS_TOKEN = "threads_token";
+    static final String THREADS_NAME = "threads_name", THREADS_API = "https://graph.threads.net/v1.0/";
     static final String GRAPH = "https://graph.facebook.com/v21.0/", X_API = "https://api.x.com/2/";
 
     /** What the network said: posted (with the post's link), or why not. */
@@ -60,6 +63,14 @@ public final class ApiPoster {
         e.apply();
     }
 
+    /** Saves the Threads key (sealed; null keeps it, "" removes it). */
+    public static void saveThreads(android.content.Context c, String token) {
+        if (token != null) {
+            c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit()
+                    .putString(THREADS_TOKEN, token.trim().isEmpty() ? "" : ai.ibiko.llm.ProviderStore.seal(token.trim())).apply();
+        }
+    }
+
     /** Saves the owner's Meta app ID and secret (the secret sealed; null keeps what is saved, "" removes it). */
     public static void saveApp(android.content.Context c, String appId, String secret) {
         android.content.SharedPreferences.Editor e = c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit();
@@ -88,6 +99,39 @@ public final class ApiPoster {
         } catch (IOException | RuntimeException ignored) {
             // offline: linked the next time the keys are checked
         }
+        try {
+            linkThreads(c);
+        } catch (IOException | RuntimeException ignored) {
+            // the same
+        }
+    }
+
+    /**
+     * Checks the Threads key, refreshes it (a long-lived key lasts 60 days from each refresh), and puts the Threads
+     * account in Social accounts when it isn't there. Returns what was found, in words; "" with no key. Off the main thread.
+     */
+    public static String linkThreads(android.content.Context c) throws IOException {
+        String tok = token(c, THREADS_TOKEN);
+        if (tok.isEmpty()) {
+            return "";
+        }
+        String[] fresh = get(THREADS_API.replace("v1.0/", "") + "refresh_access_token?grant_type=th_refresh_token&access_token=" + enc(tok), null);
+        String longer = fresh[0].startsWith("2") ? MiniJson.str(json(fresh[1]).get("access_token"), "") : "";
+        if (!longer.isEmpty() && !longer.equals(tok)) {
+            tok = longer;
+            saveThreads(c, tok);
+        }
+        String[] r = get(THREADS_API + "me?fields=id,username&access_token=" + enc(tok), null);
+        String user = MiniJson.str(json(r[1]).get("username"), "").trim();
+        if (!r[0].startsWith("2") || user.isEmpty()) {
+            return "Threads: " + facebookSaid(r[0], r[1]).why.replace("Facebook said", "Threads said");
+        }
+        c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putString(THREADS_NAME, user).apply();
+        SocialAccounts accounts = SocialWeb.accounts(c);
+        if (accounts.on(Platform.THREADS).isEmpty()) {
+            accounts.signedIn(accounts.add(Platform.THREADS, "@" + user, System.currentTimeMillis()).id, false);
+        }
+        return "Threads: works, posting as @" + user + ".";
     }
 
     /**
@@ -205,6 +249,9 @@ public final class ApiPoster {
         if (p == Platform.INSTAGRAM) {
             return !page(c).isEmpty() && has(c, FB_TOKEN) && !instagram(c).isEmpty();
         }
+        if (p == Platform.THREADS) {
+            return has(c, THREADS_TOKEN);
+        }
         return p == Platform.X && has(c, X_TOKEN);
     }
 
@@ -232,6 +279,12 @@ public final class ApiPoster {
             out.append("Facebook: couldn't be reached.");
         }
         out.append('\n');
+        try {
+            String th = linkThreads(c);
+            out.append(th.isEmpty() ? "Threads: no key saved." : th).append('\n');
+        } catch (IOException | RuntimeException e) {
+            out.append("Threads: couldn't be reached.\n");
+        }
         try {
             if (has(c, X_TOKEN)) {
                 String[] r = get(X_API + "users/me", "Bearer " + token(c, X_TOKEN));
@@ -325,6 +378,14 @@ public final class ApiPoster {
                 }
                 return instagram(page(c), instagram(c), tok, words, picture);
             }
+            if (p == Platform.THREADS) {
+                String tok = token(c, THREADS_TOKEN);
+                if (tok.isEmpty()) {
+                    return new Sent(false, "", "the Threads key couldn't be opened on this phone; enter it again in Settings");
+                }
+                String fb = has(c, FB_TOKEN) && !page(c).isEmpty() ? facebookToken(c) : "";
+                return threads(tok, page(c), fb, words, picture);
+            }
             if (p == Platform.X) {
                 String tok = token(c, X_TOKEN);
                 if (tok.isEmpty()) {
@@ -413,6 +474,70 @@ public final class ApiPoster {
                         ("method=delete&access_token=" + enc(token)).getBytes(StandardCharsets.UTF_8));
             } catch (IOException | RuntimeException ignored) {
                 // an unpublished copy left on the Page is seen by no one
+            }
+        }
+    }
+
+    /**
+     * Posts to Threads through its API. Words alone go straight out; a picture or video needs a web address, so it is
+     * put on the Facebook Page unpublished first (when a Page key is saved), as for Instagram, and removed after.
+     */
+    static Sent threads(String token, String pageId, String fbToken, String words, File picture) throws IOException {
+        String text = words.length() > 500 ? words.substring(0, 499).trim() + "\u2026" : words;
+        boolean media = picture != null && picture.isFile() && !fbToken.isEmpty() && !pageId.isEmpty();
+        boolean clip = media && video(picture);
+        String held = "", url = "";
+        if (media) {
+            String[] up = clip
+                    ? multipart(GRAPH_VIDEO + enc(pageId) + "/videos", null, new String[][]{{"published", "false"}, {"access_token", fbToken}}, "source", picture)
+                    : multipart(GRAPH + enc(pageId) + "/photos", null, new String[][]{{"published", "false"}, {"access_token", fbToken}}, "source", picture);
+            held = MiniJson.str(json(up[1]).get("id"), "");
+            if (up[0].startsWith("2") && !held.isEmpty()) {
+                String[] at = get(GRAPH + enc(held) + "?fields=" + (clip ? "source" : "images") + "&access_token=" + enc(fbToken), null);
+                url = clip ? MiniJson.str(json(at[1]).get("source"), "") : imageUrl(at[1]);
+            }
+        }
+        try {
+            String form = (url.isEmpty() ? "media_type=TEXT" : clip ? "media_type=VIDEO&video_url=" + enc(url) : "media_type=IMAGE&image_url=" + enc(url))
+                    + "&text=" + enc(text) + "&access_token=" + enc(token);
+            String[] made = send("POST", THREADS_API + "me/threads", null, "application/x-www-form-urlencoded", form.getBytes(StandardCharsets.UTF_8));
+            String box = MiniJson.str(json(made[1]).get("id"), "");
+            if (!made[0].startsWith("2") || box.isEmpty()) {
+                return new Sent(false, "", "Threads: " + facebookSaid(made[0], made[1]).why.replace("Facebook said: ", ""));
+            }
+            String[] pub = new String[]{"", ""};
+            for (int i = 0; i < (clip ? 24 : 4); i++) { // Threads takes a moment with the media: tried again after a pause
+                pub = send("POST", THREADS_API + "me/threads_publish", null, "application/x-www-form-urlencoded",
+                        ("creation_id=" + enc(box) + "&access_token=" + enc(token)).getBytes(StandardCharsets.UTF_8));
+                if (pub[0].startsWith("2") || url.isEmpty()) {
+                    break;
+                }
+                try {
+                    Thread.sleep(5000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            String id = MiniJson.str(json(pub[1]).get("id"), "");
+            if (!pub[0].startsWith("2") || id.isEmpty()) {
+                return new Sent(false, "", "Threads: " + facebookSaid(pub[0], pub[1]).why.replace("Facebook said: ", ""));
+            }
+            String link = "";
+            try {
+                link = MiniJson.str(json(get(THREADS_API + enc(id) + "?fields=permalink&access_token=" + enc(token), null)[1]).get("permalink"), "");
+            } catch (IOException ignored) {
+                // posted; the link is looked for later
+            }
+            return new Sent(true, link.isEmpty() ? "https://www.threads.com/" : link, "");
+        } finally {
+            if (!held.isEmpty()) {
+                try {
+                    send("POST", GRAPH + enc(held), null, "application/x-www-form-urlencoded",
+                            ("method=delete&access_token=" + enc(fbToken)).getBytes(StandardCharsets.UTF_8));
+                } catch (IOException | RuntimeException ignored) {
+                    // an unpublished copy left on the Page is seen by no one
+                }
             }
         }
     }

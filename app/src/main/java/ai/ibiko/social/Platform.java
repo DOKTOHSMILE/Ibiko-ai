@@ -24,7 +24,10 @@ public enum Platform {
      * kept in the page's own storage, not in a cookie ({@link SocialWeb#signedInNow}); one account.
      */
     TELEGRAM("Telegram", "https://web.telegram.org/k/", "https://web.telegram.org/k/", new String[0],
-            new String[]{"https://web.telegram.org"});
+            new String[]{"https://web.telegram.org"}),
+    /** Threads, signed in on its site with the Instagram account; posts go through the Threads API's key when saved. */
+    THREADS("Threads", "https://www.threads.com/login", "https://www.threads.com/", new String[]{"sessionid"},
+            new String[]{"https://www.threads.com", "https://threads.com", "https://www.threads.net", "https://threads.net"});
 
     public final String shown, login, home;
     final String[] session;
@@ -71,6 +74,8 @@ public enum Platform {
                 return m.find() && (query.trim().startsWith("@") || query.contains("t.me/"))
                         ? "https://web.telegram.org/k/#@" + m.group(1) : home;
             }
+            case THREADS:
+                return "https://www.threads.com/search?q=" + q + "&serp_type=recent";
             case INSTAGRAM:
                 // Instagram's web search is by hashtag: the words joined
                 String tag = query == null ? "" : query.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "");
@@ -104,6 +109,8 @@ public enum Platform {
                 return "https://www.reddit.com/r/popular/";
             case INSTAGRAM:
                 return "https://www.instagram.com/explore/";
+            case THREADS:
+                return home;
             case TELEGRAM:
                 return home; // the chats, newest first, with their latest messages
             default:
@@ -136,6 +143,7 @@ public enum Platform {
             case "instagram": case "ig": case "insta": return INSTAGRAM;
             case "reddit": return REDDIT;
             case "telegram": case "tg": return TELEGRAM;
+            case "threads": return THREADS;
             default: return null;
         }
     }

@@ -96,12 +96,14 @@ public class SettingsSocialActivity extends SettingsActivity {
                 + " access token with pages_manage_posts and pages_read_engagement (Graph API Explorer). Add the app's App ID and App"
                 + " secret (App settings › Basic) once: Ibiko then turns the key into a Page token that doesn't run out;"
                 + " without them a Graph API Explorer key stops working after about an hour. A personal token for an account that manages the Page also works: Ibiko"
-                + " swaps it for the Page's own token. X: in the X developer portal make an app with Read and write, then an OAuth"
+                + " swaps it for the Page's own token. Instagram: link the Instagram professional account to the Page; the Page key posts there too. Threads: in the same app add the Threads use case (threads_basic, threads_content_publish) and generate a token in its User Token Generator. X: in the X developer portal make an app with Read and write, then an OAuth"
                 + " 2.0 user token with tweet.write, users.read and media.write. Leave a token box empty to keep the one"
                 + " saved.", 13, Ui.SUB, false), Ui.wide(this, 6));
         final android.widget.EditText page = Ui.field(this, "Facebook Page ID (numbers)", ai.ibiko.social.ApiPoster.page(this), false, false);
         final android.widget.EditText fb = Ui.field(this, ai.ibiko.social.ApiPoster.has(this, ai.ibiko.social.ApiPoster.FB_TOKEN)
                 ? "Facebook Page token: saved" : "Facebook Page access token", "", true, false);
+        final android.widget.EditText th = Ui.field(this, ai.ibiko.social.ApiPoster.has(this, ai.ibiko.social.ApiPoster.THREADS_TOKEN)
+                ? "Threads token: saved" : "Threads access token (Meta app, Threads use case)", "", true, false);
         final android.widget.EditText x = Ui.field(this, ai.ibiko.social.ApiPoster.has(this, ai.ibiko.social.ApiPoster.X_TOKEN)
                 ? "X token: saved" : "X OAuth 2.0 user token", "", true, false);
         final android.widget.EditText appId = Ui.field(this, "Meta App ID (so the key doesn't run out)",
@@ -113,6 +115,7 @@ public class SettingsSocialActivity extends SettingsActivity {
         g.addView(appId, Ui.wide(this, 8));
         g.addView(appSecret, Ui.wide(this, 8));
         g.addView(fb, Ui.wide(this, 8));
+        g.addView(th, Ui.wide(this, 8));
         g.addView(x, Ui.wide(this, 8));
         TextView save = Ui.button(this, "Save", true);
         save.setOnClickListener(v -> {
@@ -120,6 +123,9 @@ public class SettingsSocialActivity extends SettingsActivity {
             String s = appSecret.getText().toString();
             ai.ibiko.social.ApiPoster.saveApp(this, appId.getText().toString(), s.trim().isEmpty() ? null : s);
             ai.ibiko.social.ApiPoster.save(this, page.getText().toString(), f.trim().isEmpty() ? null : f, t.trim().isEmpty() ? null : t);
+            String tt = th.getText().toString();
+            ai.ibiko.social.ApiPoster.saveThreads(this, tt.trim().isEmpty() ? null : tt);
+            th.setText("");
             fb.setText("");
             x.setText("");
             appSecret.setText("");
@@ -148,6 +154,7 @@ public class SettingsSocialActivity extends SettingsActivity {
         TextView clear = Ui.button(this, "Remove the saved tokens", false);
         clear.setOnClickListener(v -> {
             ai.ibiko.social.ApiPoster.save(this, page.getText().toString(), "", "");
+            ai.ibiko.social.ApiPoster.saveThreads(this, "");
             android.widget.Toast.makeText(this, "Removed. Campaigns post through the web pages.", android.widget.Toast.LENGTH_SHORT).show();
         });
         g.addView(clear, Ui.wide(this, 6));
