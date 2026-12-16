@@ -22,7 +22,8 @@ import java.util.List;
 /**
  * The Activity tab, what the business has going on, in three lists from all campaigns: the campaigns (running first,
  * then coming up, each one tap from its page), the results (every post that went out, best first, with its numbers and
- * a link to it) and the media library (every picture and video, to view full size, reuse on another campaign or share).
+ * a link to it) and the media library (every picture and video by the day it was made, each opening with its details
+ * and Share, Use again, Edit and Delete).
  */
 public class LibraryActivity extends TabsActivity {
     @Override
@@ -221,129 +222,103 @@ public class LibraryActivity extends TabsActivity {
 
         // ------------------------------------------------------------ media
 
+        /** Marking several files to delete them together. */
+        private final Select select = new Select();
+
+        /**
+         * Every picture and video, grouped by the day it was made (Today, Yesterday, then by date), newest first, as
+         * a phone's gallery shows them. Videos show their first frame, a play button and their length; every tile its
+         * size. A tap opens it with its details and Share, Use again, Edit and Delete; Select marks several to delete.
+         */
         private void media(List<Campaign> all) {
-            List<Library.Media> files = Library.media(all, p -> new File(p).isFile(), (c, it) -> {
+            final List<Library.Media> files = Library.media(all, p -> new File(p).isFile(), (c, it) -> {
                 if (!CampaignRunner.isVideo(c, it)) {
                     return null;
                 }
                 File v = CampaignRunner.madeVideo(host, c, it);
                 return v == null ? null : v.getPath();
             });
-            body.addView(Ui.text(this, files.isEmpty() ? "No pictures or videos yet. Add photos to a campaign, or let"
-                    + " Ibiko draw its posts; they all gather here." : files.size() + (files.size() == 1 ? " file" : " files")
-                    + " across your campaigns. Tap one to see it full size (pinch to zoom); press and hold it to use it"
-                    + " again or share it.", 13, Ui.SUB, false), Ui.wide(this, 4));
-            int side = Ui.dp(this, 104);
-            LinearLayout row = null;
-            for (int i = 0; i < files.size(); i++) {
-                if (i % 3 == 0) {
-                    row = new LinearLayout(this);
-                    body.addView(row, Ui.wide(this, 8));
-                }
-                final Library.Media m = files.get(i);
-                LinearLayout cell = new LinearLayout(this);
-                cell.setOrientation(LinearLayout.VERTICAL);
-                ImageView pic = new ImageView(this);
-                pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                pic.setBackground(Ui.round(this, Ui.CARD, 0, 12));
-                pic.setClipToOutline(true);
-                TextView instead = Ui.text(this, CampaignMedia.moving(m.path) ? "Video" : "Picture", 12, Ui.SUB, false);
-                instead.setGravity(Gravity.CENTER);
-                android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
-                frame.addView(instead, new android.widget.FrameLayout.LayoutParams(-1, -1));
-                frame.addView(pic, new android.widget.FrameLayout.LayoutParams(-1, -1));
-                if (CampaignMedia.moving(m.path)) {
-                    VideoTile.dress(host, frame, pic, instead, new File(m.path), false, 0); // first frame, play button, length
-                } else {
-                    PostGrid.thumb(host, pic, instead, m.path, side);
-                }
-                cell.addView(frame, new LinearLayout.LayoutParams(-1, side));
-                TextView used = Ui.text(this, m.usedBy.size() == 1 ? m.usedBy.get(0) : m.usedBy.size() + " uses", 11, Ui.SUB, false);
-                used.setMaxLines(2);
-                cell.addView(used, Ui.wide(this, 2));
-                cell.setOnClickListener(v -> view(m)); // full size: pictures zoom, videos play
-                cell.setOnLongClickListener(v -> {
-                    mediaMenu(m);
-                    return true;
-                });
-                cell.setContentDescription((CampaignMedia.moving(m.path) ? "Video" : "Picture") + " from "
-                        + (m.usedBy.isEmpty() ? "a campaign" : m.usedBy.get(0)) + ". Tap to view, press and hold for more");
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-                lp.setMarginStart(i % 3 == 0 ? 0 : Ui.dp(this, 8));
-                row.addView(cell, lp);
+            long bytes = 0;
+            int videos = 0;
+            for (Library.Media m : files) {
+                bytes += new File(m.path).length();
+                videos += CampaignMedia.moving(m.path) ? 1 : 0;
             }
-            if (row != null) {
-                for (int k = files.size() % 3; k != 0 && k < 3; k++) {
+            int pictures = files.size() - videos;
+            body.addView(Ui.text(this, files.isEmpty() ? "No pictures or videos yet. Add photos to a campaign, or let"
+                    + " Ibiko draw its posts; they all gather here."
+                    : pictures + (pictures == 1 ? " picture" : " pictures") + " and " + videos + (videos == 1 ? " video" : " videos")
+                    + " \u00B7 " + Library.size(bytes) + " on this phone. Tap one to open it.", 13, Ui.SUB, false), Ui.wide(this, 4));
+            body.addView(select.bar(host, Select.ids(files, x -> x.path), "file", "files",
+                    "They are removed from this phone. Posts still to go out that use them get a new picture from Ibiko;"
+                            + " posts already out stay on the networks. This can't be undone.",
+                    () -> show(tab), paths -> MediaViewActivity.gone(host, new java.util.ArrayList<String>(paths))),
+                    Ui.wide(this, 4));
+            int side = Ui.dp(this, 104);
+            java.util.Map<String, List<Library.Media>> days = Library.byDay(files, p -> new File(p).lastModified(),
+                    System.currentTimeMillis());
+            for (java.util.Map.Entry<String, List<Library.Media>> day : days.entrySet()) {
+                List<Library.Media> those = day.getValue();
+                TextView head = Ui.text(this, day.getKey(), 16, Ui.TEXT, true);
+                head.setTag("media_day");
+                LinearLayout headRow = new LinearLayout(this);
+                headRow.setGravity(Gravity.CENTER_VERTICAL);
+                headRow.addView(head, new LinearLayout.LayoutParams(0, -2, 1f));
+                headRow.addView(Ui.text(this, those.size() + (those.size() == 1 ? " item" : " items"), 12, Ui.SUB, false));
+                body.addView(headRow, Ui.wide(this, 18));
+                LinearLayout row = null;
+                for (int i = 0; i < those.size(); i++) {
+                    if (i % 3 == 0) {
+                        row = new LinearLayout(this);
+                        body.addView(row, Ui.wide(this, 8));
+                    }
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+                    lp.setMarginStart(i % 3 == 0 ? 0 : Ui.dp(this, 6));
+                    row.addView(select.item(host, those.get(i).path, cell(those.get(i), side), () -> show(tab)), lp);
+                }
+                for (int k = those.size() % 3; k != 0 && k < 3; k++) {
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 1, 1f);
-                    lp.setMarginStart(Ui.dp(this, 8));
+                    lp.setMarginStart(Ui.dp(this, 6));
                     row.addView(new android.view.View(this), lp); // empty cells keep the last row's sizes
                 }
             }
         }
 
-        /** Shows a picture full screen to pinch and zoom, or plays a video. */
-        private void view(Library.Media m) {
-            if (CampaignMedia.moving(m.path)) {
-                startActivity(new Intent(this, MediaPlayActivity.class).putExtra(MediaPlayActivity.EXTRA_PATH, m.path)
-                        .putExtra(MediaPlayActivity.EXTRA_VIDEO, true));
+        /** One tile: the picture (or the video's first frame, play button and length) and its size under it. */
+        private LinearLayout cell(final Library.Media m, int side) {
+            boolean moving = CampaignMedia.moving(m.path);
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setTag("media_cell");
+            ImageView pic = new ImageView(this);
+            pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            pic.setBackground(Ui.round(this, Ui.CARD, 0, 12));
+            pic.setClipToOutline(true);
+            TextView instead = Ui.text(this, moving ? "Video" : "Picture", 12, Ui.SUB, false);
+            instead.setGravity(Gravity.CENTER);
+            android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+            frame.addView(instead, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            frame.addView(pic, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            if (moving) {
+                VideoTile.dress(host, frame, pic, instead, new File(m.path), false, 0); // first frame, play button, length
             } else {
-                startActivity(new Intent(this, ImageViewActivity.class).putExtra(ImageViewActivity.EXTRA_PATH, m.path));
+                PostGrid.thumb(host, pic, instead, m.path, side);
             }
-        }
-
-        private void mediaMenu(final Library.Media m) {
-            String[] labels = {"View full size", "Use on a campaign's next posts", "Share", "Where it's used"};
-            new androidx.appcompat.app.AlertDialog.Builder(this).setItems(labels, (d, which) -> {
-                if (which == 0) {
-                    view(m);
-                    return;
-                }
-                which--;
-                if (which == 0) {
-                    pickCampaign(m);
-                } else if (which == 1) {
-                    try {
-                        Uri u = ai.ibiko.main.Shareable.uri(this, new File(m.path));
-                        Intent send = new Intent(Intent.ACTION_SEND).setType(CampaignMedia.moving(m.path) ? "video/*" : "image/*")
-                                .putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        startActivity(Intent.createChooser(send, "Share"));
-                    } catch (RuntimeException e) {
-                        Toast.makeText(this, "It couldn't be shared.", Toast.LENGTH_SHORT).show();
-                    }
-                } else {
-                    new androidx.appcompat.app.AlertDialog.Builder(this).setMessage(String.join("\n", m.usedBy))
-                            .setPositiveButton("OK", null).show();
-                }
-            }).show();
-        }
-
-        /** Puts the file on the next posts of a running or draft campaign (or its pool, for posts still to be written). */
-        private void pickCampaign(final Library.Media m) {
-            final List<Campaign> open = new java.util.ArrayList<Campaign>();
-            for (Campaign c : CampaignRunner.store(this).all()) {
-                if (c.status != Campaign.Status.DONE && c.deletedAt == 0) {
-                    open.add(c);
-                }
-            }
-            if (open.isEmpty()) {
-                Toast.makeText(this, "No running or draft campaign to put it on.", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            String[] names = new String[open.size()];
-            for (int i = 0; i < names.length; i++) {
-                names[i] = open.get(i).name;
-            }
-            new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Use it on").setItems(names, (d, which) -> {
-                Campaign c = open.get(which);
-                String said = CampaignMedia.place(c, java.util.Collections.singletonList(m.path));
-                try {
-                    CampaignRunner.store(this).put(c);
-                    Toast.makeText(this, c.name + ": " + said, Toast.LENGTH_LONG).show();
-                } catch (java.io.IOException e) {
-                    Toast.makeText(this, "It couldn't be saved. Try again.", Toast.LENGTH_SHORT).show();
-                }
+            cell.addView(frame, new LinearLayout.LayoutParams(-1, side));
+            TextView size = Ui.text(this, Library.size(new File(m.path).length()), 11, Ui.SUB, false);
+            size.setTag("media_size");
+            cell.addView(size, Ui.wide(this, 2));
+            cell.setOnClickListener(v -> startActivity(MediaViewActivity.intent(this, m)));
+            cell.setOnLongClickListener(v -> {
+                select.on = true; // press and hold starts marking, as in a phone's gallery
+                select.chosen.add(m.path);
                 show(tab);
-            }).show();
+                return true;
+            });
+            cell.setContentDescription((moving ? "Video" : "Picture") + " from "
+                    + (m.usedBy.isEmpty() ? "a campaign" : m.usedBy.get(0)) + ", " + Library.size(new File(m.path).length())
+                    + ". Tap to open, press and hold to select");
+            return cell;
         }
 
         // ------------------------------------------------------------ results
