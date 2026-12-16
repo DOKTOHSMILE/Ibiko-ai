@@ -509,7 +509,41 @@ public final class CatalogActivity extends AppCompatActivity implements Refresha
             Toast.makeText(this, "Give your products a name first.", Toast.LENGTH_SHORT).show();
             return;
         }
-        startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, text), "Send the price list with"));
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Share price list")
+                .setItems(new String[] {"As text", "As a picture (for Status)"}, (d, which) -> {
+                    if (which == 0) {
+                        startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(Intent.EXTRA_TEXT, text), "Send the price list with"));
+                    } else {
+                        sharePriceListPicture(b == null ? "" : b.name, b == null ? "" : b.whatsapp);
+                    }
+                })
+                .show();
+    }
+
+    /** The price list drawn as one tall picture, off the main thread, then sent. */
+    private void sharePriceListPicture(String business, String whatsapp) {
+        final android.content.Context app = getApplicationContext();
+        final String html = ai.ibiko.social.campaign.PriceList.html(business, catalog.all(), whatsapp);
+        Toast.makeText(this, "Drawing the price list\u2026", Toast.LENGTH_SHORT).show();
+        ai.ibiko.Background.job(() -> {
+            File out = new File(new File(app.getFilesDir(), "reports"), "price-list.jpg");
+            out.getParentFile().mkdirs();
+            final File made = ai.ibiko.social.campaign.CampaignImage.drawn(app, html, out,
+                    ai.ibiko.social.campaign.PriceList.WIDTH, ai.ibiko.social.campaign.PriceList.HEIGHT).file;
+            runOnUiThread(() -> {
+                if (isFinishing()) {
+                    return;
+                }
+                if (made == null) {
+                    Toast.makeText(this, "The picture couldn't be drawn. Try again, or share it as text.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                android.net.Uri uri = ai.ibiko.main.Shareable.uri(this, made);
+                startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("image/jpeg")
+                        .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Send the price list with"));
+            });
+        }, "ibiko-price-list").start();
     }
 }
