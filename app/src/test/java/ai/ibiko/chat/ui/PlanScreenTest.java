@@ -69,10 +69,7 @@ public class PlanScreenTest {
         assertNotNull(root.findViewWithTag("plan_research"));
         assertTrue(all, all.contains("Research Leather sandals online"));
         root.findViewWithTag("plan_approve").performClick();
-        android.content.Intent opened = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
-        assertEquals("approving opens the Create screen", CampaignWizardActivity.class.getName(),
-                opened.getComponent().getClassName());
-        a.draw();
+        assertNull("approving doesn't open a new campaign", org.robolectric.Shadows.shadowOf(a).getNextStartedActivity());
         all = texts(a.getWindow().getDecorView());
         assertTrue(all, all.contains("APPROVED PLAN"));
         assertNull("approved once, no second Approve", a.getWindow().getDecorView().findViewWithTag("plan_approve"));
