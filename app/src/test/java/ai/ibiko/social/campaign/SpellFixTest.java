@@ -19,6 +19,30 @@ public class SpellFixTest {
     }
 
     @Test
+    public void aRedrawnPictureKeepsThePostsOwnPhoto() {
+        Campaign c = new Campaign();
+        Product p = new Product();
+        p.id = "gown";
+        p.name = "Ankara gown";
+        p.more.add("gown-1");
+        p.more.add("gown-2");
+        c.brief.products.add(p);
+        Campaign.Item it = null;
+        for (int i = 0; i < 50 && it == null; i++) { // a post that was given one of the extra photos
+            if (!p.photoFor("post" + i).equals("gown")) {
+                it = post("post" + i, "Ankara gown, new in.", "New in", Campaign.State.PLANNED);
+            }
+        }
+        it.product = "gown";
+        c.items.add(it);
+        List<Campaign.Item> items = new ArrayList<Campaign.Item>();
+        items.add(it);
+        SpellFix.redraw(c, items);
+        String own = Catalog.PHOTO + Catalog.safe(p.photoFor(it.id));
+        org.junit.Assert.assertTrue(it.imageHtml, it.imageHtml.contains(own + "\"") || it.imageHtml.contains(own + "'") || it.imageHtml.contains(own + ")"));
+    }
+
+    @Test
     public void aMisspeltNameIsReplacedInPostsStillToGoOnly() {
         Campaign c = new Campaign();
         c.items.add(post("a", "New at adaa's shoes: sandals for ₦8,000.", "Adaa's Shoes sale", Campaign.State.PLANNED));
