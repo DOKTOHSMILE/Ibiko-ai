@@ -123,7 +123,16 @@ public final class VideoStudio {
         }
         ClipMusic.Encoded sound = voices == null && ClipMusic.NONE.equals(music) ? null
                 : ClipMusic.encode(voices == null ? bed : ClipVoice.mix(bed, voices, plan.lengths()));
-        return render(plan, pictures, clips, card, sound, out);
+        File prepDir = new File(c.getCacheDir(), "clip-prep-" + System.nanoTime());
+        try {
+            return render(plan, pictures, ClipPrep.ready(c, plan, clips, prepDir), card, sound, out);
+        } finally {
+            File[] left = prepDir.listFiles();
+            for (int i = 0; left != null && i < left.length; i++) {
+                left[i].delete();
+            }
+            prepDir.delete();
+        }
     }
 
     /**
