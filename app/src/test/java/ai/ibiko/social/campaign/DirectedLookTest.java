@@ -102,7 +102,7 @@ public class DirectedLookTest {
         VideoPlan kept = VideoPlan.read(p.json());
         assertEquals(108, MusicScore.of(ai.ibiko.brain.MiniJson.parse(kept.sound)).tempo);
         assertEquals(2, SceneDesign.of(ai.ibiko.brain.MiniJson.parse(kept.design)).shapes.size());
-        assertTrue(VideoPlan.SYSTEM.contains("\"sound\":{\"tempo\"") && VideoPlan.SYSTEM.contains("\"design\":{\"background\""));
+        assertTrue(VideoPlan.SYSTEM.contains("\"sound\":{\"bpm\"") && VideoPlan.SYSTEM.contains("\"design\":{\"background\""));
     }
 
     @Test
@@ -142,7 +142,7 @@ public class DirectedLookTest {
         }, "Make the video.", AdPosterTest.land().brief, 20, VideoPlan.FORMATS[0]);
         assertEquals(3, asks.size());
         assertTrue(asks.get(1).contains("No storyboard JSON came back"));
-        assertTrue(asks.get(2).contains("no \"sound\" score") && asks.get(2).contains("no \"design\""));
+        assertTrue(asks.get(2).contains("no \"sound\" song") && asks.get(2).contains("no \"design\""));
         assertFalse(p.sound.isEmpty());
         assertFalse(p.design.isEmpty());
         assertEquals(null, VideoPlan.direct((sys, prompt, tokens) -> "no", "x", AdPosterTest.land().brief, 20, VideoPlan.FORMATS[0]));

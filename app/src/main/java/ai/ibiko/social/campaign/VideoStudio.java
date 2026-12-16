@@ -104,6 +104,9 @@ public final class VideoStudio {
             bed = ClipMusic.read(new File(song), seconds);
         }
         if (bed == null && !ClipMusic.NONE.equals(music)) {
+            bed = ToneMusic.render(c, plan.sound, seconds); // the model's Tone.js song, rendered on the phone
+        }
+        if (bed == null && !ClipMusic.NONE.equals(music)) {
             MusicScore score = MusicScore.of(ai.ibiko.brain.MiniJson.parse(plan.sound.isEmpty() ? "{}" : plan.sound));
             if (score != null) { // the music the model composed for this video, played as written
                 bed = score.play(seconds, seed);
