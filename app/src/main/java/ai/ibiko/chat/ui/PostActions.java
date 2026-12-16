@@ -92,6 +92,83 @@ final class PostActions {
         }, "ibiko-every-size").start();
     }
 
+    static final String OPEN = "Open the post on ";
+
+    /** The post's facts above its menu: where, state, when, link, campaign, product, theme, format and what happened. */
+    static android.view.View details(Activity a, Campaign c, Campaign.Item it) {
+        ai.ibiko.social.SocialAccounts.Account acc = ai.ibiko.social.SocialWeb.accounts(a).get(it.account);
+        String product = "";
+        for (ai.ibiko.social.campaign.Product p : CampaignRunner.catalog(a, c).all()) {
+            if (!it.product.isEmpty() && it.product.equals(p.id)) {
+                product = p.name;
+            }
+        }
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(a, 20);
+        box.setPadding(pad, pad, pad, Ui.dp(a, 8));
+        box.setTag("post_details");
+        String words = it.text.replaceAll("\\s+", " ").trim();
+        box.addView(Ui.text(a, words.length() > 140 ? words.substring(0, 140) + "\u2026" : words, 15, Ui.TEXT, true));
+        for (String[] row : ai.ibiko.social.campaign.PostDetails.of(c, it, acc == null ? "" : acc.label, product,
+                java.util.TimeZone.getDefault())) {
+            TextView t = Ui.text(a, row[0] + ":  " + row[1], 13, "Link".equals(row[0]) && !it.url.isEmpty() ? Ui.ACCENT : Ui.SUB, false);
+            if ("Link".equals(row[0])) {
+                t.setTag("post_link");
+                t.setOnClickListener(v -> openPost(a, c, it, null));
+            }
+            box.addView(t, Ui.wide(a, 6));
+        }
+        return box;
+    }
+
+    static void copy(Activity a, String text) {
+        android.content.ClipboardManager cb = a.getSystemService(android.content.ClipboardManager.class);
+        if (cb != null) {
+            cb.setPrimaryClip(android.content.ClipData.newPlainText("Ibiko", text));
+            Toast.makeText(a, "Copied.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /**
+     * Opens the post on its network: its own link when kept, else Ibiko looks for it on the account's profile (and keeps
+     * the link it finds); when it can't be found, the profile or a search for its words opens instead.
+     */
+    static void openPost(final Activity a, final Campaign c, final Campaign.Item it, final Runnable redraw) {
+        if (!it.url.isEmpty()) {
+            view(a, it.url);
+            return;
+        }
+        Toast.makeText(a, "Finding the post\u2026", Toast.LENGTH_SHORT).show();
+        final android.content.Context app = a.getApplicationContext();
+        ai.ibiko.Background.job(() -> {
+            String found = null;
+            try {
+                found = CampaignRunner.findLink(app, c, it);
+            } catch (RuntimeException ignored) {
+                // not signed in or the page didn't load: the profile opens instead
+            }
+            final String url = found;
+            final String look = url == null ? CampaignRunner.whereToLook(app, it) : url;
+            a.runOnUiThread(() -> {
+                if (url == null) {
+                    Toast.makeText(a, "Its link wasn't found yet, so your profile opens. Ibiko keeps looking.", Toast.LENGTH_LONG).show();
+                } else if (redraw != null) {
+                    redraw.run();
+                }
+                view(a, look);
+            });
+        }, "ibiko-find-post").start();
+    }
+
+    private static void view(Activity a, String url) {
+        try {
+            a.startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+        } catch (RuntimeException e) {
+            Toast.makeText(a, "No browser to open it in.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     static void menu(final Activity a, final Campaign c, final Campaign.Item it, final Runnable redraw) {
         final List<String> labels = new ArrayList<String>();
         boolean planned = it.state == Campaign.State.PLANNED || it.state == Campaign.State.FAILED;
@@ -117,9 +194,13 @@ final class PostActions {
                 labels.add("Remove the added photos");
             }
         }
-        if (!it.url.isEmpty()) {
-            labels.add("View the post on " + CampaignRunner.shown(it.network));
+        if (it.state == Campaign.State.POSTED && !it.handoff || !it.url.isEmpty()) {
+            labels.add(OPEN + CampaignRunner.shown(it.network));
         }
+        if (!it.url.isEmpty()) {
+            labels.add("Copy the link");
+        }
+        labels.add("Copy the words");
         if ((it.state == Campaign.State.POSTED || it.state == Campaign.State.SKIPPED) && !it.handoff) {
             labels.add("Post it again");
         }
@@ -134,9 +215,13 @@ final class PostActions {
         if (planned) {
             labels.add("Take this post out");
         }
-        new androidx.appcompat.app.AlertDialog.Builder(a)
+        new androidx.appcompat.app.AlertDialog.Builder(a).setCustomTitle(details(a, c, it))
                 .setItems(labels.toArray(new String[0]), (d, which) -> {
                     String l = labels.get(which);
+                    if (l.equals("Copy the link") || l.equals("Copy the words")) {
+                        copy(a, l.equals("Copy the link") ? it.url : it.text);
+                        return;
+                    }
                     if (l.startsWith("Add your photos")) {
                         PostPhotosActivity.start(a, c, it); // the campaign's screen shows them when it comes back
                         return;
@@ -188,12 +273,8 @@ final class PostActions {
                         it.shared = true;
                         it.result = "You posted it yourself.";
                         save(a, c, redraw);
-                    } else if (l.startsWith("View the post on ")) {
-                        try {
-                            a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(it.url)));
-                        } catch (RuntimeException ignored) {
-                            // no browser
-                        }
+                    } else if (l.startsWith(OPEN)) {
+                        openPost(a, c, it, redraw);
                     } else if (l.equals("Try posting it again") || l.equals("Post it again")) {
                         again(a, c, it, redraw);
                     } else if (l.startsWith("Share to WhatsApp")) {

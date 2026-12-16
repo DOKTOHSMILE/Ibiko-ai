@@ -154,6 +154,25 @@ public final class PostCheck {
         return c == null || accountId == null ? "" : c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("x_" + accountId, "");
     }
 
+    /**
+     * Where to look for a post whose own link isn't known: the X profile when its handle is known, else an X search
+     * for its words (newest first); on Facebook the person's own timeline.
+     */
+    public static String whereToLook(Context c, Platform p, String text, String accountId) {
+        if (p != Platform.X) {
+            return "https://www.facebook.com/me";
+        }
+        String handle = handleOf(c, accountId);
+        if (!handle.isEmpty()) {
+            return "https://x.com/" + handle;
+        }
+        try {
+            return "https://x.com/search?f=live&q=" + java.net.URLEncoder.encode("\"" + words(text) + "\"", "UTF-8");
+        } catch (java.io.UnsupportedEncodingException e) {
+            return "https://x.com/home";
+        }
+    }
+
     /** Looks once without knowing the account: as {@link #look(Context, Platform, String, String)}. */
     static Seen look(Context c, Platform p, String text) {
         return look(c, p, text, null);

@@ -170,6 +170,11 @@ public final class TodayActivity extends AppCompatActivity implements Refreshabl
             buttons.addView(small("Review plan", v -> openCampaign(camp)), weight(false));
         } else if (kind == ContentCalendar.Kind.POSTED && item.handoff && !item.shared) {
             buttons.addView(small("Share now", v -> startActivity(PostShareActivity.intent(this, camp.id, item.id, item.network))), weight(false));
+        } else if (kind == ContentCalendar.Kind.POSTED && !item.handoff) {
+            TextView open = small("Open post", v -> withItem(camp, item, (c, it) -> PostActions.openPost(this, c, it, this::draw)));
+            open.setTag("open_post_" + item.id);
+            buttons.addView(open, weight(false));
+            buttons.addView(small("Details", v -> withItem(camp, item, (c, it) -> PostActions.menu(this, c, it, this::draw))), weight(true));
         }
         if (buttons.getChildCount() > 0) {
             card.addView(buttons, Ui.wide(this, 10));
