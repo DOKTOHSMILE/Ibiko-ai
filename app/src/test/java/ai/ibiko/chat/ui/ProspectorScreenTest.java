@@ -62,6 +62,8 @@ public class ProspectorScreenTest {
         assertTrue(all, all.contains("CUSTOMER INSIGHT") && all.contains("Yaba (1)"));
         assertTrue(all, all.contains("PEOPLE ASKING FOR LEATHER SANDALS") && all.contains("OTHER SELLERS"));
         assertNotNull(root.findViewWithTag("prospect_search"));
+        assertNotNull("battery saving would freeze lead finding when minimised: the card says how to keep Ibiko online",
+                root.findViewWithTag("keep_online"));
 
         LibraryActivity lib = Robolectric.buildActivity(LibraryActivity.class,
                 LibraryActivity.intent(c, LibraryActivity.RESULTS)).create().start().resume().visible().get();
