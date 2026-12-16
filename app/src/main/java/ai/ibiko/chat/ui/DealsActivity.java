@@ -209,7 +209,7 @@ public class DealsActivity extends AppCompatActivity implements Refreshable {
             check.setTag("deal_check_now");
             check.setOnClickListener(v -> {
                 boolean on = ai.ibiko.marketing.MarketWorker.now(this, d.id);
-                Toast.makeText(this, on ? "Checking Jiji, Jumia and Konga. New listings show up here." : "Couldn't start the check. Try again.",
+                Toast.makeText(this, on ? "Checking the marketplaces. New listings show up here." : "Couldn't start the check. Try again.",
                         Toast.LENGTH_SHORT).show();
             });
             body.addView(check, Ui.wide(this, 6));
@@ -669,6 +669,6 @@ public class DealsActivity extends AppCompatActivity implements Refreshable {
             long min = Math.max(0, (now - d.watched) / 60_000);
             when = "Last checked " + (min < 1 ? "just now." : min < 60 ? min + " min ago." : (min / 60) + " h ago.");
         }
-        return "Ibiko checks Jiji, Jumia and Konga for this every 6 hours and adds the cheapest matches. " + when;
+        return "Ibiko checks Jiji, Jumia, Konga and Facebook Marketplace for this every 6 hours and adds the cheapest matches. " + when;
     }
 }

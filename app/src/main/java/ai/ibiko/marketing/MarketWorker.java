@@ -19,7 +19,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Every 6 hours, when the phone is online, looks up the deals still being sourced on Jiji, Jumia and Konga and adds
+ * Every 6 hours, when the phone is online, looks up the deals still being sourced on Jiji, Jumia and Konga (and
+ * Facebook Marketplace with the owner's signed-in account) and adds
  * the cheapest matching listings (see {@link MarketWatch}), then refreshes the market price of a few products
  * (see {@link MarketPrice}). "Check now" on a deal runs it at once for that deal.
  */
@@ -99,8 +100,8 @@ public final class MarketWorker extends Worker {
             return;
         }
         List<Deal.Offer> found = new java.util.ArrayList<Deal.Offer>();
-        for (String site : MarketWatch.SITES) {
-            String page = PageReader.read(c, PriceSites.search(site, p.name), MarketWatch.LISTINGS, PAGE_MS);
+        for (String site : sites(c)) {
+            String page = read(c, site, p.name);
             if (page != null) {
                 found.addAll(MarketWatch.listings(page, site));
             }
@@ -124,8 +125,8 @@ public final class MarketWorker extends Worker {
     static void check(Context c, DealStore store, Deal d) throws java.io.IOException {
         long before = MarketWatch.best(d);
         long start = System.currentTimeMillis();
-        for (String site : MarketWatch.SITES) {
-            String page = PageReader.read(c, PriceSites.search(site, d.product), MarketWatch.LISTINGS, PAGE_MS);
+        for (String site : sites(c)) {
+            String page = read(c, site, d.product);
             if (page != null) {
                 MarketWatch.merge(d, site, MarketWatch.listings(page, site), System.currentTimeMillis());
             }
@@ -148,6 +149,31 @@ public final class MarketWorker extends Worker {
         if (news != null) {
             tell(c, now, news);
         }
+    }
+
+    /** Jiji, Jumia and Konga; Facebook Marketplace too when the owner's Facebook account is signed in on Ibiko. */
+    static List<String> sites(Context c) {
+        List<String> out = new java.util.ArrayList<String>(java.util.Arrays.asList(MarketWatch.SITES));
+        try {
+            if (ai.ibiko.social.SocialWeb.hasAccount(c, ai.ibiko.social.Platform.FACEBOOK)) {
+                out.add(MarketWatch.FACEBOOK);
+            }
+        } catch (RuntimeException ignored) {
+            // no accounts readable: the public sites only
+        }
+        return out;
+    }
+
+    /** One site's search page for a product; Facebook as the owner's signed-in account, counted in its read limits. */
+    static String read(Context c, String site, String product) {
+        if (MarketWatch.FACEBOOK.equals(site)) {
+            if (!ai.ibiko.social.SocialWeb.mayRead(c, ai.ibiko.social.Platform.FACEBOOK)) {
+                return null; // paused or at its limit: the other sites still count
+            }
+            return PageReader.read(c, PriceSites.search(site, product), MarketWatch.LISTINGS, PAGE_MS,
+                    ai.ibiko.social.SocialWeb.userAgent(c));
+        }
+        return PageReader.read(c, PriceSites.search(site, product), MarketWatch.LISTINGS, PAGE_MS);
     }
 
     private static boolean hasUrl(Deal d, String url) {

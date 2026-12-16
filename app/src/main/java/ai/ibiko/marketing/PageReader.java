@@ -20,6 +20,11 @@ public final class PageReader {
 
     /** What the reader returned, or null when the page didn't load in time. */
     public static String read(Context c, String url, String reader, long timeoutMs) {
+        return read(c, url, reader, timeoutMs, null);
+    }
+
+    /** As {@link #read(Context, String, String, long)}, as the given browser ({@code userAgent}; null for the phone's own). */
+    public static String read(Context c, String url, String reader, long timeoutMs, final String userAgent) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             return null;
         }
@@ -39,6 +44,9 @@ public final class PageReader {
                 s.setAllowFileAccess(false);
                 s.setBlockNetworkImage(true);
                 s.setLoadsImagesAutomatically(false);
+                if (userAgent != null) {
+                    s.setUserAgentString(userAgent);
+                }
                 w.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
                         android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY));
                 w.layout(0, 0, 1080, 2400);
