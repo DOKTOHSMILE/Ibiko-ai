@@ -101,6 +101,12 @@ public final class CatalogActivity extends AppCompatActivity implements Refresha
         TextView add = Ui.button(this, "Add a product", true);
         add.setOnClickListener(v -> startActivity(new Intent(this, CatalogActivity.class).putExtra(EXTRA_ID, "")));
         body.addView(add, Ui.wide(this, 16));
+        if (!catalog.all().isEmpty()) {
+            TextView share = Ui.button(this, "Share price list", false);
+            share.setTag("share_price_list");
+            share.setOnClickListener(v -> sharePriceList());
+            body.addView(share, Ui.wide(this, 8));
+        }
         for (final Product p : catalog.all()) {
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -493,5 +499,17 @@ public final class CatalogActivity extends AppCompatActivity implements Refresha
         }
         String cmp = m.compare(ownPrice);
         return "Market price: " + m.line() + "." + (cmp.isEmpty() ? "" : " " + cmp);
+    }
+
+    /** Every product with its price as plain text, to send in WhatsApp (a chat, Status or a group) or anywhere else. */
+    private void sharePriceList() {
+        ai.ibiko.social.campaign.Brand b = CampaignRunner.brands(this).current();
+        String text = ai.ibiko.social.campaign.PriceList.of(b == null ? "" : b.name, catalog.all(), b == null ? "" : b.whatsapp);
+        if (text.isEmpty()) {
+            Toast.makeText(this, "Give your products a name first.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, text), "Send the price list with"));
     }
 }
