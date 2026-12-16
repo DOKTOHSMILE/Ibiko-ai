@@ -399,7 +399,14 @@ public final class VideoStudio {
             } else {
                 boolean stung = i == 0 && (logo != null || !card.brand.isEmpty());
                 float tw = stung ? Math.max(0, a[1] - VideoPlan.STING - 0.2f) : a[1]; // the words wait for the sting to clear
-                words(cv, s, tw, out);
+                if ("steps".equals(s.layout) || "benefits".equals(s.layout)) {
+                    list(cv, s, tw, out);
+                } else {
+                    words(cv, s, tw, out);
+                    if ("price".equals(s.layout)) {
+                        priceTag(cv, s.price, tw, out);
+                    }
+                }
                 subtitle(cv, s.voice, tw, out);
                 badge(cv, i == 0 ? Math.max(0, Math.min(1, (a[1] - VideoPlan.STING) / 0.4f)) : 1);
             }
@@ -551,6 +558,115 @@ public final class VideoStudio {
             l.draw(cv);
             cv.restore();
             head.setAlpha(255);
+        }
+
+        /**
+         * A steps or benefits scene: its words as a heading, then each line coming in after the last on a panel, with a
+         * numbered disc (steps) or a tick (benefits).
+         */
+        void list(Canvas cv, VideoPlan.Scene s, float t, float out) {
+            boolean steps = "steps".equals(s.layout);
+            int n = s.items.size();
+            float rowH = 128 * u, gap = 18 * u, x = pad(), width = w - 2 * pad();
+            float panelH = n * rowH + (n - 1) * gap + 48 * u;
+            float bottom = h * (h > w ? 0.80f : 0.84f), top = bottom - panelH;
+            float in = VideoPlan.textIn(t);
+            int alpha = Math.round(255 * Math.min(in, out));
+            if (!s.text.trim().isEmpty()) {
+                head.setTextSize((h > w ? 72 : 64) * u);
+                StaticLayout l = layout(s.text.trim(), s.text.trim(), head, Math.round(width), 2, Layout.Alignment.ALIGN_NORMAL);
+                cv.save();
+                cv.translate(x, top - 30 * u - l.getHeight() + (1 - in) * 50 * u);
+                head.setAlpha(alpha);
+                l.draw(cv);
+                cv.restore();
+                head.setAlpha(255);
+            }
+            fill.setColor(0xB0000000);
+            fill.setAlpha(Math.round(0xB0 * Math.min(in, out)));
+            cv.drawRoundRect(new RectF(x, top, x + width, bottom), 28 * u, 28 * u, fill);
+            small.setTextSize(52 * u);
+            for (int k = 0; k < n; k++) {
+                float at = 0.35f + 0.55f * k; // each line a little after the one before
+                float e = VideoPlan.textIn(Math.max(0, t - at));
+                if (e <= 0) {
+                    continue;
+                }
+                int a = Math.round(255 * Math.min(e, out));
+                float cy = top + 24 * u + k * (rowH + gap) + rowH / 2f, r = 40 * u;
+                float cx = x + 32 * u + r - (1 - e) * 60 * u;
+                fill.setColor(accent);
+                fill.setAlpha(a);
+                cv.drawCircle(cx, cy, r * (0.7f + 0.3f * e), fill);
+                if (steps) {
+                    head.setTextSize(48 * u);
+                    head.setTextAlign(Paint.Align.CENTER);
+                    head.setColor(deep);
+                    head.setAlpha(a);
+                    head.clearShadowLayer();
+                    cv.drawText(String.valueOf(k + 1), cx, cy + 17 * u, head);
+                    head.setShadowLayer(14 * u, 0, 4 * u, 0x99000000);
+                    head.setColor(Color.WHITE);
+                    head.setTextAlign(Paint.Align.LEFT);
+                } else {
+                    fill.setColor(deep);
+                    fill.setAlpha(a);
+                    fill.setStyle(Paint.Style.STROKE);
+                    fill.setStrokeWidth(9 * u);
+                    fill.setStrokeCap(Paint.Cap.ROUND);
+                    android.graphics.Path tick = new android.graphics.Path();
+                    tick.moveTo(cx - 17 * u, cy + 1 * u);
+                    tick.lineTo(cx - 5 * u, cy + 13 * u);
+                    tick.lineTo(cx + 18 * u, cy - 13 * u);
+                    cv.drawPath(tick, fill);
+                    fill.setStyle(Paint.Style.FILL);
+                }
+                small.setAlpha(a);
+                StaticLayout line = layout(s.items.get(k), s.items.get(k), small, Math.round(width - 2 * r - 80 * u), 2,
+                        Layout.Alignment.ALIGN_NORMAL);
+                cv.save();
+                cv.translate(cx + r + 28 * u, cy - line.getHeight() / 2f);
+                line.draw(cv);
+                cv.restore();
+                small.setAlpha(255);
+            }
+            head.setAlpha(255);
+        }
+
+        /** The price on a tag that pops in, tilted, above the words. */
+        void priceTag(Canvas cv, String price, float t, float out) {
+            if (price == null || price.isEmpty()) {
+                return;
+            }
+            float e = VideoPlan.textIn(Math.max(0, t - 0.6f));
+            if (e <= 0) {
+                return;
+            }
+            head.setTextSize(84 * u);
+            head.clearShadowLayer();
+            float tw = head.measureText(price), tagW = tw + 72 * u, tagH = 132 * u;
+            float cx = w - pad() - tagW / 2f, cy = h * (h > w ? 0.30f : 0.26f);
+            int a = Math.round(255 * Math.min(e, out));
+            cv.save();
+            cv.translate(cx, cy);
+            cv.rotate(-6);
+            float pop = 0.6f + 0.4f * e + 0.08f * (float) Math.sin(Math.min(1, e) * Math.PI);
+            cv.scale(pop, pop);
+            fill.setColor(0x66000000);
+            fill.setAlpha(Math.round(0x66 * Math.min(e, out)));
+            cv.drawRoundRect(new RectF(-tagW / 2f + 8 * u, -tagH / 2f + 12 * u, tagW / 2f + 8 * u, tagH / 2f + 12 * u), 26 * u, 26 * u, fill);
+            fill.setColor(cta);
+            fill.setAlpha(a);
+            cv.drawRoundRect(new RectF(-tagW / 2f, -tagH / 2f, tagW / 2f, tagH / 2f), 26 * u, 26 * u, fill);
+            head.setColor(deep);
+            head.setAlpha(a);
+            head.setTextAlign(Paint.Align.CENTER);
+            cv.drawText(price, 0, 30 * u, head);
+            cv.restore();
+            head.setTextAlign(Paint.Align.LEFT);
+            head.setColor(Color.WHITE);
+            head.setAlpha(255);
+            head.setShadowLayer(14 * u, 0, 4 * u, 0x99000000);
         }
 
         /** The narrator's line, for those watching without sound. */

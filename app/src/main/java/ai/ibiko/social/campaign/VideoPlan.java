@@ -22,6 +22,14 @@ public final class VideoPlan {
     public static final String[] CAMERAS = {"push-in", "pull-out", "pan-left", "pan-right", "rise", "drift"};
     public static final String[] TRANSITIONS = {"fade", "slide", "zoom", "cut"};
     public static final String[] MOTIONS = {"rise", "slide", "scale", "type"};
+    /**
+     * How a scene's words are laid out: "full" (the words over the picture), "steps" (up to 3 numbered steps coming in
+     * one after another), "benefits" (up to 3 ticked lines) or "price" (the words with a price tag; the price only when
+     * the brief gives it).
+     */
+    public static final String[] LAYOUTS = {"full", "steps", "benefits", "price"};
+    /** The most lines a steps or benefits scene shows, and the most words in each. */
+    static final int MOST_ITEMS = 3, ITEM_WORDS = 5;
     /** Scene lengths a plan may use, and the longest video. */
     static final int SHORTEST = 3, LONGEST = 10, MOST_SECONDS = 60, MOST_SCENES = 12;
     /** How long a transition into the next scene takes. */
@@ -33,6 +41,9 @@ public final class VideoPlan {
     public static final class Scene {
         public int seconds = 5;
         public String picture = "", camera = "push-in", text = "", voice = "", transition = "fade", motion = "rise";
+        /** Its layout ({@link #LAYOUTS}), the steps or benefits it lists, and the price its tag shows ("" for none). */
+        public String layout = "full", price = "";
+        public final List<String> items = new ArrayList<String>();
         /** True for Ibiko's end card: the brand, the call to act and the contacts. */
         public boolean endCard;
     }
@@ -60,7 +71,10 @@ public final class VideoPlan {
             + "\"cta\":\"2 to 5 words\",\"scenes\":[{\"seconds\":5,\"picture\":\"the photograph for this scene: subject, setting,"
             + " people, framing\",\"camera\":\"push-in, pull-out, pan-left, pan-right, rise or drift\",\"text\":\"at most 6 words"
             + " on screen, or empty\",\"motion\":\"rise, slide, scale or type\",\"voice\":\"one sentence the narrator says, or"
-            + " empty\",\"transition\":\"fade, slide, zoom or cut\"}]}";
+            + " empty\",\"transition\":\"fade, slide, zoom or cut\",\"layout\":\"full, steps, benefits or price\",\"items\":[\"for"
+            + " steps or benefits: 2 or 3 lines of at most 5 words\"],\"price\":\"for price: the price exactly as the brief gives"
+            + " it, else empty\"}]} Use the layouts to vary the video: steps for how to order or use it, benefits for why it is"
+            + " worth it, price only when the brief gives a price; most scenes stay full.";
 
     /** The ask: the business, the pilot's words, the length and the format. */
     public static String ask(Campaign.Brief b, String said, int seconds, Object[] format) {
@@ -146,6 +160,7 @@ public final class VideoPlan {
                 sc.motion = pick(clip(s.get("motion"), 10), MOTIONS, MOTIONS[p.scenes.size() % MOTIONS.length]);
                 sc.voice = AdDirector.honest(clip(s.get("voice"), 200), b);
                 sc.transition = pick(clip(s.get("transition"), 10), TRANSITIONS, "fade");
+                layout(sc, clip(s.get("layout"), 12), MiniJson.list(s.get("items")), clip(s.get("price"), 24), b);
                 if (sc.picture.isEmpty() || total + sc.seconds > room || p.scenes.size() >= MOST_SCENES - 1) {
                     continue;
                 }
@@ -344,6 +359,47 @@ public final class VideoPlan {
         }
     }
 
+    /**
+     * Sets a scene's layout, checked: steps and benefits keep 2 or 3 honest short lines (else the scene stays full), and
+     * a price is kept only when the brief itself gives it (else the scene stays full).
+     */
+    static void layout(Scene sc, String layout, List<Object> items, String price, Campaign.Brief b) {
+        sc.layout = pick(layout == null ? "" : layout.toLowerCase(Locale.ROOT), LAYOUTS, "full");
+        sc.items.clear();
+        sc.price = "";
+        if ("steps".equals(sc.layout) || "benefits".equals(sc.layout)) {
+            for (Object o : items == null ? new ArrayList<Object>() : items) {
+                String line = AdDirector.honest(words(clip(o, 60), ITEM_WORDS), b);
+                if (!line.isEmpty() && sc.items.size() < MOST_ITEMS) {
+                    sc.items.add(line);
+                }
+            }
+            if (sc.items.size() < 2) {
+                sc.items.clear();
+                sc.layout = "full";
+            }
+        } else if ("price".equals(sc.layout)) {
+            sc.price = given(price, b);
+            if (sc.price.isEmpty()) {
+                sc.layout = "full";
+            }
+        }
+    }
+
+    /** The price as written when the brief gives that amount ("₦18,000" and a brief saying "18000 naira"); else "". */
+    static String given(String price, Campaign.Brief b) {
+        String digits = price == null ? "" : price.replaceAll("[^0-9]", "");
+        if (digits.length() < 2 || b == null) {
+            return "";
+        }
+        String brief = b.words().replaceAll("(?<=\\d)[,.](?=\\d{3})", "");
+        if (!java.util.regex.Pattern.compile("(?<!\\d)" + digits + "(?!\\d)").matcher(brief).find()) {
+            return "";
+        }
+        String t = price.trim();
+        return t.matches("[0-9,.]+") ? "\u20A6" + t : t;
+    }
+
     /** The storyboard as JSON, to keep with a post. */
     public String json() {
         Map<String, Object> m = new java.util.LinkedHashMap<String, Object>();
@@ -367,6 +423,11 @@ public final class VideoPlan {
             s.put("voice", sc.voice);
             s.put("transition", sc.transition);
             s.put("end", sc.endCard);
+            if (!"full".equals(sc.layout)) {
+                s.put("layout", sc.layout);
+                s.put("items", new ArrayList<Object>(sc.items));
+                s.put("price", sc.price);
+            }
             list.add(s);
         }
         m.put("scenes", list);
@@ -401,6 +462,11 @@ public final class VideoPlan {
                 sc.voice = MiniJson.str(s.get("voice"), "");
                 sc.transition = pick(MiniJson.str(s.get("transition"), ""), TRANSITIONS, "fade");
                 sc.endCard = Boolean.TRUE.equals(s.get("end"));
+                sc.layout = pick(MiniJson.str(s.get("layout"), ""), LAYOUTS, "full");
+                for (Object it : MiniJson.list(s.get("items"))) {
+                    sc.items.add(MiniJson.str(it, ""));
+                }
+                sc.price = MiniJson.str(s.get("price"), "");
                 p.scenes.add(sc);
             }
             return p.scenes.isEmpty() ? null : p;
