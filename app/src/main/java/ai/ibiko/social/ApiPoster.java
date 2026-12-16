@@ -26,6 +26,9 @@ public final class ApiPoster {
     public static final String FB_APP = "fb_app", FB_SECRET = "fb_secret";
     /** Whether the saved Facebook key is known to be the Page's own token. */
     static final String FB_IS_PAGE = "fb_is_page";
+    /** The Instagram professional account linked to the Page (found with the Page's key), and its handle. */
+    static final String IG_USER = "ig_user", IG_NAME = "ig_name";
+    static final String GRAPH_VIDEO = "https://graph-video.facebook.com/v21.0/";
     static final String GRAPH = "https://graph.facebook.com/v21.0/", X_API = "https://api.x.com/2/";
 
     /** What the network said: posted (with the post's link), or why not. */
@@ -80,6 +83,48 @@ public final class ApiPoster {
      */
     public static void prepare(android.content.Context c) {
         facebookToken(c);
+        try {
+            link(c);
+        } catch (IOException | RuntimeException ignored) {
+            // offline: linked the next time the keys are checked
+        }
+    }
+
+    /**
+     * Finds the Page's name and the Instagram professional account linked to it, keeps them, and puts each in Social
+     * accounts when it isn't there yet, so campaigns post to both through the API without a web sign-in. Returns
+     * what was found, in words. Off the main thread.
+     */
+    public static String link(android.content.Context c) throws IOException {
+        String tok = facebookToken(c);
+        if (tok.isEmpty() || page(c).isEmpty()) {
+            return "";
+        }
+        String[] r = get(GRAPH + enc(page(c)) + "?fields=name,instagram_business_account%7Bid,username%7D&access_token=" + enc(tok), null);
+        if (!r[0].startsWith("2")) {
+            return "";
+        }
+        Map<String, Object> m = json(r[1]);
+        Map<String, Object> ig = MiniJson.obj(m.get("instagram_business_account"));
+        String name = MiniJson.str(m.get("name"), "").trim();
+        String igId = MiniJson.str(ig.get("id"), "").trim(), igName = MiniJson.str(ig.get("username"), "").trim();
+        c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putString(IG_USER, igId)
+                .putString(IG_NAME, igName).apply();
+        SocialAccounts accounts = SocialWeb.accounts(c);
+        long now = System.currentTimeMillis();
+        if (!name.isEmpty() && accounts.on(Platform.FACEBOOK).isEmpty()) {
+            accounts.signedIn(accounts.add(Platform.FACEBOOK, name, now).id, false); // posts through the API only
+        }
+        if (!igId.isEmpty() && accounts.on(Platform.INSTAGRAM).isEmpty()) {
+            accounts.signedIn(accounts.add(Platform.INSTAGRAM, igName.isEmpty() ? "Instagram" : "@" + igName, now).id, false);
+        }
+        return igId.isEmpty() ? "Instagram: no Instagram professional account is linked to this Page (link it in the Page's"
+                + " settings, Linked accounts)." : "Instagram: works, posting as @" + igName + ".";
+    }
+
+    /** The linked Instagram account's id, or "" (found by {@link #link}). */
+    static String instagram(android.content.Context c) {
+        return c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(IG_USER, "");
     }
 
     /** The URL that trades a short-lived key for a long-lived one (about 60 days). */
@@ -157,6 +202,9 @@ public final class ApiPoster {
         if (p == Platform.FACEBOOK) {
             return !page(c).isEmpty() && has(c, FB_TOKEN);
         }
+        if (p == Platform.INSTAGRAM) {
+            return !page(c).isEmpty() && has(c, FB_TOKEN) && !instagram(c).isEmpty();
+        }
         return p == Platform.X && has(c, X_TOKEN);
     }
 
@@ -173,6 +221,10 @@ public final class ApiPoster {
                 String name = MiniJson.str(m.get("name"), "");
                 out.append(r[0].startsWith("2") && !name.isEmpty() ? "Facebook: works, posting as the Page \u201C" + name + "\u201D."
                         : "Facebook: " + facebookSaid(r[0], r[1]).why);
+                if (r[0].startsWith("2")) {
+                    String ig = link(c);
+                    out.append(ig.isEmpty() ? "" : "\n" + ig);
+                }
             } else {
                 out.append("Facebook: no Page ID and token saved.");
             }
@@ -266,6 +318,13 @@ public final class ApiPoster {
                 }
                 return facebook(page(c), tok, words, picture);
             }
+            if (p == Platform.INSTAGRAM) {
+                String tok = facebookToken(c);
+                if (tok.isEmpty()) {
+                    return new Sent(false, "", "the Facebook key couldn't be opened on this phone; enter it again in Settings");
+                }
+                return instagram(page(c), instagram(c), tok, words, picture);
+            }
             if (p == Platform.X) {
                 String tok = token(c, X_TOKEN);
                 if (tok.isEmpty()) {
@@ -281,6 +340,12 @@ public final class ApiPoster {
 
     static Sent facebook(String pageId, String token, String words, File picture) throws IOException {
         String[] r;
+        if (video(picture)) {
+            r = multipart(GRAPH_VIDEO + enc(pageId) + "/videos", null, new String[][]{{"description", words}, {"access_token", token}},
+                    "source", picture);
+            Sent v = facebookSaid(r[0], r[1]);
+            return v.ok ? new Sent(true, v.url.replace("facebook.com/", "facebook.com/watch/?v="), "") : v;
+        }
         if (picture != null && picture.isFile()) {
             r = multipart(GRAPH + enc(pageId) + "/photos", null, new String[][]{{"caption", words}, {"access_token", token}},
                     "source", picture);
@@ -289,6 +354,96 @@ public final class ApiPoster {
                     ("message=" + enc(words) + "&access_token=" + enc(token)).getBytes(StandardCharsets.UTF_8));
         }
         return facebookSaid(r[0], r[1]);
+    }
+
+    /** Whether the file is a video (a campaign's clip) rather than a picture. */
+    static boolean video(File f) {
+        return f != null && f.isFile() && f.getName().toLowerCase(java.util.Locale.ROOT).matches(".*\\.(mp4|m4v|mov|webm|3gp)$");
+    }
+
+    /**
+     * Posts to Instagram through the Graph API. Instagram fetches the picture from a web address, so it is first put on
+     * the Page unpublished (seen by no one), its address handed to Instagram, and removed once the post is up.
+     */
+    static Sent instagram(String pageId, String igId, String token, String words, File picture) throws IOException {
+        if (picture == null || !picture.isFile()) {
+            return new Sent(false, "", "Instagram posts need a picture or a video");
+        }
+        boolean clip = video(picture);
+        String[] up = clip
+                ? multipart(GRAPH_VIDEO + enc(pageId) + "/videos", null, new String[][]{{"published", "false"}, {"access_token", token}}, "source", picture)
+                : multipart(GRAPH + enc(pageId) + "/photos", null, new String[][]{{"published", "false"}, {"access_token", token}}, "source", picture);
+        String held = MiniJson.str(json(up[1]).get("id"), "");
+        if (!up[0].startsWith("2") || held.isEmpty()) {
+            return new Sent(false, "", "Instagram: " + facebookSaid(up[0], up[1]).why);
+        }
+        try {
+            String[] at = get(GRAPH + enc(held) + "?fields=" + (clip ? "source" : "images") + "&access_token=" + enc(token), null);
+            String url = clip ? MiniJson.str(json(at[1]).get("source"), "") : imageUrl(at[1]);
+            if (url.isEmpty()) {
+                return new Sent(false, "", "Instagram: the picture's web address couldn't be read from Facebook");
+            }
+            String form = (clip ? "media_type=REELS&video_url=" : "image_url=") + enc(url) + "&caption=" + enc(words)
+                    + "&access_token=" + enc(token);
+            String[] made = send("POST", GRAPH + enc(igId) + "/media", null, "application/x-www-form-urlencoded",
+                    form.getBytes(StandardCharsets.UTF_8));
+            String box = MiniJson.str(json(made[1]).get("id"), "");
+            if (!made[0].startsWith("2") || box.isEmpty()) {
+                return new Sent(false, "", "Instagram: " + facebookSaid(made[0], made[1]).why);
+            }
+            if (clip && !ready(box, token)) {
+                return new Sent(false, "", "Instagram: the video wasn't ready after two minutes; it is tried again later");
+            }
+            String[] pub = send("POST", GRAPH + enc(igId) + "/media_publish", null, "application/x-www-form-urlencoded",
+                    ("creation_id=" + enc(box) + "&access_token=" + enc(token)).getBytes(StandardCharsets.UTF_8));
+            String media = MiniJson.str(json(pub[1]).get("id"), "");
+            if (!pub[0].startsWith("2") || media.isEmpty()) {
+                return new Sent(false, "", "Instagram: " + facebookSaid(pub[0], pub[1]).why);
+            }
+            String link = "";
+            try {
+                link = MiniJson.str(json(get(GRAPH + enc(media) + "?fields=permalink&access_token=" + enc(token), null)[1]).get("permalink"), "");
+            } catch (IOException ignored) {
+                // posted; the link is looked for later
+            }
+            return new Sent(true, link.isEmpty() ? "https://www.instagram.com/" : link, "");
+        } finally {
+            try {
+                send("POST", GRAPH + enc(held), null, "application/x-www-form-urlencoded",
+                        ("method=delete&access_token=" + enc(token)).getBytes(StandardCharsets.UTF_8));
+            } catch (IOException | RuntimeException ignored) {
+                // an unpublished copy left on the Page is seen by no one
+            }
+        }
+    }
+
+    /** The largest picture's address in Facebook's answer to "?fields=images". */
+    static String imageUrl(String body) {
+        Object list = json(body).get("images");
+        if (list instanceof java.util.List && !((java.util.List<?>) list).isEmpty()) {
+            return MiniJson.str(MiniJson.obj(((java.util.List<?>) list).get(0)).get("source"), "");
+        }
+        return "";
+    }
+
+    /** Waits (up to two minutes) for Instagram to finish a video; false when it isn't ready or failed. */
+    private static boolean ready(String box, String token) throws IOException {
+        for (int i = 0; i < 24; i++) {
+            String st = MiniJson.str(json(get(GRAPH + enc(box) + "?fields=status_code&access_token=" + enc(token), null)[1]).get("status_code"), "");
+            if ("FINISHED".equals(st)) {
+                return true;
+            }
+            if ("ERROR".equals(st) || "EXPIRED".equals(st)) {
+                return false;
+            }
+            try {
+                Thread.sleep(5000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return false;
     }
 
     /** What to do when Facebook refuses a personal token for a Page post. */

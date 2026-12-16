@@ -17,7 +17,7 @@ public final class TestPost {
         String chat = WhatsApp.link(whatsapp, "Hello " + name + ", I saw your post.");
         StringBuilder s = new StringBuilder("A test post from ").append(name).append(", sent with Ibiko.");
         if (chat != null) {
-            s.append("\n\nChat with us on WhatsApp: ").append(chat);
+            s.append("\n\nChat with us on ").append(WhatsApp.lead(chat)).append(chat);
         }
         return s.toString();
     }

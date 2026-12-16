@@ -242,8 +242,10 @@ public final class CampaignStudio {
         SocialAccounts all = SocialWeb.accounts(ctx);
         for (String id : c.accounts) {
             SocialAccounts.Account acc = all.get(id);
-            if (acc != null && acc.signedIn && (acc.platform == Platform.X || acc.platform == Platform.FACEBOOK)) {
-                out.add(new CampaignPlanner.Seat(acc.id, acc.platform == Platform.X ? "x" : "facebook", acc.label));
+            boolean api = acc != null && ai.ibiko.social.ApiPoster.ready(ctx, acc.platform);
+            if (acc != null && (acc.signedIn || api) && (acc.platform == Platform.X || acc.platform == Platform.FACEBOOK || api)) {
+                out.add(new CampaignPlanner.Seat(acc.id, acc.platform == Platform.X ? "x"
+                        : acc.platform == Platform.INSTAGRAM ? "instagram" : "facebook", acc.label));
             }
         }
         return out;

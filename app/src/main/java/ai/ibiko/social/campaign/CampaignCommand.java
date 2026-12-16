@@ -254,7 +254,8 @@ public final class CampaignCommand {
     public static List<SocialAccounts.Account> usable(Context c) {
         List<SocialAccounts.Account> out = new ArrayList<SocialAccounts.Account>();
         for (SocialAccounts.Account a : SocialWeb.accounts(c).all()) {
-            if (a.signedIn && (a.platform == Platform.X || a.platform == Platform.FACEBOOK)) {
+            boolean api = ai.ibiko.social.ApiPoster.ready(c, a.platform); // Instagram too, through the Meta key
+            if ((a.signedIn || api) && (a.platform == Platform.X || a.platform == Platform.FACEBOOK || api)) {
                 out.add(a);
             }
         }
@@ -286,7 +287,7 @@ public final class CampaignCommand {
     static List<String> away(Context app, String said) {
         java.util.Set<String> reach = new java.util.HashSet<String>(shareable(app, said));
         for (SocialAccounts.Account a : usable(app)) {
-            reach.add(a.platform == Platform.X ? "x" : "facebook");
+            reach.add(a.platform == Platform.X ? "x" : a.platform == Platform.INSTAGRAM ? "instagram" : "facebook");
         }
         List<String> out = new ArrayList<String>();
         for (String n : new String[]{"facebook", "x", "instagram", "reddit", "telegram", "whatsapp", "linkedin", "tiktok", "threads"}) {
@@ -311,7 +312,11 @@ public final class CampaignCommand {
                 apps.add(n);
             }
         }
-        return shareable(in, apps, said);
+        List<String> out = shareable(in, apps, said);
+        if (ai.ibiko.social.ApiPoster.ready(app, Platform.INSTAGRAM)) {
+            out.remove("instagram"); // posted through the Meta key, not handed over
+        }
+        return out;
     }
 
     static List<String> shareable(java.util.Set<Platform> signedIn, String said) {
