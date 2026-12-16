@@ -108,6 +108,45 @@ public final class Sales {
         return t;
     }
 
+    /**
+     * What the sales since {@code since} left after what the products cost: {profit, sales counted, sales}. A sale
+     * counts when its product has both a price and a cost; a sale of more than one (its amount a few times the price)
+     * takes the cost that many times.
+     */
+    public static long[] profit(List<Sale> sales, List<Product> products, long since) {
+        long profit = 0, counted = 0, n = 0;
+        for (Sale s : sales) {
+            if (s.at < since) {
+                continue;
+            }
+            n++;
+            Product p = null;
+            for (Product q : products) {
+                if (!s.product.isEmpty() && s.product.equals(q.id)) {
+                    p = q;
+                    break;
+                }
+            }
+            long price = p == null ? -1 : Product.naira(p.price), cost = p == null ? -1 : Product.naira(p.cost);
+            if (price <= 0 || cost < 0) {
+                continue;
+            }
+            long units = Math.max(1, Math.round((double) s.amount / price));
+            profit += s.amount - units * cost;
+            counted++;
+        }
+        return new long[] {profit, counted, n};
+    }
+
+    /** The profit as a few words for Home: "profit ₦19,500", "profit ₦6,500 on 1 of 3"; "" when none could be counted. */
+    public static String profitLine(long[] p) {
+        if (p[1] == 0) {
+            return "";
+        }
+        String s = (p[0] < 0 ? "loss " + naira(-p[0]) : "profit " + naira(p[0]));
+        return p[1] < p[2] ? s + " on " + p[1] + " of " + p[2] : s;
+    }
+
     public static String naira(long amount) {
         return "₦" + String.format(Locale.ROOT, "%,d", amount);
     }
