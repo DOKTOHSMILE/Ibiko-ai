@@ -275,8 +275,9 @@ public class HomeActivity extends TabsActivity {
                 TextView yes = Ui.button(this, "Approve", true);
                 yes.setTag("plan_approve");
                 yes.setOnClickListener(v -> {
-                    PlanCard.approve(this, strategy);
-                    startActivity(new Intent(this, CampaignWizardActivity.class));
+                    PlanCard.approve(this, strategy); // stays on Home: a new campaign is the owner's own tap
+                    android.widget.Toast.makeText(this, "Plan approved.", android.widget.Toast.LENGTH_SHORT).show();
+                    draw();
                 });
                 TextView change = Ui.button(this, "Change", false);
                 change.setTag("plan_change");

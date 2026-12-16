@@ -65,8 +65,9 @@ public final class PlanActivity extends AppCompatActivity implements Refreshable
             TextView yes = Ui.button(this, "Approve", true);
             yes.setTag("plan_approve");
             yes.setOnClickListener(v -> {
-                PlanCard.approve(this, s);
-                startActivity(TabBar.intent(this, TabBar.CREATE));
+                PlanCard.approve(this, s); // stays here: a new campaign is the owner's own tap
+                android.widget.Toast.makeText(this, "Plan approved.", android.widget.Toast.LENGTH_SHORT).show();
+                draw();
             });
             buttons.addView(yes, new LinearLayout.LayoutParams(0, -2, 1f));
         }

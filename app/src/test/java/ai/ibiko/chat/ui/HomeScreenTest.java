@@ -3,6 +3,7 @@ package ai.ibiko.chat.ui;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNull;
 
 import android.content.Context;
 import android.view.View;
@@ -58,8 +59,8 @@ public class HomeScreenTest {
         assertTrue(all, all.contains("Boost Ankara gown: \u20a630,000"));
         assertTrue(all, all.contains("Assumed, please check:"));
         a.getWindow().getDecorView().findViewWithTag("plan_approve").performClick();
-        assertEquals("the plan's yes opens the Create screen of its own", CampaignWizardActivity.class.getName(),
-                org.robolectric.Shadows.shadowOf(a).getNextStartedActivity().getComponent().getClassName());
+        assertNull("the plan's yes doesn't open a new campaign", org.robolectric.Shadows.shadowOf(a).getNextStartedActivity());
+        assertFalse("approved: the card goes", texts(a.getWindow().getDecorView()).contains("YOUR PLAN"));
         assertEquals(TabBar.HOME, a.current());
         boolean remembered = false;
         for (ai.ibiko.marketing.MarketingMemory.Fact f : ai.ibiko.marketing.MarketingMemory.of(c).all()) {

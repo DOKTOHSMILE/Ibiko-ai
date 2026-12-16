@@ -55,12 +55,23 @@ final class PlanCard {
 
     /** Whether this plan still waits for the owner's yes. */
     static boolean waiting(Context c, StrategyPlanner.Strategy s) {
-        return s != null && !s.card().equals(prefs(c).getString(APPROVED, ""));
+        String saved = prefs(c).getString(APPROVED, "");
+        return s != null && !key(s).equals(saved) && !s.card().equals(saved); // the card: approvals saved before the key
+    }
+
+    /** What the owner said yes to: the goal and the products it pushes. Sales figures in the card change every day and
+     * don't make it a new plan. */
+    static String key(StrategyPlanner.Strategy s) {
+        StringBuilder b = new StringBuilder("plan:").append(s.goal.line());
+        for (StrategyPlanner.Pick p : s.push) {
+            b.append('|').append(p.product.name);
+        }
+        return b.toString();
     }
 
     /** The owner said yes: remember the plan and that it was their choice. */
     static void approve(Context c, StrategyPlanner.Strategy s) {
-        prefs(c).edit().putString(APPROVED, s.card()).apply();
+        prefs(c).edit().putString(APPROVED, key(s)).apply();
         MarketingMemory.Fact f = new MarketingMemory.Fact();
         f.topic = "strategy";
         f.text = "Owner approved the plan: " + s.goal.line() + (s.push.isEmpty() ? "" : ", pushing " + s.push.get(0).product.name)
