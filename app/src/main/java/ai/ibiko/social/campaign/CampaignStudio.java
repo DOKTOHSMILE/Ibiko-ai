@@ -305,6 +305,15 @@ public final class CampaignStudio {
         chat.add(CampaignChat.STUDIO, "note", "Planning: the strategy, every post with its words and picture, and the searches"
                 + " for people who need it. You can leave this screen; it carries on.", System.currentTimeMillis());
         new Thread(() -> {
+            // kept alive while it plans: Ibiko's running notification keeps Android from closing the app mid-plan
+            // (a plan cut off that way would stop without a word)
+            try {
+                ai.ibiko.main.KeepAlive.status(app, "plan-" + c.id, "Planning \u201c" + title + "\u201d",
+                        "Writing the posts and drawing their pictures", -1);
+            } catch (RuntimeException ignored) {
+                // it plans all the same
+            }
+            try {
             try {
                 java.util.List<Campaign> ever = new java.util.ArrayList<Campaign>(CampaignRunner.store(app).all());
                 ever.addAll(CampaignRunner.archive(app).all()); // deleted campaigns' history still teaches the next plan
@@ -403,6 +412,13 @@ public final class CampaignStudio {
                     + " approve when it's right. Nothing is posted before you do.", System.currentTimeMillis());
             CampaignDraft.show(app, c.id, "“" + c.name + "” is ready to review", c.items.size() + " posts over "
                     + c.days + " days. Tap to read the plan and approve it. Nothing is posted before you do.", false);
+            } finally {
+                try {
+                    ai.ibiko.main.KeepAlive.done(app, "plan-" + c.id);
+                } catch (RuntimeException ignored) {
+                    // nothing was shown
+                }
+            }
         }, "ibiko-campaign-plan").start();
     }
 

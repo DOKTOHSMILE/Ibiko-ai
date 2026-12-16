@@ -112,6 +112,14 @@ public final class PlanningCard {
         }
         long took = CampaignDraft.took(id, System.currentTimeMillis());
         String clock = took < 0 ? "" : ai.ibiko.social.campaign.LiveMaking.elapsed(took);
+        if (!planning && camp.items.isEmpty()) {
+            // no plan and none being made: it stopped (the app was closed mid-plan, or it failed); said, not left blank
+            title.setText("Planning " + name + " didn't finish");
+            line.setText("Nothing was posted. Say \u201cplan it\u201d here to start it again.");
+            grid.removeAllViews();
+            more.setVisibility(View.GONE);
+            return false;
+        }
         title.setText((planning ? "Planning " + name : "The plan for " + name + " is ready")
                 + (clock.isEmpty() ? "" : planning ? " \u00B7 " + clock : " \u00B7 took " + clock));
         line.setText(planning ? now : camp.items.size() + (camp.items.size() == 1 ? " post" : " posts")
