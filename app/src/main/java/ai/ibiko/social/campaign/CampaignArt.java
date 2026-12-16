@@ -204,6 +204,13 @@ public final class CampaignArt {
         if (!photo.isFile()) {
             return null;
         }
+        File busy = new File(dir, kept.getName() + ".busy");
+        if (!busy.isFile()) {
+            if (cutHere(photo, kept)) {
+                return kept; // a plain background taken away on the phone: free, no picture service asked
+            }
+            mark(busy); // its background isn't plain: not tried on the phone again
+        }
         java.util.List<ai.ibiko.llm.ImageMaker.Source> sources = ai.ibiko.llm.ImageMaker.sources(new ai.ibiko.llm.ProviderStore(c),
                 c.getSharedPreferences("ibiko", Context.MODE_PRIVATE).getString("image_model", ""));
         boolean any = false;
@@ -226,6 +233,52 @@ public final class CampaignArt {
             return null;
         }
         return kept;
+    }
+
+    /** Cuts the product out of {@code photo} on the phone ({@link PlainCut}) into {@code out}; false when it can't. */
+    static boolean cutHere(File photo, File out) {
+        LiveMaking.stage("Cutting the product out of its photo");
+        android.graphics.Bitmap b = null, cut = null;
+        try {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeFile(photo.getPath(), o);
+            int sample = 1;
+            while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= 900) {
+                sample *= 2;
+            }
+            android.graphics.BitmapFactory.Options r = new android.graphics.BitmapFactory.Options();
+            r.inSampleSize = sample;
+            b = android.graphics.BitmapFactory.decodeFile(photo.getPath(), r);
+            if (b == null) {
+                return false;
+            }
+            int w = b.getWidth(), h = b.getHeight();
+            int[] px = new int[w * h];
+            b.getPixels(px, 0, w, 0, 0, w, h);
+            PlainCut.Cut done = PlainCut.cut(px, w, h);
+            if (done == null) {
+                return false;
+            }
+            cut = android.graphics.Bitmap.createBitmap(done.pixels, done.width, done.height, android.graphics.Bitmap.Config.ARGB_8888);
+            out.getParentFile().mkdirs();
+            File part = new File(out.getPath() + ".part");
+            try (java.io.FileOutputStream f = new java.io.FileOutputStream(part)) {
+                if (!cut.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, f)) {
+                    return false;
+                }
+            }
+            return part.renameTo(out);
+        } catch (java.io.IOException | RuntimeException | OutOfMemoryError e) {
+            return false;
+        } finally {
+            if (b != null) {
+                b.recycle();
+            }
+            if (cut != null) {
+                cut.recycle();
+            }
+        }
     }
 
     /** The post's product cut out of its photo when it was made already (never makes one: that may be paid), or null. */
