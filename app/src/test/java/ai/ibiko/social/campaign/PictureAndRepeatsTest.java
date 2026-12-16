@@ -121,16 +121,18 @@ public class PictureAndRepeatsTest {
         }
         String said = CampaignMedia.place(c, files);
         assertTrue(said, said.startsWith("4 pictures added. On the next 2 posts") && said.contains("2 wait"));
-        assertTrue(c.items.get(2).own && c.items.get(2).imagePath.equals(files.get(0)) && c.items.get(2).imageHtml.isEmpty());
-        assertTrue(c.items.get(1).own && c.items.get(1).imagePath.equals(files.get(1)));
-        assertTrue(!c.items.get(0).own);
+        // a still picture is set inside the post's banner, drawn when shown or posted
+        assertTrue(c.items.get(2).ownPhoto.equals(files.get(0)) && c.items.get(2).imagePath.isEmpty()
+                && c.items.get(2).imageHtml.contains("<html"));
+        assertTrue(c.items.get(1).ownPhoto.equals(files.get(1)));
+        assertTrue(!c.items.get(0).own && c.items.get(0).ownPhoto.isEmpty());
         assertEquals(2, c.media.size());
         Campaign.Item fresh = new Campaign.Item();
         CampaignMedia.fromPool(c, fresh);
-        assertTrue(fresh.own && fresh.imagePath.equals(files.get(2)));
+        assertTrue(fresh.ownPhoto.equals(files.get(2)));
         Campaign back = Campaign.of(ai.ibiko.brain.MiniJson.parse(ai.ibiko.brain.MiniJson.write(c.json())));
         assertEquals("kept with the campaign", 1, back.media.size());
-        assertTrue(back.items.get(2).own);
+        assertEquals(files.get(0), back.items.get(2).ownPhoto);
     }
 
     @Test

@@ -108,8 +108,8 @@ public final class AdDirector {
                 return ""; // a number the business never gave
             }
         }
-        if (!Brand.madeUpPrices(words, b).isEmpty()) {
-            return "";
+        if (!Brand.madeUpPrices(words, b).isEmpty() || !Grounded.madeUpSite(words, b.words()).isEmpty()) {
+            return ""; // a price or a website the business never gave
         }
         String low = words.toLowerCase(Locale.ROOT);
         for (String promise : new String[] {"guarantee", "100%", "free", "discount", "% off", "certified", "approved", "best in", "no. 1", "number one"}) {

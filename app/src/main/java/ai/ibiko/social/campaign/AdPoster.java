@@ -250,6 +250,11 @@ public final class AdPoster {
         public int logoPad = 10;
         /** {address, caption}: each a photo of something the brief says (a product, a benefit). */
         public final List<String[]> tiles = new ArrayList<String[]>();
+        /**
+         * The owner's own photos (addresses) set inside the banner, framed on its right: one framed photo, or a
+         * collage of two to four; empty for a poster without them. The words keep the left.
+         */
+        public final List<String> framed = new ArrayList<String>();
         /** The creative director's choices ("" or empty: the poster's own): style, trade, colours, call to act, benefits. */
         public String style = "", trade = "", cta = "";
         public final List<String> colors = new ArrayList<String>(), benefits = new ArrayList<String>();
@@ -298,6 +303,11 @@ public final class AdPoster {
         String ink = light ? deep : "#ffffff";
         String font = "luxury".equals(style) ? "Playfair Display" : "minimal".equals(style) ? "Outfit"
                 : "corporate".equals(style) ? "Poppins" : "Montserrat";
+        List<String> frames = art.framed.size() > 4 ? art.framed.subList(0, 4) : art.framed;
+        boolean framed = !frames.isEmpty();
+        if (framed) {
+            photo = ""; // the drawn ground, the owner's photos framed on it
+        }
         boolean hasPhoto = photo != null && !photo.isEmpty();
 
         String head = DesignGen.esc(it.headline == null ? "" : it.headline.trim());
@@ -315,13 +325,13 @@ public final class AdPoster {
         boolean upper = !"luxury".equals(style) && !"minimal".equals(style);
         // the headline fits the panel: by its longest word across, by its length down
         boolean wide = w > h * 1.25;
-        int panel = (int) (w * (wide ? 0.46 : "corporate".equals(style) ? 0.5 : 0.56));
+        int panel = (int) (w * (framed ? 0.42 : wide ? 0.44 : "corporate".equals(style) ? 0.5 : 0.56));
         int size = (int) Math.min(Math.min(w, h) * 0.13, Math.min(panel / (longest * (upper ? 0.68 : 0.56)), w * 0.62 / Math.max(2, Math.sqrt(head.length()) * 1.1)));
         size = Math.max(44, size);
 
-        List<String> perks = art.benefits.isEmpty() ? benefits(b, 5) : art.benefits;
+        List<String> perks = framed ? new ArrayList<String>() : art.benefits.isEmpty() ? benefits(b, 5) : art.benefits;
         List<String[]> goods = new ArrayList<String[]>();
-        int mostTiles = wide ? 2 : 3;
+        int mostTiles = framed ? 0 : wide ? 2 : 3;
         for (Product p : b.products) {
             if (!p.photo.isEmpty() && goods.size() < mostTiles && !p.id.equals(it.product)) {
                 goods.add(new String[] {Catalog.PHOTO + Catalog.safe(p.id), p.name});
@@ -375,7 +385,7 @@ public final class AdPoster {
                     .append("\">").append(name).append("</div></div>");
         }
         String kicker = DesignGen.esc(it.theme == null ? "" : it.theme.trim());
-        if (!kicker.isEmpty() && kicker.length() <= 32) {
+        if (!kicker.isEmpty() && kicker.length() <= 32 && art.price.isEmpty()) { // the price badge takes that corner
             s.append("<div class='abs' style=\"right:").append(pad).append("px;top:").append(pad + 14).append("px;font-style:italic;font-weight:700;font-size:34px;color:")
                     .append(light ? main : "#fff").append(";text-align:right;max-width:").append(w * 36 / 100).append("px;text-shadow:0 2px 8px ")
                     .append(DesignGen.rgba("#000000", light ? 0 : .4)).append("\">").append(kicker)
@@ -384,16 +394,22 @@ public final class AdPoster {
 
         int bottomBar = Math.max(96, Math.min(132, h * 12 / 100));
         String comp = composition(it.seed, ai.ibiko.brain.MiniJson.str(asked.get("layout"), ""));
-        if (!wide && !"classic".equals(comp)) {
+        if (framed) {
+            s.append(frames(frames, w, h, pad, bottomBar, accent));
+        }
+        if (!wide && !framed && !"classic".equals(comp)) {
             s.append(compose(comp, style, light, hasPhoto, deep, main, accent, cta, lit.toString(), words, upper,
                     DesignGen.esc(it.line == null ? "" : it.line.trim()), act, perks, w, h, pad, bottomBar));
         } else {
         // layers 3 to 7, top to bottom in one column: the headline on its panel, the line on a ribbon, the call to
         // act (with the product tiles beside it), the benefits; the headline shrinks until the column fits
         int top = pad + 130, gap = 20;
-        int right = wide ? w * 52 / 100 : pad; // wide: the words on the left, the tiles and benefits on the right
+        int right = wide || framed ? w * 52 / 100 : pad; // wide: the words on the left, the tiles and benefits on the right
         int colW = w - pad - right;
         int ctaFont = act.length() > 26 ? 32 : 36;
+        if (framed && (int) (act.length() * ctaFont * 0.58) + 76 > colW) {
+            ctaFont = Math.max(24, (int) ((colW - 76) / (act.length() * 0.58))); // the call to act keeps to the words' side
+        }
         int ctaW = (int) (act.length() * ctaFont * 0.58) + 76;
         int n = Math.max(1, goods.size());
         // tiles beside the call to act when they fit there at a good size, else on their own row above it
@@ -426,7 +442,7 @@ public final class AdPoster {
                 }
             }
             headLines = (int) (Math.ceil(litLen / perLine) + (plainLen > 0 ? Math.ceil(plainLen / perLine) : 0));
-            if (headLines * size * 1.04 + padIn + 8 <= room) {
+            if (longest <= perLine && headLines * size * 1.04 + padIn + 8 <= room) { // the longest word fits across too
                 break;
             }
         }
@@ -519,6 +535,48 @@ public final class AdPoster {
                     .append(Math.max(28, d / 4)).append("px;box-shadow:0 8px 24px rgba(0,0,0,.25)\">").append(DesignGen.esc(art.price)).append("</div>");
         }
         return s.append("</body></html>").toString();
+    }
+
+    /**
+     * The owner's photos framed on the poster's right, between the brand line and the contact bar: one photo in a
+     * white frame, two stacked, three as one large over two small, four as a grid. Each fills its frame (cropped,
+     * never stretched).
+     */
+    static String frames(List<String> photos, int w, int h, int pad, int bottomBar, String accent) {
+        int x0 = w * 52 / 100 + 12, x1 = w - pad * 2 / 3, y0 = pad + 150, y1 = h - bottomBar - 40;
+        int gap = 18, fw = x1 - x0, fh = y1 - y0;
+        List<int[]> boxes = new ArrayList<int[]>(); // {left, top, width, height}
+        int n = photos.size();
+        if (n == 1) {
+            int bh = Math.min(fh, fw * 5 / 4);
+            boxes.add(new int[]{x0, y0 + (fh - bh) / 2, fw, bh});
+        } else if (n == 2) {
+            int bh = (fh - gap) / 2;
+            boxes.add(new int[]{x0, y0, fw, bh});
+            boxes.add(new int[]{x0, y0 + bh + gap, fw, bh});
+        } else if (n == 3) {
+            int big = (fh - gap) * 3 / 5, small = fh - gap - big, half = (fw - gap) / 2;
+            boxes.add(new int[]{x0, y0, fw, big});
+            boxes.add(new int[]{x0, y0 + big + gap, half, small});
+            boxes.add(new int[]{x0 + half + gap, y0 + big + gap, fw - half - gap, small});
+        } else {
+            int half = (fw - gap) / 2, bh = (fh - gap) / 2;
+            for (int i = 0; i < 4; i++) {
+                boxes.add(new int[]{x0 + (i % 2) * (half + gap), y0 + (i / 2) * (bh + gap), i % 2 == 0 ? half : fw - half - gap, bh});
+            }
+        }
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < boxes.size(); i++) {
+            int[] bx = boxes.get(i);
+            s.append("<div class='abs' style=\"left:").append(bx[0]).append("px;top:").append(bx[1]).append("px;width:").append(bx[2])
+                    .append("px;height:").append(bx[3]).append("px;padding:8px;background:#fff;border-radius:22px;box-shadow:0 14px 34px rgba(0,0,0,.35)\">")
+                    .append("<div style=\"width:100%;height:100%;border-radius:15px;background:#ddd url('").append(DesignGen.esc(photos.get(i)))
+                    .append("') center/cover no-repeat\"></div></div>");
+        }
+        // an accent bar ties the frames to the words beside them
+        s.append("<div class='abs' style=\"left:").append(x0 - 30).append("px;top:").append(y0).append("px;width:8px;height:")
+                .append(Math.min(fh, 220)).append("px;border-radius:8px;background:").append(accent).append("\"></div>");
+        return s.toString();
     }
 
     /** A scene for posters without a photo: fields under a sky for property, a glow grid for tech, and so on. */

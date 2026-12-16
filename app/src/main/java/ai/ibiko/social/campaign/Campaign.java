@@ -145,6 +145,8 @@ public final class Campaign {
     /** One planned post: when, from which account, the words, and the picture (HTML, then the rendered file). */
     public static final class Item {
         public String id = "", account = "", network = "", text = "", imageHtml = "", imagePath = "", result = "", theme = "";
+        /** The person's own photo set inside this post's banner (with the sale details around it); "" for none. */
+        public String ownPhoto = "";
         public long at;
 
         /**
@@ -237,6 +239,7 @@ public final class Campaign {
             m.put("text", text);
             m.put("imageHtml", imageHtml);
             m.put("imagePath", imagePath);
+            m.put("ownPhoto", ownPhoto);
             m.put("state", state.name());
             m.put("result", result);
             m.put("product", product);
@@ -276,6 +279,7 @@ public final class Campaign {
             i.text = MiniJson.str(m.get("text"), "");
             i.imageHtml = MiniJson.str(m.get("imageHtml"), "");
             i.imagePath = MiniJson.str(m.get("imagePath"), "");
+            i.ownPhoto = MiniJson.str(m.get("ownPhoto"), "");
             i.state = state(MiniJson.str(m.get("state"), "PLANNED"));
             i.result = MiniJson.str(m.get("result"), "");
             i.product = MiniJson.str(m.get("product"), "");

@@ -21,6 +21,14 @@ public class GroundedTest {
     }
 
     @Test
+    public void madeUpWebsitesAreCaught() {
+        assertEquals("valineto3.com", Grounded.unbacked("Visit valineto3.com for more plots", BRIEF));
+        assertEquals("www.sapeleplots.ng", Grounded.madeUpSite("See www.sapeleplots.ng today", BRIEF));
+        assertEquals("", Grounded.madeUpSite("Listing: https://jiji.ng/sapele/land-and-plots-for-sale/x and https://wa.me/2348114242536", BRIEF));
+        assertEquals("", Grounded.madeUpSite("2.5M per plot. No. 1 choice", BRIEF));
+    }
+
+    @Test
     public void factsFromTheBriefPass() {
         assertEquals("", Grounded.unbacked("100x50 plots at Ugberikoko, Sapele. 2M per plot.", BRIEF));
         assertEquals("", Grounded.unbacked("See it: https://jiji.ng/sapele/land-and-plots-for-sale/agent-photos", BRIEF));

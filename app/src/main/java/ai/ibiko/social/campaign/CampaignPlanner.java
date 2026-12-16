@@ -715,6 +715,9 @@ public final class CampaignPlanner {
 
     /** A post's picture for its campaign: an advertising poster when the campaign makes posters, else a card. */
     public static String picture(Campaign c, Campaign.Item it, String photo) {
+        if (c != null && it != null && !it.ownPhoto.isEmpty()) {
+            return AdPoster.make(c, it, CampaignMedia.framedArt(c, it), CampaignImage.SIDE, CampaignImage.SIDE); // the person's photos in the banner
+        }
         if (c != null && (c.posters || realPhoto(it, photo))) {
             // a product's own photo always goes on the poster layout as it is, with its real price: never redrawn
             return AdPoster.make(c, it, photo, CampaignImage.SIDE, CampaignImage.SIDE);
