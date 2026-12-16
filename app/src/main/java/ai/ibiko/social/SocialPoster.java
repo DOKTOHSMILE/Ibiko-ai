@@ -32,10 +32,20 @@ public final class SocialPoster {
     public static final class Result {
         public final boolean posted;
         public final String said;
+        /** The post's own link when the network showed it (X's "View" after sending), else "". */
+        public final String url;
+        /** True only when the network itself showed the post went out; Post pressed alone is not proof. */
+        public final boolean confirmed;
 
         Result(boolean posted, String said) {
+            this(posted, said, "", false);
+        }
+
+        Result(boolean posted, String said, String url, boolean confirmed) {
             this.posted = posted;
             this.said = said;
+            this.url = url == null ? "" : url;
+            this.confirmed = confirmed;
         }
 
         /** Nothing was posted, and why. */
@@ -237,8 +247,12 @@ public final class SocialPoster {
                 // a real finger on Post (Facebook's composer can ignore a script click), then the click as well
                 + "var xyP=point(btn);d.stage=3;d.btn=btn;if(xyP)return 'press:'+xyP;btn.click();return 'clicked';}"
                 + "if(d.stage==3){var b3=box();var body=document.body?document.body.innerText:'';"
-                + "if(/your post was sent|your post is now|posted|shared to|your reply was sent/i.test(body))return 'done';"
-                + "if(!b3||said(b3)=='')return 'done';"
+                // proof only: X's toast with the new post's link, or the network's own words that it went out.
+                // The composer closing or emptying is not proof (a redraw, a discard or an error page does that too)
+                + "var sl=q('[data-testid=toast] a[href*=\\\"/status/\\\"]')||q('[role=alert] a[href*=\\\"/status/\\\"]');"
+                + "if(sl){d.url=sl.href;return 'done';}"
+                + "if(/your post was sent|your post is now (?:published|live|up)|your reply was sent|your post has been shared/i.test(body))return 'done';"
+                + "if(!b3||said(b3)==''){d.g=(d.g||0)+1;return d.g>=4?'gone':'checking';}"
                 // still there after the finger: one script click on the same Post
                 + "d.ck=(d.ck||0)+1;if(d.ck==3&&d.btn&&vis(d.btn)&&d.btn.getAttribute('aria-disabled')!='true'){d.btn.click();return 'clicked';}"
                 + "return 'checking';}"
@@ -418,6 +432,7 @@ public final class SocialPoster {
         String st = "waiting";
         boolean waited = false;
         lastSeen = "";
+        postUrl = "";
         chooserFiles = pics;
         try {
         for (int i = 0; i < pages.length; i++) {
@@ -445,16 +460,16 @@ public final class SocialPoster {
             lim.record(a.id, kind, System.currentTimeMillis()); // a reply counts as a comment, not a post
             SocialWeb.keepLimits(c);
             ai.ibiko.act.ActionLog.add(c.getFilesDir(), "post", p.shown + " · " + a.label, "approved", "posted", text);
-            return new Result(true, "Posted on " + p.shown + " from your account (" + a.label + ").");
+            return new Result(true, "Posted on " + p.shown + " from your account (" + a.label + ").", postUrl, true);
         }
-        if ("clicked".equals(st) || "checking".equals(st)) {
+        if ("clicked".equals(st) || "checking".equals(st) || "gone".equals(st)) {
             // Post was pressed but the network never showed it went: it may have; it is not said that it did.
             // It counts against the day's cap all the same, since it most likely went out
             lim.record(a.id, kind, System.currentTimeMillis());
             SocialWeb.keepLimits(c);
             ai.ibiko.act.ActionLog.add(c.getFilesDir(), "post", p.shown + " · " + a.label, "approved", "unconfirmed", text);
-            return new Result(true, "I pressed Post on " + p.shown + ", but the page didn't confirm it went out. Check your profile;"
-                    + " I won't post it again, so it isn't doubled.");
+            return new Result(true, "I pressed Post on " + p.shown + ", but the page didn't show it went out. It isn't"
+                    + " counted as posted until Ibiko sees it on your profile; it won't be posted again, so nothing is doubled.");
         }
         if ("signedout".equals(st)) {
             all.signedIn(a.id, false);
@@ -545,6 +560,8 @@ public final class SocialPoster {
 
     /** What the page showed when a post last didn't go out: its address (no query) and its buttons. Kept on the phone. */
     static volatile String lastSeen = "";
+    /** The new post's link, when the network showed one as it went out. */
+    static volatile String postUrl = "";
 
     static final String SNAPSHOT = "(function(){var b=[],n=document.querySelectorAll('[role=button],button');"
             + "for(var i=0;i<n.length&&b.length<15;i++){var t=(n[i].getAttribute('aria-label')||n[i].innerText||'').trim();"
@@ -602,6 +619,9 @@ public final class SocialPoster {
                 s.setAllowFileAccess(false);
                 s.setAllowContentAccess(true);
                 s.setUserAgentString(SocialWeb.userAgent(app));
+                // Facebook text only: other people's pictures aren't fetched, so the page loads fast on a slow line;
+                // the post's own picture is a file on the phone, so it still shows and uploads
+                s.setBlockNetworkImage(SocialWeb.textOnly(p));
                 CookieManager.getInstance().setAcceptCookie(true);
                 w.setWebChromeClient(new android.webkit.WebChromeClient() {
                     @Override
@@ -665,16 +685,20 @@ public final class SocialPoster {
                             }
                             stage[0] = st;
                             PostWindow.report(st);
-                            boolean before = !"clicked".equals(st) && !"checking".equals(st) && !"done".equals(st);
+                            boolean before = !"clicked".equals(st) && !"checking".equals(st) && !"done".equals(st) && !"gone".equals(st);
                             if (dropped[0] && before) {
                                 stage[0] = "offline";
                             }
-                            if ("done".equals(st) || "signedout".equals(st) || "noimage".equals(st) || "offline".equals(stage[0])
+                            if ("done".equals(st) || "gone".equals(st) || "signedout".equals(st) || "noimage".equals(st) || "offline".equals(stage[0])
                                     || System.currentTimeMillis() > until) {
                                 w.evaluateJavascript("(window.__dv&&window.__dv.missed||[]).join(', ')", m -> {
                                     missed[0] = m == null ? "" : m.replace("\"", "");
                                     if ("done".equals(stage[0])) {
-                                        done.countDown();
+                                        w.evaluateJavascript("(window.__dv&&window.__dv.url)||''", u -> {
+                                            String link = u == null ? "" : u.replace("\"", "").trim();
+                                            postUrl = link.startsWith("https://") ? link : "";
+                                            done.countDown();
+                                        });
                                         return;
                                     }
                                     // where the page was and what it offered, for the log when it didn't go out

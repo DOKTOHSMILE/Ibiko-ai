@@ -310,7 +310,7 @@ public class HomeActivity extends TabsActivity {
             int posted = 0, failed = 0;
             for (Campaign c : all) {
                 for (Campaign.Item it : c.items) {
-                    if (it.state == Campaign.State.POSTED && it.postedAt >= week) {
+                    if (it.state == Campaign.State.POSTED && (it.checked == 1 || it.handoff) && it.postedAt >= week) { // seen on the network
                         posted++;
                     } else if (it.state == Campaign.State.FAILED && it.at >= week) {
                         failed++;

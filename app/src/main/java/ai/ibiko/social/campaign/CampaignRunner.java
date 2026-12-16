@@ -341,7 +341,8 @@ public final class CampaignRunner extends BroadcastReceiver {
         } else {
             it.state = Campaign.State.POSTED;
             it.checked = 0;
-            it.result = said + " Not checked yet: Ibiko looks for it on your profile at its next round.";
+            it.result = "Not confirmed yet: " + said + " Ibiko looks for it on your " + network
+                    + " profile at its next round.";
         }
     }
 
@@ -354,35 +355,62 @@ public final class CampaignRunner extends BroadcastReceiver {
         long now = System.currentTimeMillis();
         int changed = 0;
         for (Campaign.Item it : camp.items) {
-            boolean open = it.state == Campaign.State.POSTED && it.checked == 0
-                    || it.state == Campaign.State.FAILED && it.checked == -1;
-            if (!open || it.handoff || now - it.at > 2 * 24 * 3_600_000L) {
+            if (!unconfirmed(it) || now - it.at > 2 * 24 * 3_600_000L) {
                 continue;
             }
-            final SocialAccounts.Account a = SocialWeb.accounts(c).get(it.account);
-            if (a == null || !a.signedIn) {
-                continue;
-            }
-            final String text = it.text;
-            PostCheck.Seen seen = LeadSender.as(c, a, () -> PostCheck.look(c, a.platform, text), null);
-            if (seen != null && seen.yes()) {
-                it.state = Campaign.State.POSTED;
-                it.checked = 1;
-                it.url = seen.url == null ? "" : seen.url;
-                it.result = "Posted and checked: it's on " + a.platform.shown + " (" + a.label + ")"
-                        + (it.url.isEmpty() ? "." : ": " + it.url);
-                keep(c, camp.id, it);
+            int before = it.checked;
+            lookAgain(c, camp, it);
+            if (it.checked != before) {
                 changed++;
-            } else if (seen != null && seen.no() && it.checked == 0) {
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * A post Ibiko tried that the network hasn't shown yet: pressed Post but not seen on the profile, or not found
+     * there once (it may still turn up). A post handed to the person is theirs to post, so it isn't looked for.
+     */
+    public static boolean unconfirmed(Campaign.Item it) {
+        return !it.handoff && (it.state == Campaign.State.POSTED && it.checked == 0
+                || it.state == Campaign.State.FAILED && it.checked == -1);
+    }
+
+    /**
+     * Looks on the network for one post now (the person tapped Check). Returns what changed: {@code TRUE} it was found
+     * and is marked posted and checked, {@code FALSE} it isn't on the profile, {@code null} nothing could be told
+     * (not signed in, no connection, the page didn't load). Runs off the main thread.
+     */
+    public static Boolean lookAgain(Context c, Campaign camp, Campaign.Item it) {
+        if (!unconfirmed(it)) {
+            return null;
+        }
+        final SocialAccounts.Account a = SocialWeb.accounts(c).get(it.account);
+        if (a == null || !a.signedIn) {
+            return null;
+        }
+        final String text = it.text;
+        PostCheck.Seen seen = LeadSender.as(c, a, () -> PostCheck.look(c, a.platform, text, a.id), null);
+        if (seen != null && seen.yes()) {
+            it.state = Campaign.State.POSTED;
+            it.checked = 1;
+            it.url = seen.url == null ? "" : seen.url;
+            it.result = "Posted and checked: it's on " + a.platform.shown + " (" + a.label + ")"
+                    + (it.url.isEmpty() ? "." : ": " + it.url);
+            keep(c, camp.id, it);
+            return Boolean.TRUE;
+        }
+        if (seen != null && seen.no()) {
+            if (it.checked == 0) {
                 it.checked = -1;
                 it.state = Campaign.State.FAILED;
                 it.result = "Ibiko pressed Post, but the post isn't on your " + a.platform.shown + " profile. Look there;"
                         + " it won't be posted again by itself, so nothing is doubled.";
                 keep(c, camp.id, it);
-                changed++;
             }
+            return Boolean.FALSE;
         }
-        return changed;
+        return null;
     }
 
     static Campaign.Item item(Campaign c, String id) {
@@ -513,8 +541,11 @@ public final class CampaignRunner extends BroadcastReceiver {
                 // text only means words only: no drawn picture and no stored photos ride along
                 r = SocialPoster.post(c, net, words, null, null, textOnly ? new java.util.ArrayList<File>()
                         : clipped(c, camp, it, pictures(picture, it)));
-                if (r.posted) {
-                    seen = PostCheck.verify(c, net, words); // pressing Post is not proof: it is looked for
+                if (r.posted && !r.url.isEmpty()) {
+                    PostCheck.remember(c, a.id, r.url); // the network showed the new post's link: that is proof
+                    seen = new PostCheck.Seen(Boolean.TRUE, r.url);
+                } else if (r.posted) {
+                    seen = PostCheck.verify(c, net, words, a.id); // pressing Post is not proof: it is looked for
                 }
             } finally {
                 if (switched && before != null) {
@@ -657,7 +688,9 @@ public final class CampaignRunner extends BroadcastReceiver {
         }
         keep(c, camp.id, it);
         boolean ok = it.state == Campaign.State.POSTED;
-        return new OnScreen(ok, ok ? "Posted on " + net + ". " + (it.result == null ? "" : it.result)
+        boolean sure = ok && it.checked == 1;
+        return new OnScreen(ok, sure ? "Posted on " + net + ". " + (it.result == null ? "" : it.result)
+                : ok ? (it.result == null ? "Not confirmed yet." : it.result)
                 : "It didn't go out: " + (it.result == null ? "the page didn't take it." : it.result), it.network);
     }
 

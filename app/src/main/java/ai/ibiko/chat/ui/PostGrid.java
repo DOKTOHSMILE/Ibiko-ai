@@ -74,12 +74,13 @@ final class PostGrid {
 
     /** The colour of a post's state dot. */
     static int stateColor(Campaign.Item it) {
-        return it.state == Campaign.State.POSTED ? Ui.GREEN : it.state == Campaign.State.FAILED || it.checked == -1 ? Ui.AMBER : Ui.SUB;
+        return it.state == Campaign.State.POSTED && (it.checked == 1 || it.handoff) ? Ui.GREEN
+                : it.state == Campaign.State.POSTED ? Ui.AMBER : it.state == Campaign.State.FAILED || it.checked == -1 ? Ui.AMBER : Ui.SUB;
     }
 
     /** A post's state in words. */
     static String state(Campaign.Item it) {
-        return it.state == Campaign.State.POSTED ? (it.handoff ? "Handed to you" : it.checked == 1 ? "Posted and checked" : "Posted")
+        return it.state == Campaign.State.POSTED ? (it.handoff ? "Handed to you" : it.checked == 1 ? "Posted and checked" : "Not confirmed yet")
                 : it.state == Campaign.State.FAILED ? "Didn't go out" : it.state == Campaign.State.SKIPPED ? "Skipped (a repeat)"
                 : it.result.startsWith("waiting") ? "Waiting" : "Planned";
     }
@@ -224,6 +225,20 @@ final class PostGrid {
             play.setOnClickListener(v -> previewVideo(a, c, it, play));
             box.addView(play, Ui.wide(a, 12));
         }
+        // not seen on the network yet: one tap looks now instead of waiting for Ibiko's next round
+        if (c.deletedAt == 0 && CampaignRunner.unconfirmed(it)) {
+            TextView check = Ui.button(a, "Check if it's posted", false);
+            check.setTag("post_check_now");
+            check.setOnClickListener(v -> checkNow(a, c, it, check, () -> {
+                if (sheet[0] != null) {
+                    sheet[0].dismiss();
+                }
+                if (redraw != null) {
+                    redraw.run();
+                }
+            }));
+            box.addView(check, Ui.wide(a, 12));
+        }
         LinearLayout acts = new LinearLayout(a);
         if (!it.url.isEmpty()) {
             TextView go = Ui.button(a, "Open the post", false);
@@ -264,6 +279,40 @@ final class PostGrid {
         android.widget.ScrollView scroll = new android.widget.ScrollView(a); // a long post scrolls; the sheet stays on screen
         scroll.addView(box);
         sheet[0] = BottomSheet.showView(a, "Post", scroll);
+    }
+
+    /** Looks on the network for the post now and says what was found; {@code done} redraws the screen after. */
+    static void checkNow(final Activity a, final Campaign c, final Campaign.Item it, final TextView button, final Runnable done) {
+        button.setEnabled(false);
+        button.setText("Looking on " + CampaignRunner.shown(it.network) + "\u2026");
+        final android.content.Context app = a.getApplicationContext();
+        ai.ibiko.Background.job(() -> {
+            Boolean found;
+            try {
+                found = CampaignRunner.lookAgain(app, c, it);
+            } catch (RuntimeException e) {
+                found = null;
+            }
+            final Boolean f = found;
+            a.runOnUiThread(() -> {
+                if (a.isFinishing() || a.isDestroyed()) {
+                    return;
+                }
+                android.widget.Toast.makeText(a, checkSaid(f, CampaignRunner.shown(it.network)), android.widget.Toast.LENGTH_LONG).show();
+                done.run();
+            });
+        }, "ibiko-post-check").start();
+    }
+
+    /** What a Check says: found, not there, or couldn't tell (and why it may be). */
+    static String checkSaid(Boolean found, String network) {
+        if (Boolean.TRUE.equals(found)) {
+            return "It's on " + network + ". Marked posted and checked.";
+        }
+        if (Boolean.FALSE.equals(found)) {
+            return "It isn't on your " + network + " profile. Look there, or post it again from this post.";
+        }
+        return "Ibiko couldn't tell yet: check you're online and signed in to " + network + ", then try again.";
     }
 
     private static LinearLayout.LayoutParams gapped(Activity a, LinearLayout row) {
