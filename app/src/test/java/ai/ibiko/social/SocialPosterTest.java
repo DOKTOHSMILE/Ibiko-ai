@@ -46,4 +46,13 @@ public class SocialPosterTest {
         String js = SocialPoster.script("facebook", "Watch this", new java.util.ArrayList<String>(), false, true);
         org.junit.Assert.assertTrue(js.contains("window.__dvtype") && js.contains("accept*=video") && js.contains("video[src^="));
     }
+
+    @Test
+    public void onlyProofCountsAsPosted() {
+        String js = SocialPoster.script("x", "Cakes for sale today", null, false, false);
+        assertTrue("the new post's link in X's toast is proof", js.contains("a[href*=") && js.contains("d.url=sl.href;return 'done'"));
+        assertTrue("a closed composer is not proof", js.contains("'gone'"));
+        org.junit.Assert.assertFalse("a page saying 'posted' anywhere is not proof", js.contains("|posted|"));
+        org.junit.Assert.assertFalse("Post pressed is never retried (no doubles)", SocialPoster.retryable("gone"));
+    }
 }

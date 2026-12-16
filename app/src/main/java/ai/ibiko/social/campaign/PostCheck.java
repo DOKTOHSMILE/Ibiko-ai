@@ -69,7 +69,7 @@ public final class PostCheck {
         public final Boolean found;
         public final String url;
 
-        Seen(Boolean found, String url) {
+        public Seen(Boolean found, String url) {
             this.found = found;
             this.url = url;
         }
@@ -133,12 +133,48 @@ public final class PostCheck {
         return best;
     }
 
-    /** Looks once: the account's timeline (Facebook) or an exact-words search (X). */
+    static final String PREFS = "ibiko_post_check";
+
+    /** Keeps the X handle in a post's link ("https://x.com/handle/status/1"), so later checks read that profile. */
+    public static void remember(Context c, String accountId, String url) {
+        String h = handle(url);
+        if (c != null && accountId != null && !h.isEmpty()) {
+            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("x_" + accountId, h).apply();
+        }
+    }
+
+    /** The handle in an X post link, or "". */
+    static String handle(String url) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("^https://(?:x|twitter|mobile\\.twitter)\\.com/([A-Za-z0-9_]{1,15})/status/\\d+").matcher(url == null ? "" : url);
+        return m.find() && !"i".equals(m.group(1)) ? m.group(1) : "";
+    }
+
+    static String handleOf(Context c, String accountId) {
+        return c == null || accountId == null ? "" : c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("x_" + accountId, "");
+    }
+
+    /** Looks once without knowing the account: as {@link #look(Context, Platform, String, String)}. */
     static Seen look(Context c, Platform p, String text) {
+        return look(c, p, text, null);
+    }
+
+    /**
+     * Looks once: the account's timeline (Facebook); on X the account's own profile when its handle is known (a post
+     * missing there is really missing), else an exact-words search.
+     */
+    static Seen look(Context c, Platform p, String text, String accountId) {
+        String handle = p == Platform.X ? handleOf(c, accountId) : "";
+        if (!handle.isEmpty()) {
+            return seen(SocialWeb.open(c, "https://x.com/" + handle, 12000), text, "x");
+        }
         String page = p == Platform.X
                 ? SocialWeb.search(c, Platform.X, "\"" + words(text) + "\"", 9000)
                 : SocialWeb.open(c, "https://m.facebook.com/me", 12000);
         Seen s = seen(page, text, p == Platform.X ? "x" : "facebook");
+        if (p == Platform.X && s.yes() && s.url != null) {
+            remember(c, accountId, s.url);
+        }
         if (p == Platform.X && s.no()) {
             // X's search shows a new post minutes later, and some accounts' posts not at all: missing from it is not
             // proof the post didn't go; it stays "posted, not checked yet" and is looked for again later
@@ -149,6 +185,11 @@ public final class PostCheck {
 
     /** Looks after a short wait, and once more if it wasn't there yet. */
     public static Seen verify(Context c, Platform p, String text) {
+        return verify(c, p, text, null);
+    }
+
+    /** As above, for the account that posted. */
+    public static Seen verify(Context c, Platform p, String text, String accountId) {
         Seen seen = new Seen(null, null);
         long[] waits = {FIRST_MS, AGAIN_MS};
         for (long w : waits) {
@@ -158,7 +199,7 @@ public final class PostCheck {
                 Thread.currentThread().interrupt();
                 return seen;
             }
-            Seen now = look(c, p, text);
+            Seen now = look(c, p, text, accountId);
             if (now.yes()) {
                 return now;
             }

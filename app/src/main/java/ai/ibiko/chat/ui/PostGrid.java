@@ -74,12 +74,13 @@ final class PostGrid {
 
     /** The colour of a post's state dot. */
     static int stateColor(Campaign.Item it) {
-        return it.state == Campaign.State.POSTED ? Ui.GREEN : it.state == Campaign.State.FAILED || it.checked == -1 ? Ui.AMBER : Ui.SUB;
+        return it.state == Campaign.State.POSTED && (it.checked == 1 || it.handoff) ? Ui.GREEN
+                : it.state == Campaign.State.POSTED ? Ui.AMBER : it.state == Campaign.State.FAILED || it.checked == -1 ? Ui.AMBER : Ui.SUB;
     }
 
     /** A post's state in words. */
     static String state(Campaign.Item it) {
-        return it.state == Campaign.State.POSTED ? (it.handoff ? "Handed to you" : it.checked == 1 ? "Posted and checked" : "Posted")
+        return it.state == Campaign.State.POSTED ? (it.handoff ? "Handed to you" : it.checked == 1 ? "Posted and checked" : "Not confirmed yet")
                 : it.state == Campaign.State.FAILED ? "Didn't go out" : it.state == Campaign.State.SKIPPED ? "Skipped (a repeat)"
                 : it.result.startsWith("waiting") ? "Waiting" : "Planned";
     }

@@ -125,7 +125,9 @@ public final class PostAlarm extends BroadcastReceiver {
             // between them would have the check read another account's profile
             synchronized (SocialWeb.SWITCH) {
                 r = SocialPoster.post(c, net, p.text);
-                if (r.posted) {
+                if (r.posted && !r.url.isEmpty()) {
+                    seen = new ai.ibiko.social.campaign.PostCheck.Seen(Boolean.TRUE, r.url); // the network showed its link
+                } else if (r.posted) {
                     // pressing Post isn't proof: the post is looked for, and its link given when found
                     seen = ai.ibiko.social.campaign.PostCheck.verify(c, net, p.text);
                 }

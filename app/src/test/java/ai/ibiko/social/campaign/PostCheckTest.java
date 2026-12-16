@@ -47,4 +47,12 @@ public class PostCheckTest {
         assertEquals("https://m.facebook.com/story.php?story_fbid=42&id=7", PostCheck.seen(fb, POST, "facebook").url);
         assertNull("not found: no link", PostCheck.seen(page("Other things"), POST, "facebook").url);
     }
+
+    @org.junit.Test
+    public void anXPostLinkNamesTheProfileToCheck() {
+        org.junit.Assert.assertEquals("pgs_gas", PostCheck.handle("https://x.com/pgs_gas/status/1868000000000000000"));
+        org.junit.Assert.assertEquals("pgs_gas", PostCheck.handle("https://twitter.com/pgs_gas/status/18?s=20"));
+        org.junit.Assert.assertEquals("not a post link", "", PostCheck.handle("https://x.com/home"));
+        org.junit.Assert.assertEquals("X's own /i/ paths aren't a handle", "", PostCheck.handle("https://x.com/i/status/1"));
+    }
 }
