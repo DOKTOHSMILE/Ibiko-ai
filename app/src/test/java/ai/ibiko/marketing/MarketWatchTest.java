@@ -116,4 +116,16 @@ public class MarketWatchTest {
         assertEquals("https://jiji.ng/x", back.dismissed.get(0));
         assertTrue(back.offers.get(0).found);
     }
+
+    @Test
+    public void readsFacebookMarketplaceListingsOnly() {
+        List<Deal.Offer> got = MarketWatch.listings(page(
+                "https://www.facebook.com/marketplace/item/1234567890/?ref=search&tracking=x", "NGN350,000\niPhone 12 128GB\nIkeja, LA",
+                "https://www.facebook.com/marketplace/lagos/electronics/", "Electronics\nfrom \u20a65,000"), MarketWatch.FACEBOOK);
+        assertEquals(1, got.size());
+        assertEquals("https://www.facebook.com/marketplace/item/1234567890/", got.get(0).url);
+        assertEquals(350_000, got.get(0).price);
+        assertEquals("iPhone 12 128GB", got.get(0).title);
+        assertEquals(MarketWatch.FACEBOOK, got.get(0).site);
+    }
 }

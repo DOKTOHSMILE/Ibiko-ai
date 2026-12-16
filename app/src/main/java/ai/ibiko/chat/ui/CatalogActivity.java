@@ -192,7 +192,7 @@ public final class CatalogActivity extends AppCompatActivity implements Refresha
             TextView market = Ui.button(this, "Check market price", false);
             market.setTag("product_market_check");
             market.setOnClickListener(v -> Toast.makeText(this, ai.ibiko.marketing.MarketWorker.priceNow(this, editing.id)
-                    ? "Checking Jiji, Jumia and Konga. Open the product again in a minute or two." : "Couldn't start the check. Try again.",
+                    ? "Checking the marketplaces. Open the product again in a minute or two." : "Couldn't start the check. Try again.",
                     Toast.LENGTH_SHORT).show());
             body.addView(market, Ui.wide(this, 6));
         }
@@ -495,7 +495,7 @@ public final class CatalogActivity extends AppCompatActivity implements Refresha
     /** The product's market price in plain words, or how it is found when there is none yet. */
     static String marketLine(ai.ibiko.marketing.MarketPrice m, String ownPrice) {
         if (m == null) {
-            return "Market price: not found yet. Ibiko looks it up on Jiji, Jumia and Konga every few days.";
+            return "Market price: not found yet. Ibiko looks it up on Jiji, Jumia, Konga and Facebook Marketplace every few days.";
         }
         String cmp = m.compare(ownPrice);
         return "Market price: " + m.line() + "." + (cmp.isEmpty() ? "" : " " + cmp);

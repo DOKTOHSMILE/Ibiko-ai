@@ -776,6 +776,32 @@ public final class SocialWeb {
         return out[1] == null ? null : out;
     }
 
+    /** Whether the network has a signed-in account on this phone that is switched on (nothing is counted). */
+    public static boolean hasAccount(Context c, Platform p) {
+        SocialAccounts all = accounts(c);
+        return all.inUse(p) != null && all.on(p, true);
+    }
+
+    /**
+     * One page read for a background job (a Facebook Marketplace search): true when the account in use may read now
+     * (switched on, not paused, within its read limits), and the read is counted like any other. False otherwise.
+     */
+    public static boolean mayRead(Context c, Platform p) {
+        SocialAccounts all = accounts(c);
+        SocialAccounts.Account a = all.inUse(p);
+        if (a == null || !all.on(p, true)) {
+            return false;
+        }
+        SocialLimits lim = limits(c);
+        long now = System.currentTimeMillis();
+        if (!lim.check(a.id, p, SocialLimits.Kind.READ, now, true).ok) {
+            return false;
+        }
+        lim.record(a.id, SocialLimits.Kind.READ, now);
+        keepLimits(c);
+        return true;
+    }
+
     /** The phone's own browser identity, without the "wv" mark some sites refuse to sign in with. */
     public static String userAgent(Context c) {
         return WebSettings.getDefaultUserAgent(c).replace("; wv)", ")");

@@ -18,8 +18,10 @@ public final class MarketWatch {
     private MarketWatch() {
     }
 
-    /** The sites checked in the background (Facebook needs the owner's account; Slot has no search page to read). */
+    /** The sites checked in the background (Slot has no search page to read). */
     public static final String[] SITES = {"Jiji", "Jumia", "Konga"};
+    /** Checked too when the owner's Facebook account is signed in on Ibiko, within that account's read limits. */
+    public static final String FACEBOOK = "Facebook Marketplace";
     /** How often one deal is looked up again. */
     public static final long EVERY = 6L * 60 * 60 * 1000;
     /** Deals looked up in one run, so a run stays short and light on data. */
@@ -63,6 +65,12 @@ public final class MarketWatch {
             Matcher pm = PriceSites.NAIRA.matcher(text);
             if (url.isEmpty() || !pm.find()) {
                 continue;
+            }
+            if (FACEBOOK.equals(site)) {
+                if (!url.contains("/marketplace/item/")) {
+                    continue; // Marketplace's own links (categories, filters), not listings
+                }
+                url = url.replaceAll("[?#].*$", ""); // the same listing, whatever page it was found from
             }
             Deal.Offer f = new Deal.Offer();
             f.url = url;

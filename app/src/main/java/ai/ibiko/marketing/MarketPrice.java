@@ -15,7 +15,7 @@ import ai.ibiko.brain.MiniJson;
 
 /**
  * What the marketplaces sell one of the owner's products for: the lowest, typical (middle) and highest price of the
- * matching listings on Jiji, Jumia and Konga, with odd prices left out. Kept per product on the phone only.
+ * matching listings on Jiji, Jumia, Konga and Facebook Marketplace, with odd prices left out. Kept per product on the phone only.
  */
 public final class MarketPrice {
     /** How often a product's market price is looked up again in the background. */
