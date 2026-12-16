@@ -33,10 +33,13 @@ public final class AdDirector {
             + "\"tiles\":[{\"label\":\"a benefit from the list\",\"photo\":\"a photograph showing it, no text\"}]}";
 
     /** Added to the request for campaign posts: the model directs each post's poster. */
-    public static final String POST_HOW = "For each post also direct its poster as \"poster\": {\"style\":\"bold, luxury,"
+    public static final String POST_HOW = "For each post also design its poster yourself as \"poster\": {\"style\":\"bold, luxury,"
             + " minimal or corporate\",\"layout\":\"classic, hero, split or stamp\",\"cta\":\"2 to 6 words asking"
-            + " them to call or WhatsApp (e.g. Call or WhatsApp for more info), never a web address\"}; vary the styles,"
-            + " layouts and call-to-act wording across posts so no two posters look alike.";
+            + " them to call or WhatsApp (e.g. Call or WhatsApp for more info), never a web address\",\"colors\":[\"#rrggbb"
+            + " main\",\"#rrggbb accent\"],\"ink\":\"#rrggbb for the words\",\"font\":\"any Google Fonts family\",\"design\":"
+            + VideoPlan.DESIGN_HOW + "}. Imagine each design freely for this product and its buyers: any colours, gradient,"
+            + " shapes and font; Ibiko draws exactly what you write and keeps the words readable over it. Keep the"
+            + " campaign's colours related so it looks like one brand, and vary the rest so no two posters look alike.";
 
     /** The plan, checked against the brief. */
     public static final class Plan {
@@ -181,6 +184,85 @@ public final class AdDirector {
     }
 
     /** The poster block the model wrote for a post (style, call to act), kept inside its design. */
+    /** What the model is told when it designs a whole campaign poster itself, as one HTML page. */
+    public static final String FOR_POSTERS = "It is an advertising poster for the business below, and you design all of it:"
+            + " the layout, background, colours, shapes, illustration, type and where everything goes. Put on it exactly:"
+            + " the headline and the line given, the business name, the call to act given and the phone number given (to"
+            + " call or WhatsApp). No web address, no link, no email, no other contact or words beyond those and a price"
+            + " the brief gives. Leave the boxes asked for the photos. Every word large"
+            + " and readable at phone size, clear of the others and inside the picture with a margin. Make it striking and"
+            + " different from a template: your own idea for this one post, with realistic, polished artwork you draw yourself in"
+            + " inline SVG and CSS (depth, light, shading, gradients, texture) rather than flat clip-art.";
+
+    /**
+     * True when a poster page the model wrote can go out: the headline is on it, the phone number is right (when there
+     * is one) and there is no web address or email anywhere in its words. Else Ibiko's own layout draws it.
+     */
+    static boolean honestPoster(String html, String headline, String phone) {
+        return posterProblem(html, headline, phone).isEmpty();
+    }
+
+    /** What is wrong with a poster page the model wrote, in words to tell it; "" when it can go out. */
+    static String posterProblem(String html, String headline, String phone) {
+        if (html == null || html.isEmpty()) {
+            return "No HTML page came back. Reply with one complete HTML document only.";
+        }
+        String text = html.replaceAll("(?is)<style\\b.*?</style\\s*>", " ").replaceAll("(?s)<[^>]*>", " ")
+                .replace("&amp;", "&").replace("&nbsp;", " ").replaceAll("&#?\\w+;", " ");
+        if (text.matches("(?is).*(https?://|www\\.|@[a-z0-9-]+\\.|\\b[a-z0-9-]+\\.(com|ng|net|org|co|io|shop|store|biz|info)\\b).*")) {
+            return "It showed a web address or an email. Show no web address, link or email: the phone number only.";
+        }
+        String flat = " " + text.toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim() + " ";
+        String head = (headline == null ? "" : headline).toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        if (!head.isEmpty() && !flat.contains(" " + head + " ")) {
+            return "The headline wasn't on it word for word. Put exactly this headline on it: " + headline;
+        }
+        String digits = phone == null ? "" : phone.replaceAll("\\D", "");
+        if (digits.length() >= 7 && !text.replaceAll("\\D", "").contains(digits.substring(digits.length() - 7))) {
+            return "The phone number wasn't on it exactly. Show this number: " + phone;
+        }
+        return "";
+    }
+
+    /** The most photos a poster's collage takes. */
+    static final int MOST_PHOTOS = 4;
+
+    /** How the model leaves room for the photos: empty boxes Ibiko fills, wherever and however it shapes them. */
+    static String slotsHow(int photos) {
+        return photos == 0 ? "" : "\nPhotos: " + photos + " of the business's real photos go on this poster. Leave a space for each"
+                + " as an empty element <div data-photo=\"1\"></div> to <div data-photo=\"" + photos + "\"></div>, sized,"
+                + " placed and shaped by you (a collage, a grid, a frame, a circle, a tilted card: border-radius, borders,"
+                + " shadows, rotation are fine). Ibiko fits photo N into box N, cropped to fill it; put nothing inside the"
+                + " boxes and keep the words off them.";
+    }
+
+    /**
+     * Fits the photos into the boxes the model left for them ({@code data-photo="N"}), each cropped to fill its box; a
+     * box with no photo for it is taken out. The page with the photos in.
+     */
+    static String fillSlots(String html, List<String> photos) {
+        if (html == null || html.isEmpty()) {
+            return "";
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                "(?is)<(div|figure|span|section)\\b([^>]*?\\bdata-photo\\s*=\\s*[\"']?(\\d+)[\"']?[^>]*)>\\s*</\\1\\s*>").matcher(html);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            int n = Integer.parseInt(m.group(3));
+            if (n < 1 || n > photos.size()) {
+                m.appendReplacement(out, "");
+                continue;
+            }
+            String attrs = m.group(2);
+            java.util.regex.Matcher st = java.util.regex.Pattern.compile("(?i)\\bstyle\\s*=\\s*([\"'])").matcher(attrs);
+            attrs = st.find() ? attrs.substring(0, st.end()) + "overflow:hidden;" + attrs.substring(st.end()) : attrs + " style=\"overflow:hidden\"";
+            String img = "<img src=\"" + DesignGen.esc(photos.get(n - 1)) + "\" style=\"width:100%;height:100%;object-fit:cover;display:block\">";
+            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement("<" + m.group(1) + attrs + ">" + img + "</" + m.group(1) + ">"));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
     static Map<String, Object> posterOf(String design) {
         try {
             return MiniJson.obj(MiniJson.obj(MiniJson.parse(design)).get("poster"));

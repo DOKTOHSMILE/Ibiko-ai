@@ -630,12 +630,45 @@ public final class CampaignPlanner {
      * Ibiko's image generator for every post: the model designs each post's own picture as a page (as it does for a
      * picture asked for in the chat), side by side on an API. A design that doesn't come back keeps the formula's.
      */
+    /** How many times the model is asked to design a poster before Ibiko's own layout draws it. */
+    static final int POSTER_TRIES = 3;
+
     static void designAll(Campaign c, Brain brain, Progress progress, java.util.function.BooleanSupplier stop,
             java.util.concurrent.ExecutorService pool) {
         List<java.util.concurrent.Future<String>> asked = new ArrayList<java.util.concurrent.Future<String>>();
         for (final Campaign.Item it : c.items) {
-            if (!it.product.isEmpty()) {
+            if (!c.posters && !it.product.isEmpty()) {
                 asked.add(java.util.concurrent.CompletableFuture.completedFuture("")); // a product post keeps its real photo
+                continue;
+            }
+            if (c.posters) {
+                // the model designs the whole poster as a page: every part of it, with the business's real facts
+                final int[] wh = CampaignImage.size(c, it);
+                final List<String> photos = posterPhotos(c, it);
+                final String ask = designBrief(c, it) + posterFacts(c, it) + AdDirector.slotsHow(photos.size());
+                final String head = it.headline, phone = AdPoster.phone(c.brief.whatsapp);
+                asked.add(pool.submit(() -> {
+                    // the model designs it; what's wrong is told back and it designs again, so Ibiko's own layout is
+                    // only the very last resort
+                    String why = "";
+                    for (int round = 0; round < POSTER_TRIES; round++) {
+                        String raw;
+                        try {
+                            raw = brain.ask(ai.ibiko.design.HtmlDraw.system(wh[0], wh[1]) + " " + AdDirector.FOR_POSTERS,
+                                    why.isEmpty() ? ask : ask + "\nYOUR LAST DESIGN COULDN'T BE USED: " + why + " Design it again, fixing that.", 6000);
+                        } catch (RuntimeException e) {
+                            raw = "";
+                        }
+                        String page = CampaignImage.page(raw);
+                        boolean boxes = photos.isEmpty() || page.contains("data-photo") || page.contains("<img");
+                        why = !page.isEmpty() && !boxes ? "The photo boxes weren't there. Leave an empty <div data-photo=\"N\"></div> for each photo."
+                                : AdDirector.posterProblem(page, head, phone);
+                        if (why.isEmpty()) {
+                            return AdDirector.fillSlots(page, photos);
+                        }
+                    }
+                    return ""; // every try failed: Ibiko's own layout draws it
+                }));
                 continue;
             }
             final String ask = designBrief(c, it);
@@ -663,12 +696,12 @@ public final class CampaignPlanner {
     static void storyAll(Campaign c, Brain brain, Progress progress, java.util.function.BooleanSupplier stop,
             java.util.concurrent.ExecutorService pool) {
         List<Campaign.Item> videos = new ArrayList<Campaign.Item>();
-        List<java.util.concurrent.Future<String>> asked = new ArrayList<java.util.concurrent.Future<String>>();
+        List<java.util.concurrent.Future<VideoPlan>> asked = new ArrayList<java.util.concurrent.Future<VideoPlan>>();
         for (final Campaign.Item it : c.items) {
             if (CampaignRunner.isVideo(c, it)) {
                 final String ask = VideoPlan.askFor(c, it);
                 videos.add(it);
-                asked.add(pool.submit(() -> brain.ask(VideoPlan.SYSTEM, ask, 2000)));
+                asked.add(pool.submit(() -> VideoPlan.direct(brain, ask, c.brief, VideoPlan.POST_SECONDS, VideoPlan.formatFor(it.network))));
             }
         }
         for (int i = 0; i < asked.size(); i++) {
@@ -678,8 +711,7 @@ public final class CampaignPlanner {
             say(progress, "Directing videos " + (i + 1) + " of " + asked.size());
             try {
                 Campaign.Item it = videos.get(i);
-                VideoPlan p = VideoPlan.of(asked.get(i).get(5, java.util.concurrent.TimeUnit.MINUTES), c.brief,
-                        VideoPlan.POST_SECONDS, VideoPlan.formatFor(it.network));
+                VideoPlan p = asked.get(i).get(8, java.util.concurrent.TimeUnit.MINUTES);
                 if (p != null) {
                     p.of = VideoPlan.fingerprint(it);
                     it.story = p.json();
@@ -711,6 +743,59 @@ public final class CampaignPlanner {
                     .append("\"> with object-fit:cover; it is the real product.");
         }
         return s.toString();
+    }
+
+    /** The business's facts a poster the model designs must carry: its name, call to act, phone, price and photo. */
+    static String posterFacts(Campaign c, Campaign.Item it) {
+        StringBuilder s = new StringBuilder("\nBusiness name: ").append(c.brief.business.trim());
+        String phone = AdPoster.phone(c.brief.whatsapp);
+        String cta = AdDirector.honest(MiniJson.str(AdDirector.posterOf(it.design).get("cta"), "").trim(), c.brief);
+        if (cta.isEmpty() || cta.matches("(?i).*(https?:|www\\.|\\.com\\b).*")) {
+            cta = AdPoster.CALLS[(int) Math.floorMod(it.seed, (long) AdPoster.CALLS.length)];
+        }
+        s.append("\nCall to act: ").append(cta);
+        if (!phone.isEmpty()) {
+            s.append("\nPhone number (call or WhatsApp): ").append(phone);
+        }
+        for (Product p : c.brief.products) {
+            if (p.id.equals(it.product) && !p.price.isEmpty()) {
+                s.append("\nPrice of ").append(p.name).append(": ").append(p.price).append(" (exactly this)");
+            }
+        }
+        String poster = it.design.isEmpty() ? "" : MiniJson.write(AdDirector.posterOf(it.design));
+        if (poster.length() > 2) {
+            s.append("\nYour poster idea for it: ").append(poster);
+        }
+        return s.append('\n').toString();
+    }
+
+    /**
+     * The real photos for a poster's collage, at most {@link AdDirector#MOST_PHOTOS}: the post's own (the owner's, or
+     * its product's), then the owner's other pictures for the campaign. Stills only.
+     */
+    static List<String> posterPhotos(Campaign c, Campaign.Item it) {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<String>();
+        for (String p : it.ownPhoto.split("\n")) {
+            out.add(p.trim());
+        }
+        out.add(it.product.isEmpty() ? "" : Catalog.photoOf(c, it));
+        for (String p : it.photos) {
+            out.add(p);
+        }
+        for (String p : c.media) {
+            out.add(p);
+        }
+        List<String> kept = new ArrayList<String>();
+        for (String p : out) {
+            if (p != null && !p.trim().isEmpty() && !CampaignMedia.moving(p) && kept.size() < AdDirector.MOST_PHOTOS) {
+                // a file on the phone goes by the address the poster page can show (a campaign picture's own name)
+                String a = p.trim().startsWith("/") ? CampaignMedia.address(p.trim()) : p.trim();
+                if (!kept.contains(a)) {
+                    kept.add(a);
+                }
+            }
+        }
+        return kept;
     }
 
     /** A post's picture for its campaign: an advertising poster when the campaign makes posters, else a card. */
@@ -1011,8 +1096,10 @@ public final class CampaignPlanner {
                 }
             }
             c.unwritten = Math.max(c.unwritten, total - c.items.size());
-            if (workers > 1 && !c.posters) {
-                designAll(c, brain, progress, stop, pool); // posters are set by AdPoster: their words stay exact
+            if (workers > 1) {
+                // the model designs each picture, posters included, as a page; one that doesn't come back, or whose
+                // words aren't the business's own, is drawn by Ibiko's layout instead
+                designAll(c, brain, progress, stop, pool);
             }
             if (workers > 1) {
                 storyAll(c, brain, progress, stop, pool);

@@ -79,6 +79,32 @@ public final class ClipMusic {
             }
         }
 
+        /** As above with the director's groove and tempo where it chose them (the rest still from the seed). */
+        Tune(boolean calm, long seed, String wanted, int bpmWanted) {
+            this(calm, seed, (calm ? CALM_GROOVES : GROOVES), wanted, bpmWanted);
+        }
+
+        private Tune(boolean calm, long seed, String[] grooves, String wanted, int bpmWanted) {
+            java.util.Random r = new java.util.Random(seed * 0x9E3779B97F4A7C15L + 0x632BE59BD9B4E019L);
+            key = r.nextInt(12) - 5;
+            progression = PROGRESSIONS[r.nextInt(PROGRESSIONS.length)];
+            int g = java.util.Arrays.asList(grooves).indexOf(wanted == null ? "" : wanted);
+            int seeded = r.nextInt(grooves.length);
+            groove = g >= 0 ? g : seeded;
+            double seededBpm = calm ? 64 + r.nextInt(22) : 98 + r.nextInt(28);
+            bpm = bpmWanted > 0 ? bpmWanted : seededBpm;
+            melody = new int[16];
+            int step = 2 + r.nextInt(3);
+            for (int i = 0; i < melody.length; i++) {
+                if (r.nextInt(calm ? 3 : 4) == 0) {
+                    melody[i] = -1;
+                    continue;
+                }
+                step = Math.max(0, Math.min(9, step + r.nextInt(5) - 2));
+                melody[i] = step;
+            }
+        }
+
         String name(boolean calm) {
             return (calm ? CALM_GROOVES : GROOVES)[groove];
         }
@@ -108,8 +134,16 @@ public final class ClipMusic {
 
     /** Composes {@code seconds} of music in the mood, interleaved stereo; the same every time for the same seed. */
     public static short[] compose(String mood, double seconds, long seed) {
-        boolean calm = CALM.equals(mood);
-        Tune tune = new Tune(calm, seed);
+        return compose(mood, seconds, seed, "", 0);
+    }
+
+    /**
+     * As above in the groove and tempo a video's director chose ({@link VideoPlan#groove}); a calm groove plays calm.
+     * An unknown groove, or 0 beats, is left to the seed.
+     */
+    public static short[] compose(String mood, double seconds, long seed, String wanted, int bpm) {
+        boolean calm = java.util.Arrays.asList(CALM_GROOVES).contains(wanted) || (!java.util.Arrays.asList(GROOVES).contains(wanted) && CALM.equals(mood));
+        Tune tune = new Tune(calm, seed, wanted, bpm);
         int n = (int) (seconds * RATE);
         double[] l = new double[n], r = new double[n];
         double beat = 60.0 / tune.bpm, eighth = beat / 2, sixteenth = beat / 4, bar = beat * 4;
