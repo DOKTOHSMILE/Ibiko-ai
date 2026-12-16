@@ -188,7 +188,9 @@ public final class AdPoster {
         if (link == null || link.trim().isEmpty() || link.contains("wa.me")) {
             return "";
         }
-        return link.trim().replaceAll("(?i)^https?://(www\\.)?", "").replaceAll("/+$", "");
+        String s = link.trim().replaceAll("(?i)^https?://(www\\.)?", "").replaceAll("/+$", "");
+        // a listing's long address reads as its site only ("jiji.ng"); a short page stays whole ("adasbakery.ng/cakes")
+        return s.length() > 28 && s.indexOf('/') > 0 ? s.substring(0, s.indexOf('/')) : s;
     }
 
     /** The business's initials, for its mark when it has no logo. */
@@ -500,14 +502,14 @@ public final class AdPoster {
         s.append("<div class='abs sans' style=\"left:0;right:0;bottom:0;height:").append(bottomBar).append("px;background:#fff;display:flex;align-items:center;gap:22px;padding:0 ")
                 .append(pad).append("px;border-top:6px solid ").append(accent).append("\">");
         if (!phone.isEmpty()) {
-            s.append("<div style=\"width:78px;height:78px;border-radius:50%;background:#25d366;display:flex;align-items:center;justify-content:center\">")
+            s.append("<div style=\"flex-shrink:0;width:78px;height:78px;border-radius:50%;background:#25d366;display:flex;align-items:center;justify-content:center\">")
                     .append(svg("<path d='M4 20l1.3-4A8 8 0 1 1 8 18.7z'/><path d='M9 9c0 3 3 6 6 6l1-1.5-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z'/>", "#fff", 46))
-                    .append("</div><div style=\"color:").append(deep).append("\"><div style=\"font-size:22px;font-weight:600;font-style:italic\">Enquiries</div>")
-                    .append("<div style=\"font-size:46px;font-weight:800;letter-spacing:-.5px\">").append(DesignGen.esc(phone)).append("</div></div>");
+                    .append("</div><div style=\"flex-shrink:0;color:").append(deep).append("\"><div style=\"font-size:22px;font-weight:600;font-style:italic\">Enquiries</div>")
+                    .append("<div style=\"font-size:46px;font-weight:800;letter-spacing:-.5px;white-space:nowrap\">").append(DesignGen.esc(phone)).append("</div></div>");
         }
         s.append("<div style=\"margin-left:auto;text-align:right;color:").append(deep).append(";").append(phone.isEmpty() ? "" : "border-left:3px solid " + deep + ";padding-left:22px;")
-                .append("\"><div style=\"font-size:32px;font-weight:800\">").append(name).append("</div>")
-                .append(site.isEmpty() ? "" : "<div style=\"font-size:24px;font-weight:600;color:" + main + "\">" + DesignGen.esc(site) + "</div>")
+                .append(";min-width:0;overflow:hidden\"><div style=\"font-size:32px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis\">").append(name).append("</div>")
+                .append(site.isEmpty() ? "" : "<div style=\"font-size:24px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:" + main + "\">" + DesignGen.esc(site) + "</div>")
                 .append("</div></div>");
         if (!art.price.isEmpty()) {
             int d = Math.max(150, Math.min(w, h) / 5);
