@@ -207,6 +207,9 @@ public final class CampaignRoom {
         if (c == null) {
             return;
         }
+        if (working == null) {
+            showNew(id, c); // the request and what the studio said first: the planning card comes under them, as the answer
+        }
         String planning = CampaignDraft.planning(id);
         // planned now, or planned while the owner was away (its steps are kept): the card comes once either way
         if ((planning != null || !CampaignDraft.steps(id).isEmpty()) && !a.prefs.getBoolean(CARD + id, false)) {
@@ -219,9 +222,6 @@ public final class CampaignRoom {
                     a.chatPane.show();
                 }
             }
-        }
-        if (working == null) {
-            showNew(id, c);
         }
     }
 

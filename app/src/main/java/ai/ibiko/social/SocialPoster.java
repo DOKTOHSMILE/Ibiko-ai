@@ -26,6 +26,19 @@ public final class SocialPoster {
 
     /** How long a post may take, from opening the page to the network confirming it. */
     static final long POST_MS = 60_000;
+    /** The slowest upload a video is given time for (bytes a second): a weak mobile line. */
+    static final long SLOW_LINE = 24 * 1024;
+    /** The most time a video upload gets, however big. */
+    static final long MOST_UPLOAD_MS = 15 * 60_000L;
+
+    /**
+     * How long one go at the page may take: a minute for words and pictures; a video gets the time to upload it on a
+     * slow line on top (its size at {@link #SLOW_LINE}), at most {@link #MOST_UPLOAD_MS}. The page waits while the
+     * network's Post button stays greyed out for the upload, so a big video on slow data isn't given up on too soon.
+     */
+    static long budget(long bytes, boolean video) {
+        return video ? POST_MS + Math.min(MOST_UPLOAD_MS, Math.max(0, bytes) * 1000 / SLOW_LINE) : POST_MS;
+    }
     static final long TICK_MS = 1_500;
 
     /** What happened. */
@@ -434,9 +447,15 @@ public final class SocialPoster {
         lastSeen = "";
         postUrl = "";
         chooserFiles = pics;
+        final boolean sendsVideo = withImage && isVideo(image);
+        final long budget = withImage ? budget(image.length(), sendsVideo) : POST_MS;
+        PostWindow.video = sendsVideo; // the posting screen says "video" and "uploading", not "picture"
+        if (sendsVideo) {
+            UploadMeter.start(image.length()); // the bytes the app sends, against the video's size
+        }
         try {
         for (int i = 0; i < pages.length; i++) {
-            st = attempt(c, p, pages[i], js, setImage);
+            st = attempt(c, p, pages[i], js, setImage, budget);
             if ("offline".equals(st) && !waited) {
                 // the connection dropped before Post: wait for it to come back and try the same page once more
                 waited = true;
@@ -455,6 +474,8 @@ public final class SocialPoster {
         }
         } finally {
             chooserFiles = null;
+            PostWindow.video = false;
+            UploadMeter.stop();
         }
         if ("done".equals(st)) {
             lim.record(a.id, kind, System.currentTimeMillis()); // a reply counts as a comment, not a post
@@ -484,7 +505,12 @@ public final class SocialPoster {
                     + " Wi-Fi; nothing was posted.");
         }
         if ("noimage".equals(st) || "imgwait".equals(st) || "imgload".equals(st) || "imgcheck".equals(st)) {
-            return new Result(false, "I couldn't attach the picture on " + p.shown + ", so I didn't post it.");
+            return new Result(false, "I couldn't attach the " + (sendsVideo ? "video" : "picture") + " on " + p.shown
+                    + ", so I didn't post it.");
+        }
+        if (sendsVideo && "disabled".equals(st)) {
+            return new Result(false, "The video didn't finish uploading to " + p.shown + ": the connection was too slow or"
+                    + " stopped sending. Nothing was posted. Try again on Wi-Fi or stronger data, or share it from the post's menu.");
         }
         String why = "nobutton".equals(st) ? "its Post button wasn't on the page" : "disabled".equals(st) ? "its Post button stayed greyed out"
                 : "nottyped".equals(st) || "typing".equals(st) || "retyped".equals(st) ? "the words didn't go into its composer" : "its composer didn't open";
@@ -596,7 +622,7 @@ public final class SocialPoster {
     }
 
     /** One go at the page from {@code url}: the steps run until done, signed out, no picture or the time is up. */
-    private static String attempt(Context c, Platform p, String url, String js, String setImage) {
+    private static String attempt(Context c, Platform p, String url, String js, String setImage, final long budget) {
         final String[] missed = {""};
         final Context app = c.getApplicationContext();
         final Handler main = new Handler(Looper.getMainLooper());
@@ -662,7 +688,7 @@ public final class SocialPoster {
                         }
                     }
                 });
-                final long until = System.currentTimeMillis() + POST_MS;
+                final long until = System.currentTimeMillis() + budget; // longer for a video: it uploads first
                 Runnable tick = new Runnable() {
                     void steps() {
                         w.evaluateJavascript(js, value -> {
@@ -689,8 +715,12 @@ public final class SocialPoster {
                             if (dropped[0] && before) {
                                 stage[0] = "offline";
                             }
+                            UploadMeter up = UploadMeter.current();
+                            // a video whose upload sent nothing for two minutes: the line is stuck, so it stops early
+                            boolean stuck = up != null && ("disabled".equals(st) || st.startsWith("img"))
+                                    && up.stalled(System.currentTimeMillis(), 120_000);
                             if ("done".equals(st) || "gone".equals(st) || "signedout".equals(st) || "noimage".equals(st) || "offline".equals(stage[0])
-                                    || System.currentTimeMillis() > until) {
+                                    || stuck || System.currentTimeMillis() > until) {
                                 w.evaluateJavascript("(window.__dv&&window.__dv.missed||[]).join(', ')", m -> {
                                     missed[0] = m == null ? "" : m.replace("\"", "");
                                     if ("done".equals(stage[0])) {
@@ -740,7 +770,7 @@ public final class SocialPoster {
             }
         });
         try {
-            done.await(POST_MS + 10_000, TimeUnit.MILLISECONDS);
+            done.await(budget + 10_000, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

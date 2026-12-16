@@ -65,7 +65,17 @@ public final class CampaignDraft {
         return progress.get(id);
     }
 
+    /** When each campaign's planning started and ended (0 while it runs), for the card's clock. */
+    private static final Map<String, long[]> clock = new ConcurrentHashMap<String, long[]>();
+
+    /** The planning's time so far, or how long it took once it ended; -1 when unknown (planned before the app started). */
+    public static long took(String id, long now) {
+        long[] t = clock.get(id);
+        return t == null ? -1 : (t[1] > 0 ? t[1] : now) - t[0];
+    }
+
     public static void started(String id) {
+        clock.put(id, new long[] {System.currentTimeMillis(), 0});
         stopped.remove(id);
         progress.put(id, "Planning the campaign");
         history.remove(id);
@@ -92,6 +102,10 @@ public final class CampaignDraft {
         }
         progress.remove(id);
         stopped.remove(id);
+        long[] t = clock.get(id);
+        if (t != null && t[1] == 0) {
+            t[1] = System.currentTimeMillis();
+        }
     }
 
     /** The person stopped this campaign's planning. */

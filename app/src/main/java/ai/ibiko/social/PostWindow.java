@@ -100,6 +100,14 @@ public final class PostWindow {
     /** The steps shown while posting. */
     public static final String[] STEPS = {"Opening", "Picture", "Words in", "Posted"};
 
+    /** The post going out now carries a video (it uploads, and can take minutes on slow data). */
+    public static volatile boolean video;
+
+    /** Step {@code i}'s name: "Video" in place of "Picture" for a video post. */
+    public static String step(int i) {
+        return i == 1 && video ? "Video" : STEPS[i];
+    }
+
     /** How many of {@link #STEPS} are done at a stage of the page. */
     public static int done(String stage) {
         String s = stage == null ? "" : stage;
@@ -124,7 +132,9 @@ public final class PostWindow {
         String s = stage == null ? "" : stage;
         switch (s) {
             case "imgopen": case "imgwait": case "imgset": case "imgload": case "imgcheck":
-                return "Adding the picture…";
+                return video ? "Adding the video…" : "Adding the picture…";
+            case "disabled":
+                return video ? "Uploading the video… this takes longer on slow data; keep the app open." : null;
             case "imgready": case "typing": case "retyped": case "typed": case "tagging": case "tagsdone":
                 return "Putting the words in…";
             case "clicked": case "checking":
