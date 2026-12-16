@@ -145,6 +145,18 @@ public class InboxActivity extends TabsActivity {
                     card.setTag("follow_up");
                     body.addView(card, Ui.wide(this, 12));
                 }
+                Brand brand = CampaignRunner.brands(this).current();
+                String business = brand == null ? "" : brand.name;
+                for (final Customer c : ai.ibiko.marketing.BuyAgain.who(all, now)) {
+                    String who = c.name.trim().isEmpty() ? c.phone : c.name.trim();
+                    final String text = ai.ibiko.marketing.BuyAgain.message(c, business);
+                    LinearLayout card = Cards.actionCard(this, "Check in with a past buyer", who + " bought"
+                            + (c.product.trim().isEmpty() ? "" : " " + c.product.trim()) + " · quiet "
+                            + ai.ibiko.marketing.BuyAgain.days(c, now) + " days\n\nDraft: " + text, "Approve and open WhatsApp",
+                            v -> approve(c, text, false));
+                    card.setTag("buy_again_" + c.id);
+                    body.addView(card, Ui.wide(this, 12));
+                }
             }
             List<String> channels = Inbox.channels(all);
             if (!channels.contains(from)) {
