@@ -17,3 +17,11 @@
 # Readable crash traces in CrashLog
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# MediaPipe (SmartCut): its native code reaches the Java and protobuf classes by name.
+-keep class com.google.mediapipe.** { *; }
+-keep class com.google.protobuf.** { *; }
+-dontwarn com.google.mediapipe.**
+-dontwarn com.google.auto.value.**
+-dontwarn autovalue.shaded.**
+-dontwarn javax.lang.model.**

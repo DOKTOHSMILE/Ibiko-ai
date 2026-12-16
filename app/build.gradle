@@ -119,6 +119,7 @@ dependencies {
     implementation 'androidx.media3:media3-transformer:1.4.1' // gets phone video clips ready for a scene (Apache 2.0)
     implementation 'androidx.media3:media3-effect:1.4.1'
     implementation 'androidx.media3:media3-common:1.4.1'
+    implementation 'com.google.mediapipe:tasks-vision:0.10.21' // cuts a product out of a busy photo on the phone (Apache 2.0)
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'
 }
