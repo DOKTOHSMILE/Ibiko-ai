@@ -341,7 +341,8 @@ public final class CampaignRunner extends BroadcastReceiver {
         } else {
             it.state = Campaign.State.POSTED;
             it.checked = 0;
-            it.result = said + " Not checked yet: Ibiko looks for it on your profile at its next round.";
+            it.result = "Not confirmed yet: " + said + " Ibiko looks for it on your " + network
+                    + " profile at its next round.";
         }
     }
 
@@ -364,7 +365,7 @@ public final class CampaignRunner extends BroadcastReceiver {
                 continue;
             }
             final String text = it.text;
-            PostCheck.Seen seen = LeadSender.as(c, a, () -> PostCheck.look(c, a.platform, text), null);
+            PostCheck.Seen seen = LeadSender.as(c, a, () -> PostCheck.look(c, a.platform, text, a.id), null);
             if (seen != null && seen.yes()) {
                 it.state = Campaign.State.POSTED;
                 it.checked = 1;
@@ -513,8 +514,11 @@ public final class CampaignRunner extends BroadcastReceiver {
                 // text only means words only: no drawn picture and no stored photos ride along
                 r = SocialPoster.post(c, net, words, null, null, textOnly ? new java.util.ArrayList<File>()
                         : clipped(c, camp, it, pictures(picture, it)));
-                if (r.posted) {
-                    seen = PostCheck.verify(c, net, words); // pressing Post is not proof: it is looked for
+                if (r.posted && !r.url.isEmpty()) {
+                    PostCheck.remember(c, a.id, r.url); // the network showed the new post's link: that is proof
+                    seen = new PostCheck.Seen(Boolean.TRUE, r.url);
+                } else if (r.posted) {
+                    seen = PostCheck.verify(c, net, words, a.id); // pressing Post is not proof: it is looked for
                 }
             } finally {
                 if (switched && before != null) {
@@ -657,7 +661,9 @@ public final class CampaignRunner extends BroadcastReceiver {
         }
         keep(c, camp.id, it);
         boolean ok = it.state == Campaign.State.POSTED;
-        return new OnScreen(ok, ok ? "Posted on " + net + ". " + (it.result == null ? "" : it.result)
+        boolean sure = ok && it.checked == 1;
+        return new OnScreen(ok, sure ? "Posted on " + net + ". " + (it.result == null ? "" : it.result)
+                : ok ? (it.result == null ? "Not confirmed yet." : it.result)
                 : "It didn't go out: " + (it.result == null ? "the page didn't take it." : it.result), it.network);
     }
 
