@@ -40,6 +40,7 @@ public class InboxActivity extends TabsActivity {
 
     /** The page itself: the screen's own code, shown in the tab screen's pager. */
     static final class Page extends TabPage {
+        private TopBar bar;
         Page(TabsActivity host) {
             super(host, TabBar.INBOX);
         }
@@ -56,12 +57,8 @@ public class InboxActivity extends TabsActivity {
             // the frame (title, Add / Find / Refer, scroll, body) is res/layout/page_inbox.xml; customers go in the body
             LinearLayout root = (LinearLayout) inflate(ai.ibiko.R.layout.page_inbox);
             root.setBackgroundColor(Ui.BG);
-            LinearLayout top = root.findViewById(ai.ibiko.R.id.page_head);
-            Ui.look(root.findViewById(ai.ibiko.R.id.page_title), 19, Ui.TEXT, true);
-            if (host.closable(this)) { // its own screen: a back arrow before the title
-                top.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 16), 0);
-                top.addView(Ui.back(this, v -> finish()), 0);
-            }
+            // the top bar (business, model, chat, menu) is the same on every tab: res/layout/top_bar.xml
+            bar = TopBar.bind(this, root, "Inbox", this::draw);
             TextView add = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.inbox_add), false);
             add.setOnClickListener(v -> edit(null));
             TextView find = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.inbox_prospect), false);
@@ -75,6 +72,7 @@ public class InboxActivity extends TabsActivity {
         @Override
         protected void onResume() {
             super.onResume();
+            bar.showBusiness(); // switched on another tab, it shows here too
             draw();
         }
 

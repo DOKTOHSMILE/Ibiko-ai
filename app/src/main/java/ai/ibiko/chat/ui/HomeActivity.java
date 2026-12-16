@@ -70,7 +70,7 @@ public class HomeActivity extends TabsActivity {
         }
 
         private LinearLayout body;
-        private TextView business;
+        private TopBar bar;
         private final TimeZone zone = TimeZone.getDefault();
 
         @Override
@@ -80,26 +80,8 @@ public class HomeActivity extends TabsActivity {
             // the frame (top bar, scroll, body) is res/layout/page_home.xml; the cards are drawn into the body
             LinearLayout root = (LinearLayout) inflate(ai.ibiko.R.layout.page_home);
             root.setBackgroundColor(Ui.BG);
-            LinearLayout head = root.findViewById(ai.ibiko.R.id.page_head); // Home has no close: it's the first screen
-            Ui.look(root.findViewById(ai.ibiko.R.id.page_title), 19, Ui.TEXT, true);
-            business = Ui.look(root.findViewById(ai.ibiko.R.id.home_business), 13, Ui.TEXT, true);
-            android.graphics.drawable.Drawable chevron = getDrawable(ai.ibiko.R.drawable.ic_chevron_down).mutate();
-            chevron.setTint(Ui.SUB);
-            chevron.setBounds(0, 0, Ui.dp(this, 16), Ui.dp(this, 16));
-            business.setCompoundDrawablesRelative(null, null, chevron, null);
-            business.setCompoundDrawablePadding(Ui.dp(this, 6));
-            Ui.capsule(business);
-            business.setOnClickListener(v -> switchBusiness());
-            // the AI model that plans the marketing: one tap to change it
-            TextView model = ModelPicker.pill(this, host);
-            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, Ui.dp(this, Toolbar.TARGET_DP));
-            ml.rightMargin = Ui.dp(this, 2);
-            head.addView(model, head.indexOfChild(business) + 1, ml);
-            TextView more = Ui.look(root.findViewById(ai.ibiko.R.id.home_menu), 22, Ui.TEXT, true);
-            more.setOnClickListener(this::menu);
-            // Ibiko's chat, one tap from Home's top bar
-            android.widget.ImageView chat = Ui.iconLook(root.findViewById(ai.ibiko.R.id.home_chat), Ui.ACCENT);
-            chat.setOnClickListener(v -> open("Chat with Ibiko"));
+            // the top bar (business, model, chat, menu) is the same on every tab: res/layout/top_bar.xml
+            bar = TopBar.bind(this, root, "Home", this::draw);
             body = root.findViewById(ai.ibiko.R.id.page_body);
             setContentView(root);
         }
@@ -111,86 +93,21 @@ public class HomeActivity extends TabsActivity {
             draw();
         }
 
-        /** The business being worked on, in the top bar; tapping it switches to another or adds one. */
+        /** The business being worked on, in the top bar. */
         void showBusiness() {
-            Brand b = CampaignRunner.brands(this).current();
-            business.setVisibility(b == null ? android.view.View.GONE : android.view.View.VISIBLE);
-            if (b != null) {
-                String name = b.name.trim().isEmpty() ? "My business" : b.name.trim();
-                business.setText(name);
-                business.setContentDescription("Business: " + name + ". Switch business");
-            }
+            bar.showBusiness();
         }
 
         void switchBusiness() {
-            final List<Brand> all = CampaignRunner.brands(this).all();
-            Brand now = CampaignRunner.brands(this).current();
-            String[] names = new String[all.size() + 1];
-            int current = -1;
-            for (int i = 0; i < all.size(); i++) {
-                names[i] = all.get(i).name.trim().isEmpty() ? "My business" : all.get(i).name.trim();
-                if (now != null && now.id.equals(all.get(i).id)) {
-                    current = i;
-                }
-            }
-            names[all.size()] = "+ Add a business";
-            final int on = current;
-            Choice.show(this, "Which business?", names, on, w -> {
-                if (w == all.size()) {
-                    startActivity(new Intent(this, BusinessSetupActivity.class).putExtra(BusinessSetupActivity.EXTRA_NEW, true));
-                    return;
-                }
-                try {
-                    CampaignRunner.brands(this).use(all.get(w).id);
-                } catch (java.io.IOException e) {
-                    android.widget.Toast.makeText(this, "Couldn't switch.", android.widget.Toast.LENGTH_SHORT).show();
-                }
-                showBusiness();
-                draw();
-            });
+            bar.switchBusiness();
         }
 
-        /** The main menu: everything that isn't one of the five tabs, so no screen is out of reach from Home. */
-        // kept short: Ibiko's chat is the bar at the top of Home, the tabs below hold posts, campaigns and results,
-        // and Settings holds accounts, autopilot, payments and notifications
-        static final String[] MENU = {"Deals", "Clients and reports", "Catalog", "Your business", "Settings"};
-
-        void menu(android.view.View anchor) {
-            android.widget.PopupMenu m = new android.widget.PopupMenu(this, anchor);
-            for (int i = 0; i < MENU.length; i++) {
-                m.getMenu().add(0, i, i, MENU[i]);
-            }
-            m.setOnMenuItemClickListener(item -> {
-                open(MENU[item.getItemId()]);
-                return true;
-            });
-            m.show();
-        }
+        /** The main menu, the same on every tab's top bar. */
+        static final String[] MENU = TopBar.MENU;
 
         /** Opens one of the menu's items by its name. */
         void open(String item) {
-            Class<?> to;
-            switch (item) {
-                case "Chat with Ibiko":
-                    startActivity(new Intent(this, ai.ibiko.MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
-                            | Intent.FLAG_ACTIVITY_SINGLE_TOP));
-                    return;
-                case "Library":
-                    startActivity(LibraryActivity.intent(this, LibraryActivity.MEDIA));
-                    return;
-                case "Today's posts": to = TodayActivity.class; break;
-                case "Campaigns": to = CampaignsActivity.class; break;
-                case "Catalog": to = CatalogActivity.class; break;
-                case "Deals": to = DealsActivity.class; break;
-                case "Clients and reports": to = ClientsActivity.class; break;
-                case "Notifications": to = NotificationsActivity.class; break;
-                case "Your business": to = BusinessSetupActivity.class; break;
-                case "Social accounts": to = SettingsSocialActivity.class; break;
-                case "Autopilot and limits": to = SettingsAutonomyActivity.class; break;
-                case "Payments": to = PaymentsActivity.class; break;
-                default: to = SettingsActivity.class; break;
-            }
-            startActivity(new Intent(this, to));
+            TopBar.open(this, item);
         }
 
         /** The Autopilot card: progress against the month's goal and what to change, each approved by the owner. */
