@@ -110,8 +110,20 @@ public final class AppFiles {
     }
 
     static boolean ready(File filesDir, ai.ibiko.voice.VoicePacks.Pack voice) {
-        return conceptsReady(filesDir) && (voice == null || ai.ibiko.voice.VoicePacks.installed(filesDir, voice));
+        return conceptsReady(filesDir) && (voice == null || ai.ibiko.voice.VoicePacks.installed(filesDir, voice))
+                && !needEncoder(filesDir);
     }
+
+    /**
+     * The sentence encoder (all-MiniLM-L6-v2, 25 MB) Ibiko finds answers by meaning with: downloaded at the first start
+     * rather than carried in the app, and only on a phone whose processor runs it (on the others it would never load).
+     */
+    static boolean needEncoder(File filesDir) {
+        return encoderWanted.getAsBoolean() && !ai.ibiko.ibiko1.neural.SentenceEncoder.installed(filesDir);
+    }
+
+    /** Whether this phone runs the encoder (tests set it). */
+    static java.util.function.BooleanSupplier encoderWanted = ai.ibiko.ibiko1.neural.SentenceEncoder::wanted;
 
     static boolean conceptsReady(File filesDir) {
         File f = concepts(filesDir), m = mark(filesDir);
@@ -135,9 +147,14 @@ public final class AppFiles {
             throws IOException {
         boolean needConcepts = !conceptsReady(filesDir);
         boolean needVoice = voice != null && !ai.ibiko.voice.VoicePacks.installed(filesDir, voice);
-        final long a = needConcepts ? CONCEPTS_BYTES : 0, b = needVoice ? voice.bytes : 0, all = Math.max(1, a + b);
+        boolean needEncoder = needEncoder(filesDir);
+        final long e = needEncoder ? ai.ibiko.ibiko1.neural.SentenceEncoder.BYTES : 0;
+        final long a = (needConcepts ? CONCEPTS_BYTES : 0) + e, b = needVoice ? voice.bytes : 0, all = Math.max(1, a + b);
+        if (needEncoder) {
+            fetchEncoder(filesDir, source, (got, total) -> say(progress, got, all, null));
+        }
         if (needConcepts) {
-            fetchConcepts(filesDir, source, (got, total) -> say(progress, got, all, null));
+            fetchConcepts(filesDir, source, (got, total) -> say(progress, e + got, all, null));
         }
         if (needVoice) {
             // the voice: downloaded (most of the bar), then unpacked (the last tenth)
@@ -163,6 +180,21 @@ public final class AppFiles {
 
     private interface Bytes {
         void at(long got, long total);
+    }
+
+    /** The sentence encoder: downloaded (a broken download carries on), checked by its SHA-256, then put in place. */
+    private static void fetchEncoder(File filesDir, Source source, Bytes progress) throws IOException {
+        File out = ai.ibiko.ibiko1.neural.SentenceEncoder.file(filesDir);
+        out.getParentFile().mkdirs();
+        File part = new File(out.getPath() + ".part");
+        ai.ibiko.net.Resume.fetch(ai.ibiko.ibiko1.neural.SentenceEncoder.URL, part, source, progress::at,
+                ai.ibiko.net.Resume.TRIES, pause);
+        if (part.length() != ai.ibiko.ibiko1.neural.SentenceEncoder.BYTES
+                || !ai.ibiko.ibiko1.neural.SentenceEncoder.SHA256.equals(ai.ibiko.net.Resume.sha256(part))) {
+            part.delete();
+            throw new IOException("The download was not the expected file.");
+        }
+        Files.move(part.toPath(), out.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }
 
     private static void fetchConcepts(File filesDir, Source source, Bytes progress) throws IOException {

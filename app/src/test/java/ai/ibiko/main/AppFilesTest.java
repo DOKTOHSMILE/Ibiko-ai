@@ -74,6 +74,39 @@ public class AppFilesTest {
     }
 
     @Test
+    public void aPhoneThatRunsTheEncoderGetsItAtTheFirstStart() throws Exception {
+        AppFiles.pause = ms -> { }; // the retries don't wait in a test
+        java.util.function.BooleanSupplier was = AppFiles.encoderWanted;
+        AppFiles.encoderWanted = () -> true;
+        try {
+            File files = Files.createTempDirectory("files").toFile();
+            java.util.List<String> asked = new java.util.ArrayList<String>();
+            AppFiles.Source source = (url, from, length) -> {
+                asked.add(url);
+                if (url.equals(ai.ibiko.ibiko1.neural.SentenceEncoder.URL)) {
+                    return new ByteArrayInputStream("not the model".getBytes("UTF-8"));
+                }
+                length[0] = GZ.length();
+                return new FileInputStream(GZ);
+            };
+            try {
+                AppFiles.fetch(files, source, null);
+                fail("a wrong encoder file is refused");
+            } catch (IOException expected) {
+                assertTrue(expected.getMessage().contains("not the expected file"));
+            }
+            assertTrue("the encoder is downloaded from its pinned address", asked.contains(ai.ibiko.ibiko1.neural.SentenceEncoder.URL));
+            assertFalse("without it the app doesn't open on such a phone", AppFiles.ready(files));
+            assertFalse("nothing half-made left", new File(files, ai.ibiko.ibiko1.neural.SentenceEncoder.FILE + ".part").exists());
+            AppFiles.encoderWanted = () -> false;
+            AppFiles.fetch(files, source, null);
+            assertTrue("a phone that can't run it opens without it", AppFiles.ready(files));
+        } finally {
+            AppFiles.encoderWanted = was;
+        }
+    }
+
+    @Test
     public void filesCarriedInTheAppNeedNoInternet() throws Exception {
         File files = Files.createTempDirectory("files").toFile();
         // the app's own assets: the table and the voice the build put inside it
