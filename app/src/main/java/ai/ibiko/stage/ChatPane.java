@@ -3089,7 +3089,11 @@ public final class ChatPane extends LinearLayout {
         int layout = user ? R.layout.item_message_user : R.layout.item_message_assistant;
         View row = LayoutInflater.from(getContext()).inflate(layout, thread, false);
         TextView body = row.findViewById(R.id.tv_message);
-        body.setText(user ? (m.body == null ? "" : m.body) : speaker(m, styled(m.body)));
+        if (user) {
+            body.setText(m.body == null ? "" : m.body);
+        } else {
+            ai.ibiko.chat.ChatMarkdown.show(body, speaker(m, styled(m.body)));
+        }
         body.setTextIsSelectable(true); // hold to select any part and copy it
         if (!user) {
             body.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
@@ -3984,10 +3988,17 @@ public final class ChatPane extends LinearLayout {
                 && ("image".equals(m.kind) || "file".equals(m.kind) || "video".equals(m.kind) || "audio".equals(m.kind));
     }
 
-    /** Headings, bold, italic, code, quotes and links. A very long reply only colours its addresses. */
+    /**
+     * The reply's Markdown drawn by Markwon ({@link ai.ibiko.chat.ChatMarkdown}: lists, tables, headings, bold, italic,
+     * code, quotes and links), else by the chat's own marks. A very long reply only colours its addresses.
+     */
     private CharSequence styled(String text) {
         if (text == null || text.isEmpty()) {
             return "";
+        }
+        android.text.Spanned drawn = ai.ibiko.chat.ChatMarkdown.render(getContext(), text);
+        if (drawn != null) {
+            return drawn;
         }
         // LaTeX maths from a model (\\( \\frac{a}{b} \\neq 0 \\)) shown as readable maths, not its source
         ai.ibiko.chat.ReplyMarks.Result ready = ai.ibiko.chat.ReplyMarks.of(ai.ibiko.chat.MathText.readable(text));
