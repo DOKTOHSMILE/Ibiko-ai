@@ -201,7 +201,9 @@ public class HomeActivity extends TabsActivity {
                     break;
                 }
             }
-            String sold = "Sold this week: " + Sales.count(sales, week) + " (" + Sales.naira(Sales.total(sales, week)) + ")";
+            String kept = Sales.profitLine(Sales.profit(sales, CampaignRunner.catalog(this).all(), week));
+            String sold = "Sold this week: " + Sales.count(sales, week) + " (" + Sales.naira(Sales.total(sales, week)) + ")"
+                    + (kept.isEmpty() ? "" : ", " + kept);
             if (all.isEmpty()) {
                 body.addView(Cards.emptyState(this, "Your marketing starts here", "Tell Ibiko what you sell and what you want"
                         + " (e.g. \u201cget 30 customers this month\u201d). It plans a week of posts for you to approve.",
