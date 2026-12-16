@@ -380,9 +380,15 @@ public final class AdPoster {
                     .append("<div style=\"height:5px;width:60%;margin:10px 0 0 auto;border-radius:5px;background:").append(accent).append("\"></div></div>");
         }
 
+        int bottomBar = Math.max(96, Math.min(132, h * 12 / 100));
+        String comp = composition(it.seed, ai.ibiko.brain.MiniJson.str(asked.get("layout"), ""));
+        if (!wide && !"classic".equals(comp)) {
+            s.append(compose(comp, style, light, hasPhoto, deep, main, accent, cta, lit.toString(), words, upper,
+                    DesignGen.esc(it.line == null ? "" : it.line.trim()), act, perks, w, h, pad, bottomBar));
+        } else {
         // layers 3 to 7, top to bottom in one column: the headline on its panel, the line on a ribbon, the call to
         // act (with the product tiles beside it), the benefits; the headline shrinks until the column fits
-        int top = pad + 130, bottomBar = Math.max(96, Math.min(132, h * 12 / 100)), gap = 20;
+        int top = pad + 130, gap = 20;
         int right = wide ? w * 52 / 100 : pad; // wide: the words on the left, the tiles and benefits on the right
         int colW = w - pad - right;
         int ctaFont = act.length() > 26 ? 32 : 36;
@@ -488,6 +494,8 @@ public final class AdPoster {
                     .append("<div style=\"display:flex;gap:24px;justify-content:flex-end\">").append(tiles).append("</div>").append(perkRow).append("</div>");
         }
 
+        }
+
         // layer 8: the contact bar
         s.append("<div class='abs sans' style=\"left:0;right:0;bottom:0;height:").append(bottomBar).append("px;background:#fff;display:flex;align-items:center;gap:22px;padding:0 ")
                 .append(pad).append("px;border-top:6px solid ").append(accent).append("\">");
@@ -517,8 +525,22 @@ public final class AdPoster {
                 .append("' viewBox='0 0 ").append(w).append(' ').append(h).append("'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'>");
         switch (kind) {
             case "fields": {
-                s.append("<stop offset='0' stop-color='#2f86d6'/><stop offset='.55' stop-color='#9fd3f5'/><stop offset='1' stop-color='#d9f0ff'/></linearGradient></defs>")
+                int sky = r.nextInt(4); // day, golden hour, dusk, or the plots seen from above
+                if (sky == 3) {
+                    s.append("<stop offset='0' stop-color='#5c8f3a'/><stop offset='1' stop-color='#3d6e28'/></linearGradient></defs>")
+                            .append("<rect width='100%' height='100%' fill='url(#g)'/>");
+                    plots(s, w, h, r, accent);
+                    break;
+                }
+                String[] skies = {"#2f86d6,#9fd3f5,#d9f0ff", "#f08a4b,#f7c56b,#fde7b0", "#3b2a6b,#b5578f,#f39c7a"};
+                String[] c3 = skies[sky].split(",");
+                s.append("<stop offset='0' stop-color='").append(c3[0]).append("'/><stop offset='.55' stop-color='").append(c3[1])
+                        .append("'/><stop offset='1' stop-color='").append(c3[2]).append("'/></linearGradient></defs>")
                         .append("<rect width='100%' height='100%' fill='url(#g)'/>");
+                if (sky > 0) { // the sun low over the horizon
+                    s.append("<circle cx='").append(w / 5 + r.nextInt(w * 3 / 5)).append("' cy='").append(h * 40 / 100).append("' r='").append(w / 9)
+                            .append("' fill='#fff3c4' opacity='.9'/>");
+                }
                 for (int i = 0; i < 5; i++) { // clouds
                     int cx = r.nextInt(w), cy = 60 + r.nextInt(h / 4);
                     s.append("<g fill='#fff' opacity='.85'><ellipse cx='").append(cx).append("' cy='").append(cy).append("' rx='90' ry='34'/><ellipse cx='")
@@ -565,6 +587,123 @@ public final class AdPoster {
                         .append("<circle cx='").append(w * 9 / 10).append("' cy='").append(h * 3 / 4).append("' r='").append(w / 6).append("' fill='").append(accent).append("' opacity='.18'/>");
         }
         return s.append("</svg>").toString();
+    }
+
+    /** Plots of land from above: fenced squares in shades of green, a road through them and pegs at the corners. */
+    private static void plots(StringBuilder s, int w, int h, Random r, String accent) {
+        int cell = Math.max(120, w / 5), road = cell / 4, rx = w / 3 + r.nextInt(w / 3);
+        String[] greens = {"#6aa84f", "#4f8f37", "#7cb85e", "#5a9a40", "#8cc26c"};
+        for (int y = -cell / 2; y < h; y += cell) {
+            for (int x = -cell / 3; x < w; x += cell) {
+                s.append("<rect x='").append(x + 6).append("' y='").append(y + 6).append("' width='").append(cell - 12).append("' height='").append(cell - 12)
+                        .append("' fill='").append(greens[r.nextInt(greens.length)]).append("' stroke='#e9e2c8' stroke-width='4' stroke-dasharray='14 8'/>");
+            }
+        }
+        s.append("<rect x='").append(rx).append("' y='0' width='").append(road).append("' height='").append(h).append("' fill='#cdbb8f'/>")
+                .append("<rect x='0' y='").append(h * 3 / 5).append("' width='").append(w).append("' height='").append(road).append("' fill='#cdbb8f'/>");
+        int px = rx + road + 6 + r.nextInt(Math.max(1, cell)), py = h / 5 + r.nextInt(h / 4);
+        s.append("<rect x='").append(px).append("' y='").append(py).append("' width='").append(cell - 12).append("' height='").append(cell - 12)
+                .append("' fill='none' stroke='").append(accent).append("' stroke-width='10' rx='6'/>");
+    }
+
+    /** The compositions a square or tall poster can take; wide banners keep the classic one. */
+    static final String[] COMPOSITIONS = {"classic", "hero", "split", "stamp"};
+
+    /** The composition the director named, else one chosen by the post's seed (so a campaign's posters differ). */
+    static String composition(long seed, String asked) {
+        String a = asked == null ? "" : asked.trim().toLowerCase(Locale.ROOT);
+        if (java.util.Arrays.asList(COMPOSITIONS).contains(a)) {
+            return a;
+        }
+        return COMPOSITIONS[(int) Math.floorMod(seed / 7, (long) COMPOSITIONS.length)];
+    }
+
+    /**
+     * The words of a poster in a composition other than the classic column: "hero" sets the headline large and centred
+     * over the ground; "split" lays a solid panel with a slanted edge over the lower half and sets the words on it;
+     * "stamp" puts the headline in a big ringed disc. Each has the line, the call to act and up to three benefits.
+     */
+    static String compose(String comp, String style, boolean light, boolean hasPhoto, String deep, String main, String accent,
+            String cta, String lit, String[] words, boolean upper, String line, String act, List<String> perks, int w, int h,
+            int pad, int bottomBar) {
+        int longest = 1, chars = 0;
+        for (String wd : words) {
+            longest = Math.max(longest, wd.length());
+            chars += wd.length() + 1;
+        }
+        double k = upper ? 0.66 : 0.56;
+        StringBuilder s = new StringBuilder();
+        String ctaHtml = "<div style=\"display:inline-block;padding:18px 36px;background:linear-gradient(180deg," + lighten(cta) + "," + cta
+                + ");color:" + ("luxury".equals(style) ? "#111" : "#fff") + ";font-weight:900;font-style:italic;font-size:"
+                + (act.length() > 26 ? 32 : 38) + "px;border-radius:" + ("corporate".equals(style) ? 10 : 40)
+                + "px;box-shadow:0 12px 30px rgba(0,0,0,.35);border:3px solid rgba(255,255,255,.85);white-space:nowrap\">"
+                + DesignGen.esc(act) + "</div>";
+        StringBuilder chips = new StringBuilder();
+        for (int i = 0; i < perks.size() && i < 3; i++) {
+            chips.append("<div class='sans' style=\"display:flex;align-items:center;gap:10px;padding:10px 18px;border-radius:30px;background:")
+                    .append(DesignGen.rgba(deep, .78)).append(";border:2px solid ").append(DesignGen.rgba(accent, .6))
+                    .append(";color:#fff;font-weight:700;font-size:24px\">").append(svg(icon(perks.get(i)), accent, 28))
+                    .append(DesignGen.esc(perks.get(i))).append("</div>");
+        }
+        String onDark = "<style>.plain{color:#fff!important}</style>"; // the second half of the headline stays readable on a dark ground
+        if ("hero".equals(comp)) {
+            s.append(onDark);
+            int size = (int) Math.max(56, Math.min(w * 0.15, Math.min(w * 0.86 / (longest * k), w * 0.86 * 3 / (chars * k))));
+            s.append("<div class='abs' style=\"inset:0;background:radial-gradient(ellipse at 50% 48%,").append(DesignGen.rgba(deep, hasPhoto ? .72 : .55))
+                    .append(" 0%,").append(DesignGen.rgba(deep, .15)).append(" 70%)\"></div>");
+            s.append("<div class='abs' style=\"left:").append(pad).append("px;right:").append(pad).append("px;top:").append(pad + 120).append("px;bottom:")
+                    .append(bottomBar + 36).append("px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:28px\">")
+                    .append("<div style=\"width:120px;height:8px;border-radius:8px;background:").append(accent).append("\"></div>")
+                    .append("<h1 style=\"font-size:").append(size).append("px;filter:drop-shadow(0 6px 18px rgba(0,0,0,.55))\">").append(lit).append("</h1>");
+            if (!line.isEmpty()) {
+                s.append("<div class='sans' style=\"max-width:82%;padding:12px 28px;border-radius:40px;background:").append(DesignGen.rgba("#ffffff", .92))
+                        .append(";color:").append(deep).append(";font-weight:700;font-size:").append(line.length() > 50 ? 28 : 34).append("px\">").append(line).append("</div>");
+            }
+            s.append(ctaHtml).append("<div style=\"display:flex;flex-wrap:wrap;justify-content:center;gap:12px\">").append(chips).append("</div></div>");
+        } else if ("split".equals(comp)) {
+            int panelTop = h * (h > w * 1.2 ? 44 : 38) / 100;
+            int room = h - bottomBar - 30 - (panelTop + h * 6 / 100); // the panel's height for its words
+            boolean roomy = room > 640;
+            int words4 = room - 110 - (line.isEmpty() ? 0 : 70) - (roomy ? 70 : 0); // what the headline may take
+            int size = (int) Math.max(44, Math.min(Math.min(w * 0.12, words4 / 2.2), Math.min(w * 0.84 / (longest * k), w * 0.84 * 2.6 / (chars * k))));
+            if (!light) {
+                s.append(onDark);
+            }
+            String ground = light ? "#f7f5ef" : deep;
+            s.append("<div class='abs' style=\"left:0;right:0;top:").append(panelTop).append("px;bottom:0;background:").append(ground)
+                    .append(";clip-path:polygon(0 10%,100% 0,100% 100%,0 100%)\"></div>")
+                    .append("<div class='abs' style=\"left:0;right:0;top:").append(panelTop - 6).append("px;height:14px;background:").append(accent)
+                    .append(";clip-path:polygon(0 85%,100% 0,100% 30%,0 100%)\"></div>");
+            s.append("<div class='abs' style=\"left:").append(pad).append("px;right:").append(pad).append("px;top:").append(panelTop + h * 6 / 100)
+                    .append("px;bottom:").append(bottomBar + 30).append("px;display:flex;flex-direction:column;gap:22px\">")
+                    .append("<h1 style=\"font-size:").append(size).append("px\">").append(lit).append("</h1>");
+            if (!line.isEmpty()) {
+                s.append("<div class='sans' style=\"font-weight:600;font-size:").append(line.length() > 50 ? 28 : 34).append("px;line-height:1.3;color:")
+                        .append(light ? deep : DesignGen.rgba("#ffffff", .9)).append(";border-left:8px solid ").append(accent).append(";padding-left:18px\">")
+                        .append(line).append("</div>");
+            }
+            s.append("<div style=\"flex:1\"></div><div style=\"display:flex;align-items:center;gap:16px;flex-wrap:wrap\">").append(ctaHtml)
+                    .append(roomy ? chips : new StringBuilder()).append("</div></div>");
+        } else { // stamp
+            s.append(onDark);
+            int below = 120 + (line.isEmpty() ? 0 : 80) + (perks.isEmpty() ? 0 : 110) + 40; // the call to act, the line, the chips
+            int disc = (int) Math.max(300, Math.min(w * 0.62, h - bottomBar - 34 - below - (pad + 120)));
+            int size = (int) Math.max(36, Math.min(disc * 0.2, Math.min(disc * 0.8 / (longest * k), disc * 0.74 * 2.4 / (chars * k))));
+            s.append("<div class='abs' style=\"left:").append((w - disc) / 2).append("px;top:").append(pad + 120).append("px;width:").append(disc)
+                    .append("px;height:").append(disc).append("px;border-radius:50%;background:").append(DesignGen.rgba(deep, .9))
+                    .append(";border:10px solid ").append(accent).append(";box-shadow:0 0 0 14px ").append(DesignGen.rgba(accent, .25))
+                    .append(",0 30px 70px rgba(0,0,0,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:")
+                    .append(disc / 14).append("px;transform:rotate(-4deg)\"><h1 style=\"font-size:").append(size).append("px\">").append(lit).append("</h1></div>");
+            s.append("<div class='abs' style=\"left:").append(pad).append("px;right:").append(pad).append("px;bottom:").append(bottomBar + 34)
+                    .append("px;display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center\">");
+            if (!line.isEmpty()) {
+                s.append("<div class='sans' style=\"padding:12px 26px;font-weight:700;font-size:").append(line.length() > 50 ? 28 : 34).append("px;color:")
+                        .append(darken(deep)).append(";background:linear-gradient(90deg,").append(accent).append(',').append(lighten(accent))
+                        .append(");border-radius:6px;transform:rotate(2deg);box-shadow:0 10px 24px rgba(0,0,0,.3)\">").append(line).append("</div>");
+            }
+            s.append(ctaHtml).append("<div style=\"display:flex;flex-wrap:wrap;justify-content:center;gap:12px\">").append(chips).append("</div></div>");
+        }
+        return s.toString();
     }
 
     private static String lighten(String hex) {

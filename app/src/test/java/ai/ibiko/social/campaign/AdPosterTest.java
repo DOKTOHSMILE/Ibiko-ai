@@ -91,4 +91,23 @@ public class AdPosterTest {
         assertEquals("+234 803 123 4567", AdPoster.phone("https://wa.me/2348031234567"));
         assertEquals(2, AdPoster.brandColours("green and gold").size());
     }
+
+    @Test
+    public void postersTakeDifferentCompositions() {
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (long seed = 0; seed < 40; seed++) {
+            seen.add(AdPoster.composition(seed, ""));
+        }
+        org.junit.Assert.assertEquals("every composition comes up across a campaign", AdPoster.COMPOSITIONS.length, seen.size());
+        org.junit.Assert.assertEquals("the director's choice is kept", "stamp", AdPoster.composition(0, "Stamp"));
+        Campaign c = land();
+        Campaign.Item it = new Campaign.Item();
+        it.headline = "Pay In Stages";
+        it.line = "Ask before you buy";
+        for (String comp : AdPoster.COMPOSITIONS) {
+            it.design = "{\"poster\":{\"layout\":\"" + comp + "\"}}";
+            String html = AdPoster.make(c, it, new AdPoster.Art(), 1080, 1350);
+            org.junit.Assert.assertTrue(comp, html.contains("Pay") && html.contains("Stages") && html.contains("Ask before you buy"));
+        }
+    }
 }
