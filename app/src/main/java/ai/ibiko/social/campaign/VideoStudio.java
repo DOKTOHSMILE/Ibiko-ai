@@ -42,6 +42,8 @@ public final class VideoStudio {
         public File logo;
         /** {deep, main, accent, call to act} as #rrggbb. */
         public String[] colours = {"#101820", "#1f6feb", "#f5b700", "#f5b700"};
+        /** True when the owner set the background colour, or the brand's own colours: a director's colours don't replace them. */
+        public boolean ownGround, ownColours;
 
         public static Card of(Campaign.Brief b) {
             Card c = new Card();
@@ -49,6 +51,8 @@ public final class VideoStudio {
             c.phone = AdPoster.phone(b.whatsapp);
             c.site = ""; // the phone number only: no web address on the picture
             c.colours = AdPoster.palette(b);
+            c.ownGround = !AdPoster.ground(b).isEmpty();
+            c.ownColours = !AdPoster.brandColours(b.colours).isEmpty();
             return c;
         }
 
@@ -100,7 +104,16 @@ public final class VideoStudio {
             bed = ClipMusic.read(new File(song), seconds);
         }
         if (bed == null && !ClipMusic.NONE.equals(music)) {
-            bed = ClipMusic.compose(ClipMusic.CALM.equals(music) ? ClipMusic.CALM : ClipMusic.UPBEAT, seconds, seed);
+            MusicScore score = MusicScore.of(ai.ibiko.brain.MiniJson.parse(plan.sound.isEmpty() ? "{}" : plan.sound));
+            if (score != null) { // the music the model composed for this video, played as written
+                bed = score.play(seconds, seed);
+            }
+        }
+        if (bed == null && !ClipMusic.NONE.equals(music)) {
+            // no score from the model: the director's groove, unless the owner asked for calm music and it chose a lively one
+            String groove = ClipMusic.CALM.equals(music) && java.util.Arrays.asList(ClipMusic.GROOVES).contains(plan.groove) ? "" : plan.groove;
+            bed = ClipMusic.compose(ClipMusic.CALM.equals(music) ? ClipMusic.CALM : ClipMusic.UPBEAT, seconds, seed, groove,
+                    groove.isEmpty() ? 0 : plan.tempo);
         }
         if (bed == null) {
             bed = new short[(int) (seconds * ClipMusic.RATE) * 2];
@@ -399,10 +412,22 @@ public final class VideoStudio {
             w = plan.width;
             h = plan.height;
             u = Math.min(w, h) / 1080f;
-            deep = colour(card.colours[0], 0xFF101820);
-            main = colour(card.colours[1], 0xFF1F6FEB);
-            accent = colour(card.colours[2], 0xFFF5B700);
-            cta = colour(card.colours.length > 3 ? card.colours[3] : card.colours[2], accent);
+            int d = colour(card.colours[0], 0xFF101820), m = colour(card.colours[1], 0xFF1F6FEB), a = colour(card.colours[2], 0xFFF5B700);
+            int c = colour(card.colours.length > 3 ? card.colours[3] : card.colours[2], a);
+            if (plan.colours.size() == 3) { // the director's colours, where the owner hasn't set their own
+                if (!card.ownGround) {
+                    d = colour(plan.colours.get(0), d);
+                }
+                if (!card.ownColours) {
+                    m = colour(plan.colours.get(1), m);
+                    a = colour(plan.colours.get(2), a);
+                    c = a;
+                }
+            }
+            deep = d;
+            main = m;
+            accent = a;
+            cta = c;
             head.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
             head.setColor(Color.WHITE);
             head.setShadowLayer(14 * u, 0, 4 * u, 0x99000000);
@@ -559,7 +584,14 @@ public final class VideoStudio {
 
         /** The designed scene for scene k: one of {@link #GROUNDS}, taking turns, in the brand's colours. */
         void designed(Canvas cv, int k, float p, int al) {
-            String style = ground(k, plan.scenes.get(k).seconds);
+            String own = plan.scenes.get(k).design.isEmpty() ? plan.design : plan.scenes.get(k).design;
+            SceneDesign d = own.isEmpty() ? null : SceneDesign.of(ai.ibiko.brain.MiniJson.parse(own));
+            if (d != null) {
+                drawDesign(cv, d, p, al);
+                return;
+            }
+            String chosen = plan.scenes.get(k).backdrop;
+            String style = chosen == null || chosen.isEmpty() ? ground(k, plan.scenes.get(k).seconds) : chosen;
             fill.setShader(new LinearGradient(0, 0, w * (0.3f + 0.4f * p), h, main, deep, Shader.TileMode.CLAMP));
             fill.setAlpha(al);
             cv.drawRect(0, 0, w, h, fill);
@@ -634,6 +666,149 @@ public final class VideoStudio {
             fill.setColor(accent); // a glow drifting across
             fill.setAlpha(Math.round(al * 0.14f));
             cv.drawCircle(w * (0.2f + 0.6f * p), h * 0.3f, big * 0.3f, fill);
+        }
+
+        /** A scene the model designed ({@link SceneDesign}): its background and its shapes, moving as it said. */
+        void drawDesign(Canvas cv, SceneDesign d, float p, int al) {
+            if (d.background.isEmpty()) {
+                fill.setShader(new LinearGradient(0, 0, w, h, main, deep, Shader.TileMode.CLAMP));
+            } else if (d.background.size() == 1) {
+                fill.setColor(colour(d.background.get(0), deep));
+            } else {
+                int[] cs = new int[d.background.size()];
+                for (int i = 0; i < cs.length; i++) {
+                    cs[i] = colour(d.background.get(i), deep);
+                }
+                double a = Math.toRadians(d.angle);
+                float cx = w / 2f, cy = h / 2f, rr = Math.max(w, h) / 2f;
+                fill.setShader(new LinearGradient(cx - (float) Math.cos(a) * rr, cy - (float) Math.sin(a) * rr,
+                        cx + (float) Math.cos(a) * rr, cy + (float) Math.sin(a) * rr, cs, null, Shader.TileMode.CLAMP));
+            }
+            fill.setAlpha(al);
+            cv.drawRect(0, 0, w, h, fill);
+            fill.setShader(null);
+            float unit = Math.min(w, h) / 100f;
+            for (SceneDesign.Shape s : d.shapes) {
+                for (int i = 0; i < s.count; i++) {
+                    float[] at = SceneDesign.at(s, i, p);
+                    float x = at[0] * w / 100f, y = at[1] * h / 100f, size = s.size * unit * at[2] / 2f;
+                    fill.setColor(colour(s.color, Color.WHITE));
+                    fill.setAlpha(Math.round(al * s.opacity * at[4]));
+                    fill.setStyle(s.filled ? Paint.Style.FILL : Paint.Style.STROKE);
+                    fill.setStrokeWidth(Math.max(2 * u, size * 0.08f));
+                    cv.save();
+                    cv.rotate(at[3], x, y);
+                    shape(cv, s.shape, x, y, size, p);
+                    cv.restore();
+                }
+            }
+            fill.setStyle(Paint.Style.FILL);
+        }
+
+        private void shape(Canvas cv, String kind, float x, float y, float r, float p) {
+            android.graphics.Path path = new android.graphics.Path();
+            switch (kind) {
+                case "ring":
+                    fill.setStyle(Paint.Style.STROKE);
+                    cv.drawCircle(x, y, r, fill);
+                    return;
+                case "rect":
+                case "rectangle":
+                    cv.drawRect(x - r * 1.6f, y - r * 0.8f, x + r * 1.6f, y + r * 0.8f, fill);
+                    return;
+                case "square":
+                    cv.drawRect(x - r, y - r, x + r, y + r, fill);
+                    return;
+                case "line":
+                    fill.setStyle(Paint.Style.STROKE);
+                    cv.drawLine(x - r, y, x + r, y, fill);
+                    return;
+                case "arc":
+                    fill.setStyle(Paint.Style.STROKE);
+                    cv.drawArc(x - r, y - r, x + r, y + r, 200, 140, false, fill);
+                    return;
+                case "dots": {
+                    float gap = Math.max(6 * u, r / 3);
+                    for (float yy = y - r; yy <= y + r; yy += gap) {
+                        for (float xx = x - r; xx <= x + r; xx += gap) {
+                            cv.drawCircle(xx, yy, gap * 0.18f, fill);
+                        }
+                    }
+                    return;
+                }
+                case "stripes": {
+                    float band = Math.max(4 * u, r / 4);
+                    for (float xx = x - r; xx < x + r; xx += band * 2) {
+                        cv.drawRect(xx, y - r, xx + band, y + r, fill);
+                    }
+                    return;
+                }
+                case "wave": {
+                    fill.setStyle(Paint.Style.STROKE);
+                    path.moveTo(x - r * 2, y);
+                    for (int i = 1; i <= 40; i++) {
+                        float xx = x - r * 2 + i * r / 10f;
+                        path.lineTo(xx, y + (float) Math.sin(i / 40f * Math.PI * 4 + p * Math.PI * 2) * r * 0.3f);
+                    }
+                    cv.drawPath(path, fill);
+                    return;
+                }
+                case "triangle":
+                    polygon(path, x, y, r, 3, 0);
+                    break;
+                case "diamond":
+                    polygon(path, x, y, r, 4, 0);
+                    break;
+                case "hexagon":
+                    polygon(path, x, y, r, 6, 0);
+                    break;
+                case "star":
+                case "sparkle": {
+                    int points = "sparkle".equals(kind) ? 4 : 5;
+                    float inner = "sparkle".equals(kind) ? 0.25f : 0.45f;
+                    for (int i = 0; i < points * 2; i++) {
+                        double a = -Math.PI / 2 + Math.PI * i / points;
+                        float rad = i % 2 == 0 ? r : r * inner;
+                        if (i == 0) {
+                            path.moveTo(x + (float) Math.cos(a) * rad, y + (float) Math.sin(a) * rad);
+                        } else {
+                            path.lineTo(x + (float) Math.cos(a) * rad, y + (float) Math.sin(a) * rad);
+                        }
+                    }
+                    path.close();
+                    break;
+                }
+                case "blob": {
+                    for (int i = 0; i <= 24; i++) {
+                        double a = Math.PI * 2 * i / 24;
+                        float rad = r * (0.85f + 0.15f * (float) Math.sin(a * 3 + p * Math.PI * 2));
+                        float xx = x + (float) Math.cos(a) * rad, yy = y + (float) Math.sin(a) * rad;
+                        if (i == 0) {
+                            path.moveTo(xx, yy);
+                        } else {
+                            path.lineTo(xx, yy);
+                        }
+                    }
+                    path.close();
+                    break;
+                }
+                default:
+                    cv.drawCircle(x, y, r, fill);
+                    return;
+            }
+            cv.drawPath(path, fill);
+        }
+
+        private static void polygon(android.graphics.Path path, float x, float y, float r, int sides, double turn) {
+            for (int i = 0; i < sides; i++) {
+                double a = -Math.PI / 2 + turn + Math.PI * 2 * i / sides;
+                if (i == 0) {
+                    path.moveTo(x + (float) Math.cos(a) * r, y + (float) Math.sin(a) * r);
+                } else {
+                    path.lineTo(x + (float) Math.cos(a) * r, y + (float) Math.sin(a) * r);
+                }
+            }
+            path.close();
         }
 
         /** The product cut out of its photo, floating above the words with a shadow under it. */

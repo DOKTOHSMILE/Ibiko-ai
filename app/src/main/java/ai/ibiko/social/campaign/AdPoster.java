@@ -122,6 +122,18 @@ public final class AdPoster {
         return new String[] {deep, own.isEmpty() ? t.main : own.get(0), own.size() > 1 ? own.get(1) : t.accent, t.cta};
     }
 
+    /** The two #rrggbb colours the model chose in a post's poster direction; empty unless both are there. */
+    static List<String> askedColours(java.util.Map<String, Object> asked) {
+        List<String> out = new ArrayList<String>();
+        for (String c : ai.ibiko.brain.MiniJson.strings(asked.get("colors"))) {
+            String t = c.trim().toLowerCase(Locale.ROOT);
+            if (t.matches("#[0-9a-f]{6}") && out.size() < 2) {
+                out.add(t);
+            }
+        }
+        return out.size() == 2 ? out : new ArrayList<String>();
+    }
+
     static List<String> brandColours(String said) {
         List<String> out = new ArrayList<String>();
         if (said == null) {
@@ -323,6 +335,9 @@ public final class AdPoster {
         if (own.isEmpty() && art.colors.size() >= 2) {
             own = art.colors; // the brand has none of its own: the director's
         }
+        if (own.isEmpty()) {
+            own = askedColours(asked); // nor a director's poster plan: the colours the planner chose for this post
+        }
         String deep = own.size() > 1 ? DesignGen.hsl(DesignGen.hue(own.get(0)), 70, 14) : t.deep;
         String main = own.isEmpty() ? t.main : own.get(0);
         String accent = own.size() > 1 ? own.get(1) : t.accent;
@@ -339,6 +354,19 @@ public final class AdPoster {
         String ink = light ? deep : "#ffffff";
         String font = "luxury".equals(style) ? "Playfair Display" : "minimal".equals(style) ? "Outfit"
                 : "corporate".equals(style) ? "Poppins" : "Montserrat";
+        // the model's own design for this poster: its ground (unless the owner chose one), its shapes, font and ink
+        SceneDesign designed = SceneDesign.of(asked.get("design"));
+        String ground = designed == null || !chosen.isEmpty() ? "" : designed.css();
+        String decor = designed == null ? "" : designed.svg(w, h);
+        String askedFont = ai.ibiko.brain.MiniJson.str(asked.get("font"), "").trim();
+        if (askedFont.matches("[A-Za-z0-9 ]{3,40}")) {
+            font = askedFont;
+        }
+        String askedInk = SceneDesign.hex(ai.ibiko.brain.MiniJson.str(asked.get("ink"), ""));
+        String under = designed != null && !designed.background.isEmpty() && chosen.isEmpty() ? designed.background.get(0) : deep;
+        if (askedInk != null && !light && Math.abs(SceneDesign.lum(askedInk) - SceneDesign.lum(under)) > 0.45) {
+            ink = askedInk; // the model's colour for the words, when it reads on the ground
+        }
         List<String> frames = art.framed.size() > 4 ? art.framed.subList(0, 4) : art.framed;
         boolean cutOut = frames.isEmpty() && art.cutout != null && !art.cutout.isEmpty();
         boolean framed = !frames.isEmpty() || cutOut; // either takes the poster's right, the words keep the left
@@ -389,12 +417,12 @@ public final class AdPoster {
                 .append(font.replace(' ', '+')).append(":ital,wght@0,600;0,800;0,900;1,700&family=Inter:wght@500;600;700&display=swap\"><style>")
                 .append("*{box-sizing:border-box}body{margin:0;width:").append(w).append("px;height:").append(h)
                 .append("px;position:relative;overflow:hidden;font-family:'").append(font).append("',Roboto,sans-serif;color:").append(ink).append(";background:")
-                .append(light ? "#f7f5ef" : deep).append("}")
+                .append(light ? "#f7f5ef" : deep).append(ground.isEmpty() ? "" : ";background:" + ground).append("}")
                 .append(".abs{position:absolute}.sans{font-family:Inter,Roboto,sans-serif}")
                 .append("h1{margin:0;font-size:").append(size).append("px;line-height:1.02;font-weight:900;letter-spacing:").append(upper ? "-1px" : "-.5px")
                 .append(";").append(upper ? "text-transform:uppercase;" : "").append("}")
                 .append(".lit{color:").append(accent).append(";filter:drop-shadow(0 4px 0 ").append(DesignGen.rgba(darken(deep), .8)).append(")}")
-                .append(".plain{color:").append(light ? deep : "#fff").append(";filter:drop-shadow(0 4px 0 ").append(DesignGen.rgba(darken(deep), .6)).append(")}")
+                .append(".plain{color:").append(light ? deep : ink).append(";filter:drop-shadow(0 4px 0 ").append(DesignGen.rgba(darken(deep), .6)).append(")}")
                 .append("</style></head><body>");
 
         // layer 1: the ground
@@ -404,8 +432,9 @@ public final class AdPoster {
             s.append("<div class='abs' style=\"inset:0;background:linear-gradient(90deg,").append(DesignGen.rgba(light ? "#ffffff" : deep, .92)).append(" 0%,")
                     .append(DesignGen.rgba(light ? "#ffffff" : deep, .55)).append(" 48%,transparent 75%)\"></div>");
         } else {
-            // no photo: the brand's one plain colour (the body's), so the words and the product carry the poster
+            // no photo: the ground the model designed, else the brand's one plain colour, so the words and the product carry it
         }
+        s.append(decor); // the model's shapes, over the ground and under everything else
 
         // layer 2: the brand
         int pad = (int) (w * 0.055);
@@ -419,7 +448,7 @@ public final class AdPoster {
                             : "<div style=\"width:96px;height:96px;border-radius:22px;background:#fff url('" + DesignGen.esc(art.logo)
                             + "') center/" + (100 - 2 * Math.max(0, Math.min(30, art.logoPad))) + "% no-repeat;box-shadow:0 4px 14px rgba(0,0,0,.25)\"></div>")
                     .append("<div style=\"font-weight:800;font-size:").append(name.length() > 22 ? 34 : 42).append("px;line-height:1.05;max-width:")
-                    .append(w * 45 / 100).append("px;color:").append(light ? deep : "#fff").append(";text-shadow:0 2px 8px ").append(DesignGen.rgba("#000000", light ? 0 : .35))
+                    .append(w * 45 / 100).append("px;color:").append(light ? deep : ink).append(";text-shadow:0 2px 8px ").append(DesignGen.rgba("#000000", light ? 0 : .35))
                     .append("\">").append(name).append("</div></div>");
         }
         String kicker = DesignGen.esc(it.theme == null ? "" : it.theme.trim());

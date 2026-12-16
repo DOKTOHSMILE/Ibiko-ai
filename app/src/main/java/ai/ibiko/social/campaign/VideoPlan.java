@@ -43,12 +43,25 @@ public final class VideoPlan {
         public String picture = "", camera = "push-in", text = "", voice = "", transition = "fade", motion = "rise";
         /** Its layout ({@link #LAYOUTS}), the steps or benefits it lists, and the price its tag shows ("" for none). */
         public String layout = "full", price = "";
+        /** For a designed scene (no photograph behind it): the backdrop the director chose ({@link #BACKDROPS}), or "". */
+        public String backdrop = "";
+        /** This scene's own design ({@link SceneDesign}) as the director wrote it, or "". */
+        public String design = "";
         public final List<String> items = new ArrayList<String>();
         /** True for Ibiko's end card: the brand, the call to act and the contacts. */
         public boolean endCard;
     }
 
     public String title = "", concept = "", mood = "upbeat", style = "", cta = "";
+    /** The director's music: a groove ({@link ClipMusic#GROOVES} or {@link ClipMusic#CALM_GROOVES}) and its beats a minute; "" and 0 to leave it to Ibiko. */
+    public String groove = "";
+    public int tempo;
+    /** The director's colours: {background, main, accent} as #rrggbb, or empty. */
+    public final List<String> colours = new ArrayList<String>();
+    /** The director's own music and look, as it wrote them ({@link MusicScore}, {@link SceneDesign}); "" for none. */
+    public String sound = "", design = "";
+    /** The designed backdrops a scene may have. */
+    public static final String[] BACKDROPS = {"rays", "bubbles", "bands", "rings", "dots"};
     /** The post's words this storyboard was written for ({@link #fingerprint}); "" when it is for no post. */
     public String of = "";
     /** True when the brain directed it (its scenes' pictures are made from their descriptions). */
@@ -57,6 +70,21 @@ public final class VideoPlan {
     public static final String OWN = "own:";
     public int width = 1080, height = 1920;
     public final List<Scene> scenes = new ArrayList<Scene>();
+
+    /** How the model writes the music ({@link MusicScore}). */
+    static final String SOUND_HOW = "{\"tempo\":\"beats a minute\",\"swing\":\"0 to 0.5\",\"chords\":[\"one chord name a bar,"
+            + " e.g. Am7, Fmaj9, C/E\"],\"drums\":{\"any drum, e.g. kick, snare, clap, hat, open hat, shaker, rim, conga,"
+            + " log drum, cowbell\":\"16 steps a bar: x loud, o soft, . rest\"},\"parts\":[{\"name\":\"bass, keys, lead...\","
+            + "\"play\":\"root, fifth, chord or arp (from the bar's chord)\",\"octave\":2,\"pattern\":\"16 steps: x, o, - holds,"
+            + " . rest\",\"notes\":\"or your own notes, one a sixteenth: E5 - G5 . (- holds, . rests)\",\"sound\":{\"wave\":"
+            + "\"sine, triangle, square, saw, pluck, bell, organ, pad or noise\",\"attack\":0.01,\"decay\":0.3,\"sustain\":0,"
+            + "\"release\":0.1,\"bright\":0.5,\"detune\":0,\"vibrato\":0,\"volume\":0.6}}]}";
+
+    /** How the model designs a scene without a photograph behind it ({@link SceneDesign}). */
+    static final String DESIGN_HOW = "{\"background\":[\"#rrggbb\",\"#rrggbb (a gradient)\"],\"angle\":135,\"shapes\":[{\"shape\":"
+            + "\"circle, ring, rect, diamond, triangle, star, hexagon, line, arc, wave, blob, dots, stripes or sparkle\",\"x\":50,"
+            + "\"y\":40,\"size\":\"percent of the frame\",\"color\":\"#rrggbb\",\"opacity\":0.3,\"filled\":true,\"rotation\":0,"
+            + "\"motion\":\"drift, rise, fall, sway, spin, pulse, orbit, grow, twinkle or none\",\"speed\":1,\"count\":1}]}";
 
     /** What the model is told: a director's storyboard of short scenes, as JSON. */
     public static final String SYSTEM = "You are an advertising video director. Plan one short commercial for the business"
@@ -68,13 +96,58 @@ public final class VideoPlan {
             + " what the brief says. Pictures have no words in them: Ibiko sets every word on screen. Do not plan the final"
             + " brand and contact card: Ibiko adds it. Reply with one JSON object only: {\"title\":\"...\",\"concept\":\"one"
             + " sentence\",\"mood\":\"upbeat or calm\",\"style\":\"the look all scenes share: lighting, colour grade, lens\","
-            + "\"cta\":\"2 to 5 words\",\"scenes\":[{\"seconds\":5,\"picture\":\"the photograph for this scene: subject, setting,"
+            + "\"cta\":\"2 to 5 words\",\"colours\":[\"#rrggbb background\",\"#rrggbb main\",\"#rrggbb accent\"],"
+            + "\"sound\":" + SOUND_HOW + ",\"design\":" + DESIGN_HOW + ","
+            + "\"scenes\":[{\"seconds\":5,\"picture\":\"the photograph for this scene: subject, setting,"
             + " people, framing\",\"camera\":\"push-in, pull-out, pan-left, pan-right, rise or drift\",\"text\":\"at most 6 words"
-            + " on screen, or empty\",\"motion\":\"rise, slide, scale or type\",\"voice\":\"one sentence the narrator says, or"
+            + " on screen, or empty\",\"design\":\"optional: this scene's own design, as above\",\"motion\":\"rise, slide, scale or type\",\"voice\":\"one sentence the narrator says, or"
             + " empty\",\"transition\":\"fade, slide, zoom or cut\",\"layout\":\"full, steps, benefits or price\",\"items\":[\"for"
             + " steps or benefits: 2 or 3 lines of at most 5 words\"],\"price\":\"for price: the price exactly as the brief gives"
             + " it, else empty\"}]} Use the layouts to vary the video: steps for how to order or use it, benefits for why it is"
-            + " worth it, price only when the brief gives a price; most scenes stay full.";
+            + " worth it, price only when the brief gives a price; most scenes stay full. Compose the music yourself and design"
+            + " the look yourself for this business and its buyers: any tempo, chords, rhythms, melody and instrument"
+            + " sounds, any colours, shapes and motion. Ibiko plays and draws exactly what you write; nothing is chosen"
+            + " for you. Use a brand's own colours when the brief gives them.";
+
+
+    /** How many times the director is asked before the storyboard it gave (or Ibiko's own) is used. */
+    static final int TRIES = 3;
+
+    /**
+     * The storyboard from the model, asked again with what was missing (no storyboard, no music score, no design)
+     * until it is whole: the closest it came when every try falls short; null when no storyboard came back at all.
+     */
+    public static VideoPlan direct(CampaignPlanner.Brain brain, String ask, Campaign.Brief b, int seconds, Object[] format) {
+        VideoPlan best = null;
+        String why = "";
+        for (int round = 0; round < TRIES; round++) {
+            String reply;
+            try {
+                reply = brain.ask(SYSTEM, why.isEmpty() ? ask : ask + "\nYOUR LAST STORYBOARD COULDN'T BE USED WHOLE: " + why
+                        + " Write the whole storyboard again with that put right.", 4500);
+            } catch (RuntimeException e) {
+                reply = "";
+            }
+            VideoPlan p = of(reply, b, seconds, format);
+            if (p == null) {
+                why = "No storyboard JSON came back. Reply with the one JSON object only.";
+                continue;
+            }
+            if (best == null || whole(p) > whole(best)) {
+                best = p;
+            }
+            why = (p.sound.isEmpty() ? "It had no \"sound\" score you composed (tempo, chords, drums, parts). " : "")
+                    + (p.design.isEmpty() ? "It had no \"design\" for the look (background, shapes, motion). " : "");
+            if (why.isEmpty()) {
+                return p;
+            }
+        }
+        return best;
+    }
+
+    private static int whole(VideoPlan p) {
+        return (p.sound.isEmpty() ? 0 : 1) + (p.design.isEmpty() ? 0 : 1);
+    }
 
     /** The ask: the business, the pilot's words, the length and the format. */
     public static String ask(Campaign.Brief b, String said, int seconds, Object[] format) {
@@ -147,6 +220,10 @@ public final class VideoPlan {
         p.mood = "calm".equalsIgnoreCase(clip(m.get("mood"), 10)) ? "calm" : "upbeat";
         p.style = clip(m.get("style"), 200);
         p.cta = AdDirector.honest(clip(m.get("cta"), 32), b);
+        music(p, MiniJson.obj(m.get("music")));
+        colours(p, m.get("colours"));
+        p.sound = MusicScore.of(m.get("sound")) == null ? "" : MiniJson.write(MiniJson.obj(m.get("sound")));
+        p.design = SceneDesign.of(m.get("design")) == null ? "" : MiniJson.write(MiniJson.obj(m.get("design")));
         int total = 0, room = Math.max(5, Math.min(MOST_SECONDS, seconds) - 5);
         Object list = m.get("scenes");
         if (list instanceof List) {
@@ -160,6 +237,8 @@ public final class VideoPlan {
                 sc.motion = pick(clip(s.get("motion"), 10), MOTIONS, MOTIONS[p.scenes.size() % MOTIONS.length]);
                 sc.voice = AdDirector.honest(clip(s.get("voice"), 200), b);
                 sc.transition = pick(clip(s.get("transition"), 10), TRANSITIONS, "fade");
+                sc.backdrop = pick(clip(s.get("backdrop"), 10).toLowerCase(java.util.Locale.ROOT), BACKDROPS, "");
+                sc.design = SceneDesign.of(s.get("design")) == null ? "" : MiniJson.write(MiniJson.obj(s.get("design")));
                 layout(sc, clip(s.get("layout"), 12), MiniJson.list(s.get("items")), clip(s.get("price"), 24), b);
                 if (sc.picture.isEmpty() || total + sc.seconds > room || p.scenes.size() >= MOST_SCENES - 1) {
                     continue;
@@ -400,6 +479,42 @@ public final class VideoPlan {
         return t.matches("[0-9,.]+") ? "\u20A6" + t : t;
     }
 
+    /** The director's music, kept when it names a groove Ibiko plays; a calm groove makes the video calm. */
+    static void music(VideoPlan p, Map<String, Object> m) {
+        String g = MiniJson.str(m.get("groove"), "").trim().toLowerCase(java.util.Locale.ROOT).replace("afrobeats", "afro")
+                .replace("lofi", "lo-fi").replace("amapiano", "log drum");
+        boolean calm = java.util.Arrays.asList(ClipMusic.CALM_GROOVES).contains(g);
+        if (!calm && !java.util.Arrays.asList(ClipMusic.GROOVES).contains(g)) {
+            return;
+        }
+        p.groove = g;
+        p.mood = calm ? "calm" : "upbeat";
+        int bpm = (int) MiniJson.num(m.get("tempo"), 0);
+        if (bpm == 0) {
+            try {
+                bpm = Integer.parseInt(MiniJson.str(m.get("tempo"), "0").replaceAll("[^0-9].*$", ""));
+            } catch (NumberFormatException e) {
+                bpm = 0;
+            }
+        }
+        p.tempo = bpm <= 0 ? 0 : Math.max(60, Math.min(132, bpm));
+    }
+
+    /** The director's three colours, kept only when all three are #rrggbb. */
+    static void colours(VideoPlan p, Object list) {
+        List<String> got = new ArrayList<String>();
+        for (Object o : MiniJson.list(list)) {
+            String c = String.valueOf(o).trim().toLowerCase(java.util.Locale.ROOT);
+            if (c.matches("#[0-9a-f]{6}")) {
+                got.add(c);
+            }
+        }
+        p.colours.clear();
+        if (got.size() >= 3) {
+            p.colours.addAll(got.subList(0, 3));
+        }
+    }
+
     /** The storyboard as JSON, to keep with a post. */
     public String json() {
         Map<String, Object> m = new java.util.LinkedHashMap<String, Object>();
@@ -408,6 +523,21 @@ public final class VideoPlan {
         m.put("mood", mood);
         m.put("style", style);
         m.put("cta", cta);
+        if (!groove.isEmpty()) {
+            Map<String, Object> mu = new java.util.LinkedHashMap<String, Object>();
+            mu.put("groove", groove);
+            mu.put("tempo", tempo);
+            m.put("music", mu);
+        }
+        if (!colours.isEmpty()) {
+            m.put("colours", new ArrayList<Object>(colours));
+        }
+        if (!sound.isEmpty()) {
+            m.put("sound", MiniJson.parse(sound));
+        }
+        if (!design.isEmpty()) {
+            m.put("design", MiniJson.parse(design));
+        }
         m.put("of", of);
         m.put("directed", directed);
         m.put("width", width);
@@ -423,6 +553,12 @@ public final class VideoPlan {
             s.put("voice", sc.voice);
             s.put("transition", sc.transition);
             s.put("end", sc.endCard);
+            if (!sc.backdrop.isEmpty()) {
+                s.put("backdrop", sc.backdrop);
+            }
+            if (!sc.design.isEmpty()) {
+                s.put("design", MiniJson.parse(sc.design));
+            }
             if (!"full".equals(sc.layout)) {
                 s.put("layout", sc.layout);
                 s.put("items", new ArrayList<Object>(sc.items));
@@ -447,6 +583,12 @@ public final class VideoPlan {
             p.mood = MiniJson.str(m.get("mood"), "upbeat");
             p.style = MiniJson.str(m.get("style"), "");
             p.cta = MiniJson.str(m.get("cta"), "");
+            String keptMood = p.mood;
+            music(p, MiniJson.obj(m.get("music")));
+            p.mood = keptMood;
+            colours(p, m.get("colours"));
+            p.sound = m.get("sound") == null ? "" : MiniJson.write(MiniJson.obj(m.get("sound")));
+            p.design = m.get("design") == null ? "" : MiniJson.write(MiniJson.obj(m.get("design")));
             p.of = MiniJson.str(m.get("of"), "");
             p.directed = !m.containsKey("directed") || Boolean.TRUE.equals(m.get("directed"));
             p.width = (int) MiniJson.num(m.get("width"), 1080);
@@ -458,6 +600,8 @@ public final class VideoPlan {
                 sc.picture = MiniJson.str(s.get("picture"), "");
                 sc.camera = pick(MiniJson.str(s.get("camera"), ""), CAMERAS, "push-in");
                 sc.text = MiniJson.str(s.get("text"), "");
+                sc.backdrop = pick(MiniJson.str(s.get("backdrop"), ""), BACKDROPS, "");
+                sc.design = s.get("design") == null ? "" : MiniJson.write(MiniJson.obj(s.get("design")));
                 sc.motion = pick(MiniJson.str(s.get("motion"), ""), MOTIONS, "rise");
                 sc.voice = MiniJson.str(s.get("voice"), "");
                 sc.transition = pick(MiniJson.str(s.get("transition"), ""), TRANSITIONS, "fade");

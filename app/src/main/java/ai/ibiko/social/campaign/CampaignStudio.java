@@ -100,8 +100,7 @@ public final class CampaignStudio {
         if (brain == null) {
             return false;
         }
-        VideoPlan p = VideoPlan.of(brain.ask(VideoPlan.SYSTEM, VideoPlan.askFor(camp, it), 2000), camp.brief,
-                VideoPlan.POST_SECONDS, VideoPlan.formatFor(it.network));
+        VideoPlan p = VideoPlan.direct(brain, VideoPlan.askFor(camp, it), camp.brief, VideoPlan.POST_SECONDS, VideoPlan.formatFor(it.network));
         if (p == null) {
             return false;
         }

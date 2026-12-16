@@ -63,12 +63,15 @@ final class VideoAdTurn {
                 int seconds = VideoPlan.seconds(what);
                 Object[] format = VideoPlan.format(what);
                 String ask = VideoPlan.ask(c.brief, what, seconds, format);
-                String reply = a.model.remoteTask(VideoPlan.SYSTEM, ask, 2500);
-                boolean local = reply == null;
+                // the API model directs it, asked again for what it left out; the phone's model only when there's no API
+                VideoPlan plan = VideoPlan.direct((sys, prompt, tokens) -> {
+                    String r = a.model.remoteTask(sys, prompt, tokens);
+                    return r == null ? "" : r;
+                }, ask, c.brief, seconds, format);
+                boolean local = plan == null;
                 if (local) {
-                    reply = a.model.task(VideoPlan.SYSTEM, ask, 1500, null);
+                    plan = VideoPlan.of(a.model.task(VideoPlan.SYSTEM, ask, 1500, null), c.brief, seconds, format);
                 }
-                VideoPlan plan = VideoPlan.of(reply, c.brief, seconds, format);
                 if (plan == null) {
                     said = "No storyboard came back from the brain, so there's no video yet. Try again, or switch to an API model for a better director.";
                 } else {
