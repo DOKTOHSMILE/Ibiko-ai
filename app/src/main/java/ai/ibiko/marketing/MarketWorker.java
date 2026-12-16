@@ -132,20 +132,14 @@ public final class MarketWorker extends Worker {
         }
     }
 
-    /** Online; on Wi-Fi only (an unmetered network) while Data saver is on. */
+    /** Any connection, mobile data or Wi-Fi. */
     private static Constraints online(Context c) {
-        return new Constraints.Builder().setRequiredNetworkType(ai.ibiko.main.DataMeter.saver(c)
-                ? NetworkType.UNMETERED : NetworkType.CONNECTED).build();
+        return new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
     }
 
     /** Keeps the 6-hourly check scheduled (once; later calls leave it as it is). */
     public static void keep(Context c) {
-        schedule(c, ExistingPeriodicWorkPolicy.KEEP);
-    }
-
-    /** Schedules it again with the network it now needs (after Data saver is switched). */
-    public static void reschedule(Context c) {
-        schedule(c, ExistingPeriodicWorkPolicy.UPDATE);
+        schedule(c, ExistingPeriodicWorkPolicy.UPDATE); // UPDATE: drops a Wi-Fi-only rule an earlier build set
     }
 
     private static void schedule(Context c, ExistingPeriodicWorkPolicy policy) {
