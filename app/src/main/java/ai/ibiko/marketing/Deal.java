@@ -37,6 +37,8 @@ public final class Deal {
         /** When the seller was last asked (0 never). */
         public long asked;
         public long at;
+        /** True when Ibiko found it in its background check, not the owner. */
+        public boolean found;
 
         Map<String, Object> json() {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -51,6 +53,7 @@ public final class Deal {
             m.put("listed", listed);
             m.put("asked", asked);
             m.put("at", at);
+            m.put("found", found);
             return m;
         }
 
@@ -68,6 +71,7 @@ public final class Deal {
             f.listed = (long) MiniJson.num(m.get("listed"), 0);
             f.asked = (long) MiniJson.num(m.get("asked"), 0);
             f.at = (long) MiniJson.num(m.get("at"), 0);
+            f.found = Boolean.TRUE.equals(m.get("found"));
             return f;
         }
     }
@@ -91,6 +95,10 @@ public final class Deal {
     public long soldAt;
     /** When the customer's payment was recorded (0 before). */
     public long paidAt;
+    /** When Ibiko last looked for it on the marketplaces in the background (0 never). */
+    public long watched;
+    /** Listings the owner removed, so the background check doesn't bring them back. */
+    public final List<String> dismissed = new ArrayList<String>();
 
     /** The step after this one (null once delivered or called off). */
     public Stage next() {
@@ -534,6 +542,8 @@ public final class Deal {
         m.put("soldAt", soldAt);
         m.put("paidAt", paidAt);
         m.put("pitchedTo", new ArrayList<Object>(pitchedTo));
+        m.put("watched", watched);
+        m.put("dismissed", new ArrayList<Object>(dismissed));
         return m;
     }
 
@@ -563,6 +573,8 @@ public final class Deal {
         d.soldAt = (long) MiniJson.num(m.get("soldAt"), 0);
         d.paidAt = (long) MiniJson.num(m.get("paidAt"), 0);
         d.pitchedTo.addAll(MiniJson.strings(m.get("pitchedTo")));
+        d.watched = (long) MiniJson.num(m.get("watched"), 0);
+        d.dismissed.addAll(MiniJson.strings(m.get("dismissed")));
         return d;
     }
 }
