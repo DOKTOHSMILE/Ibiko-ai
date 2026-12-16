@@ -30,6 +30,11 @@ abstract class TabPage extends ContextWrapper {
         view = v;
     }
 
+    /** The page's frame from its XML layout; the cards that change with the data are added to it in code. */
+    protected View inflate(int layout) {
+        return android.view.LayoutInflater.from(this).inflate(layout, null, false);
+    }
+
     /** The page is shown (the host resumed, or its tab was picked): redraw what may have changed. */
     protected void onResume() {
     }

@@ -33,33 +33,12 @@ public final class ConnectorsActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         Ui.init(this);
         store = new ConnectorStore(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
+        // the frame (top bar, scroll, body) is res/layout/screen_connectors.xml; the cards are drawn into the body
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_connectors);
+        LinearLayout root = s.column();
+        body = s.body;
         int pad = Ui.dp(this, 16);
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(pad, Ui.dp(this, 20), pad, Ui.dp(this, 4));
-        android.widget.ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_arrow_back, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-        close.setContentDescription("Back");
-        close.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
-        close.setOnClickListener(v -> finish());
-        head.addView(close);
-        TextView title = Ui.text(this, "Connectors", 19, Ui.TEXT, true);
-        title.setGravity(Gravity.CENTER);
-        head.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        head.addView(Ui.gap(this, 1), new LinearLayout.LayoutParams(Ui.dp(this, 34), 1));
-        root.addView(head);
-        TextView lead = Ui.text(this, "Let Ibiko use your services when it answers. Tokens stay on this device, encrypted.",
-                14, Ui.SUB, false);
-        lead.setPadding(pad + Ui.dp(this, 6), Ui.dp(this, 4), pad, Ui.dp(this, 8));
-        root.addView(lead);
-        ScrollView scroll = new ScrollView(this);
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(pad, 0, pad, Ui.dp(this, 32));
-        scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        s.text(ai.ibiko.R.id.connectors_lead, 14, Ui.SUB, false);
         setContentView(root);
         Ui.fitInsets(root);
         fill();
@@ -137,7 +116,7 @@ public final class ConnectorsActivity extends AppCompatActivity {
             row.addView(go, new LinearLayout.LayoutParams(Ui.dp(this, ai.ibiko.IconSize.STANDARD), Ui.dp(this, ai.ibiko.IconSize.STANDARD)));
         } else {
             // the switch, like the other connectors: off keeps the account signed in but Ibiko doesn't use it
-            android.widget.Switch toggle = new android.widget.Switch(this);
+            com.google.android.material.switchmaterial.SwitchMaterial toggle = new com.google.android.material.switchmaterial.SwitchMaterial(this);
             toggle.setChecked(switchedOn);
             toggle.setContentDescription(p.shown + " on or off");
             toggle.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
@@ -176,7 +155,7 @@ public final class ConnectorsActivity extends AppCompatActivity {
         words.addView(Ui.text(this, k.title, 16, Ui.TEXT, true));
         words.addView(Ui.text(this, status(k), 12, store.ready(k) ? Ui.CORAL : Ui.SUB, false));
         row.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Switch toggle = new android.widget.Switch(this);
+        com.google.android.material.switchmaterial.SwitchMaterial toggle = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         toggle.setChecked(store.on(k));
         toggle.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
                 new int[]{Ui.CORAL, Ui.FIELD}));

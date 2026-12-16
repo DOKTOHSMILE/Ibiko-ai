@@ -34,7 +34,7 @@ public final class BusinessSetupActivity extends AppCompatActivity {
 
     private LinearLayout body;
     private EditText name, sells, buyers, whatsapp, city, product, price, goal, budget, colours, fee;
-    private android.widget.Switch client;
+    private com.google.android.material.switchmaterial.SwitchMaterial client;
     private RadioGroup voice;
     private Brand brand;
     private TextView logoRow;
@@ -93,16 +93,11 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         }
         android.content.SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
+        // the frame (scroll, body) is res/layout/screen_business_setup.xml; the form is drawn into the body
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_business_setup);
+        LinearLayout root = s.column();
+        body = s.body;
         int pad = Ui.dp(this, 16);
-        body.setPadding(pad, pad, pad, Ui.dp(this, 32));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         TabBar.attach(this, root, TabBar.HOME);
         setContentView(root);
         Ui.fitInsets(root);
@@ -134,7 +129,7 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         whatsapp = field("WhatsApp number for orders, with + and country code", "E.g. +234 803 123 4567", brand.whatsapp, false);
         whatsapp.setInputType(InputType.TYPE_CLASS_PHONE);
         city = field("City or area you serve", "E.g. Lekki, Lagos; nationwide delivery", p.getString(CITY, ""), false);
-        client = new android.widget.Switch(this);
+        client = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         client.setText("A client's business: I run it for them");
         client.setTextColor(Ui.TEXT);
         client.setMinHeight(Ui.dp(this, 48));

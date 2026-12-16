@@ -74,44 +74,23 @@ public class CampaignWizardActivity extends TabsActivity {
                 restore(savedInstanceState);
             }
             load();
-            LinearLayout root = new LinearLayout(this);
-            root.setOrientation(LinearLayout.VERTICAL);
+            // the frame (title, step line, scroll, message line, Back / Next) is res/layout/page_create.xml
+            LinearLayout root = (LinearLayout) inflate(ai.ibiko.R.layout.page_create);
             root.setBackgroundColor(Ui.BG);
-            LinearLayout head = new LinearLayout(this);
-            head.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout head = root.findViewById(ai.ibiko.R.id.page_head);
+            TextView title = Ui.look(root.findViewById(ai.ibiko.R.id.page_title), 19, Ui.TEXT, true);
             if (host.closable(this)) {
+                title.setText("New campaign");
                 head.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 4));
-                head.addView(Ui.back(this, v -> finish()));
-            } else {
-                head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 4));
+                head.addView(Ui.back(this, v -> finish()), 0);
             }
-            TextView title = Ui.text(this, host.closable(this) ? "New campaign" : "Create", 19, Ui.TEXT, true);
-            head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-            root.addView(head);
-            stepLabel = Ui.text(this, "", 13, Ui.SUB, true);
-            stepLabel.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), Ui.dp(this, 8));
-            root.addView(stepLabel);
-            ScrollView scroll = new ScrollView(this);
-            body = new LinearLayout(this);
-            body.setOrientation(LinearLayout.VERTICAL);
-            int pad = Ui.dp(this, 20);
-            body.setPadding(pad, 0, pad, Ui.dp(this, 12));
-            scroll.addView(body);
-            root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-            error = Ui.text(this, "", 13, Ui.AMBER, false);
-            error.setPadding(pad, 0, pad, Ui.dp(this, 8));
-            root.addView(error);
-            LinearLayout bar = new LinearLayout(this);
-            bar.setPadding(pad, 0, pad, Ui.dp(this, 12));
-            TextView back = Ui.button(this, "Back", false);
+            stepLabel = Ui.look(root.findViewById(ai.ibiko.R.id.create_step), 13, Ui.SUB, true);
+            body = root.findViewById(ai.ibiko.R.id.page_body);
+            error = Ui.look(root.findViewById(ai.ibiko.R.id.create_error), 13, Ui.AMBER, false);
+            TextView back = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.create_back), false);
             back.setOnClickListener(v -> back());
-            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, -2, 1f);
-            bp.rightMargin = Ui.dp(this, 8);
-            bar.addView(back, bp);
-            next = Ui.button(this, "Next", true);
+            next = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.create_next), true);
             next.setOnClickListener(v -> forward());
-            bar.addView(next, new LinearLayout.LayoutParams(0, -2, 1f));
-            root.addView(bar);
             setContentView(root);
             if (!takeProduct()) {
                 show();

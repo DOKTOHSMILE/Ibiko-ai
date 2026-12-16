@@ -25,49 +25,21 @@ public final class NotificationsActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Ui.init(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-        int pad = Ui.dp(this, 16);
-
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
-        android.widget.ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_arrow_back, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-        close.setContentDescription("Back");
-        int cp = Ui.dp(this, 12);
-        close.setPadding(cp, cp, cp, cp);
-        close.setOnClickListener(v -> finish());
-        Ui.press(close);
-        head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
-        TextView title = Ui.text(this, "Notifications", 19, Ui.TEXT, true);
-        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        root.addView(head);
-
-        LinearLayout actions = new LinearLayout(this);
-        actions.setPadding(pad, 0, pad, Ui.dp(this, 8));
-        TextView readAll = Ui.button(this, "Mark all read", false);
+        // the frame (top bar, Mark all read / Clear, scroll, list) is res/layout/screen_notifications.xml
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_notifications);
+        LinearLayout root = s.column();
+        TextView readAll = s.button(ai.ibiko.R.id.notices_read_all, false);
         readAll.setOnClickListener(v -> {
             Notices.readAll(this);
             draw();
         });
-        TextView clear = Ui.button(this, "Clear", false);
+        TextView clear = s.button(ai.ibiko.R.id.notices_clear, false);
         clear.setOnClickListener(v -> {
             Notices.clear(this);
             draw();
         });
-        actions.addView(readAll, new LinearLayout.LayoutParams(0, -2, 1f));
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -2, 1f);
-        cl.leftMargin = Ui.dp(this, 12);
-        actions.addView(clear, cl);
-        root.addView(actions);
-
-        list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(pad, 0, pad, Ui.dp(this, 24));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(list);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        list = s.body;
+        int pad = Ui.dp(this, 16);
         setContentView(root);
         Ui.fitInsets(root);
     }

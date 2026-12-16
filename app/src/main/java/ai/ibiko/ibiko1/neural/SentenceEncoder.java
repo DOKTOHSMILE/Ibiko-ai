@@ -11,7 +11,7 @@ import java.io.File;
  * that uses it then keeps to the word match.
  */
 public final class SentenceEncoder {
-    /** Where the app keeps the file (unpacked from the APK at first start, as the voice is). */
+    /** Where the app keeps the file (downloaded at the first start with the app's other files). */
     public static final String FILE = "minilm/all-MiniLM-L6-v2-Q8_0.gguf";
 
     private final long handle;
@@ -70,7 +70,27 @@ public final class SentenceEncoder {
     /** Its name in the APK's assets (app/build.gradle appFiles: downloaded at build time, checked by SHA-256). */
     static final String BUNDLED = "appfiles/all-MiniLM-L6-v2-Q8_0.gguf";
     /** Its exact size, so a cut-off copy is never used. */
-    static final long BYTES = 25_282_528L;
+    public static final long BYTES = 25_282_528L;
+    /** Where the first start downloads it (pinned to one revision), and its SHA-256. */
+    public static final String URL = "https://huggingface.co/Mozilla/all-MiniLM-L6-v2-GGUF/resolve/"
+            + "d5af1fc4fa1fd5d247bde5b55610174c9586e4cd/all-MiniLM-L6-v2-Q8_0.gguf";
+    public static final String SHA256 = "ff33740b2eebbd62607d00b92b5b2d72bcff62cdc742bcd506ca0e574bb8e1c3";
+
+    /** The file in the app's files. */
+    public static File file(File filesDir) {
+        return new File(filesDir, FILE);
+    }
+
+    /** Whether this phone should have it: its processor runs the engine. A phone that can't doesn't download it. */
+    public static boolean wanted() {
+        return processorRunsIt();
+    }
+
+    /** Whether it is in place, whole. */
+    public static boolean installed(File filesDir) {
+        File f = file(filesDir);
+        return f.isFile() && f.length() == BYTES;
+    }
 
     /**
      * Copies the encoder out of the APK into the app's files once (llama.cpp maps a real file); nothing when it is

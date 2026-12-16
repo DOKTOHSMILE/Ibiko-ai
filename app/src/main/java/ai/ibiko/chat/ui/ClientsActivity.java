@@ -42,22 +42,11 @@ public class ClientsActivity extends AppCompatActivity implements Refreshable {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Ui.init(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 4));
-        head.addView(Ui.back(this, v -> finish()));
-        head.addView(Ui.text(this, "Clients and reports", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
-        root.addView(head);
-        ScrollView scroll = new ScrollView(this);
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
+        // the frame (top bar, scroll, body) is res/layout/screen_clients.xml; the cards are drawn into the body
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_clients);
+        LinearLayout root = s.column();
+        body = s.body;
         int pad = Ui.dp(this, 16);
-        body.setPadding(pad, 0, pad, Ui.dp(this, 24));
-        scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         TabBar.attach(this, root, null);
         setContentView(root);
         Ui.fitInsets(root);

@@ -35,28 +35,11 @@ public final class PaymentsActivity extends AppCompatActivity implements Refresh
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Ui.init(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
-        ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_arrow_back, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-        close.setContentDescription("Back");
-        int cp = Ui.dp(this, 12);
-        close.setPadding(cp, cp, cp, cp);
-        close.setOnClickListener(v -> finish());
-        Ui.press(close);
-        head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
-        head.addView(Ui.text(this, "Payments", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
-        root.addView(head);
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
+        // the frame (top bar, scroll, body) is res/layout/screen_payments.xml; the cards are drawn into the body
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_payments);
+        LinearLayout root = s.column();
+        body = s.body;
         int pad = Ui.dp(this, 16);
-        body.setPadding(pad, 0, pad, Ui.dp(this, 24));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         TabBar.attach(this, root, "");
         setContentView(root);
         Ui.fitInsets(root);

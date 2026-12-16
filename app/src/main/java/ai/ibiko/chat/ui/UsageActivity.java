@@ -29,34 +29,14 @@ public final class UsageActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Ui.init(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
+        // the frame (top bar, scroll, body) is res/layout/screen_usage.xml; the cards are drawn into the body
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_usage);
+        LinearLayout root = s.column();
+        body = s.body;
         int pad = Ui.dp(this, 16);
-
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(pad, Ui.dp(this, 20), pad, Ui.dp(this, 8));
-        android.widget.ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_arrow_back, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-        close.setContentDescription("Back");
-        close.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
-        close.setOnClickListener(v -> finish());
-        head.addView(close);
-        TextView title = Ui.text(this, "Usage", 19, Ui.TEXT, true);
-        title.setGravity(Gravity.CENTER);
-        head.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        TextView refresh = Ui.text(this, "↻", 24, Ui.TEXT, false);
-        refresh.setPadding(Ui.dp(this, 6), Ui.dp(this, 2), Ui.dp(this, 6), Ui.dp(this, 2));
+        TextView refresh = s.text(ai.ibiko.R.id.usage_refresh, 24, Ui.TEXT, false);
+        Ui.press(refresh);
         refresh.setOnClickListener(v -> fill());
-        head.addView(refresh);
-        root.addView(head);
-
-        ScrollView scroll = new ScrollView(this);
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(pad, 0, pad, Ui.dp(this, 32));
-        scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
         Ui.fitInsets(root);
         fill();
@@ -192,7 +172,7 @@ public final class UsageActivity extends AppCompatActivity {
         LinearLayout sw = new LinearLayout(this);
         sw.setGravity(Gravity.CENTER_VERTICAL);
         sw.addView(Ui.text(this, "Learn from the API models", 16, Ui.TEXT, false), new LinearLayout.LayoutParams(0, -2, 1f));
-        android.widget.Switch toggle = new android.widget.Switch(this);
+        com.google.android.material.switchmaterial.SwitchMaterial toggle = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         toggle.setChecked(learningOn(prefs));
         toggle.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
                 new int[]{Ui.CORAL, Ui.FIELD}));
@@ -206,7 +186,7 @@ public final class UsageActivity extends AppCompatActivity {
         LinearLayout ask = new LinearLayout(this);
         ask.setGravity(Gravity.CENTER_VERTICAL);
         ask.addView(Ui.text(this, "Ibiko v1 asks your API model", 16, Ui.TEXT, false), new LinearLayout.LayoutParams(0, -2, 1f));
-        android.widget.Switch asks = new android.widget.Switch(this);
+        com.google.android.material.switchmaterial.SwitchMaterial asks = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         asks.setChecked(prefs.getBoolean("ibiko1_asks_api", true));
         asks.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
                 new int[]{Ui.CORAL, Ui.FIELD}));

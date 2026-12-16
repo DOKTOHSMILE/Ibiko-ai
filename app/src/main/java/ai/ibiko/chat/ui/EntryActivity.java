@@ -65,26 +65,14 @@ public class EntryActivity extends AppCompatActivity {
         String hint = in.getStringExtra(HINT);
         boolean multi = in.getBooleanExtra(MULTI, false);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 4));
-        head.addView(Ui.back(this, v -> finish()));
-        TextView title = Ui.text(this, hint == null || hint.isEmpty() ? "Type" : hint, 17, Ui.TEXT, true);
-        title.setMaxLines(2);
-        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView done = Ui.button(this, "Done", true);
-        done.setTag("entry_done");
+        // the frame (title, Done, the box) is res/layout/screen_entry.xml
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_entry);
+        LinearLayout root = s.column();
+        Ui.look(s.title, 17, Ui.TEXT, true).setText(hint == null || hint.isEmpty() ? "Type" : hint);
+        TextView done = s.button(ai.ibiko.R.id.entry_done, true);
         done.setOnClickListener(v -> done());
-        head.addView(done, new LinearLayout.LayoutParams(-2, -2));
-        root.addView(head);
-
-        box = Ui.field(this, hint == null ? "" : hint, saved != null ? saved.getString(VALUE, "")
+        box = Ui.fieldLook(s.find(ai.ibiko.R.id.entry_box), hint == null ? "" : hint, saved != null ? saved.getString(VALUE, "")
                 : in.getStringExtra(VALUE) == null ? "" : in.getStringExtra(VALUE), false, multi);
-        box.setTag("entry_box");
         int type = in.getIntExtra(TYPE, 0);
         if (type != 0) {
             box.setInputType(type);
@@ -102,9 +90,6 @@ public class EntryActivity extends AppCompatActivity {
             }
             return false;
         });
-        LinearLayout.LayoutParams bl = Ui.wide(this, 8);
-        bl.leftMargin = bl.rightMargin = Ui.dp(this, 16);
-        root.addView(box, bl);
 
         setContentView(root);
         Ui.fitInsets(root);

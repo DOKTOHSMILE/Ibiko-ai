@@ -67,22 +67,11 @@ public class DealsActivity extends AppCompatActivity implements Refreshable {
         if (dealId == null && saved == null && getIntent().hasExtra(CUSTOMER)) {
             dealId = start(getIntent().getStringExtra(PRODUCT), getIntent().getStringExtra(CUSTOMER));
         }
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 4));
-        head.addView(Ui.back(this, v -> finish()));
-        head.addView(Ui.text(this, "Deals", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
-        root.addView(head);
-        ScrollView scroll = new ScrollView(this);
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
+        // the frame (top bar, scroll, body) is res/layout/screen_deals.xml; the cards are drawn into the body
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_deals);
+        LinearLayout root = s.column();
+        body = s.body;
         int pad = Ui.dp(this, 16);
-        body.setPadding(pad, 0, pad, Ui.dp(this, 24));
-        scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         TabBar.attach(this, root, null);
         setContentView(root);
         Ui.fitInsets(root);

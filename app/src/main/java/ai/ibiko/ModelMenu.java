@@ -28,7 +28,7 @@ final class ModelMenu {
         about.setLineSpacing(a.dp(3), 1f); // airy: small explanations read easily
         about.setPadding(0, a.dp(3), 0, 0);
         box.addView(about);
-        final android.widget.Switch on = new android.widget.Switch(a);
+        final com.google.android.material.switchmaterial.SwitchMaterial on = new com.google.android.material.switchmaterial.SwitchMaterial(a);
         on.setText("Learn on a schedule");
         on.setChecked(was.on);
         on.setTextSize(16f);

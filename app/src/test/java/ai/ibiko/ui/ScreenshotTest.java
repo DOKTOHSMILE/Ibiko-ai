@@ -114,12 +114,13 @@ public class ScreenshotTest {
             android.view.View v = bars.get(0);
             int y = 0;
             android.view.View p = v;
-            while (p.getParent() instanceof android.view.View && !(p.getParent() instanceof android.widget.ScrollView)) {
+            while (p.getParent() instanceof android.view.View && !(p.getParent() instanceof android.widget.ScrollView)
+                    && !(p.getParent() instanceof androidx.core.widget.NestedScrollView)) {
                 y += p.getTop();
                 p = (android.view.View) p.getParent();
             }
-            if (p.getParent() instanceof android.widget.ScrollView) {
-                ((android.widget.ScrollView) p.getParent()).scrollTo(0, Math.max(0, y + p.getTop() - 500));
+            if (p.getParent() instanceof android.view.View) { // a ScrollView or a NestedScrollView
+                ((android.view.View) p.getParent()).scrollTo(0, Math.max(0, y + p.getTop() - 500));
             }
             shoot(st.get(), "18_advanced_sliders_night");
         }

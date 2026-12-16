@@ -55,42 +55,24 @@ public final class ProvidersActivity extends AppCompatActivity {
             chosen = Providers.named(asked);
         }
 
-        FrameLayout dim = new FrameLayout(this);
+        // the dimmed backdrop and the top of the sheet are res/layout/screen_providers.xml; the providers are added below
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_providers);
+        FrameLayout dim = (FrameLayout) s.root;
         dim.setBackgroundColor(getColor(ai.ibiko.R.color.scrim));
         dim.setOnClickListener(v -> finish());
-
-        LinearLayout sheet = new LinearLayout(this);
-        sheet.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout sheet = s.body;
         sheet.setBackground(Ui.round(this, Ui.SHEET, Ui.BORDER, 30));
         int pad = Ui.dp(this, 22);
-        sheet.setPadding(pad, pad, pad, pad);
-        sheet.setClickable(true); // a tap inside doesn't close it
+        sheet.setPadding(pad, pad, pad, pad); // after the background, which replaces the padding
         int max = Ui.dp(this, 560);
-        // the sheet fills the screen within margins and the list takes what is left, so Done is always full size
-        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER);
         int side = Ui.dp(this, 16);
-        sp.setMargins(side, Ui.dp(this, 48), side, Ui.dp(this, 32));
         if (getResources().getDisplayMetrics().widthPixels > max + 2 * side) {
-            sp.width = max;
+            sheet.getLayoutParams().width = max; // on a wide screen the sheet stays a readable width
         }
-        dim.addView(sheet, sp);
-
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        android.widget.ImageView icon = Ui.glyph(this, ai.ibiko.R.drawable.ic_key, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-        head.addView(icon);
-        TextView title = Ui.text(this, "AI providers", 26, Ui.TEXT, true);
-        title.setPadding(Ui.dp(this, 10), 0, 0, 0);
-        head.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_arrow_back, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-        close.setContentDescription("Back");
-        close.setPadding(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
-        close.setOnClickListener(v -> finish());
-        head.addView(close);
-        sheet.addView(head);
-        TextView lead = Ui.text(this, "Choose a provider and add your key. Keys are stored on this device.", 14, Ui.SUB, false);
-        sheet.addView(lead, Ui.wide(this, 12));
+        android.widget.ImageView icon = s.find(ai.ibiko.R.id.providers_icon);
+        icon.setImageTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));
+        Ui.look(s.title, 26, Ui.TEXT, true);
+        s.text(ai.ibiko.R.id.providers_lead, 14, Ui.SUB, false);
 
         // automatic switching between up to three APIs
         LinearLayout auto = new LinearLayout(this);
@@ -102,7 +84,7 @@ public final class ProvidersActivity extends AppCompatActivity {
         autoText.addView(Ui.text(this, "When one runs out of its free limit, is out of credit or goes quiet, the next in your"
                 + " order answers, and it rests until its limit resets.", 12, Ui.SUB, false));
         auto.addView(autoText, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Switch toggle = new android.widget.Switch(this);
+        com.google.android.material.switchmaterial.SwitchMaterial toggle = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         toggle.setChecked(store.autoSwitch());
         toggle.setThumbTintList(android.content.res.ColorStateList.valueOf(Ui.TEXT));
         toggle.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
@@ -127,7 +109,7 @@ public final class ProvidersActivity extends AppCompatActivity {
         routeText.addView(Ui.text(this, "Quick questions go to the fast model; writing, coding, analysis and Ibiko's work to the strong one.",
                 12, Ui.SUB, false));
         route.addView(routeText, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Switch routeToggle = new android.widget.Switch(this);
+        com.google.android.material.switchmaterial.SwitchMaterial routeToggle = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         routeToggle.setChecked(store.smartRouting());
         routeToggle.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
                 new int[]{Ui.CORAL, Ui.FIELD}));
@@ -135,7 +117,7 @@ public final class ProvidersActivity extends AppCompatActivity {
         route.addView(routeToggle);
         settings.addView(route);
 
-        ScrollView scroll = new ScrollView(this);
+        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
         LinearLayout inner = new LinearLayout(this);
         inner.setOrientation(LinearLayout.VERTICAL);
         inner.addView(settings);

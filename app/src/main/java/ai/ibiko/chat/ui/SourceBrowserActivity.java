@@ -45,25 +45,16 @@ public class SourceBrowserActivity extends AppCompatActivity {
             finish();
             return;
         }
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
-        head.addView(Ui.back(this, v -> finish()));
-        TextView title = Ui.oneLine(Ui.text(this, site, 17, Ui.TEXT, true));
-        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView add = Ui.button(this, "Add this listing", true);
-        add.setTag("source_add");
+        // the frame (title, Add this listing, the page) is res/layout/screen_source_browser.xml
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_source_browser);
+        LinearLayout root = s.column();
+        Ui.oneLine(Ui.look(s.title, 17, Ui.TEXT, true)).setText(site);
+        TextView add = s.button(ai.ibiko.R.id.source_add, true);
         add.setOnClickListener(v -> add());
-        head.addView(add, new LinearLayout.LayoutParams(-2, -2));
-        root.addView(head);
-        web = new WebView(this);
+        web = s.find(ai.ibiko.R.id.source_web);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.setWebViewClient(new WebViewClient());
-        root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
         Ui.fitInsets(root);
         String url = PriceSites.search(site, d.product);

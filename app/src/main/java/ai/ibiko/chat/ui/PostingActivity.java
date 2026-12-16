@@ -37,18 +37,11 @@ public final class PostingActivity extends Activity {
         super.onCreate(savedInstanceState);
         Ui.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // the post finishes before the screen sleeps
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-        int pad = Ui.dp(this, 16);
-        TextView title = Ui.text(this, "Posting for you", 19, Ui.TEXT, true);
-        title.setPadding(pad, pad, pad, Ui.dp(this, 4));
-        root.addView(title);
-        status = Ui.text(this, "Opening the page…", 14, Ui.SUB, false);
-        status.setPadding(pad, 0, pad, Ui.dp(this, 10));
-        root.addView(status);
-        LinearLayout row = new LinearLayout(this);
-        row.setPadding(pad, 0, pad, Ui.dp(this, 10));
+        // the frame (title, status, steps, the page, Share / Close) is res/layout/screen_posting.xml
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_posting);
+        LinearLayout root = s.column();
+        status = s.text(ai.ibiko.R.id.posting_status, 14, Ui.SUB, false);
+        LinearLayout row = s.find(ai.ibiko.R.id.posting_steps);
         for (int i = 0; i < steps.length; i++) {
             steps[i] = Ui.text(this, "", 12, Ui.SUB, true);
             steps[i].setGravity(android.view.Gravity.CENTER);
@@ -57,22 +50,11 @@ public final class PostingActivity extends Activity {
             p.setMargins(i == 0 ? 0 : Ui.dp(this, 4), 0, 0, 0);
             row.addView(steps[i], p);
         }
-        root.addView(row);
         showSteps(0);
-        frame = new FrameLayout(this);
-        root.addView(frame, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        shareInstead = Ui.button(this, "Share it myself instead", true);
-        shareInstead.setVisibility(android.view.View.GONE);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        sp.setMargins(pad, Ui.dp(this, 8), pad, 0);
-        root.addView(shareInstead, sp);
-        TextView close = Ui.button(this, "Close", false);
+        frame = s.find(ai.ibiko.R.id.posting_frame);
+        shareInstead = s.button(ai.ibiko.R.id.posting_share, true);
+        TextView close = s.button(ai.ibiko.R.id.posting_close, false);
         close.setOnClickListener(v -> finish());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(pad, Ui.dp(this, 8), pad, pad);
-        root.addView(close, lp);
         setContentView(root);
         Ui.fitInsets(root);
     }
