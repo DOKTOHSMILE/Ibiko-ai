@@ -28,6 +28,7 @@ import java.util.concurrent.TimeUnit;
  * frames read back from the prepared clip are the right size and way up, and far fewer. When a clip can't be
  * prepared the original is used as it is.
  */
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class) // Transformer's API is marked unstable
 public final class ClipPrep {
     static final int FPS = 30;
 
