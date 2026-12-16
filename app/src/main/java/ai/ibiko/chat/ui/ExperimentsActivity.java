@@ -90,8 +90,10 @@ public final class ExperimentsActivity extends AppCompatActivity implements Refr
                 Ui.wide(this, 4));
         List<Experiment> all = Experiment.load(Experiment.file(this));
         List<ai.ibiko.marketing.Customer> customers = CustomerStore.of(this).all();
+        body.addView(select.bar(this, Select.ids(all, x -> x.id), "test", "tests", "Their versions and counts go.", this::draw,
+                this::removeAll), Ui.wide(this, 8));
         for (int i = all.size() - 1; i >= 0; i--) {
-            body.addView(card(all.get(i), customers), Ui.wide(this, 12));
+            body.addView(select.item(this, all.get(i).id, card(all.get(i), customers), this::draw), Ui.wide(this, 12));
         }
         List<Product> products = CampaignRunner.catalog(this).all();
         if (products.isEmpty()) {
@@ -167,6 +169,34 @@ public final class ExperimentsActivity extends AppCompatActivity implements Refr
             });
             card.addView(keep, Ui.wide(this, 10));
         }
+        TextView remove = Ui.button(this, "Remove this test", false);
+        remove.setTag("experiment_remove");
+        remove.setOnClickListener(x -> new android.app.AlertDialog.Builder(this)
+                .setTitle("Remove the test for " + e.product + "?")
+                .setMessage("Its 3 versions and their counts go. Links already posted still open WhatsApp.")
+                .setPositiveButton("Remove", (d, w) -> remove(e.id))
+                .setNegativeButton("Keep", null)
+                .show());
+        card.addView(remove, Ui.wide(this, 10));
         return card;
+    }
+
+    final Select select = new Select();
+
+    /** Takes a test off the list. */
+    void remove(String id) {
+        removeAll(java.util.Collections.singleton(id));
+    }
+
+    /** Takes these tests off the list. */
+    void removeAll(java.util.Set<String> ids) {
+        List<Experiment> all = Experiment.load(Experiment.file(this));
+        all.removeIf(x -> ids.contains(x.id));
+        try {
+            Experiment.save(Experiment.file(this), all);
+        } catch (IOException ex) {
+            Toast.makeText(this, "The test couldn't be removed.", Toast.LENGTH_SHORT).show();
+        }
+        draw();
     }
 }

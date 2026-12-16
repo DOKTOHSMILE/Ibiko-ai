@@ -134,6 +134,15 @@ public class DealsActivity extends AppCompatActivity implements Refreshable {
                     null, null), Ui.wide(this, 16));
             return;
         }
+        body.addView(select.bar(this, Select.ids(all, x -> x.id), "deal", "deals", "", this::draw, ids -> {
+            for (String id : ids) {
+                try {
+                    store.remove(id);
+                } catch (java.io.IOException e) {
+                    android.widget.Toast.makeText(this, "A deal couldn't be deleted.", android.widget.Toast.LENGTH_SHORT).show();
+                }
+            }
+        }), Ui.wide(this, 8));
         for (Deal x : all) {
             LinearLayout card = Cards.box(this);
             card.addView(Cards.label(this, x.stage.shown));
@@ -151,9 +160,11 @@ public class DealsActivity extends AppCompatActivity implements Refreshable {
                 draw();
             });
             Ui.press(card);
-            body.addView(card, Ui.wide(this, 10));
+            body.addView(select.item(this, x.id, card, this::draw), Ui.wide(this, 10));
         }
     }
+
+    final Select select = new Select();
 
     private void ask() {
         final EditText what = Ui.field(this, "What does the customer want? e.g. iPhone 12 128GB", "", false, false);

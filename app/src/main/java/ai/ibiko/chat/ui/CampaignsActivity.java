@@ -250,6 +250,8 @@ public final class CampaignsActivity extends AppCompatActivity implements Refres
         }
     }
 
+    final Select select = new Select();
+
     /** The campaigns of the tab, as the last {@link #fill} read them; the search filters these without reading again. */
     private LinearLayout list;
     private List<Campaign> listAll, listDeleted;
@@ -291,12 +293,23 @@ public final class CampaignsActivity extends AppCompatActivity implements Refres
             }
         }
         SocialAccounts accounts = SocialWeb.accounts(this);
+        body.addView(select.bar(this, Select.ids(shown, x -> x.id), "campaign", "campaigns",
+                "They stop for good; posts already out stay on the networks. Their history is kept under Past.",
+                this::showList, ids -> {
+                    for (Campaign c : shown) {
+                        if (ids.contains(c.id)) {
+                            CampaignRunner.delete(this, c);
+                        }
+                    }
+                    fill();
+                }), Ui.wide(this, 8));
         for (Campaign c : shown) {
             int found = 0;
             for (Lead l : leads) {
                 found += l.campaign.equals(c.id) && l.kind == Lead.Kind.LEAD ? 1 : 0;
             }
-            body.addView(card(c, planning.contains(c.id), results, accounts, found, now), Ui.wide(this, 12));
+            body.addView(select.item(this, c.id, card(c, planning.contains(c.id), results, accounts, found, now), this::showList),
+                    Ui.wide(this, 12));
         }
         if (withDeleted && !deleted.isEmpty()) {
             body.addView(Ui.text(this, "Deleted \u00B7 history kept", 15, Ui.TEXT, true), Ui.wide(this, 20));

@@ -35,7 +35,7 @@ public class AdPosterTest {
         String html = AdPoster.make(c, item(0), "", 1080, 1080);
         assertTrue(html.contains("Valineto3 Enterprise"));
         assertTrue(html.contains("+234 803 123 4567"));
-        assertTrue(html.contains("valineto3.com"));
+        assertFalse("no web address on the banner: the phone number only", html.contains("valineto3.com"));
         assertTrue(html.contains("Flexible payment plan"));
         assertTrue(html.contains("Chat with us on WhatsApp"));
         assertFalse("no badge or promise the brief doesn't make", html.replaceAll("(?s)<style.*?</style>|<[^>]+>", " ").matches("(?is).*(100%|trusted|guarantee|buy now).*"));

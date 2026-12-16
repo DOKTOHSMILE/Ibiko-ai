@@ -375,9 +375,11 @@ public final class AdPoster {
                 goods.add(t2);
             }
         }
-        String phone = phone(b.whatsapp), site = site(b.link);
-        String act = wantCta.length() >= 3 && wantCta.length() <= 32 ? wantCta
-                : !phone.isEmpty() ? "Chat with us on WhatsApp" : !site.isEmpty() ? "Visit " + site : "Message us today";
+        // the banner gives the phone number only: no web address, in the contact bar or the call to act
+        String phone = phone(b.whatsapp), site = "";
+        boolean linky = wantCta.matches("(?i).*(https?:|www\\.|\\.(com|ng|net|org|co|io|shop|store)\\b).*");
+        String act = wantCta.length() >= 3 && wantCta.length() <= 32 && !linky ? wantCta
+                : !phone.isEmpty() ? "Chat with us on WhatsApp" : "Message us today";
 
         StringBuilder s = new StringBuilder("<!doctype html><html><head><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=")
                 .append(font.replace(' ', '+')).append(":ital,wght@0,600;0,800;0,900;1,700&family=Inter:wght@500;600;700&display=swap\"><style>")
@@ -720,8 +722,20 @@ public final class AdPoster {
                     : h * (h > w * 1.5 ? 44 : h > w * 1.2 ? 34 : 38) / 100;
             int room = h - bottomBar - 30 - (panelTop + h * 6 / 100); // the panel's height for its words
             boolean roomy = room > 640;
-            int words4 = room - 110 - (line.isEmpty() ? 0 : 70) - (roomy ? 70 : 0); // what the headline may take
+            int words4 = room - 110 - (line.isEmpty() ? 0 : 70) - (roomy ? 140 : 0); // what the headline may take (the chips can wrap to two rows)
             int size = (int) Math.max(44, Math.min(Math.min(w * 0.12, words4 / 2.2), Math.min(w * 0.84 / (longest * k), w * 0.84 * 2.6 / (chars * k))));
+            for (; size > 44; size -= 2) { // by the lines it really takes, so the call to act stays above the contact bar
+                int across = (int) Math.max(1, (w - 2 * pad) / (size * k));
+                int lines = 0;
+                for (String part : lit.replaceAll("<[^>]+>", "\n").split("\n")) {
+                    if (!part.trim().isEmpty()) {
+                        lines += (int) Math.ceil(part.trim().length() / (double) across);
+                    }
+                }
+                if (lines * size * 1.04 <= words4) {
+                    break;
+                }
+            }
             if (!light) {
                 s.append(onDark);
             }

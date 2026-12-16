@@ -46,7 +46,7 @@ public final class VideoStudio {
             Card c = new Card();
             c.brand = b.business == null ? "" : b.business.trim();
             c.phone = AdPoster.phone(b.whatsapp);
-            c.site = AdPoster.site(b.link);
+            c.site = ""; // the phone number only: no web address on the picture
             c.colours = AdPoster.palette(b);
             return c;
         }

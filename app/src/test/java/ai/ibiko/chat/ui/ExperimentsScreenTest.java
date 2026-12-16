@@ -68,4 +68,49 @@ public class ExperimentsScreenTest {
         shown = texts(a.getWindow().getDecorView());
         assertTrue(shown, shown.contains("Price-led · ref " + code + " · 1 enquiries"));
     }
+
+    @Test
+    public void aTestCanBeRemoved() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        Product p = new Product();
+        p.id = "p2";
+        p.name = "Cooking gas";
+        p.price = "1700";
+        CampaignRunner.catalog(c).put(p);
+        ExperimentsActivity a = Robolectric.buildActivity(ExperimentsActivity.class,
+                new Intent(c, ExperimentsActivity.class).putExtra(ExperimentsActivity.EXTRA_PRODUCT, "p2"))
+                .create().start().resume().visible().get();
+        List<Experiment> all = Experiment.load(Experiment.file(c));
+        assertEquals(1, all.size());
+        assertNotNull(a.getWindow().getDecorView().findViewWithTag("experiment_remove"));
+        a.remove(all.get(0).id);
+        assertTrue(Experiment.load(Experiment.file(c)).isEmpty());
+        assertTrue(a.getWindow().getDecorView().findViewWithTag("experiment_remove") == null);
+    }
+
+    @Test
+    public void severalTestsAreMarkedAndDeletedTogether() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        Product p = new Product();
+        p.id = "p3";
+        p.name = "Gas regulator";
+        p.price = "6000";
+        CampaignRunner.catalog(c).put(p);
+        ExperimentsActivity a = Robolectric.buildActivity(ExperimentsActivity.class,
+                new Intent(c, ExperimentsActivity.class).putExtra(ExperimentsActivity.EXTRA_PRODUCT, "p3"))
+                .create().start().resume().visible().get();
+        a.getWindow().getDecorView().findViewWithTag("experiment_start_p3").performClick();
+        List<Experiment> all = Experiment.load(Experiment.file(c));
+        assertTrue(all.size() >= 2);
+        a.getWindow().getDecorView().findViewWithTag("select_start").performClick();
+        for (Experiment e : all) {
+            assertNotNull(a.getWindow().getDecorView().findViewWithTag("select_item_" + e.id));
+            a.select.chosen.add(e.id);
+        }
+        a.draw();
+        String shown = texts(a.getWindow().getDecorView());
+        assertTrue(shown, shown.contains(all.size() + " selected"));
+        a.removeAll(new java.util.HashSet<String>(a.select.chosen));
+        assertTrue(Experiment.load(Experiment.file(c)).isEmpty());
+    }
 }
