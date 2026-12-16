@@ -50,7 +50,7 @@ final class Toolbar {
     }
 
     static boolean back(View c) {
-        return c instanceof ImageView && ("back".equals(c.getTag()) || "Back".contentEquals(String.valueOf(c.getContentDescription())));
+        return c instanceof ImageView && ("back".equals(c.getTag()) || String.valueOf(c.getContentDescription()).startsWith("Back"));
     }
 
     static void style(LinearLayout row) {
@@ -60,13 +60,16 @@ final class Toolbar {
             if (back(v)) {
                 ((ImageView) v).setImageTintList(android.content.res.ColorStateList.valueOf(Ui.TEXT));
                 v.setBackground(tile(c, true));
-                margin(v, 0, Ui.dp(c, 8));
+                fit(v);
+                margin(v, Ui.dp(c, 4), Ui.dp(c, 10));
             } else if (action(v)) {
                 if (v instanceof TextView) {
                     ((TextView) v).setTextColor(Ui.TEXT);
+                    ((TextView) v).setGravity(android.view.Gravity.CENTER);
                 }
                 v.setBackground(tile(c, false));
-                margin(v, Ui.dp(c, 4), 0);
+                fit(v);
+                margin(v, Ui.dp(c, 6), Ui.dp(c, 2));
             }
         }
     }
@@ -79,19 +82,45 @@ final class Toolbar {
         return v instanceof TextView && "⋮".contentEquals(((TextView) v).getText());
     }
 
-    /** The round back button, or a rounded action tile, with a touch ripple; 44dp inside the 48dp target. */
+    /** Every top-bar button is the same {@value #SIZE_DP}dp square, its icon centred and fitted inside. */
+    static final int SIZE_DP = 35;
+
+    static void fit(View v) {
+        android.content.Context c = v.getContext();
+        int s = Ui.dp(c, SIZE_DP), p = Ui.dp(c, 7);
+        v.setPadding(p, p, p, p);
+        v.setMinimumWidth(0);
+        v.setMinimumHeight(0);
+        if (v instanceof ImageView) {
+            ((ImageView) v).setScaleType(ImageView.ScaleType.FIT_CENTER);
+        } else if (v instanceof TextView) {
+            ((TextView) v).setMinWidth(0);
+            ((TextView) v).setMinHeight(0);
+            ((TextView) v).setPadding(0, 0, 0, 0);
+        }
+        ViewGroup.LayoutParams lp = v.getLayoutParams();
+        if (lp != null) {
+            lp.width = s;
+            lp.height = s;
+            if (lp instanceof LinearLayout.LayoutParams) {
+                ((LinearLayout.LayoutParams) lp).weight = 0;
+                ((LinearLayout.LayoutParams) lp).gravity = android.view.Gravity.CENTER_VERTICAL;
+            }
+            v.setLayoutParams(lp);
+        }
+    }
+
+    /** The round back button, or a rounded action tile, with a touch ripple. */
     static android.graphics.drawable.Drawable tile(android.content.Context c, boolean round) {
         android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
         shape.setColor(Ui.FIELD);
         if (round) {
             shape.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         } else {
-            shape.setCornerRadius(Ui.dp(c, 16));
+            shape.setCornerRadius(Ui.dp(c, 11));
         }
-        int in = Ui.dp(c, 2);
-        android.graphics.drawable.Drawable inset = new android.graphics.drawable.InsetDrawable(shape, in, in, in, in);
         return new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf((Ui.TEXT & 0x00FFFFFF) | 0x22000000), inset, inset);
+                android.content.res.ColorStateList.valueOf((Ui.TEXT & 0x00FFFFFF) | 0x22000000), shape, shape);
     }
 
     private static void margin(View v, int start, int end) {

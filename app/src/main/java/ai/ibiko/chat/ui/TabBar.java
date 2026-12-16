@@ -7,27 +7,68 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * The marketing app's five tabs along the bottom: Home, Calendar, Create, Inbox and Results. In the tab screen
- * ({@link TabsActivity}) a tab switches the page in place; the current one is lit. The chat stays in the chat.
+ * The marketing app's bar along the bottom: Home, Calendar, Inbox and Results, with a round Create button in the
+ * middle. In the tab screen ({@link TabsActivity}) a tab switches the page in place; the current one is lit. Create
+ * is not a tab: like a floating button it opens its own screen ({@link CampaignWizardActivity}) over the app.
  */
 public final class TabBar {
     private TabBar() {
     }
 
     public static final String HOME = "Home", CALENDAR = "Calendar", CREATE = "Create", INBOX = "Inbox", RESULTS = "Results";
-    static final String[] TABS = {HOME, CALENDAR, CREATE, INBOX, RESULTS};
+    /** The pages Home's pager holds. */
+    static final String[] TABS = {HOME, CALENDAR, INBOX, RESULTS};
+    /** The buttons along the bar, Create in the middle. */
+    static final String[] BAR = {HOME, CALENDAR, CREATE, INBOX, RESULTS};
     /** The bottom bar's height. */
     static final int HEIGHT_DP = 64;
 
     /** The app's tab screen opened on a tab. Brought forward, and any detail screen sitting on top of it is closed. */
     public static Intent intent(android.content.Context a, String tab) {
+        if (CREATE.equals(tab)) {
+            return create(a);
+        }
         return new Intent(a, HomeActivity.class).putExtra(TabsActivity.EXTRA_TAB, tab)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     }
 
-    /** The five tabs on a detail screen, so it can return to Home, Calendar, Create, Inbox or Results. */
+    /** The Create screen, opened on its own like a floating button's screen (no bar, a back arrow). */
+    public static Intent create(android.content.Context a) {
+        return new Intent(a, CampaignWizardActivity.class);
+    }
+
+    /**
+     * A detail screen is a screen of its own, outside Home and its tabs: no bottom bar (which made it look like Home),
+     * and a back arrow at the top when the screen has none of its own. {@code current} is no longer used.
+     */
     public static void attach(Activity a, LinearLayout root, String current) {
-        root.addView(make(a, current == null ? "" : current));
+        if (hasBack(root)) {
+            return;
+        }
+        LinearLayout head = new LinearLayout(a);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        int p = Ui.dp(a, 8);
+        head.setPadding(p, p, p, 0);
+        head.addView(Ui.back(a, v -> a.finish()));
+        root.addView(head, 0);
+    }
+
+    static boolean hasBack(android.view.View v) {
+        if (v instanceof android.widget.ImageView && Toolbar.back(v)) {
+            return true;
+        }
+        if (v instanceof android.widget.ImageView && String.valueOf(v.getContentDescription()).startsWith("Back")) {
+            return true;
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (hasBack(g.getChildAt(i))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Each tab's icon: a house, a calendar, a plus in a circle, an inbox tray and a bar chart. */
@@ -48,7 +89,11 @@ public final class TabBar {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         int p = Ui.dp(a, 8);
         bar.setPadding(p, Ui.dp(a, 4), p, Ui.dp(a, 4));
-        for (final String tab : TABS) {
+        for (final String tab : BAR) {
+            if (CREATE.equals(tab)) {
+                bar.addView(createButton(a), new LinearLayout.LayoutParams(0, Ui.dp(a, HEIGHT_DP), 1f));
+                continue;
+            }
             boolean on = tab.equals(current);
             TextView t = Ui.text(a, tab, 12, on ? Ui.TEXT : Ui.SUB, on);
             t.setGravity(Gravity.CENTER);
@@ -89,5 +134,27 @@ public final class TabBar {
             bar.addView(cell, new LinearLayout.LayoutParams(0, Ui.dp(a, HEIGHT_DP), 1f));
         }
         return bar;
+    }
+
+    /** The round Create button: never lit, it opens the Create screen. */
+    static android.view.View createButton(final Activity a) {
+        android.widget.ImageView plus = new android.widget.ImageView(a);
+        plus.setImageResource(ai.ibiko.R.drawable.ic_tab_create);
+        plus.setColorFilter(0xFFFFFFFF);
+        plus.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+        int p = Ui.dp(a, 12);
+        plus.setPadding(p, p, p, p);
+        plus.setBackground(Ui.round(a, Ui.ACCENT, 0, 26));
+        plus.setElevation(Ui.dp(a, 4));
+        plus.setTag("tab_create");
+        plus.setContentDescription("Create");
+        plus.setOnClickListener(v -> a.startActivity(create(a)));
+        Ui.press(plus);
+        android.widget.FrameLayout cell = new android.widget.FrameLayout(a);
+        cell.setOnClickListener(v -> plus.performClick());
+        cell.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        int s = Ui.dp(a, 52);
+        cell.addView(plus, new android.widget.FrameLayout.LayoutParams(s, s, Gravity.CENTER));
+        return cell;
     }
 }

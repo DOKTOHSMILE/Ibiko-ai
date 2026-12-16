@@ -22,6 +22,8 @@ import java.util.Map;
 public final class ApiPoster {
     static final String PREFS = "ibiko_api_post";
     public static final String FB_PAGE = "fb_page", FB_TOKEN = "fb_token", X_TOKEN = "x_token";
+    /** The owner's Meta app (its ID, and its secret sealed): lets a short-lived key become one that doesn't run out. */
+    public static final String FB_APP = "fb_app", FB_SECRET = "fb_secret";
     /** Whether the saved Facebook key is known to be the Page's own token. */
     static final String FB_IS_PAGE = "fb_is_page";
     static final String GRAPH = "https://graph.facebook.com/v21.0/", X_API = "https://api.x.com/2/";
@@ -55,6 +57,52 @@ public final class ApiPoster {
         e.apply();
     }
 
+    /** Saves the owner's Meta app ID and secret (the secret sealed; null keeps what is saved, "" removes it). */
+    public static void saveApp(android.content.Context c, String appId, String secret) {
+        android.content.SharedPreferences.Editor e = c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit();
+        if (appId != null) {
+            e.putString(FB_APP, appId.trim());
+        }
+        if (secret != null) {
+            e.putString(FB_SECRET, secret.trim().isEmpty() ? "" : ai.ibiko.llm.ProviderStore.seal(secret.trim()));
+        }
+        e.apply();
+    }
+
+    public static String app(android.content.Context c) {
+        return c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(FB_APP, "");
+    }
+
+    /**
+     * Makes the saved Facebook key last, right after it is saved (while it still works): with the app's ID and secret
+     * a short-lived key (Graph API Explorer's lasts about an hour) becomes a long-lived one, and that is swapped for
+     * the Page's own token, which does not run out. Off the main thread.
+     */
+    public static void prepare(android.content.Context c) {
+        facebookToken(c);
+    }
+
+    /** The URL that trades a short-lived key for a long-lived one (about 60 days). */
+    static String exchangeUrl(String appId, String secret, String token) {
+        return GRAPH + "oauth/access_token?grant_type=fb_exchange_token&client_id=" + enc(appId) + "&client_secret="
+                + enc(secret) + "&fb_exchange_token=" + enc(token);
+    }
+
+    /** A long-lived key for {@code tok}, or {@code tok} itself when there is no app saved or Facebook says no. */
+    static String longLived(android.content.Context c, String tok) {
+        String id = app(c), secret = token(c, FB_SECRET);
+        if (id.isEmpty() || secret.isEmpty() || tok.isEmpty()) {
+            return tok;
+        }
+        try {
+            String[] r = get(exchangeUrl(id, secret, tok), null);
+            String longer = pageTokenFrom(r[0], r[1]);
+            return longer.isEmpty() ? tok : longer;
+        } catch (IOException | RuntimeException e) {
+            return tok;
+        }
+    }
+
     public static String page(android.content.Context c) {
         return c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(FB_PAGE, "");
     }
@@ -80,6 +128,11 @@ public final class ApiPoster {
         android.content.SharedPreferences p = c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE);
         if (tok.isEmpty() || p.getBoolean(FB_IS_PAGE, false) || page(c).isEmpty()) {
             return tok;
+        }
+        String longer = longLived(c, tok);
+        if (!longer.equals(tok)) {
+            tok = longer;
+            p.edit().putString(FB_TOKEN, ai.ibiko.llm.ProviderStore.seal(tok)).apply();
         }
         try {
             String[] r = get(GRAPH + enc(page(c)) + "?fields=access_token&access_token=" + enc(tok), null);
@@ -244,6 +297,16 @@ public final class ApiPoster {
             + " pages_manage_posts and pages_read_engagement, Generate Access Token and tick your Page, then paste the"
             + " new token here and tap Check the keys.";
 
+    /** What to do when the Facebook key has run out. */
+    static final String EXPIRED = "the Facebook key has run out. Keys from Graph API Explorer last about an hour. Make a new one,"
+            + " and add your Meta app's App ID and App secret (Meta for Developers › your app › App settings › Basic) in"
+            + " Settings › Social media and campaigns: Ibiko then turns the key into a Page token that doesn't run out.";
+
+    static boolean expired(String why) {
+        String w = why == null ? "" : why.toLowerCase(java.util.Locale.ROOT);
+        return w.contains("session has expired") || w.contains("has expired") || w.contains("access token has expired");
+    }
+
     /** The Graph API's answer read: a post id (its link) or its error message. */
     static Sent facebookSaid(String code, String body) {
         Map<String, Object> m = json(body);
@@ -254,6 +317,9 @@ public final class ApiPoster {
         String why = MiniJson.str(MiniJson.obj(m.get("error")).get("message"), "");
         if (why.contains("publish_actions")) {
             return new Sent(false, "", PERSONAL_TOKEN);
+        }
+        if (expired(why)) {
+            return new Sent(false, "", EXPIRED);
         }
         return new Sent(false, "", "Facebook said: " + (why.isEmpty() ? "HTTP " + code : why));
     }

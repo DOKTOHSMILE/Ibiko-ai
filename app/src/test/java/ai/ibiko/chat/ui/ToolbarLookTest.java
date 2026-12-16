@@ -1,6 +1,7 @@
 package ai.ibiko.chat.ui;
 
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
@@ -29,12 +30,16 @@ public class ToolbarLookTest {
         ShadowLooper.idleMainLooper();
         View d = deals.getWindow().getDecorView();
         d.getViewTreeObserver().dispatchOnGlobalLayout();
-        assertTrue("the back arrow sits in a round button", tiled(d.findViewWithTag("back")));
+        View back = d.findViewWithTag("back");
+        assertTrue("the back arrow sits in a round button", tiled(back));
+        int s = Math.round(35 * deals.getResources().getDisplayMetrics().density);
+        assertTrue("35dp buttons", back.getLayoutParams().width == s && back.getLayoutParams().height == s);
+        assertNull("a screen of its own has no bottom bar", d.findViewWithTag("tab_home"));
     }
 
     private static boolean tiled(View v) {
         return v.getBackground() instanceof android.graphics.drawable.RippleDrawable
                 && ((android.graphics.drawable.RippleDrawable) v.getBackground()).getNumberOfLayers() > 0
-                && ((android.graphics.drawable.RippleDrawable) v.getBackground()).getDrawable(0) instanceof android.graphics.drawable.InsetDrawable;
+                && ((android.graphics.drawable.RippleDrawable) v.getBackground()).getDrawable(0) instanceof android.graphics.drawable.GradientDrawable;
     }
 }

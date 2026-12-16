@@ -73,12 +73,10 @@ public class TabsActivity extends AppCompatActivity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
         solo = !(this instanceof HomeActivity);
-        if (solo) { // its own screen: just this page, a back arrow in its header, and the tabs to go elsewhere
+        if (solo) { // a screen of its own, outside Home's pager: just this page and a back arrow in its header, no tabs
             current = openedFor;
             View v = page(current).view;
             root.addView(v, new LinearLayout.LayoutParams(-1, 0, 1f));
-            bar = TabBar.make(this, current);
-            root.addView(bar);
             setContentView(root);
             Ui.fitInsets(root);
             return;
@@ -135,9 +133,9 @@ public class TabsActivity extends AppCompatActivity {
 
     /** The page for a tab, built the first time it is asked for. */
     TabPage page(String tab) {
-        int i = index(tab);
+        int i = solo ? 0 : index(tab); // a screen of its own holds only its page
         if (pages[i] == null) {
-            TabPage p = newPage(TabBar.TABS[i]);
+            TabPage p = newPage(solo ? openedFor : TabBar.TABS[i]);
             pages[i] = p;
             p.onCreate(saved == null ? null : saved.getBundle("page_" + i));
             if (p.view == null) {
@@ -183,9 +181,6 @@ public class TabsActivity extends AppCompatActivity {
         if (cls.equals(InboxActivity.class.getName())) {
             return TabBar.INBOX;
         }
-        if (cls.equals(CampaignWizardActivity.class.getName())) {
-            return TabBar.CREATE;
-        }
         return null;
     }
 
@@ -195,6 +190,10 @@ public class TabsActivity extends AppCompatActivity {
 
     /** Shows a tab's page in place and lights its button. */
     void showTab(String tab) {
+        if (TabBar.CREATE.equals(tab)) { // not a page here: its own screen
+            startActivity(TabBar.create(this));
+            return;
+        }
         if (solo) { // another tab lives in Home's pager
             startActivity(TabBar.intent(this, tab));
             return;

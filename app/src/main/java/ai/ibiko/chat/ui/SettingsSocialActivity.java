@@ -93,8 +93,9 @@ public class SettingsSocialActivity extends SettingsActivity {
                 + " and each post's exact link is saved");
         g.addView(Ui.text(this, "Facebook posts only to a Page, not a personal profile. 1) At business.facebook.com make a business"
                 + " portfolio and add your Page to it. 2) In Meta for Developers make an app (choose that portfolio), add Pages API, then get a Page"
-                + " access token with pages_manage_posts and pages_read_engagement (Graph API Explorer, then exchange it"
-                + " for a long-lived token). A personal token for an account that manages the Page also works: Ibiko"
+                + " access token with pages_manage_posts and pages_read_engagement (Graph API Explorer). Add the app's App ID and App"
+                + " secret (App settings › Basic) once: Ibiko then turns the key into a Page token that doesn't run out;"
+                + " without them a Graph API Explorer key stops working after about an hour. A personal token for an account that manages the Page also works: Ibiko"
                 + " swaps it for the Page's own token. X: in the X developer portal make an app with Read and write, then an OAuth"
                 + " 2.0 user token with tweet.write, users.read and media.write. Leave a token box empty to keep the one"
                 + " saved.", 13, Ui.SUB, false), Ui.wide(this, 6));
@@ -103,15 +104,27 @@ public class SettingsSocialActivity extends SettingsActivity {
                 ? "Facebook Page token: saved" : "Facebook Page access token", "", true, false);
         final android.widget.EditText x = Ui.field(this, ai.ibiko.social.ApiPoster.has(this, ai.ibiko.social.ApiPoster.X_TOKEN)
                 ? "X token: saved" : "X OAuth 2.0 user token", "", true, false);
+        final android.widget.EditText appId = Ui.field(this, "Meta App ID (so the key doesn't run out)",
+                ai.ibiko.social.ApiPoster.app(this), false, false);
+        appId.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        final android.widget.EditText appSecret = Ui.field(this, ai.ibiko.social.ApiPoster.has(this, ai.ibiko.social.ApiPoster.FB_SECRET)
+                ? "Meta App secret: saved" : "Meta App secret", "", true, false);
         g.addView(page, Ui.wide(this, 8));
+        g.addView(appId, Ui.wide(this, 8));
+        g.addView(appSecret, Ui.wide(this, 8));
         g.addView(fb, Ui.wide(this, 8));
         g.addView(x, Ui.wide(this, 8));
         TextView save = Ui.button(this, "Save", true);
         save.setOnClickListener(v -> {
             String f = fb.getText().toString(), t = x.getText().toString();
+            String s = appSecret.getText().toString();
+            ai.ibiko.social.ApiPoster.saveApp(this, appId.getText().toString(), s.trim().isEmpty() ? null : s);
             ai.ibiko.social.ApiPoster.save(this, page.getText().toString(), f.trim().isEmpty() ? null : f, t.trim().isEmpty() ? null : t);
             fb.setText("");
             x.setText("");
+            appSecret.setText("");
+            final android.content.Context app = getApplicationContext();
+            ai.ibiko.Background.run("ibiko-fb-prepare", () -> ai.ibiko.social.ApiPoster.prepare(app)); // while the new key still works
             android.widget.Toast.makeText(this, "Saved. Campaigns post through the APIs that have a key.",
                     android.widget.Toast.LENGTH_SHORT).show();
         });

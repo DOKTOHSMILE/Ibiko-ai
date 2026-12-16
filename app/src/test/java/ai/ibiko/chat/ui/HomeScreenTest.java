@@ -58,8 +58,9 @@ public class HomeScreenTest {
         assertTrue(all, all.contains("Boost Ankara gown: \u20a630,000"));
         assertTrue(all, all.contains("Assumed, please check:"));
         a.getWindow().getDecorView().findViewWithTag("plan_approve").performClick();
-        assertEquals("the plan's yes opens the Create tab in place, not a new screen", TabBar.CREATE, a.current());
-        org.junit.Assert.assertNull(org.robolectric.Shadows.shadowOf(a).getNextStartedActivity());
+        assertEquals("the plan's yes opens the Create screen of its own", CampaignWizardActivity.class.getName(),
+                org.robolectric.Shadows.shadowOf(a).getNextStartedActivity().getComponent().getClassName());
+        assertEquals(TabBar.HOME, a.current());
         boolean remembered = false;
         for (ai.ibiko.marketing.MarketingMemory.Fact f : ai.ibiko.marketing.MarketingMemory.of(c).all()) {
             remembered |= "strategy".equals(f.topic) && f.verified && f.text.contains("Ankara gown");
@@ -105,6 +106,7 @@ public class HomeScreenTest {
         android.widget.TextView business = (android.widget.TextView) a.getWindow().getDecorView().findViewWithTag("home_business");
         org.junit.Assert.assertTrue("the business pill has padding inside its outline",
                 business.getPaddingLeft() >= Ui.dp(a, 12) && business.getPaddingRight() >= Ui.dp(a, 12));
+        org.junit.Assert.assertEquals("the business pill is as tall as the bar's buttons", Ui.dp(a, 35), business.getLayoutParams().height);
         a.page(HomeActivity.Page.class).open("Settings");
         android.content.Intent settings = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
         org.junit.Assert.assertEquals(SettingsActivity.class.getName(), settings.getComponent().getClassName());
@@ -128,8 +130,8 @@ public class HomeScreenTest {
         assertTrue(all, all.contains("Stop everything"));
         assertTrue(all, all.contains("Your campaigns") && all.contains("Products") && all.contains("Results"));
         a.getWindow().getDecorView().findViewWithTag("home_plan").performClick();
-        assertEquals("planning a week is the Create tab, not the old campaign list", TabBar.CREATE, a.current());
-        org.junit.Assert.assertNull(org.robolectric.Shadows.shadowOf(a).getNextStartedActivity());
+        assertEquals("planning a week opens Create, not the old campaign list", CampaignWizardActivity.class.getName(),
+                org.robolectric.Shadows.shadowOf(a).getNextStartedActivity().getComponent().getClassName());
     }
 
     @Test

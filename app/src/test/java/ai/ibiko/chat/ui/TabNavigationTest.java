@@ -70,10 +70,7 @@ public class TabNavigationTest {
         assertNull("no close", withDescription(root, "Close"));
         View back = withDescription(root, "Back");
         assertNotNull(back);
-        root.findViewWithTag("tab_calendar").performClick(); // another tab opens in Home's pager
-        android.content.Intent go = Shadows.shadowOf(a).getNextStartedActivity();
-        assertEquals(HomeActivity.class.getName(), go.getComponent().getClassName());
-        assertEquals(TabBar.CALENDAR, go.getStringExtra(TabsActivity.EXTRA_TAB));
+        assertNull("no bottom bar: it is a screen of its own", root.findViewWithTag("tab_calendar"));
         back.performClick();
         assertTrue(a.isFinishing());
     }
