@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The one top bar of the four tabs (Home, Calendar, Inbox, Activity): the page's name, the business, the AI model
-     (added in code), Ibiko's chat and the menu. Colours are set in code (light or dark). -->
+     (added in code), Ibiko's chat, notifications and the menu. Colours are set in code (light or dark). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:orientation="horizontal"
     android:id="@+id/page_head"
@@ -35,6 +35,37 @@
         android:contentDescription="Chat with Ibiko"
         android:src="@drawable/ic_ibiko_chat"
         android:tag="home_chat" />
+
+    <!-- Notifications: the bell, with the number not yet read on its corner -->
+    <FrameLayout
+        android:id="@+id/home_notices_box"
+        android:layout_width="48dp"
+        android:layout_height="48dp">
+
+        <ImageView
+            android:id="@+id/home_notices"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="Notifications"
+            android:src="@drawable/ic_notifications"
+            android:tag="home_notices" />
+
+        <TextView
+            android:id="@+id/home_notices_count"
+            android:layout_width="wrap_content"
+            android:layout_height="18dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="4dp"
+            android:layout_marginEnd="2dp"
+            android:gravity="center"
+            android:minWidth="18dp"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:tag="home_notices_count"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <TextView
         android:id="@+id/home_menu"

@@ -124,6 +124,10 @@
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
         <activity
+            android:name=".chat.ui.MediaViewActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Ibiko" />
+        <activity
             android:name=".chat.ui.MediaPlayActivity"
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />

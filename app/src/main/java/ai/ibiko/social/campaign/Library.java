@@ -21,6 +21,8 @@ public final class Library {
         public final List<String> usedBy = new ArrayList<String>();
         /** The campaign it came from first. */
         public String campaign = "";
+        /** A video Ibiko made for a post (made again when deleted, if the post hasn't gone out). */
+        public boolean made;
 
         Media(String path) {
             this.path = path;
@@ -57,7 +59,11 @@ public final class Library {
         for (Campaign c : newest) {
             for (Campaign.Item it : c.items) {
                 if (video != null) {
-                    add(out, c, video.apply(c, it), c.name + ": " + CampaignRunner.shown(it.network) + " " + it.code(), exists);
+                    String v = video.apply(c, it);
+                    add(out, c, v, c.name + ": " + CampaignRunner.shown(it.network) + " " + it.code(), exists);
+                    if (v != null && out.containsKey(v) && !v.equals(it.imagePath)) {
+                        out.get(v).made = true;
+                    }
                 }
                 add(out, c, it.imagePath, c.name + ": " + CampaignRunner.shown(it.network) + " " + it.code(), exists);
                 for (String p : it.photos) {
@@ -85,6 +91,55 @@ public final class Library {
         if (!m.usedBy.contains(use)) {
             m.usedBy.add(use);
         }
+    }
+
+    /**
+     * The files grouped by the day they were made, newest day first and newest first within a day, as a phone's gallery
+     * shows them. {@code time}: a file's time (its last change); {@code now}: the time to say Today and Yesterday by.
+     */
+    public static Map<String, List<Media>> byDay(List<Media> files, java.util.function.ToLongFunction<String> time, long now) {
+        List<Media> sorted = new ArrayList<Media>(files);
+        Map<String, Long> at = new java.util.HashMap<String, Long>();
+        for (Media m : sorted) {
+            at.put(m.path, time.applyAsLong(m.path));
+        }
+        sorted.sort((a, b) -> Long.compare(at.get(b.path), at.get(a.path)));
+        Map<String, List<Media>> out = new LinkedHashMap<String, List<Media>>();
+        for (Media m : sorted) {
+            out.computeIfAbsent(dayLabel(at.get(m.path), now), k -> new ArrayList<Media>()).add(m);
+        }
+        return out;
+    }
+
+    /** "Today", "Yesterday", "Monday 14 December" (this year) or "14 December 2025" (an earlier year). */
+    public static String dayLabel(long t, long now) {
+        java.util.Calendar day = java.util.Calendar.getInstance(), today = java.util.Calendar.getInstance();
+        day.setTimeInMillis(t);
+        today.setTimeInMillis(now);
+        int y = day.get(java.util.Calendar.YEAR), ty = today.get(java.util.Calendar.YEAR);
+        int d = day.get(java.util.Calendar.DAY_OF_YEAR), td = today.get(java.util.Calendar.DAY_OF_YEAR);
+        java.util.Calendar before = (java.util.Calendar) today.clone();
+        before.add(java.util.Calendar.DAY_OF_YEAR, -1);
+        if (y == ty && d == td) {
+            return "Today";
+        }
+        if (y == before.get(java.util.Calendar.YEAR) && d == before.get(java.util.Calendar.DAY_OF_YEAR)) {
+            return "Yesterday";
+        }
+        return new java.text.SimpleDateFormat(y == ty ? "EEEE d MMMM" : "d MMMM yyyy", java.util.Locale.ENGLISH)
+                .format(new java.util.Date(t));
+    }
+
+    /** A file's size in words: "820 KB", "4.2 MB". */
+    public static String size(long bytes) {
+        if (bytes < 1024) {
+            return bytes + " B";
+        }
+        if (bytes < 1024 * 1024) {
+            return Math.round(bytes / 1024.0) + " KB";
+        }
+        double mb = bytes / (1024.0 * 1024.0);
+        return (mb < 10 ? String.format(java.util.Locale.ROOT, "%.1f", mb) : String.valueOf(Math.round(mb))) + " MB";
     }
 
     /** Every post that went out (not handed over to share by hand), best first; ties newest first. */
