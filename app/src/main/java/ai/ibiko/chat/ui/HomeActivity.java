@@ -95,12 +95,12 @@ public class HomeActivity extends TabsActivity {
             business.setCompoundDrawablePadding(Ui.dp(this, 6));
             Ui.capsule(business);
             business.setOnClickListener(v -> switchBusiness());
-            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, Ui.dp(this, Toolbar.SIZE_DP));
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, Ui.dp(this, Toolbar.TARGET_DP));
             bl.rightMargin = Ui.dp(this, 6);
             head.addView(business, bl);
             // the AI model that plans the marketing: one tap to change it
             TextView model = ModelPicker.pill(this, host);
-            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, Ui.dp(this, Toolbar.SIZE_DP));
+            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, Ui.dp(this, Toolbar.TARGET_DP));
             ml.rightMargin = Ui.dp(this, 2);
             head.addView(model, ml);
             TextView more = Ui.text(this, "\u22EE", 22, Ui.TEXT, true);

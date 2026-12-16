@@ -106,7 +106,8 @@ public class HomeScreenTest {
         android.widget.TextView business = (android.widget.TextView) a.getWindow().getDecorView().findViewWithTag("home_business");
         org.junit.Assert.assertTrue("the business pill has padding inside its outline",
                 business.getPaddingLeft() >= Ui.dp(a, 12) && business.getPaddingRight() >= Ui.dp(a, 12));
-        org.junit.Assert.assertEquals("the business pill is as tall as the bar's buttons", Ui.dp(a, 35), business.getLayoutParams().height);
+        org.junit.Assert.assertEquals("the business pill is 48dp to tap", Ui.dp(a, 48), business.getLayoutParams().height);
+        org.junit.Assert.assertTrue("drawn as a 35dp pill inside", ((android.graphics.drawable.RippleDrawable) business.getBackground()).getDrawable(0) instanceof android.graphics.drawable.InsetDrawable);
         a.page(HomeActivity.Page.class).open("Settings");
         android.content.Intent settings = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
         org.junit.Assert.assertEquals(SettingsActivity.class.getName(), settings.getComponent().getClassName());

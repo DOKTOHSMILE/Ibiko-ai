@@ -61,7 +61,7 @@ final class Toolbar {
                 ((ImageView) v).setImageTintList(android.content.res.ColorStateList.valueOf(Ui.TEXT));
                 v.setBackground(tile(c, true));
                 fit(v);
-                margin(v, Ui.dp(c, 4), Ui.dp(c, 10));
+                margin(v, 0, Ui.dp(c, 4));
             } else if (action(v)) {
                 if (v instanceof TextView) {
                     ((TextView) v).setTextColor(Ui.TEXT);
@@ -69,7 +69,7 @@ final class Toolbar {
                 }
                 v.setBackground(tile(c, false));
                 fit(v);
-                margin(v, Ui.dp(c, 6), Ui.dp(c, 2));
+                margin(v, 0, 0);
             }
         }
     }
@@ -85,9 +85,17 @@ final class Toolbar {
     /** Every top-bar button is the same {@value #SIZE_DP}dp square, its icon centred and fitted inside. */
     static final int SIZE_DP = 35;
 
+    /** The tap area around each button: 48dp, so it is easy to hit; the tile drawn in it is {@value #SIZE_DP}dp. */
+    static final int TARGET_DP = 48;
+
+    /** The gap between the 48dp tap area and the 35dp tile drawn inside it, on each side. */
+    static int gap(android.content.Context c) {
+        return (Ui.dp(c, TARGET_DP) - Ui.dp(c, SIZE_DP)) / 2;
+    }
+
     static void fit(View v) {
         android.content.Context c = v.getContext();
-        int s = Ui.dp(c, SIZE_DP), p = Ui.dp(c, 7);
+        int s = Ui.dp(c, TARGET_DP), p = gap(c) + Ui.dp(c, 7);
         v.setPadding(p, p, p, p);
         v.setMinimumWidth(0);
         v.setMinimumHeight(0);
@@ -119,8 +127,10 @@ final class Toolbar {
         } else {
             shape.setCornerRadius(Ui.dp(c, 11));
         }
+        int in = gap(c);
+        android.graphics.drawable.Drawable inset = new android.graphics.drawable.InsetDrawable(shape, in, in, in, in);
         return new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf((Ui.TEXT & 0x00FFFFFF) | 0x22000000), shape, shape);
+                android.content.res.ColorStateList.valueOf((Ui.TEXT & 0x00FFFFFF) | 0x22000000), inset, inset);
     }
 
     private static void margin(View v, int start, int end) {

@@ -137,9 +137,10 @@ final class Ui {
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setSingleLine(true);
         t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12);
-        t.setMinHeight(dp(c, Toolbar.SIZE_DP));
-        t.setMinimumWidth(dp(c, Toolbar.SIZE_DP));
-        t.setBackground(round(c, SURFACE, LINE, Toolbar.SIZE_DP / 2));
+        t.setMinHeight(dp(c, Toolbar.TARGET_DP)); // 48dp to tap; the pill drawn in it is 35dp tall
+        t.setMinimumWidth(dp(c, Toolbar.TARGET_DP));
+        int g = Toolbar.gap(c);
+        t.setBackground(new android.graphics.drawable.InsetDrawable(round(c, SURFACE, LINE, Toolbar.SIZE_DP / 2), 0, g, 0, g));
         press(t);
         int x = dp(c, 12);
         t.setPadding(x, 0, x, 0);
