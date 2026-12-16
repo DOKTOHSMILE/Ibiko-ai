@@ -80,6 +80,7 @@ public class DealsActivity extends AppCompatActivity implements Refreshable {
     @Override
     protected void onResume() {
         super.onResume();
+        ai.ibiko.marketing.MarketWorker.keep(this); // the 6-hourly marketplace check for open deals
         draw();
     }
 
@@ -202,6 +203,17 @@ public class DealsActivity extends AppCompatActivity implements Refreshable {
         if (PriceSites.SITES.length % 2 == 1 && row != null) {
             row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         }
+        if (d.stage == Deal.Stage.SOURCING) {
+            body.addView(Ui.text(this, watchLine(d, System.currentTimeMillis()), 13, Ui.SUB, false), Ui.wide(this, 10));
+            TextView check = Ui.button(this, "Check now", false);
+            check.setTag("deal_check_now");
+            check.setOnClickListener(v -> {
+                boolean on = ai.ibiko.marketing.MarketWorker.now(this, d.id);
+                Toast.makeText(this, on ? "Checking Jiji, Jumia and Konga. New listings show up here." : "Couldn't start the check. Try again.",
+                        Toast.LENGTH_SHORT).show();
+            });
+            body.addView(check, Ui.wide(this, 6));
+        }
 
         // what was found
         body.addView(Cards.label(this, "Listings (only you see these)"), Ui.wide(this, 18));
@@ -225,7 +237,7 @@ public class DealsActivity extends AppCompatActivity implements Refreshable {
             }
             card.addView(top);
             card.addView(Ui.text(this, o.title, 14, Ui.TEXT, false));
-            String meta = o.site + (o.condition.isEmpty() ? "" : " · " + o.condition) + (o.seller.isEmpty() ? "" : " · " + o.seller);
+            String meta = o.site + (o.found ? " · found by Ibiko" : "") + (o.condition.isEmpty() ? "" : " · " + o.condition) + (o.seller.isEmpty() ? "" : " · " + o.seller);
             card.addView(Ui.text(this, meta, 12, Ui.SUB, false));
             LinearLayout acts = new LinearLayout(this);
             TextView use = Ui.button(this, "Buy from this", false);
@@ -241,6 +253,9 @@ public class DealsActivity extends AppCompatActivity implements Refreshable {
             acts.addView(open, ol);
             TextView drop = Ui.button(this, "Remove", false);
             drop.setOnClickListener(v -> {
+                if (!o.url.isEmpty() && !d.dismissed.contains(o.url)) {
+                    d.dismissed.add(o.url); // the background check won't bring it back
+                }
                 d.offers.remove(at);
                 if (d.chosen == at) {
                     d.chosen = -1;
@@ -643,5 +658,17 @@ public class DealsActivity extends AppCompatActivity implements Refreshable {
 
     static String trim(double d) {
         return d == Math.floor(d) ? String.valueOf((long) d) : String.valueOf(d);
+    }
+
+    /** When the marketplaces were last checked for this deal, in plain words. */
+    static String watchLine(Deal d, long now) {
+        String when;
+        if (d.watched <= 0) {
+            when = "Not checked yet.";
+        } else {
+            long min = Math.max(0, (now - d.watched) / 60_000);
+            when = "Last checked " + (min < 1 ? "just now." : min < 60 ? min + " min ago." : (min / 60) + " h ago.");
+        }
+        return "Ibiko checks Jiji, Jumia and Konga for this every 6 hours and adds the cheapest matches. " + when;
     }
 }

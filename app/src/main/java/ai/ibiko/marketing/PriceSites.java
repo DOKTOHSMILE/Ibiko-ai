@@ -66,7 +66,7 @@ public final class PriceSites {
             + "return JSON.stringify({url:location.href,title:document.title,ld:ld,meta:meta,"
             + "text:(document.body?document.body.innerText:'').slice(0,4000)})})()";
 
-    private static final Pattern NAIRA = Pattern.compile("(?:₦|NGN|N)\\s?([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{3,9})(?:\\.[0-9]{2})?");
+    static final Pattern NAIRA = Pattern.compile("(?:₦|NGN|N)\\s?([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{3,9})(?:\\.[0-9]{2})?");
 
     /**
      * The listing in what {@link #READER} returned: price from the page's product data first, then its price tags,
