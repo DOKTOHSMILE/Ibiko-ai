@@ -255,6 +255,8 @@ public final class AdPoster {
          * collage of two to four; empty for a poster without them. The words keep the left.
          */
         public final List<String> framed = new ArrayList<String>();
+        /** The product photo with its background taken away (a transparent PNG address), set on the poster's plain ground; "" for none. */
+        public String cutout = "";
         /** The creative director's choices ("" or empty: the poster's own): style, trade, colours, call to act, benefits. */
         public String style = "", trade = "", cta = "";
         public final List<String> colors = new ArrayList<String>(), benefits = new ArrayList<String>();
@@ -304,9 +306,10 @@ public final class AdPoster {
         String font = "luxury".equals(style) ? "Playfair Display" : "minimal".equals(style) ? "Outfit"
                 : "corporate".equals(style) ? "Poppins" : "Montserrat";
         List<String> frames = art.framed.size() > 4 ? art.framed.subList(0, 4) : art.framed;
-        boolean framed = !frames.isEmpty();
+        boolean cutOut = frames.isEmpty() && art.cutout != null && !art.cutout.isEmpty();
+        boolean framed = !frames.isEmpty() || cutOut; // either takes the poster's right, the words keep the left
         if (framed) {
-            photo = ""; // the drawn ground, the owner's photos framed on it
+            photo = ""; // the plain ground, the owner's photos (or the cut-out product) on it
         }
         boolean hasPhoto = photo != null && !photo.isEmpty();
 
@@ -354,8 +357,7 @@ public final class AdPoster {
                 .append(".abs{position:absolute}.sans{font-family:Inter,Roboto,sans-serif}")
                 .append("h1{margin:0;font-size:").append(size).append("px;line-height:1.02;font-weight:900;letter-spacing:").append(upper ? "-1px" : "-.5px")
                 .append(";").append(upper ? "text-transform:uppercase;" : "").append("}")
-                .append(".lit{background:linear-gradient(180deg,").append(lighten(accent)).append(',').append(accent).append(" 55%,").append(darken(accent))
-                .append(");-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 ").append(DesignGen.rgba(darken(deep), .8)).append(")}")
+                .append(".lit{color:").append(accent).append(";filter:drop-shadow(0 4px 0 ").append(DesignGen.rgba(darken(deep), .8)).append(")}")
                 .append(".plain{color:").append(light ? deep : "#fff").append(";filter:drop-shadow(0 4px 0 ").append(DesignGen.rgba(darken(deep), .6)).append(")}")
                 .append("</style></head><body>");
 
@@ -366,7 +368,7 @@ public final class AdPoster {
             s.append("<div class='abs' style=\"inset:0;background:linear-gradient(90deg,").append(DesignGen.rgba(light ? "#ffffff" : deep, .92)).append(" 0%,")
                     .append(DesignGen.rgba(light ? "#ffffff" : deep, .55)).append(" 48%,transparent 75%)\"></div>");
         } else {
-            s.append(scene("luxury".equals(style) ? "night" : light ? "soft" : t.scene, deep, main, accent, w, h, r));
+            // no photo: the brand's one plain colour (the body's), so the words and the product carry the poster
         }
 
         // layer 2: the brand
@@ -394,7 +396,9 @@ public final class AdPoster {
 
         int bottomBar = Math.max(96, Math.min(132, h * 12 / 100));
         String comp = composition(it.seed, ai.ibiko.brain.MiniJson.str(asked.get("layout"), ""));
-        if (framed) {
+        if (cutOut) {
+            s.append(cutout(art.cutout, w, h, pad, bottomBar, light));
+        } else if (framed) {
             s.append(frames(frames, w, h, pad, bottomBar, accent));
         }
         if (!wide && !framed && !"classic".equals(comp)) {
@@ -447,9 +451,12 @@ public final class AdPoster {
             }
         }
         String tilt = "bold".equals(style) ? "-2deg" : "0deg";
+        // a tall poster on the plain ground: the words sit together in the middle, not split to the top and the bottom
+        boolean plainTall = !hasPhoto && !framed && !wide && h > w * 1.2;
         String panelBg = light ? "transparent" : "luxury".equals(style) ? "rgba(0,0,0,.55)" : DesignGen.rgba(deep, hasPhoto ? .82 : .9);
         s.append("<div class='abs' style=\"left:").append(pad).append("px;right:").append(right).append("px;top:").append(top).append("px;bottom:")
-                .append(bottomBar + 28).append("px;display:flex;flex-direction:column;gap:").append(gap).append("px\">");
+                .append(bottomBar + 28).append("px;display:flex;flex-direction:column;gap:").append(gap).append("px")
+                .append(plainTall ? ";justify-content:center" : "").append("\">");
         s.append("<div style=\"align-self:flex-start;width:").append(panel).append("px;padding:").append(light ? "0" : "32px 32px 32px")
                 .append(";border-radius:").append("corporate".equals(style) ? 8 : 28).append("px;background:").append(panelBg)
                 .append(light ? "" : ";border:2px solid " + DesignGen.rgba(accent, .55) + ";box-shadow:0 24px 60px rgba(0,0,0,.35)")
@@ -462,7 +469,7 @@ public final class AdPoster {
                             + tilt + ");box-shadow:0 10px 24px rgba(0,0,0,.3)")
                     .append("\">").append(line).append("</div>");
         }
-        s.append("<div style=\"flex:1\"></div>");
+        s.append(plainTall ? "<div style=\"height:24px\"></div>" : "<div style=\"flex:1\"></div>");
         int tilesAt = s.length(); // a row of their own goes here when the tiles don't fit beside the call to act
         s.append("<div style=\"display:flex;align-items:center;gap:18px;min-height:").append(Math.max(86, wide || tileRow ? 0 : tile)).append("px\">")
                 .append("<div style=\"padding:16px 30px;white-space:nowrap;background:linear-gradient(180deg,").append(lighten(cta)).append(',').append(cta)
@@ -579,74 +586,18 @@ public final class AdPoster {
         return s.toString();
     }
 
-    /** A scene for posters without a photo: fields under a sky for property, a glow grid for tech, and so on. */
-    static String scene(String kind, String deep, String main, String accent, int w, int h, Random r) {
-        StringBuilder s = new StringBuilder("<svg class='abs' style='inset:0' width='").append(w).append("' height='").append(h)
-                .append("' viewBox='0 0 ").append(w).append(' ').append(h).append("'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'>");
-        switch (kind) {
-            case "fields": {
-                int sky = r.nextInt(4); // day, golden hour, dusk, or the plots seen from above
-                if (sky == 3) {
-                    s.append("<stop offset='0' stop-color='#5c8f3a'/><stop offset='1' stop-color='#3d6e28'/></linearGradient></defs>")
-                            .append("<rect width='100%' height='100%' fill='url(#g)'/>");
-                    plots(s, w, h, r, accent);
-                    break;
-                }
-                String[] skies = {"#2f86d6,#9fd3f5,#d9f0ff", "#f08a4b,#f7c56b,#fde7b0", "#3b2a6b,#b5578f,#f39c7a"};
-                String[] c3 = skies[sky].split(",");
-                s.append("<stop offset='0' stop-color='").append(c3[0]).append("'/><stop offset='.55' stop-color='").append(c3[1])
-                        .append("'/><stop offset='1' stop-color='").append(c3[2]).append("'/></linearGradient></defs>")
-                        .append("<rect width='100%' height='100%' fill='url(#g)'/>");
-                if (sky > 0) { // the sun low over the horizon
-                    s.append("<circle cx='").append(w / 5 + r.nextInt(w * 3 / 5)).append("' cy='").append(h * 40 / 100).append("' r='").append(w / 9)
-                            .append("' fill='#fff3c4' opacity='.9'/>");
-                }
-                for (int i = 0; i < 5; i++) { // clouds
-                    int cx = r.nextInt(w), cy = 60 + r.nextInt(h / 4);
-                    s.append("<g fill='#fff' opacity='.85'><ellipse cx='").append(cx).append("' cy='").append(cy).append("' rx='90' ry='34'/><ellipse cx='")
-                            .append(cx + 50).append("' cy='").append(cy - 22).append("' rx='60' ry='36'/></g>");
-                }
-                int hz = h * 46 / 100;
-                s.append("<path d='M0 ").append(hz).append(" C ").append(w / 4).append(' ').append(hz - 40).append(", ").append(w / 2).append(' ').append(hz + 30)
-                        .append(", ").append(w).append(' ').append(hz - 20).append(" L ").append(w).append(' ').append(h).append(" L 0 ").append(h).append(" Z' fill='#4f9d3a'/>");
-                s.append("<path d='M0 ").append(hz + 90).append(" C ").append(w / 3).append(' ').append(hz + 40).append(", ").append(w * 2 / 3).append(' ').append(hz + 130)
-                        .append(", ").append(w).append(' ').append(hz + 70).append(" L ").append(w).append(' ').append(h).append(" L 0 ").append(h).append(" Z' fill='#3b8a2c'/>");
-                for (int i = 0; i < 9; i++) { // trees on the horizon
-                    int tx = r.nextInt(w), ty = hz - 10 + r.nextInt(30);
-                    s.append("<circle cx='").append(tx).append("' cy='").append(ty - 24).append("' r='").append(22 + r.nextInt(18)).append("' fill='#2d6a22'/>");
-                }
-                for (int i = 0; i < 10; i++) { // survey pegs
-                    int px = w / 2 + r.nextInt(w / 2), py = hz + 120 + r.nextInt(h / 4);
-                    s.append("<rect x='").append(px).append("' y='").append(py).append("' width='8' height='34' fill='#f3f3f3'/>");
-                }
-                break;
-            }
-            case "night":
-                s.append("<stop offset='0' stop-color='#1a1a1a'/><stop offset='1' stop-color='#050505'/></linearGradient></defs><rect width='100%' height='100%' fill='url(#g)'/>")
-                        .append("<circle cx='").append(w * 3 / 4).append("' cy='").append(h / 3).append("' r='").append(w / 3).append("' fill='").append(accent).append("' opacity='.12'/>")
-                        .append("<path d='M0 ").append(h * 7 / 10).append(" L ").append(w).append(' ').append(h / 2).append("' stroke='").append(accent).append("' stroke-width='3' opacity='.5'/>");
-                break;
-            case "grid":
-                s.append("<stop offset='0' stop-color='").append(main).append("'/><stop offset='1' stop-color='").append(deep).append("'/></linearGradient>")
-                        .append("<pattern id='p' width='54' height='54' patternUnits='userSpaceOnUse'><path d='M54 0H0V54' fill='none' stroke='#fff' stroke-opacity='.08'/></pattern></defs>")
-                        .append("<rect width='100%' height='100%' fill='url(#g)'/><rect width='100%' height='100%' fill='url(#p)'/>")
-                        .append("<circle cx='").append(w * 4 / 5).append("' cy='").append(h * 2 / 5).append("' r='").append(w / 4).append("' fill='").append(accent).append("' opacity='.25'/>");
-                break;
-            case "warm":
-                s.append("<stop offset='0' stop-color='").append(main).append("'/><stop offset='1' stop-color='").append(deep).append("'/></linearGradient></defs>")
-                        .append("<rect width='100%' height='100%' fill='url(#g)'/>");
-                for (int i = 0; i < 6; i++) {
-                    s.append("<circle cx='").append(r.nextInt(w)).append("' cy='").append(r.nextInt(h)).append("' r='").append(60 + r.nextInt(140)).append("' fill='")
-                            .append(accent).append("' opacity='.14'/>");
-                }
-                break;
-            default:
-                s.append("<stop offset='0' stop-color='#ffffff'/><stop offset='1' stop-color='").append(DesignGen.rgba(main, .18)).append("'/></linearGradient></defs>")
-                        .append("<rect width='100%' height='100%' fill='#f7f5ef'/><rect width='100%' height='100%' fill='url(#g)'/>")
-                        .append("<circle cx='").append(w * 4 / 5).append("' cy='").append(h / 3).append("' r='").append(w / 3).append("' fill='").append(main).append("' opacity='.12'/>")
-                        .append("<circle cx='").append(w * 9 / 10).append("' cy='").append(h * 3 / 4).append("' r='").append(w / 6).append("' fill='").append(accent).append("' opacity='.18'/>");
-        }
-        return s.append("</svg>").toString();
+    /**
+     * The cut-out product on the poster's right, between the brand line and the contact bar: whole (never cropped), on
+     * a soft round light of the ground's own colour, with a shadow under it so it stands on the poster.
+     */
+    static String cutout(String photo, int w, int h, int pad, int bottomBar, boolean light) {
+        int x0 = w * 50 / 100, x1 = w - pad / 2, y0 = pad + 140, y1 = h - bottomBar - 30;
+        int fw = x1 - x0, fh = y1 - y0, d = Math.min(fw, fh) * 9 / 10;
+        return "<div class='abs' style=\"left:" + (x0 + (fw - d) / 2) + "px;top:" + (y0 + (fh - d) / 2) + "px;width:" + d + "px;height:" + d
+                + "px;border-radius:50%;background:radial-gradient(circle," + DesignGen.rgba(light ? "#000000" : "#ffffff", light ? .06 : .14)
+                + " 0%,transparent 70%)\"></div>"
+                + "<img src=\"" + DesignGen.esc(photo) + "\" class='abs' style=\"left:" + x0 + "px;top:" + y0 + "px;width:" + fw + "px;height:" + fh
+                + "px;object-fit:contain;filter:drop-shadow(0 26px 30px rgba(0,0,0,.45))\">";
     }
 
     /** Plots of land from above: fenced squares in shades of green, a road through them and pegs at the corners. */
@@ -721,7 +672,8 @@ public final class AdPoster {
             }
             s.append(ctaHtml).append("<div style=\"display:flex;flex-wrap:wrap;justify-content:center;gap:12px\">").append(chips).append("</div></div>");
         } else if ("split".equals(comp)) {
-            int panelTop = h * (h > w * 1.5 ? 44 : h > w * 1.2 ? 34 : 38) / 100;
+            int panelTop = !hasPhoto ? h * 20 / 100 // no photo above to show: the words take the poster
+                    : h * (h > w * 1.5 ? 44 : h > w * 1.2 ? 34 : 38) / 100;
             int room = h - bottomBar - 30 - (panelTop + h * 6 / 100); // the panel's height for its words
             boolean roomy = room > 640;
             int words4 = room - 110 - (line.isEmpty() ? 0 : 70) - (roomy ? 70 : 0); // what the headline may take
@@ -735,14 +687,16 @@ public final class AdPoster {
                     .append("<div class='abs' style=\"left:0;right:0;top:").append(panelTop - 6).append("px;height:14px;background:").append(accent)
                     .append(";clip-path:polygon(0 85%,100% 0,100% 30%,0 100%)\"></div>");
             s.append("<div class='abs' style=\"left:").append(pad).append("px;right:").append(pad).append("px;top:").append(panelTop + h * 6 / 100)
-                    .append("px;bottom:").append(bottomBar + 30).append("px;display:flex;flex-direction:column;gap:22px\">")
+                    .append("px;bottom:").append(bottomBar + 30).append("px;display:flex;flex-direction:column;gap:22px")
+                    .append(!hasPhoto && h > w * 1.2 ? ";justify-content:center" : "").append("\">")
                     .append("<h1 style=\"font-size:").append(size).append("px\">").append(lit).append("</h1>");
             if (!line.isEmpty()) {
                 s.append("<div class='sans' style=\"font-weight:600;font-size:").append(line.length() > 50 ? 28 : 34).append("px;line-height:1.3;color:")
                         .append(light ? deep : DesignGen.rgba("#ffffff", .9)).append(";border-left:8px solid ").append(accent).append(";padding-left:18px\">")
                         .append(line).append("</div>");
             }
-            s.append("<div style=\"flex:1\"></div><div style=\"display:flex;align-items:center;gap:16px;flex-wrap:wrap\">").append(ctaHtml)
+            s.append(!hasPhoto && h > w * 1.2 ? "<div style=\"height:20px\"></div>" : "<div style=\"flex:1\"></div>")
+                    .append("<div style=\"display:flex;align-items:center;gap:16px;flex-wrap:wrap\">").append(ctaHtml)
                     .append(roomy ? chips : new StringBuilder()).append("</div></div>");
         } else { // stamp
             s.append(onDark);

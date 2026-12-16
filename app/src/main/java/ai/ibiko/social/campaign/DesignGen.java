@@ -7,9 +7,7 @@ import java.util.Random;
 
 /**
  * Pictures made fresh by a formula, never a fixed template: from a seed it picks a colour harmony (a base hue and
- * its complementary, analogous or triadic partners, in a light or dark mood), a background (glowing mesh, gradient,
- * diagonal split, grid or dots), decoration (rings, blobs, sparkles, waves, bars, triangles, dot fields, each
- * placed, sized and turned at random), a layout (where the words sit: top, centre, bottom, a card, a split), and the
+ * its complementary, analogous or triadic partners, in a light or dark mood) laid as one plain ground, a layout (where the words sit: top, centre, bottom, a card, a split), and the
  * type (one of six web fonts, its weight and case, one word lit in the accent colour). Every post gets its own
  * seed, so no two pictures come out alike; the same seed gives the same picture. Text keeps its contrast whatever
  * the mood. Pure Java: an HTML page for {@link CampaignImage} to draw.
@@ -74,12 +72,11 @@ public final class DesignGen {
 
     /** What the model is told it may choose for a picture (added to the request for posts). */
     public static final String HOW = "For each post also design its picture, as \"design\": {\"mood\":\"dark or light\","
-            + "\"colors\":[\"#rrggbb main\",\"#rrggbb second\"],\"background\":\"mesh, gradient, split, grid or dots\","
-            + "\"shapes\":[\"2 to 4 of: ring, blob, sparkle, wave, bars, triangle, dots, orb\"],\"layout\":\"top, center, bottom,"
+            + "\"colors\":[\"#rrggbb main\",\"#rrggbb second\"],\"layout\":\"top, center, bottom,"
             + " card or split\",\"font\":\"Poppins, Montserrat, Space Grotesk, Playfair Display, Bebas Neue or Outfit\","
             + "\"accent\":\"the one headline word to light up\",\"upper\":false}. Choose them to fit the post's feeling and the"
             + " brand: bold and dark for launches and tech, warm and light for food and family, elegant serif for premium;"
-            + " vary the designs across posts so the feed looks rich, keeping the campaign's colours related.";
+            + " the ground is one plain colour, so the words do the selling; keep the campaign's colours related.";
 
     private static final String[][] FONTS = {
             {"Poppins", "Poppins:wght@500;700;800;900", "800"},
@@ -168,92 +165,11 @@ public final class DesignGen {
         return lo + r.nextInt(Math.max(1, hi - lo + 1));
     }
 
-    static final List<String> BACKGROUNDS = java.util.Arrays.asList("mesh", "gradient", "split", "grid", "dots");
-    static final List<String> SHAPES = java.util.Arrays.asList("ring", "blob", "sparkle", "wave", "bars", "triangle", "dots", "orb");
     static final List<String> LAYOUTS = java.util.Arrays.asList("top", "center", "bottom", "card", "split");
 
     private static int pick(Random r, List<String> names, String named) {
         int at = names.indexOf(named);
         return at >= 0 ? at : r.nextInt(names.size());
-    }
-
-    private static String background(Random r, Palette p, int w, int h, String named) {
-        switch (pick(r, BACKGROUNDS, named)) {
-            case 0: // glowing mesh
-                return "background:radial-gradient(circle at " + between(r, 5, 40) + "% " + between(r, 5, 40) + "%," + p.a1 + " 0,transparent "
-                        + between(r, 35, 50) + "%),radial-gradient(circle at " + between(r, 60, 95) + "% " + between(r, 55, 95) + "%," + p.a2
-                        + " 0,transparent " + between(r, 35, 50) + "%),radial-gradient(circle at " + between(r, 55, 95) + "% " + between(r, 5, 30)
-                        + "%," + rgba(p.a3, .8) + " 0,transparent " + between(r, 22, 34) + "%)," + p.bg;
-            case 1: // gradient
-                return "background:linear-gradient(" + r.nextInt(360) + "deg," + p.bg + " 0%," + p.bg2 + " 55%,"
-                        + rgba(p.a1, p.dark ? .55 : .35) + " 100%)";
-            case 2: // diagonal split
-                int y1 = between(r, 25, 55), y2 = between(r, 45, 80);
-                return "background:linear-gradient(" + (r.nextBoolean() ? 165 : 195) + "deg," + p.a1 + " 0%," + p.a2 + " " + y1
-                        + "%," + p.bg + " " + y1 + "%," + p.bg + " " + Math.max(y2, y1 + 1) + "%," + p.bg2 + " 100%)";
-            case 3: // grid
-                int g = between(r, 48, 80);
-                return "background-color:" + p.bg + ";background-image:linear-gradient(" + rgba(p.text, .07) + " 1px,transparent 1px),"
-                        + "linear-gradient(90deg," + rgba(p.text, .07) + " 1px,transparent 1px),radial-gradient(circle at "
-                        + between(r, 20, 80) + "% " + between(r, 20, 80) + "%," + rgba(p.a1, .55) + " 0,transparent 55%);background-size:"
-                        + g + "px " + g + "px," + g + "px " + g + "px,100% 100%";
-            default: // dots
-                int d = between(r, 26, 40);
-                return "background-color:" + p.bg + ";background-image:radial-gradient(" + rgba(p.a2, .35) + " 2px,transparent 2px),"
-                        + "linear-gradient(" + r.nextInt(360) + "deg," + p.bg + "," + p.bg2 + ");background-size:" + d + "px " + d + "px,100% 100%";
-        }
-    }
-
-    /** One decoration, placed clear of the words ({@code zone}: left, top, right, bottom), or partly off the edge. */
-    private static String shape(Random r, Palette p, int w, int h, int[] zone, String named) {
-        String color = new String[]{p.a1, p.a2, p.a3}[r.nextInt(3)];
-        int size = between(r, Math.min(w, h) / 6, Math.min(w, h) * 2 / 5);
-        int x = 0, y = 0;
-        for (int tries = 0; tries < 24; tries++) {
-            x = between(r, -size / 3, w - size * 2 / 3);
-            y = between(r, -size / 3, h - size * 2 / 3);
-            boolean clear = x + size < zone[0] || x > zone[2] || y + size < zone[1] || y > zone[3];
-            if (clear) {
-                break;
-            }
-        }
-        String at = "position:absolute;left:" + x + "px;top:" + y + "px;width:" + size + "px;height:" + size + "px;";
-        int rot = r.nextInt(360);
-        switch (pick(r, SHAPES, named)) {
-            case 0: // ring
-                return "<div style=\"" + at + "border-radius:50%;border:" + between(r, 2, 14) + "px solid " + rgba(color, .35 + r.nextInt(40) / 100.0) + "\"></div>";
-            case 1: // blob
-                return "<div style=\"" + at + "border-radius:" + between(r, 30, 70) + "% " + between(r, 30, 70) + "% " + between(r, 30, 70) + "% "
-                        + between(r, 30, 70) + "%/" + between(r, 30, 70) + "% " + between(r, 30, 70) + "% " + between(r, 30, 70) + "% "
-                        + between(r, 30, 70) + "%;background:linear-gradient(" + rot + "deg," + color + "," + rgba(p.a2, .6) + ");opacity:"
-                        + String.format(Locale.US, "%.2f", .55 + r.nextInt(40) / 100.0) + "\"></div>";
-            case 2: // sparkle
-                return "<svg style=\"" + at + "transform:rotate(" + rot + "deg)\" viewBox=\"0 0 100 100\"><path d=\"M50 0 C54 38 62 46 100 50 C62 54"
-                        + " 54 62 50 100 C46 62 38 54 0 50 C38 46 46 38 50 0Z\" fill=\"" + rgba(color, .55 + r.nextInt(40) / 100.0) + "\"/></svg>";
-            case 3: // wave
-                int amp = between(r, 10, 30);
-                int wy = zone[3] + 20 < h - 140 ? between(r, zone[3] + 20, h - 140) : between(r, -60, Math.max(-60, zone[1] - 200));
-                return "<svg style=\"position:absolute;left:0;top:" + wy + "px;width:" + w + "px;height:200px\" viewBox=\"0 0 1000 200\""
-                        + " preserveAspectRatio=\"none\"><path d=\"M0 " + (100 - amp) + " C250 " + (100 + amp * 3) + " 500 " + (100 - amp * 3) + " 750 "
-                        + (100 + amp) + " S1000 " + (100 - amp) + " 1000 " + (100 - amp) + " V200 H0Z\" fill=\"" + rgba(color, .28 + r.nextInt(30) / 100.0) + "\"/></svg>";
-            case 4: // bars
-                StringBuilder b = new StringBuilder("<div style=\"" + at + "height:auto;transform:rotate(" + (rot % 90 - 45) + "deg)\">");
-                for (int i = 0; i < between(r, 3, 6); i++) {
-                    b.append("<div style=\"height:").append(between(r, 10, 22)).append("px;margin:").append(between(r, 10, 18))
-                            .append("px 0;border-radius:20px;width:").append(between(r, 40, 100)).append("%;background:")
-                            .append(rgba(color, .4 + r.nextInt(45) / 100.0)).append("\"></div>");
-                }
-                return b.append("</div>").toString();
-            case 5: // triangle
-                return "<svg style=\"" + at + "transform:rotate(" + rot + "deg)\" viewBox=\"0 0 100 100\"><polygon points=\"50,6 96,92 4,92\" fill=\"none\""
-                        + " stroke=\"" + rgba(color, .55) + "\" stroke-width=\"" + between(r, 3, 8) + "\" stroke-linejoin=\"round\"/></svg>";
-            case 6: // dot field
-                return "<div style=\"" + at + "background-image:radial-gradient(" + rgba(color, .6) + " " + between(r, 2, 4) + "px,transparent "
-                        + between(r, 4, 5) + "px);background-size:" + between(r, 18, 30) + "px " + between(r, 18, 30) + "px\"></div>";
-            default: // orb
-                return "<div style=\"" + at + "border-radius:50%;background:radial-gradient(circle at 30% 30%," + rgba("#ffffff", .7) + ","
-                        + color + " 45%," + rgba(color, 0) + " 72%);opacity:.8\"></div>";
-        }
     }
 
     static String esc(String s) {
@@ -320,35 +236,17 @@ public final class DesignGen {
         // the lit word stands out from the ground it sits on (3:1 at least): never yellow on pale yellow
         String accent = hasPhoto ? p.a2 : readable(p.dark ? p.a2 : p.a1, p);
         int pad = (int) (w * (0.075 + r.nextInt(3) / 100.0));
-        // where the words go, so the shapes keep clear of them
         double textW = layout == 4 ? w * 0.62 : w - 2.0 * pad;
         double perLine = Math.max(5, textW / (size * (display ? 0.42 : 0.58)));
         int pSize = Math.max(34, size * 2 / 5);
         double pLines = Math.ceil(Math.max(1, line == null ? 0 : line.length()) / Math.max(10, textW / (pSize * 0.5)));
         int textH = (int) (size * 1.08 * Math.ceil(len / perLine) + pSize * 1.4 * pLines + size + 90);
-        int[] zone;
-        switch (layout) {
-            case 0:
-                zone = new int[]{pad - 20, pad - 20, w - pad + 20, pad + textH};
-                break;
-            case 1:
-                zone = new int[]{pad - 20, h / 2 - textH / 2 - 20, w - pad + 20, h / 2 + textH / 2 + 20};
-                break;
-            case 4:
-                zone = new int[]{0, h / 2 - textH / 2 - 20, pad + 20 + w * 62 / 100, h / 2 + textH / 2 + 20};
-                break;
-            default:
-                zone = new int[]{pad - 20, h - pad - textH - (layout == 3 ? pad : 0), w - pad + 20, h - pad + 20};
-        }
         boolean cardTop = layout == 3 && r.nextBoolean();
-        if (cardTop) {
-            zone = new int[]{pad - 20, pad - 20, w - pad + 20, pad + textH + pad};
-        }
         StringBuilder s = new StringBuilder("<!doctype html><html><head><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=")
                 .append(font[1]).append("&family=Inter:wght@400;500;600&display=swap\"><style>body{margin:0;width:").append(w)
                 .append("px;height:").append(h).append("px;position:relative;overflow:hidden;font-family:'").append(font[0])
                 .append("','Segoe UI',Roboto,sans-serif;color:").append(hasPhoto ? "#fff" : p.text).append(';')
-                .append(hasPhoto ? "background:#111" : background(r, p, w, h, sp.background)).append("}")
+                .append(hasPhoto ? "background:#111" : "background:" + p.bg).append("}") // one plain colour: the words carry the picture
                 .append("h1{font-size:").append(size).append("px;line-height:").append(display ? "0.95" : "1.04").append(";margin:0 0 ")
                 .append(size / 3).append("px;font-weight:").append(font[2]).append(";letter-spacing:").append(display ? "1px" : "-1.5px").append("}")
                 .append("p{font-family:Inter,'Segoe UI',Roboto,sans-serif;font-size:").append(Math.max(34, size * 2 / 5)).append("px;line-height:1.35;margin:0;color:")
@@ -364,11 +262,6 @@ public final class DesignGen {
             s.append("<img src=\"").append(esc(photo)).append("\" style=\"position:absolute;inset:0;width:").append(w).append("px;height:").append(h)
                     .append("px;object-fit:cover\"><div style=\"position:absolute;inset:0;background:linear-gradient(").append(r.nextBoolean() ? 180 : 200)
                     .append("deg,transparent 30%,").append(rgba(hsl(hue(p.a1), 60, 10), .9)).append(" 80%)\"></div>");
-        } else {
-            int shapes = sp.shapes.isEmpty() ? between(r, 2, 4) : sp.shapes.size();
-            for (int i = 0; i < shapes; i++) {
-                s.append(shape(r, p, w, h, zone, i < sp.shapes.size() ? sp.shapes.get(i) : ""));
-            }
         }
         String words = "<div class=\"t\">" + esc(tag) + "</div><h1>" + lit(r, head, accent, upper, sp.accent) + "</h1>"
                 + (r.nextBoolean() ? "<div class=\"bar\"></div>" : "") + "<p>" + esc(line) + "</p>";

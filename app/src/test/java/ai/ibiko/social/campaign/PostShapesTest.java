@@ -54,4 +54,31 @@ public class PostShapesTest {
         assertTrue(pa.startsWith(CampaignArt.prompt(c.brief)));
         assertNotEquals(pa, pb);
     }
+
+    @Test
+    public void aCutOutProductStandsOnThePlainGround() {
+        Campaign c = AdPosterTest.land();
+        Campaign.Item it = on("facebook");
+        it.headline = "Sneakers";
+        AdPoster.Art art = new AdPoster.Art();
+        art.hero = "ibiko-photo:shoe";
+        art.cutout = "ibiko-art:cut-shoe.png";
+        String html = AdPoster.make(c, it, art, 1080, 1350);
+        assertTrue(html.contains("src=\"ibiko-art:cut-shoe.png\""));
+        assertTrue(html.contains("object-fit:contain"));
+        assertTrue("the photo with its background isn't the ground", !html.contains("ibiko-photo:shoe"));
+    }
+
+    @Test
+    public void withoutAPhotoTheGroundIsOnePlainColour() {
+        Campaign c = AdPosterTest.land();
+        Campaign.Item it = on("x");
+        it.headline = "Plots for sale";
+        String html = AdPoster.make(c, it, new AdPoster.Art(), 1080, 1080);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("<svg width='(\\d+)'").matcher(html);
+        while (m.find()) {
+            assertTrue("only small icons, no drawn scene", Integer.parseInt(m.group(1)) <= 64);
+        }
+        assertTrue(!html.contains("radial-gradient("));
+    }
 }
