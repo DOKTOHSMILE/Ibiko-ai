@@ -208,7 +208,8 @@ public final class CampaignRoom {
             return;
         }
         if (working == null) {
-            showNew(id, c); // the request and what the studio said first: the planning card comes under them, as the answer
+            // the request and what the studio said before the plan: the planning card comes under them, as the answer
+            showNew(id, c, true);
         }
         String planning = CampaignDraft.planning(id);
         // planned now, or planned while the owner was away (its steps are kept): the card comes once either way
@@ -223,10 +224,18 @@ public final class CampaignRoom {
                 }
             }
         }
+        if (working == null) {
+            showNew(id, c, false); // the plan and what came after it, under the card
+        }
     }
 
     /** The studio's messages this page hasn't shown, each as the chat shows a message of its kind. */
     private void showNew(String id, Campaign c) {
+        showNew(id, c, false);
+    }
+
+    /** As above; {@code beforePlan}: stops at the ready plan, so the planning card can come first. */
+    private void showNew(String id, Campaign c, boolean beforePlan) {
         String page = a.prefs.getString(PAGE + id, null);
         if (page == null) {
             return;
@@ -236,8 +245,13 @@ public final class CampaignRoom {
         if (seen >= all.size()) {
             return;
         }
+        int upTo = all.size();
         for (int i = seen; i < all.size(); i++) {
             CampaignChat.Entry e = all.get(i);
+            if (beforePlan && "plan".equals(e.kind)) {
+                upTo = i;
+                break;
+            }
             if (CampaignChat.YOU.equals(e.who)) {
                 a.chats.addTo(page, "user", "text", "brief".equals(e.kind) ? "Campaign brief\n\n" + e.text.replaceFirst("^New social media campaign\\s*", "")
                         : e.text, "ibiko");
@@ -245,7 +259,7 @@ public final class CampaignRoom {
                 a.chats.addTo(page, "assistant", "text", shown(c, e), "ibiko");
             }
         }
-        a.prefs.edit().putInt(SEEN + id, all.size()).apply();
+        a.prefs.edit().putInt(SEEN + id, upTo).apply();
         if (a.chatPane != null) {
             a.chatPane.show();
         }
