@@ -824,7 +824,7 @@ public final class CampaignRunner extends BroadcastReceiver {
 
     /** The page, not the account, stopped the post: the person can post it in the app with one tap. */
     static boolean handOver(String said) {
-        return said != null && said.matches("(?s).*(composer didn't open|couldn't attach the picture|Post button wasn't on the page"
+        return said != null && said.matches("(?s).*(composer didn't open|couldn't attach the (?:picture|video)|video didn't finish uploading|Post button wasn't on the page"
                 + "|Post button stayed greyed out|words didn't go into its composer|couldn't post on .* myself).*")
                 && !said.matches("(?s).*signed out.*");
     }

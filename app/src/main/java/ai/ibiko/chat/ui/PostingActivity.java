@@ -24,7 +24,7 @@ public final class PostingActivity extends Activity {
     private FrameLayout frame;
     private TextView status, shareInstead;
     private final TextView[] steps = new TextView[PostWindow.STEPS.length];
-    private volatile boolean running;
+    private volatile boolean running, finished;
     /** Posts going out now, by item: a recreated screen (a turn of the phone) must not start the same post again. */
     static final java.util.Set<String> GOING = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
 
@@ -70,6 +70,8 @@ public final class PostingActivity extends Activity {
                 status.setText(line);
             }
         });
+        frame.removeCallbacks(clock);
+        frame.post(clock); // the clock counts live while the post goes out
         if (running) {
             return;
         }
@@ -93,6 +95,7 @@ public final class PostingActivity extends Activity {
                 GOING.remove(camp + "/" + item);
             }
             final CampaignRunner.OnScreen done = got;
+            finished = true; // the clock stops where it is
             if (done == null) {
                 return;
             }
@@ -117,13 +120,38 @@ public final class PostingActivity extends Activity {
         super.onPause();
         PostWindow.detach(frame); // a post still running finishes in a hidden page
         PostWindow.watch(null);
+        frame.removeCallbacks(clock);
     }
+
+    private final long opened = System.currentTimeMillis();
+    private TextView meter;
+
+    /** Every second: the time so far, and for a video how much of it is up (the bytes the app sent against its size). */
+    private final Runnable clock = new Runnable() {
+        @Override
+        public void run() {
+            if (meter == null) {
+                meter = Ui.text(PostingActivity.this, "", 13, Ui.TEXT, false);
+                meter.setTag("posting_meter");
+                ((android.view.ViewGroup) status.getParent()).addView(meter,
+                        ((android.view.ViewGroup) status.getParent()).indexOfChild(status) + 1);
+            }
+            ai.ibiko.social.UploadMeter up = ai.ibiko.social.UploadMeter.current();
+            String time = ai.ibiko.social.campaign.LiveMaking.elapsed(System.currentTimeMillis() - opened);
+            if (!finished) {
+                meter.setText(up != null ? up.words() + " \u00B7 " + time : "Time so far " + time);
+            }
+            if (!finished) {
+                frame.postDelayed(this, 1000);
+            }
+        }
+    };
 
     /** The steps: done ones green with a tick, the one under way amber, the rest dim. */
     private void showSteps(int done) {
         for (int i = 0; i < steps.length; i++) {
             boolean ok = i < done, now = i == done;
-            steps[i].setText((now ? "• " : "") + PostWindow.STEPS[i]);
+            steps[i].setText((now ? "• " : "") + PostWindow.step(i));
             Ui.mark(steps[i], ok ? Boolean.TRUE : null);
             steps[i].setTextColor(ok ? Ui.GREEN : now ? Ui.AMBER : Ui.SUB);
             steps[i].setBackground(Ui.round(this, ok ? 0x225FB37F : now ? 0x22E8B04A : Ui.SURFACE, now ? Ui.AMBER : 0, 12));

@@ -27,7 +27,7 @@ public final class PlanningCard {
     /** Pictures shown on the card; the rest are counted. */
     static final int TILES = 6;
     /** How often the card looks again while the plan is being made. */
-    static final long TICK_MS = 1500;
+    static final long TICK_MS = 1000; // the clock counts every second
 
     private PlanningCard() {
     }
@@ -110,7 +110,10 @@ public final class PlanningCard {
             // video clips wait for approval)
             CampaignRunner.videosAhead(c, camp);
         }
-        title.setText(planning ? "Planning " + name : "The plan for " + name + " is ready");
+        long took = CampaignDraft.took(id, System.currentTimeMillis());
+        String clock = took < 0 ? "" : ai.ibiko.social.campaign.LiveMaking.elapsed(took);
+        title.setText((planning ? "Planning " + name : "The plan for " + name + " is ready")
+                + (clock.isEmpty() ? "" : planning ? " \u00B7 " + clock : " \u00B7 took " + clock));
         line.setText(planning ? now : camp.items.size() + (camp.items.size() == 1 ? " post" : " posts")
                 + (pictured.isEmpty() ? "" : ", " + made + " of " + pictured.size() + " pictures made") + ". Tap to review.");
         tiles(c, camp, pictured, grid, shown, planning);
