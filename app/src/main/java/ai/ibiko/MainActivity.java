@@ -1012,8 +1012,8 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     /**
      * Turned, folded or resized: nothing restarts (the conversation, a drawing and the brain carry on); the stage lays itself out again for the new size and the text field fits the new width.
      */
-    @Override
-    public void onBackPressed() {
+    /** Back: leaves full screen, closes the drawer, returns to Home, or sends Ibiko to the background. */
+    private void back() {
         if (objectCanvas.isFull()) {
             designFullScreen(false); // Back leaves full screen first
             return;
@@ -1136,6 +1136,13 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             IbikoApp.launching(this);
         }
         super.onCreate(savedInstanceState);
+        // Back goes through the dispatcher (the current Android way), not an onBackPressed override
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                back();
+            }
+        });
         if (!"robolectric".equals(android.os.Build.FINGERPRINT)
                 && !ai.ibiko.main.AppFiles.ready(getFilesDir())) {
             // the first start: the app files are downloaded before anything opens, and without them it doesn't open

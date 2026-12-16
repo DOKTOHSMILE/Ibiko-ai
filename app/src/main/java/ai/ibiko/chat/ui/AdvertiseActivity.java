@@ -64,28 +64,11 @@ public final class AdvertiseActivity extends AppCompatActivity implements Refres
                 goal = PaidCampaign.Goal.MESSAGES;
             }
         }
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
-        ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_arrow_back, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-        close.setContentDescription("Back");
-        int cp = Ui.dp(this, 12);
-        close.setPadding(cp, cp, cp, cp);
-        close.setOnClickListener(v -> finish());
-        Ui.press(close);
-        head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
-        head.addView(Ui.text(this, "Advertise a product", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
-        root.addView(head);
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
+        // the frame (top bar, scroll, body) is res/layout/screen_advertise.xml; the cards are drawn into the body
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_advertise);
+        LinearLayout root = s.column();
+        body = s.body;
         int pad = Ui.dp(this, 16);
-        body.setPadding(pad, 0, pad, Ui.dp(this, 24));
-        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
-        scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         TabBar.attach(this, root, TabBar.RESULTS);
         setContentView(root);
         Ui.fitInsets(root);

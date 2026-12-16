@@ -41,31 +41,11 @@ public final class MemoryActivity extends AppCompatActivity {
         intents = LearnedIntents.open(new File(getFilesDir(), "learned_intents.txt"));
         prefs = getSharedPreferences("ibiko", MODE_PRIVATE);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
+        // the frame (top bar, scroll, body) is res/layout/screen_memory.xml; the cards are drawn into the body
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_memory);
+        LinearLayout root = s.column();
+        body = s.body;
         int pad = Ui.dp(this, 16);
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(pad, Ui.dp(this, 20), pad, Ui.dp(this, 8));
-        android.widget.ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_arrow_back, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-        close.setContentDescription("Back");
-        close.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
-        close.setContentDescription("Back");
-        close.setOnClickListener(v -> finish());
-        head.addView(close);
-        TextView title = Ui.text(this, "What Ibiko remembers", 19, Ui.TEXT, true);
-        title.setGravity(Gravity.CENTER);
-        head.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        head.addView(new android.view.View(this), new LinearLayout.LayoutParams(Ui.dp(this, 34), 1));
-        root.addView(head);
-
-        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(pad, 0, pad, Ui.dp(this, 32));
-        scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
         Ui.fitInsets(root);
         fill();

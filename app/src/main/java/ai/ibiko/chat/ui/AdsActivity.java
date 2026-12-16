@@ -51,17 +51,11 @@ public final class AdsActivity extends AppCompatActivity {
             finish();
             return;
         }
-        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
-        scroll.setBackgroundColor(Ui.BG);
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
+        // the frame (scroll, body) is res/layout/screen_ads.xml; the ads are drawn into the body
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_ads);
+        LinearLayout root = s.column();
+        body = s.body;
         int pad = Ui.dp(this, 20);
-        body.setPadding(pad, pad, pad, pad);
-        scroll.addView(body);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         TabBar.attach(this, root, TabBar.RESULTS);
         setContentView(root);
         Ui.fitInsets(root);

@@ -93,16 +93,11 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         }
         android.content.SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
+        // the frame (scroll, body) is res/layout/screen_business_setup.xml; the form is drawn into the body
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_business_setup);
+        LinearLayout root = s.column();
+        body = s.body;
         int pad = Ui.dp(this, 16);
-        body.setPadding(pad, pad, pad, Ui.dp(this, 32));
-        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
-        scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         TabBar.attach(this, root, TabBar.HOME);
         setContentView(root);
         Ui.fitInsets(root);

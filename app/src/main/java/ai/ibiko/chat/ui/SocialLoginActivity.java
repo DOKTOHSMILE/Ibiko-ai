@@ -42,28 +42,11 @@ public final class SocialLoginActivity extends AppCompatActivity {
         }
         SocialWeb.clear(platform);
 
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackgroundColor(Ui.BG);
-        int pad = Ui.dp(this, 12);
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 4));
-        android.widget.ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_arrow_back, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-        close.setContentDescription("Back");
-        int cp = Ui.dp(this, 12);
-        close.setPadding(cp, cp, cp, cp);
-        close.setOnClickListener(v -> finish());
-        Ui.press(close);
-        head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48))); // a 48 dp target
-        TextView title = Ui.text(this, "Sign in to " + platform.shown, 18, Ui.TEXT, true);
-        title.setGravity(Gravity.CENTER);
-        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView done = Ui.text(this, "Done", 16, Ui.ACCENT, true);
-        done.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
-        done.setGravity(Gravity.CENTER);
-        done.setMinHeight(Ui.dp(this, 48));
-        done.setMinWidth(Ui.dp(this, 48));
+        // the frame (title, Done, the note, the loading bar, the page) is res/layout/screen_social_login.xml
+        Screen sc = Screen.of(this, ai.ibiko.R.layout.screen_social_login);
+        LinearLayout page = sc.column();
+        Ui.look(sc.title, 18, Ui.TEXT, true).setText("Sign in to " + platform.shown);
+        TextView done = sc.text(ai.ibiko.R.id.login_done, 16, Ui.ACCENT, true);
         Ui.press(done);
         done.setOnClickListener(v -> {
             declined = false; // Done is the person asking: the name is asked for now
@@ -75,24 +58,18 @@ public final class SocialLoginActivity extends AppCompatActivity {
                 android.widget.Toast.makeText(this, "Not signed in yet. Sign in on the page first.", android.widget.Toast.LENGTH_SHORT).show();
             }
         });
-        head.addView(done);
-        page.addView(head);
-        TextView note = Ui.text(this, platform == Platform.TELEGRAM
+        TextView note = sc.text(ai.ibiko.R.id.login_note, 12, Ui.SUB, false);
+        note.setText(platform == Platform.TELEGRAM
                 ? "Sign in on Telegram's own page: scan the QR code with Telegram on another device (Settings › Devices › Link"
-                        + " Desktop Device), or use your number and the code Telegram sends. Ibiko reads your chats only when you"
-                        + " ask, and never sends a message without your yes."
+                + " Desktop Device), or use your number and the code Telegram sends. Ibiko reads your chats only when you"
+                + " ask, and never sends a message without your yes."
                 : "Your password goes only to " + platform.shown + ". Ibiko keeps the sign-in on this device,"
                 + " encrypted, and uses it within safe limits. Sign in with your username or email and password; “Continue"
-                + " with Google” doesn't work inside apps.", 12, Ui.SUB, false);
-        note.setPadding(Ui.dp(this, 18), 0, Ui.dp(this, 18), Ui.dp(this, 8));
-        page.addView(note);
+                + " with Google” doesn't work inside apps.");
         // the site takes a few seconds: a thin bar says it is loading instead of a blank page
-        loading = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        loading.setMax(100);
+        loading = sc.find(ai.ibiko.R.id.login_loading);
         loading.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));
-        page.addView(loading, new LinearLayout.LayoutParams(-1, Ui.dp(this, 3)));
-
-        web = new WebView(this);
+        web = sc.find(ai.ibiko.R.id.login_web);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -123,7 +100,7 @@ public final class SocialLoginActivity extends AppCompatActivity {
                 }
             }
         });
-        page.addView(web, new LinearLayout.LayoutParams(-1, 0, 1f));
+
         setContentView(page);
         Ui.fitInsets(page);
         web.loadUrl(platform.login);

@@ -260,7 +260,12 @@ final class Ui {
     }
 
     static EditText field(Context c, String hint, String value, boolean secret, boolean multi) {
-        EditText e = new EditText(c);
+        return fieldLook(new EditText(c), hint, value, secret, multi);
+    }
+
+    /** Gives a box (one made here or one from an XML layout) the app's look, its hint, its words and its keyboard. */
+    static EditText fieldLook(EditText e, String hint, String value, boolean secret, boolean multi) {
+        Context c = e.getContext();
         e.setHint(hint);
         e.setText(value);
         e.setTextColor(TEXT);

@@ -69,19 +69,20 @@ public class TabsActivity extends AppCompatActivity {
         openedFor = asked(getIntent());
         current = savedInstanceState != null && savedInstanceState.getString("tab_now") != null
                 ? savedInstanceState.getString("tab_now") : openedFor;
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
+        // the frame (the pager) is res/layout/screen_tabs.xml; the bottom bar is added under it
+        root = (LinearLayout) getLayoutInflater().inflate(ai.ibiko.R.layout.screen_tabs, null, false);
         root.setBackgroundColor(Ui.BG);
         solo = !(this instanceof HomeActivity);
         if (solo) { // a screen of its own, outside Home's pager: just this page and a back arrow in its header, no tabs
             current = openedFor;
+            root.removeView(root.findViewById(ai.ibiko.R.id.tabs_pager));
             View v = page(current).view;
             root.addView(v, new LinearLayout.LayoutParams(-1, 0, 1f));
             setContentView(root);
             Ui.fitInsets(root);
             return;
         }
-        pager = new ViewPager2(this);
+        pager = root.findViewById(ai.ibiko.R.id.tabs_pager);
         pager.setUserInputEnabled(false); // tabs switch from the bar: the pages have their own sideways gestures (drag a post)
         // pages are built when first opened (not all at launch) and kept by this screen, so switching back is instant
         pager.setAdapter(new FragmentStateAdapter(this) {
@@ -97,7 +98,6 @@ public class TabsActivity extends AppCompatActivity {
             }
         });
         page(current); // the first page is built at once
-        root.addView(pager, new LinearLayout.LayoutParams(-1, 0, 1f));
         bar = TabBar.make(this, current);
         root.addView(bar);
         setContentView(root);

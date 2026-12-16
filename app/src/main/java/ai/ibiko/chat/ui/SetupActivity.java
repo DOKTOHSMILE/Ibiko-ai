@@ -39,28 +39,15 @@ public final class SetupActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         Ui.init(this);
         hub = ModelHub.get(this);
-        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(Ui.BG);
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setGravity(Gravity.CENTER_HORIZONTAL);
-        int side = Ui.dp(this, 24);
-        page.setPadding(side, Ui.dp(this, 64), side, Ui.dp(this, 32));
-        scroll.addView(page);
-
-        TextView mark = Ui.text(this, "I", 24, Ui.ON_CORAL, true);
-        mark.setGravity(Gravity.CENTER);
+        // the frame (the mark, the title, the lead, the column the choices go in) is res/layout/screen_setup.xml
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_setup);
+        androidx.core.widget.NestedScrollView scroll = (androidx.core.widget.NestedScrollView) s.root;
+        LinearLayout page = s.body;
+        TextView mark = s.text(ai.ibiko.R.id.setup_mark, 24, Ui.ON_CORAL, true);
         mark.setBackground(Ui.round(this, Ui.CORAL, 0, 20));
-        page.addView(mark, new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52)));
-        TextView title = Ui.text(this, "Choose Ibiko's model", 28, Ui.TEXT, true);
-        title.setGravity(Gravity.CENTER);
-        page.addView(title, Ui.wide(this, 24));
-        TextView lead = Ui.text(this, "Everything you say or type goes to an AI model to be understood. Choose one to start.",
-                16, Ui.SUB, false);
-        lead.setGravity(Gravity.CENTER);
+        Ui.look(s.title, 28, Ui.TEXT, true);
+        TextView lead = s.text(ai.ibiko.R.id.setup_lead, 16, Ui.SUB, false);
         lead.setLineSpacing(0, 1.2f);
-        page.addView(lead, Ui.wide(this, 10));
 
         // ---- download
         LinearLayout phone = card();

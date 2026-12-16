@@ -48,33 +48,12 @@ public final class WorkspaceActivity extends AppCompatActivity {
         // only the chat open now: its own folder (repos, memory, images), never another chat's
         root = chatFolder(this, getIntent().getStringExtra(EXTRA_CHAT));
         here = root;
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackgroundColor(Ui.BG);
+        // the frame (top bar, folder line, scroll, body) is res/layout/screen_workspace.xml
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_workspace);
+        LinearLayout page = s.column();
+        where = s.text(ai.ibiko.R.id.workspace_where, 13, Ui.SUB, false);
+        body = s.body;
         int pad = Ui.dp(this, 16);
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(pad, Ui.dp(this, 20), pad, Ui.dp(this, 4));
-        android.widget.ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_arrow_back, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-        close.setContentDescription("Back");
-        close.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
-        close.setContentDescription("Close");
-        close.setOnClickListener(v -> finish());
-        head.addView(close);
-        TextView title = Ui.text(this, "Workspace", 19, Ui.TEXT, true);
-        title.setGravity(Gravity.CENTER);
-        head.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        head.addView(new android.view.View(this), new LinearLayout.LayoutParams(Ui.dp(this, 34), 1));
-        page.addView(head);
-        where = Ui.text(this, "", 13, Ui.SUB, false);
-        where.setPadding(pad + Ui.dp(this, 6), 0, pad, Ui.dp(this, 8));
-        page.addView(where);
-        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(pad, 0, pad, Ui.dp(this, 32));
-        scroll.addView(body);
-        page.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(page);
         Ui.fitInsets(page);
         fill();

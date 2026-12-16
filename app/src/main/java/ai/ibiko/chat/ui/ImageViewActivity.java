@@ -27,21 +27,13 @@ public final class ImageViewActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Ui.init(this);
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF000000);
-        image = new ZoomImageView(this);
-        image.setContentDescription("Picture. Pinch to zoom, double-tap to zoom in or out.");
-        root.addView(image, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        ImageButton close = new ImageButton(this);
-        close.setImageResource(R.drawable.ic_close);
-        close.setColorFilter(0xFFFFFFFF);
-        close.setBackgroundResource(android.R.drawable.screen_background_dark_transparent);
-        close.setContentDescription("Close");
+        // the frame (the picture, Close in the corner) is res/layout/screen_image.xml
+        Screen s = Screen.of(this, R.layout.screen_image);
+        FrameLayout root = (FrameLayout) s.root;
+        root.setBackgroundColor(0xFF000000); // a picture is shown on black, in light and dark
+        image = s.find(R.id.image_view);
+        ImageButton close = s.find(R.id.image_close);
         close.setOnClickListener(v -> finish());
-        int s = Ui.dp(this, 48), m = Ui.dp(this, 12);
-        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(s, s, Gravity.TOP | Gravity.START);
-        cp.setMargins(m, m + Ui.dp(this, 24), m, m);
-        root.addView(close, cp);
         setContentView(root);
         Ui.fitInsets(((android.view.ViewGroup) findViewById(android.R.id.content)).getChildAt(0)); // below the status bar, above the navigation bar
 

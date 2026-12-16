@@ -29,42 +29,19 @@ public final class AppFilesActivity extends Activity {
         getWindow().setStatusBarColor(getColor(R.color.bg_main));
         getWindow().setNavigationBarColor(getColor(R.color.bg_main));
         float dp = getResources().getDisplayMetrics().density;
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER);
-        root.setBackgroundColor(getColor(R.color.bg_main));
-        int pad = (int) (32 * dp);
-        root.setPadding(pad, pad, pad, pad);
-        android.widget.ImageView icon = new android.widget.ImageView(this);
-        icon.setImageResource(R.mipmap.ic_launcher);
-        root.addView(icon, new LinearLayout.LayoutParams((int) (88 * dp), (int) (88 * dp)));
-        title = text(20, R.color.text_primary);
+        // the screen is res/layout/screen_app_files.xml (it runs before the app's theme colours are set: the colours are in
+        // the layout); the facts are filled in here
+        LinearLayout root = (LinearLayout) getLayoutInflater().inflate(R.layout.screen_app_files, null, false);
+        title = root.findViewById(R.id.page_title);
         title.setText(AppFiles.TITLE);
-        root.addView(title, wide((int) (24 * dp)));
-        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(100);
-        bar.setIndeterminate(true);
-        root.addView(bar, wide((int) (16 * dp)));
-        line = text(14, R.color.text_secondary);
-        line.setText("Ibiko opens once they are in place.");
-        root.addView(line, wide((int) (12 * dp)));
-        // something to read while it downloads: what Ibiko can do, a quote, a fact, running across the screen
-        tickerKind = text(12, R.color.accent_cyan);
-        tickerKind.setAllCaps(true);
-        tickerKind.setLetterSpacing(0.12f);
-        root.addView(tickerKind, wide((int) (40 * dp)));
-        ticker = text(16, R.color.text_primary);
-        ticker.setMinLines(3);
-        root.addView(ticker, wide((int) (6 * dp)));
+        bar = root.findViewById(R.id.files_bar);
+        line = root.findViewById(R.id.files_line);
+        tickerKind = root.findViewById(R.id.files_ticker_kind);
+        ticker = root.findViewById(R.id.files_ticker);
         // under it, a slow roll of facts about Ibiko itself; it runs on the screen's own clock and never touches the
         // download (that runs on its own thread)
-        reel = new android.widget.ScrollView(this);
-        reel.setVerticalScrollBarEnabled(false);
-        reel.setVerticalFadingEdgeEnabled(true);
-        reel.setFadingEdgeLength((int) (36 * dp));
-        reel.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        LinearLayout facts = new LinearLayout(this);
-        facts.setOrientation(LinearLayout.VERTICAL);
+        reel = root.findViewById(R.id.files_reel);
+        LinearLayout facts = root.findViewById(R.id.files_facts);
         for (int copy = 0; copy < 2; copy++) {
             // two copies one after the other: when the first has rolled past, it starts again with no jump
             for (String f : ai.ibiko.main.WaitLines.APP_FACTS) {
@@ -74,26 +51,15 @@ public final class AppFilesActivity extends Activity {
                 facts.addView(t, wide(0));
             }
         }
-        reel.addView(facts);
         reel.setOnTouchListener((v, e) -> {
             touchedAt = android.os.SystemClock.uptimeMillis(); // the pilot is reading or dragging: it waits
             return false;
         });
-        LinearLayout.LayoutParams rp = wide((int) (20 * dp));
-        rp.height = (int) (190 * dp);
-        root.addView(reel, rp);
         reel.postDelayed(roll, 16);
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setGravity(Gravity.CENTER);
-        close = new Button(this);
-        close.setText("Close");
+        close = root.findViewById(R.id.files_close);
         close.setOnClickListener(v -> finishAndRemoveTask());
-        retry = new Button(this);
-        retry.setText("Try again");
+        retry = root.findViewById(R.id.files_retry);
         retry.setOnClickListener(v -> start());
-        buttons.addView(close);
-        buttons.addView(retry);
-        root.addView(buttons, wide((int) (24 * dp)));
         setContentView(root);
         start();
         clock.post(nextLine);

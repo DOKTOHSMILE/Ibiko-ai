@@ -66,31 +66,18 @@ public final class CampaignsActivity extends AppCompatActivity implements Refres
         if (savedInstanceState != null) {
             query = savedInstanceState.getString("query", ""); // the search typed before a rotation stays
         }
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
-        head.addView(iconButton(ai.ibiko.R.drawable.ic_arrow_back, "Back", v -> finish()),
-                new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
-        TextView title = Ui.text(this, "Campaigns", 19, Ui.TEXT, true);
-        title.setGravity(Gravity.CENTER);
-        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        head.addView(iconButton(ai.ibiko.R.drawable.ic_plus, "New campaign", v -> newCampaign()),
-                new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
-        root.addView(head);
+        // the frame (top bar, search box, scroll, body) is res/layout/screen_campaigns.xml
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_campaigns);
+        LinearLayout root = s.column();
+        ImageView plus = Ui.iconLook(s.find(ai.ibiko.R.id.campaigns_new), Ui.ACCENT);
+        plus.setOnClickListener(v -> newCampaign());
         // search every campaign: kept above the list, so typing doesn't lose the box when the list redraws
-        android.widget.EditText search = new android.widget.EditText(this);
-        search.setTag("campaign_search");
-        search.setHint("Search campaigns");
-        search.setSingleLine(true);
-        search.setTextSize(15);
+        android.widget.EditText search = s.find(ai.ibiko.R.id.campaign_search);
         search.setTextColor(Ui.TEXT);
         search.setHintTextColor(Ui.SUB);
         search.setBackground(Ui.round(this, Ui.SURFACE, Ui.LINE, 22));
         search.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
-        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        search.setSingleLine(true);
         search.setText(query);
         search.addTextChangedListener(new android.text.TextWatcher() {
             @Override
@@ -115,16 +102,8 @@ public final class CampaignsActivity extends AppCompatActivity implements Refres
                 }
             }
         });
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
-        sp.setMargins(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 8));
-        root.addView(search, sp);
-        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this); // scrolls inside drag-to-refresh
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
+        body = s.body;
         int pad = Ui.dp(this, 16);
-        body.setPadding(pad, 0, pad, Ui.dp(this, 32));
-        scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         TabBar.attach(this, root, TabBar.CREATE);
         setContentView(root);
         Ui.fitInsets(root);
