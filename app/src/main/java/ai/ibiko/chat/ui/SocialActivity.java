@@ -38,31 +38,12 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
         super.onCreate(savedInstanceState);
         Ui.init(this);
         prefs = getSharedPreferences("ibiko", MODE_PRIVATE);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
+        // the frame (top bar, scroll, body) is res/layout/screen_social.xml; the cards are drawn into the body
+        Screen s = Screen.of(this, ai.ibiko.R.layout.screen_social);
+        LinearLayout root = s.column();
+        body = s.body;
         int pad = Ui.dp(this, 16);
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4));
-        android.widget.ImageView close = Ui.icon(this, ai.ibiko.R.drawable.ic_arrow_back, Ui.ACCENT, ai.ibiko.IconSize.STANDARD);
-        close.setContentDescription("Back");
-        int cp = Ui.dp(this, 12);
-        close.setPadding(cp, cp, cp, cp);
-        close.setOnClickListener(v -> finish());
-        Ui.press(close);
-        head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48))); // a 48 dp target
-        TextView title = Ui.text(this, leadsOnly() ? "Leads" : "Social accounts", 19, Ui.TEXT, true);
-        title.setGravity(Gravity.CENTER);
-        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        head.addView(new android.view.View(this), new LinearLayout.LayoutParams(Ui.dp(this, 48), 1)); // as wide as Close: the title centred
-        root.addView(head);
-        ScrollView scroll = new ScrollView(this);
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(pad, 0, pad, Ui.dp(this, 32));
-        scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        s.title.setText(leadsOnly() ? "Leads" : "Social accounts");
         TabBar.attach(this, root, "");
         setContentView(root);
         Ui.fitInsets(root);
@@ -862,7 +843,7 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
         words.addView(Ui.text(this, title, 16, Ui.TEXT, false));
         words.addView(Ui.text(this, about, 13, Ui.SUB, false), Ui.wide(this, 4));
         r.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
-        final android.widget.Switch sw = new android.widget.Switch(this);
+        final com.google.android.material.switchmaterial.SwitchMaterial sw = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         sw.setChecked(prefs.getBoolean(key, def));
         sw.setContentDescription(title);
         sw.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},

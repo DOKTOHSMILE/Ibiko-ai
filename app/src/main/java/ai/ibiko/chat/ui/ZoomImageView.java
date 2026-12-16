@@ -22,7 +22,12 @@ public final class ZoomImageView extends androidx.appcompat.widget.AppCompatImag
     private final GestureDetector gestures;
 
     public ZoomImageView(Context c) {
-        super(c);
+        this(c, null);
+    }
+
+    /** Made from an XML layout (res/layout/screen_image.xml). */
+    public ZoomImageView(Context c, android.util.AttributeSet attrs) {
+        super(c, attrs);
         setScaleType(ScaleType.MATRIX);
         pinch = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A picture full screen: pinch to zoom, Close in the corner. Colours are set in code (light or dark); the cards that change are added to the body in code. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000">
+
+    <ai.ibiko.chat.ui.ZoomImageView
+        android:id="@+id/image_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Picture. Pinch to zoom, double-tap to zoom in or out." />
+
+    <ImageButton
+        android:id="@+id/image_close"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="36dp"
+        android:background="@android:drawable/screen_background_dark_transparent"
+        android:contentDescription="Close"
+        android:src="@drawable/ic_close" />
+</FrameLayout>

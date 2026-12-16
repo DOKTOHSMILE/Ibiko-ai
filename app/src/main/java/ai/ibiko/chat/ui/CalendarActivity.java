@@ -59,25 +59,16 @@ public class CalendarActivity extends TabsActivity {
             week = savedInstanceState == null ? ContentCalendar.weekStart(now, 0, zone) : savedInstanceState.getLong("week");
             mode = savedInstanceState == null ? "month" : savedInstanceState.getString("mode", "month");
 
-            LinearLayout root = new LinearLayout(this);
-            root.setOrientation(LinearLayout.VERTICAL);
+            // the frame (title bar, scroll, body) is res/layout/page_calendar.xml; the calendar is drawn into the body
+            LinearLayout root = (LinearLayout) inflate(ai.ibiko.R.layout.page_calendar);
             root.setBackgroundColor(Ui.BG);
-            int pad = Ui.dp(this, 16);
-
-            LinearLayout head = new LinearLayout(this);
-            head.setGravity(Gravity.CENTER_VERTICAL);
-            if (host.closable(this)) { // its own screen: a back arrow
+            LinearLayout head = root.findViewById(ai.ibiko.R.id.page_head);
+            Ui.look(root.findViewById(ai.ibiko.R.id.page_title), 19, Ui.TEXT, true);
+            if (host.closable(this)) { // its own screen: a back arrow; as a tab it has none
                 head.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 4));
-                head.addView(Ui.back(this, v -> finish()));
-            } else {
-                head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4)); // a tab: none
+                head.addView(Ui.back(this, v -> finish()), 0);
             }
-            head.addView(Ui.text(this, "Calendar", 19, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
-            root.addView(head);
-
-            LinearLayout body = new LinearLayout(this);
-            body.setOrientation(LinearLayout.VERTICAL);
-            body.setPadding(pad, 0, pad, Ui.dp(this, 24));
+            LinearLayout body = root.findViewById(ai.ibiko.R.id.page_body);
 
             // Month, Week or Grid; posts are dragged to another day in Month and Week
             LinearLayout modes = new LinearLayout(this);
@@ -139,9 +130,6 @@ public class CalendarActivity extends TabsActivity {
             dayList.setOrientation(LinearLayout.VERTICAL);
             body.addView(dayList, Ui.wide(this, 12));
 
-            ScrollView scroll = new ScrollView(this);
-            scroll.addView(body);
-            root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
             setContentView(root);
         }
 

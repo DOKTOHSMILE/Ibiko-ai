@@ -39,7 +39,7 @@ public class SettingsCodingActivity extends SettingsActivity {
                             getSharedPreferences("ibiko", MODE_PRIVATE).edit().putBoolean(ai.ibiko.main.KeepAlive.PREF, true).apply();
                         }
                     });
-            android.widget.Switch staySwitch = (android.widget.Switch) ((LinearLayout) stay).getChildAt(1);
+            com.google.android.material.switchmaterial.SwitchMaterial staySwitch = (com.google.android.material.switchmaterial.SwitchMaterial) ((LinearLayout) stay).getChildAt(1);
             staySwitch.setChecked(true);
             staySwitch.setEnabled(false);
             stay.setOnClickListener(null);
