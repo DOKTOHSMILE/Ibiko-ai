@@ -26,6 +26,7 @@
         android:text="Opening the page…" />
 
     <LinearLayout
+        android:orientation="horizontal"
         android:id="@+id/posting_steps"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
