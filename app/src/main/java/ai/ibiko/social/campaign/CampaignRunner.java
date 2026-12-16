@@ -304,6 +304,20 @@ public final class CampaignRunner extends BroadcastReceiver {
 
     static final String OFFLINE_WAITING = "waiting: no internet on the phone";
 
+    /** Posts in running campaigns held back because the phone had no internet: they go out once it is back. */
+    public static int waitingForInternet(java.util.List<Campaign> all) {
+        int n = 0;
+        for (Campaign c : all) {
+            if (c.status != Campaign.Status.ACTIVE || c.deletedAt > 0) {
+                continue;
+            }
+            for (Campaign.Item it : c.items) {
+                n += it.state != Campaign.State.POSTED && it.result.startsWith(OFFLINE_WAITING) ? 1 : 0;
+            }
+        }
+        return n;
+    }
+
     /** A post due while the phone is offline waits this long, then tries again. */
     static final long OFFLINE_WAIT_MS = 10 * 60_000L;
 

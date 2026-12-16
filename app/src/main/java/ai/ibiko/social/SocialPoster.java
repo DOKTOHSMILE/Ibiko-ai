@@ -441,7 +441,10 @@ public final class SocialPoster {
         // flexible in how it gets there, strict in what it does: when the page never got as far as pressing Post (its
         // composer, its picture field, its words), it is tried once more from another of the network's own pages.
         // Once Post has been pressed it is never pressed again, so nothing is doubled.
-        String[] pages = comment ? new String[]{commentOn} : entryPages(p, text.trim());
+        if (p == Platform.FACEBOOK) {
+            FacebookBasic.find(c); // the HTML-only site, when Facebook gives it to this phone (looked for once a week)
+        }
+        String[] pages = comment ? new String[]{commentOn} : entryPages(c, p, text.trim());
         String st = "waiting";
         boolean waited = false;
         lastSeen = "";
@@ -523,6 +526,18 @@ public final class SocialPoster {
             return new String[]{composeUrl(p, text), "https://x.com/compose/post"};
         }
         return new String[]{composeUrl(p, text), "https://mbasic.facebook.com/", "https://m.facebook.com/home.php"};
+    }
+
+    /** As above, on this phone: www.facebook.com first when Facebook gives it its HTML-only site there. */
+    static String[] entryPages(Context c, Platform p, String text) {
+        String[] usual = entryPages(p, text);
+        if (p != Platform.FACEBOOK || FacebookBasic.agent(c).isEmpty()) {
+            return usual;
+        }
+        String[] out = new String[usual.length + 1];
+        out[0] = FacebookBasic.HOME;
+        System.arraycopy(usual, 0, out, 1, usual.length);
+        return out;
     }
 
     /** A stage at which Post was never pressed: the page didn't do its part, and another start may do better. */
@@ -644,7 +659,7 @@ public final class SocialPoster {
                 s.setDomStorageEnabled(true);
                 s.setAllowFileAccess(false);
                 s.setAllowContentAccess(true);
-                s.setUserAgentString(SocialWeb.userAgent(app));
+                s.setUserAgentString(SocialWeb.userAgent(app, p));
                 // Facebook text only: other people's pictures aren't fetched, so the page loads fast on a slow line;
                 // the post's own picture is a file on the phone, so it still shows and uploads
                 s.setBlockNetworkImage(SocialWeb.textOnly(p));

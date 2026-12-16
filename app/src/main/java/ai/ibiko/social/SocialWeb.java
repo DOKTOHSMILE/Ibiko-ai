@@ -674,7 +674,7 @@ public final class SocialWeb {
                 s.setDomStorageEnabled(true);
                 s.setAllowFileAccess(false);
                 s.setAllowContentAccess(false);
-                s.setUserAgentString(userAgent(app));
+                s.setUserAgentString(userAgent(app, p));
                 s.setBlockNetworkImage(textOnly(p) || ai.ibiko.main.DataMeter.saver(app)); // reading a page needs its words, not its pictures
                 CookieManager.getInstance().setAcceptCookie(true);
                 w.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
@@ -805,6 +805,12 @@ public final class SocialWeb {
     /** The phone's own browser identity, without the "wv" mark some sites refuse to sign in with. */
     public static String userAgent(Context c) {
         return WebSettings.getDefaultUserAgent(c).replace("; wv)", ")");
+    }
+
+    /** As above, but for Facebook the simple browser that gets its HTML-only site on this phone, once one has been found. */
+    public static String userAgent(Context c, Platform p) {
+        String basic = p == Platform.FACEBOOK ? FacebookBasic.agent(c) : "";
+        return basic.isEmpty() ? userAgent(c) : basic;
     }
 
     static String unjson(String v) {

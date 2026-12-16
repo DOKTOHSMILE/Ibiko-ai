@@ -138,6 +138,17 @@ public final class CampaignActivity extends AppCompatActivity implements Refresh
         if (!best.isEmpty()) {
             body.addView(card("What works best", best), Ui.wide(this, 12)); // its best post and best time of day
         }
+        // what's selling: the posts that started WhatsApp chats or sales, and what each was made of
+        java.util.List<ai.ibiko.social.campaign.CampaignBest.Winner> winners = ai.ibiko.social.campaign.CampaignBest.winners(c, results,
+                CampaignRunner.funnel(this).of(c.id), CampaignRunner.sales(this).all(), 3);
+        if (!winners.isEmpty() && (winners.get(0).chats > 0 || winners.get(0).sales > 0)) {
+            body.addView(card("What's selling", ai.ibiko.social.campaign.CampaignBest.selling(winners)), Ui.wide(this, 12));
+            final ai.ibiko.social.campaign.CampaignBest.Winner top = winners.get(0);
+            TextView again = action("New campaign from " + top.post.code(), false, v -> startActivity(ai.ibiko.CampaignRoom.create(this,
+                    ai.ibiko.social.campaign.CampaignBest.reuse(c, top))));
+            again.setTag("reuse_winner");
+            body.addView(again, Ui.wide(this, 12));
+        }
         if (c.status == Campaign.Status.ACTIVE) {
             // what would stop a post (signed-out account, picture not drawn, the phone's settings), each with its fix
             body.addView(HealthCard.of(this, c, ai.ibiko.social.campaign.CampaignHealth.check(this, c), this::fill),
