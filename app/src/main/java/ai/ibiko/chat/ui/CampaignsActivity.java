@@ -33,7 +33,13 @@ import ai.ibiko.social.campaign.Results;
  * what is past, with this week's numbers; every campaign as a card (its state, progress, next post and how people
  * responded) that opens to its studio conversation. New campaign, Products and Leads are one tap away.
  */
-public final class CampaignsActivity extends AppCompatActivity {
+public final class CampaignsActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        fill();
+    }
+
     private LinearLayout body;
     /** The tab on screen; null is All, every campaign at once. */
     private CampaignBoard.Bucket tab = null;

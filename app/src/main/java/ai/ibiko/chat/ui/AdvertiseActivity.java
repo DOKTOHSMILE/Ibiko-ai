@@ -37,7 +37,13 @@ import ai.ibiko.social.campaign.Product;
  * the owner launches, records what was spent, and each ad's enquiries and sales come from its code. Opened from Results
  * or from a product's posts with {@link #EXTRA_PRODUCT}.
  */
-public final class AdvertiseActivity extends AppCompatActivity {
+public final class AdvertiseActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        draw();
+    }
+
     public static final String EXTRA_PRODUCT = "product";
     static final String ADS_MANAGER = "https://adsmanager.facebook.com/adsmanager/manage/campaigns";
     private LinearLayout body;

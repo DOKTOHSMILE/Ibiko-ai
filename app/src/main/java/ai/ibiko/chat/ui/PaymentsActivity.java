@@ -19,7 +19,13 @@ import ai.ibiko.marketing.PaystackSync;
  * Payments: the owner's Paystack secret key (kept sealed on the phone, sent only to Paystack) and a button that brings
  * in the new successful payments, marking customers paid and counting the sales. Opened from Settings.
  */
-public final class PaymentsActivity extends AppCompatActivity {
+public final class PaymentsActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        draw();
+    }
+
     private LinearLayout body;
     private TextView status;
     private boolean busy;

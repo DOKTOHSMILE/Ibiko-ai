@@ -31,7 +31,15 @@ import ai.ibiko.social.campaign.Product;
  * (the real photo in the pictures, the real price in posts and replies). Without {@link #EXTRA_ID} the list; with
  * it, one product to add or change.
  */
-public final class CatalogActivity extends AppCompatActivity {
+public final class CatalogActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        if (editing == null) {
+            list();
+        }
+    }
+
     static final String EXTRA_ID = "product";
     private static final int PICK = 7;
     /** The longest side a product photo is kept at (a campaign picture is 1080 across). */

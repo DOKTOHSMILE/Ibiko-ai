@@ -58,6 +58,18 @@ public class TabNavigationTest {
         assertFalse(a.isFinishing());
     }
 
+    @Test
+    public void listScreensRefreshAndFormsDoNot() {
+        DealsActivity deals = Robolectric.buildActivity(DealsActivity.class).create().start().resume().visible().get();
+        View pull = deals.getWindow().getDecorView().findViewWithTag("pull_refresh");
+        assertNotNull("a list screen can be dragged down to refresh", pull);
+        deals.refresh(); // redraws without trouble
+        assertFalse(deals.isFinishing());
+        BusinessSetupActivity setup = Robolectric.buildActivity(BusinessSetupActivity.class).create().start().resume().visible().get();
+        assertNull("a form is not refreshed: nothing typed is lost", setup.getWindow().getDecorView().findViewWithTag("pull_refresh"));
+        assertNotNull("the form has a back arrow", setup.getWindow().getDecorView().findViewWithTag("back"));
+    }
+
     private static boolean hasPager(View v) {
         if (v instanceof androidx.viewpager2.widget.ViewPager2) {
             return true;

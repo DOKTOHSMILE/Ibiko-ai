@@ -23,7 +23,13 @@ import ai.ibiko.social.SocialWeb;
  * the site itself; what Ibiko has done with each today against its limits, and a Resume when the site showed a
  * warning and the account was paused; the pace (careful or normal) and whether fact checks look at what people post.
  */
-public final class SocialActivity extends AppCompatActivity {
+public final class SocialActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        fill();
+    }
+
     private LinearLayout body;
     private SharedPreferences prefs;
 

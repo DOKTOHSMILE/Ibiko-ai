@@ -33,7 +33,13 @@ import ai.ibiko.social.campaign.WhatsApp;
  * Keep customers coming back: referral links with the rewards owed, and the newsletter for customers who agreed to get
  * news (by email in one message, or on WhatsApp one at a time). Opened from the Inbox.
  */
-public final class ReferralsActivity extends AppCompatActivity {
+public final class ReferralsActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        draw();
+    }
+
     static final String REWARD = "referral_reward";
     private LinearLayout body;
     private CustomerStore store;

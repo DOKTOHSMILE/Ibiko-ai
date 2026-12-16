@@ -27,7 +27,13 @@ import ai.ibiko.social.campaign.Sales;
  * Clients and reports: the businesses the owner runs (their own and clients' for a fee), what clients pay each month,
  * and each business's monthly report, ready to send.
  */
-public class ClientsActivity extends AppCompatActivity {
+public class ClientsActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        draw();
+    }
+
     private LinearLayout body;
     private String shown;
     private int back;

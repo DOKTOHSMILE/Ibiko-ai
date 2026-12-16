@@ -42,6 +42,9 @@ public final class TabBar {
      * and a back arrow at the top when the screen has none of its own. {@code current} is no longer used.
      */
     public static void attach(Activity a, LinearLayout root, String current) {
+        if (a instanceof Refreshable) {
+            pullToRefresh(a, root);
+        }
         if (hasBack(root)) {
             return;
         }
@@ -51,6 +54,34 @@ public final class TabBar {
         head.setPadding(p, p, p, 0);
         head.addView(Ui.back(a, v -> a.finish()));
         root.addView(head, 0);
+    }
+
+    /** The screen's list (the child of {@code root} that takes the spare height) in a drag-to-refresh holder. */
+    static void pullToRefresh(final Activity a, LinearLayout root) {
+        for (int i = 0; i < root.getChildCount(); i++) {
+            final android.view.View list = root.getChildAt(i);
+            android.view.ViewGroup.LayoutParams lp = list.getLayoutParams();
+            if (!(lp instanceof LinearLayout.LayoutParams) || ((LinearLayout.LayoutParams) lp).weight <= 0) {
+                continue;
+            }
+            final androidx.swiperefreshlayout.widget.SwipeRefreshLayout pull =
+                    new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(a);
+            pull.setTag("pull_refresh");
+            pull.setColorSchemeColors(Ui.ACCENT);
+            pull.setProgressBackgroundColorSchemeColor(Ui.CARD);
+            root.removeViewAt(i);
+            pull.addView(list, new android.view.ViewGroup.LayoutParams(-1, -1));
+            pull.setOnChildScrollUpCallback((parent, child) -> TabsActivity.scrolledDown(list));
+            pull.setOnRefreshListener(() -> {
+                try {
+                    ((Refreshable) a).refresh();
+                } finally {
+                    pull.postDelayed(() -> pull.setRefreshing(false), 400);
+                }
+            });
+            root.addView(pull, i, lp);
+            return;
+        }
     }
 
     static boolean hasBack(android.view.View v) {
