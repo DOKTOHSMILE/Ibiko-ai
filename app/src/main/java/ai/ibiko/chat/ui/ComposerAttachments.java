@@ -101,7 +101,8 @@ public final class ComposerAttachments {
         return it == null || it.text == null ? new String[0] : it.text.split("\n");
     }
 
-    private static String mime(Item it) {
+    /** The attached file's media type (a doc's third line), else application/octet-stream. */
+    public static String mime(Item it) {
         String[] lines = meta(it);
         return lines.length > 2 && !lines[2].isEmpty() ? lines[2] : "application/octet-stream";
     }

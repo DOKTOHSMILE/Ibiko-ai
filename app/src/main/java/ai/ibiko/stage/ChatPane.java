@@ -2954,6 +2954,9 @@ public final class ChatPane extends LinearLayout {
             image.setOnClickListener(v -> open(ai.ibiko.chat.ui.ImageViewActivity.class, "path", m.body));
             return image;
         }
+        if ("video".equals(m.kind) && getContext() instanceof android.app.Activity && m.body != null && new java.io.File(m.body).isFile()) {
+            return ai.ibiko.chat.ui.VideoTile.chat((android.app.Activity) getContext(), new java.io.File(m.body));
+        }
         if ("video".equals(m.kind) || "audio".equals(m.kind)) {
             TextView tap = plain("audio".equals(m.kind) ? "Audio. Tap to play." : "Video. Tap to play.");
             tap.setTextColor(color(R.color.text_primary));
