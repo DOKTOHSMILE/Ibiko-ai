@@ -180,11 +180,10 @@ public final class UsageActivity extends AppCompatActivity {
                 new int[]{Ui.CORAL, Ui.FIELD}));
         saver.setOnCheckedChangeListener((b, on) -> {
             ai.ibiko.main.DataMeter.setSaver(this, on);
-            ai.ibiko.marketing.MarketWorker.reschedule(this);
         });
         saverRow.addView(saver);
         data.addView(saverRow, Ui.wide(this, 12));
-        data.addView(Ui.text(this, "When on, pictures stay off when Ibiko reads pages, and the marketplace check waits for Wi-Fi. "
+        data.addView(Ui.text(this, "When on, pictures stay off when Ibiko reads pages. "
                 + "Posting is not affected. Counted by Android; your network's own count may differ a little.", 13, Ui.SUB, false),
                 Ui.wide(this, 6));
         body.addView(data, Ui.wide(this, 8));

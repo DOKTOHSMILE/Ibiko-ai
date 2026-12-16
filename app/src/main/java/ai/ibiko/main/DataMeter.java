@@ -19,7 +19,7 @@ import ai.ibiko.brain.MiniJson;
 /**
  * How much mobile data and Wi-Fi Ibiko itself used, day by day: Android's count of the app's bytes in and out, read
  * now and then (the Usage screen, the 15-minute backstop) and added to the day it was read on. Kept for 14 days.
- * Plus the Data saver switch: pictures stay off when Ibiko reads pages, and the marketplace check waits for Wi-Fi.
+ * Plus the Data saver switch: pictures stay off when Ibiko reads pages.
  */
 public final class DataMeter {
     private DataMeter() {
