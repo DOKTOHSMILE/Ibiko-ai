@@ -42,4 +42,20 @@ public class PriceListTest {
         assertEquals("*Price list*\n\n1. Fan\n\nTo order, reply to this message.", PriceList.of("", ps, ""));
         assertEquals("", PriceList.of("Shop", new ArrayList<Product>(), ""));
     }
+
+    @Test
+    public void picturePageListsTwelveAndCountsTheRest() {
+        List<Product> ps = new ArrayList<Product>();
+        for (int i = 1; i <= 14; i++) {
+            ps.add(p("Item <" + i + ">", String.valueOf(i * 1000), i == 1 ? "Red, blue" : "", i == 2 ? "0" : ""));
+        }
+        String html = PriceList.html("Ada & Sons", ps, "+234 803 123 4567");
+        org.junit.Assert.assertTrue(html.contains("<h1>Ada &amp; Sons</h1>"));
+        org.junit.Assert.assertTrue("names are escaped", html.contains("Item &lt;1&gt;") && !html.contains("Item <1>"));
+        org.junit.Assert.assertTrue(html.contains("\u20a612,000") && !html.contains("Item &lt;13&gt;"));
+        org.junit.Assert.assertTrue(html.contains("+ 2 more"));
+        org.junit.Assert.assertTrue(html.contains("Sold out") && html.contains("Red, blue"));
+        org.junit.Assert.assertTrue(html.contains("Order on WhatsApp: +234 803 123 4567"));
+        assertEquals("", PriceList.html("Shop", new ArrayList<Product>(), ""));
+    }
 }
