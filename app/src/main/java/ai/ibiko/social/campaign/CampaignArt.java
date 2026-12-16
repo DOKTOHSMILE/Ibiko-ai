@@ -65,6 +65,46 @@ public final class CampaignArt {
                 + " right half, calm open space on the left for text. No text, no letters, no numbers, no logos, no watermark.";
     }
 
+    /** Shots taken in turn, so a campaign's posts show different views of the same thing. */
+    static final String[] SHOTS = {"a wide establishing shot", "a close-up of the detail that matters to a buyer",
+            "people in the scene, using or looking at it", "seen from above", "in warm golden-hour light", "a calm eye-level view"};
+
+    /** The picture model's brief for one post: the campaign's photo, aimed at this post's subject and shot. */
+    static String prompt(Campaign.Brief b, Campaign.Item it) {
+        String about = ((it.theme == null ? "" : it.theme.trim()) + (it.headline == null || it.headline.trim().isEmpty() ? ""
+                : ": " + it.headline.trim())).trim();
+        String shot = SHOTS[(int) Math.floorMod(it.seed == 0 ? (long) it.id.hashCode() : it.seed, (long) SHOTS.length)];
+        return prompt(b) + (about.isEmpty() ? "" : " This photo is for a post about " + about + ": show that, not words about it.")
+                + " Make it " + shot + ".";
+    }
+
+    /**
+     * The post's own photo, made once by the picture model for what this post is about (kept, so it is the same each
+     * time it is drawn); the campaign's photo when it can't be made. Null with no picture model. Off the main thread.
+     */
+    public static File heroFor(Context c, Campaign camp, Campaign.Item it) {
+        File dir = new File(new File(c.getFilesDir(), "campaigns"), CampaignRunner.safe(camp.id));
+        File kept = new File(dir, "hero-" + CampaignRunner.safe(it.id) + ".jpg");
+        if (kept.isFile() && kept.length() > 0) {
+            return kept;
+        }
+        File tried = new File(dir, "hero.tried");
+        if (tried.isFile() && System.currentTimeMillis() - tried.lastModified() < 6 * 3_600_000L) {
+            return null; // the picture model failed lately: the drawn scene stands
+        }
+        java.util.List<ai.ibiko.llm.ImageMaker.Source> sources = ai.ibiko.llm.ImageMaker.sources(new ai.ibiko.llm.ProviderStore(c),
+                c.getSharedPreferences("ibiko", Context.MODE_PRIVATE).getString("image_model", ""));
+        if (sources.isEmpty()) {
+            return null;
+        }
+        dir.mkdirs();
+        ai.ibiko.llm.ImageMaker.Result r = ai.ibiko.llm.ImageMaker.make(sources, prompt(camp.brief, it), dir, ai.ibiko.llm.ImageMaker.WEB);
+        if (r.file != null && r.file.isFile() && r.file.renameTo(kept)) {
+            return kept;
+        }
+        return hero(c, camp); // this one couldn't be made: the campaign's photo (tried once, then the drawn scene)
+    }
+
     /** The photo's file once made (made now when an image model is set up), or null. Off the main thread. */
     public static File hero(Context c, Campaign camp) {
         File dir = new File(new File(c.getFilesDir(), "campaigns"), CampaignRunner.safe(camp.id));
@@ -147,7 +187,7 @@ public final class CampaignArt {
         } else if (!it.product.isEmpty()) {
             a.hero = Catalog.photoOf(camp, it); // the real product leads (one of its photos)
         } else {
-            File h = hero(c, camp);
+            File h = heroFor(c, camp, it); // a photo of its own for each post, so no two posts look alike
             a.hero = h == null ? "" : ART + h.getName();
         }
         a.tiles.addAll(tiles(c, camp, 3));

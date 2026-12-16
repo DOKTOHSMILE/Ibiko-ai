@@ -715,14 +715,15 @@ public final class CampaignPlanner {
 
     /** A post's picture for its campaign: an advertising poster when the campaign makes posters, else a card. */
     public static String picture(Campaign c, Campaign.Item it, String photo) {
+        int[] wh = CampaignImage.size(c, it); // drawn at the shape of where it goes
         if (c != null && it != null && !it.ownPhoto.isEmpty()) {
-            return AdPoster.make(c, it, CampaignMedia.framedArt(c, it), CampaignImage.SIDE, CampaignImage.SIDE); // the person's photos in the banner
+            return AdPoster.make(c, it, CampaignMedia.framedArt(c, it), wh[0], wh[1]); // the person's photos in the banner
         }
         if (c != null && (c.posters || realPhoto(it, photo))) {
             // a product's own photo always goes on the poster layout as it is, with its real price: never redrawn
-            return AdPoster.make(c, it, photo, CampaignImage.SIDE, CampaignImage.SIDE);
+            return AdPoster.make(c, it, photo, wh[0], wh[1]);
         }
-        return picture(it, photo);
+        return picture(it, photo, wh[0], wh[1]);
     }
 
     /** The post shows a catalog product and its real photo is on hand: the photo is placed, never redrawn. */
@@ -732,13 +733,18 @@ public final class CampaignPlanner {
 
     /** A post's picture from its words, the model's design and its seed ({@code photo}: a product photo, or ""). */
     public static String picture(Campaign.Item it, String photo) {
+        return picture(it, photo, CampaignImage.SIDE, CampaignImage.SIDE);
+    }
+
+    /** As above, {@code w} by {@code h}. */
+    static String picture(Campaign.Item it, String photo, int w, int h) {
         Object spec = null;
         try {
             spec = it.design.isEmpty() ? null : MiniJson.parse(it.design);
         } catch (RuntimeException ignored) {
             // the formula chooses
         }
-        return DesignGen.make(it.seed, it.headline, it.line, it.theme, photo, CampaignImage.SIDE, CampaignImage.SIDE, DesignGen.Spec.of(spec));
+        return DesignGen.make(it.seed, it.headline, it.line, it.theme, photo, w, h, DesignGen.Spec.of(spec));
     }
 
     /** True when the campaign already has these words for this account. */
