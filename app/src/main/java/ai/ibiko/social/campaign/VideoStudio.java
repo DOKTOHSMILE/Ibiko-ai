@@ -104,6 +104,9 @@ public final class VideoStudio {
             bed = ClipMusic.read(new File(song), seconds);
         }
         if (bed == null && !ClipMusic.NONE.equals(music)) {
+            bed = ToneMusic.render(c, plan.sound, seconds); // the model's Tone.js song, rendered on the phone
+        }
+        if (bed == null && !ClipMusic.NONE.equals(music)) {
             MusicScore score = MusicScore.of(ai.ibiko.brain.MiniJson.parse(plan.sound.isEmpty() ? "{}" : plan.sound));
             if (score != null) { // the music the model composed for this video, played as written
                 bed = score.play(seconds, seed);
@@ -120,7 +123,16 @@ public final class VideoStudio {
         }
         ClipMusic.Encoded sound = voices == null && ClipMusic.NONE.equals(music) ? null
                 : ClipMusic.encode(voices == null ? bed : ClipVoice.mix(bed, voices, plan.lengths()));
-        return render(plan, pictures, clips, card, sound, out);
+        File prepDir = new File(c.getCacheDir(), "clip-prep-" + System.nanoTime());
+        try {
+            return render(plan, pictures, ClipPrep.ready(c, plan, clips, prepDir), card, sound, out);
+        } finally {
+            File[] left = prepDir.listFiles();
+            for (int i = 0; left != null && i < left.length; i++) {
+                left[i].delete();
+            }
+            prepDir.delete();
+        }
     }
 
     /**

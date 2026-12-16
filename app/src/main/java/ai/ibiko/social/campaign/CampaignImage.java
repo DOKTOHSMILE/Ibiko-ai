@@ -126,6 +126,10 @@ public final class CampaignImage {
                     @Override
                     public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                         String scheme = request.getUrl().getScheme();
+                        WebResourceResponse bundled = bundled(app, request);
+                        if (bundled != null) {
+                            return bundled; // a library the app carries (Fabric.js, Tone.js), served offline
+                        }
                         if ("data".equals(scheme) || "about".equals(scheme)
                                 || ai.ibiko.chat.ui.HtmlViewActivity.libraryRequest(request)) {
                             return null;
@@ -141,7 +145,7 @@ public final class CampaignImage {
 
                     @Override
                     public void onPageFinished(WebView view, String url) {
-                        main.postDelayed(() -> {
+                        main.postDelayed(() -> whenReady(view, main, gone, 0, done::countDown, () -> {
                             if (gone[0]) {
                                 return;
                             }
@@ -179,7 +183,7 @@ public final class CampaignImage {
                                 done.countDown();
                             }, Layout.REDRAW_MS));
                         }, Layout.REDRAW_MS));
-                        }, SETTLE_MS);
+                        }), SETTLE_MS);
                     }
                 });
                 w.loadDataWithBaseURL("https://ibiko.local/", fit(html, width, height), "text/html", "utf-8", null);
@@ -222,6 +226,50 @@ public final class CampaignImage {
             return new Drawn(null, null);
         } finally {
             b.recycle();
+        }
+    }
+
+    /** How often, and how many times, a page that draws itself (a flier) is asked whether it has finished. */
+    static final long READY_POLL_MS = 200;
+    static final int READY_POLLS = 50;
+
+    /**
+     * Runs {@code then} once the page has drawn: at once for a plain page, and for one that draws itself (its
+     * {@code window.__ready} false while it works) when it says so, or after {@link #READY_POLLS} asks; {@code failed}
+     * instead when the page says it couldn't draw ({@code window.__failed}).
+     */
+    static void whenReady(WebView view, Handler main, boolean[] gone, int asked, Runnable failed, Runnable then) {
+        if (gone[0]) {
+            return;
+        }
+        view.evaluateJavascript("window.__failed?'fail':window.__ready===false?'wait':'go'", v -> {
+            if (gone[0]) {
+                return;
+            }
+            if (v != null && v.contains("fail")) {
+                failed.run(); // it couldn't draw: no picture, so Ibiko's own layout draws it instead
+            } else if (v != null && v.contains("wait") && asked < READY_POLLS) {
+                main.postDelayed(() -> whenReady(view, main, gone, asked + 1, failed, then), READY_POLL_MS);
+            } else {
+                main.postDelayed(then, 150); // a breath for the last frame to paint
+            }
+        });
+    }
+
+    /** A library file the app carries, when the page asks for it at its bundled address; null for anything else. */
+    public static WebResourceResponse bundled(Context app, WebResourceRequest r) {
+        android.net.Uri u = r.getUrl();
+        if (!"https".equals(u.getScheme()) || !"ibiko.local".equals(u.getHost()) || u.getPath() == null) {
+            return null;
+        }
+        String path = u.getPath().replaceFirst("^/", "");
+        if (!java.util.Arrays.asList(FlierDesign.ASSETS).contains(path) && !ToneSong.ASSET.equals(path)) {
+            return null;
+        }
+        try {
+            return new WebResourceResponse("application/javascript", "utf-8", app.getAssets().open(path));
+        } catch (IOException e) {
+            return null;
         }
     }
 

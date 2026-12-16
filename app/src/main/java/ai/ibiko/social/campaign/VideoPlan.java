@@ -71,14 +71,8 @@ public final class VideoPlan {
     public int width = 1080, height = 1920;
     public final List<Scene> scenes = new ArrayList<Scene>();
 
-    /** How the model writes the music ({@link MusicScore}). */
-    static final String SOUND_HOW = "{\"tempo\":\"beats a minute\",\"swing\":\"0 to 0.5\",\"chords\":[\"one chord name a bar,"
-            + " e.g. Am7, Fmaj9, C/E\"],\"drums\":{\"any drum, e.g. kick, snare, clap, hat, open hat, shaker, rim, conga,"
-            + " log drum, cowbell\":\"16 steps a bar: x loud, o soft, . rest\"},\"parts\":[{\"name\":\"bass, keys, lead...\","
-            + "\"play\":\"root, fifth, chord or arp (from the bar's chord)\",\"octave\":2,\"pattern\":\"16 steps: x, o, - holds,"
-            + " . rest\",\"notes\":\"or your own notes, one a sixteenth: E5 - G5 . (- holds, . rests)\",\"sound\":{\"wave\":"
-            + "\"sine, triangle, square, saw, pluck, bell, organ, pad or noise\",\"attack\":0.01,\"decay\":0.3,\"sustain\":0,"
-            + "\"release\":0.1,\"bright\":0.5,\"detune\":0,\"vibrato\":0,\"volume\":0.6}}]}";
+    /** How the model writes the music: a Tone.js song ({@link ToneSong}); an older {@link MusicScore} is still played. */
+    static final String SOUND_HOW = ToneSong.HOW;
 
     /** How the model designs a scene without a photograph behind it ({@link SceneDesign}). */
     static final String DESIGN_HOW = "{\"background\":[\"#rrggbb\",\"#rrggbb (a gradient)\"],\"angle\":135,\"shapes\":[{\"shape\":"
@@ -105,8 +99,8 @@ public final class VideoPlan {
             + " steps or benefits: 2 or 3 lines of at most 5 words\"],\"price\":\"for price: the price exactly as the brief gives"
             + " it, else empty\"}]} Use the layouts to vary the video: steps for how to order or use it, benefits for why it is"
             + " worth it, price only when the brief gives a price; most scenes stay full. Compose the music yourself and design"
-            + " the look yourself for this business and its buyers: any tempo, chords, rhythms, melody and instrument"
-            + " sounds, any colours, shapes and motion. Ibiko plays and draws exactly what you write; nothing is chosen"
+            + " the look yourself for this business and its buyers: any tempo, chords, rhythms, melody, Tone.js"
+            + " instruments and effects with any settings, any colours, shapes and motion. Ibiko plays and draws exactly what you write; nothing is chosen"
             + " for you. Use a brand's own colours when the brief gives them.";
 
 
@@ -136,7 +130,7 @@ public final class VideoPlan {
             if (best == null || whole(p) > whole(best)) {
                 best = p;
             }
-            why = (p.sound.isEmpty() ? "It had no \"sound\" score you composed (tempo, chords, drums, parts). " : "")
+            why = (p.sound.isEmpty() ? "It had no \"sound\" song you composed (bpm, instruments with their effects, tracks of notes). " : "")
                     + (p.design.isEmpty() ? "It had no \"design\" for the look (background, shapes, motion). " : "");
             if (why.isEmpty()) {
                 return p;
@@ -222,7 +216,7 @@ public final class VideoPlan {
         p.cta = AdDirector.honest(clip(m.get("cta"), 32), b);
         music(p, MiniJson.obj(m.get("music")));
         colours(p, m.get("colours"));
-        p.sound = MusicScore.of(m.get("sound")) == null ? "" : MiniJson.write(MiniJson.obj(m.get("sound")));
+        p.sound = !ToneSong.playable(m.get("sound")) && MusicScore.of(m.get("sound")) == null ? "" : MiniJson.write(MiniJson.obj(m.get("sound")));
         p.design = SceneDesign.of(m.get("design")) == null ? "" : MiniJson.write(MiniJson.obj(m.get("design")));
         int total = 0, room = Math.max(5, Math.min(MOST_SECONDS, seconds) - 5);
         Object list = m.get("scenes");

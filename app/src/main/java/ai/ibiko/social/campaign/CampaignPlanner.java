@@ -645,26 +645,24 @@ public final class CampaignPlanner {
                 // the model designs the whole poster as a page: every part of it, with the business's real facts
                 final int[] wh = CampaignImage.size(c, it);
                 final List<String> photos = posterPhotos(c, it);
-                final String ask = designBrief(c, it) + posterFacts(c, it) + AdDirector.slotsHow(photos.size());
+                final String ask = designBrief(c, it) + posterFacts(c, it) + FlierDesign.rules(photos.size());
                 final String head = it.headline, phone = AdPoster.phone(c.brief.whatsapp);
                 asked.add(pool.submit(() -> {
-                    // the model designs it; what's wrong is told back and it designs again, so Ibiko's own layout is
-                    // only the very last resort
+                    // the model designs the flier as layers (Fabric.js); what's wrong is told back and it designs
+                    // again, so Ibiko's own layout is only the very last resort
                     String why = "";
                     for (int round = 0; round < POSTER_TRIES; round++) {
                         String raw;
                         try {
-                            raw = brain.ask(ai.ibiko.design.HtmlDraw.system(wh[0], wh[1]) + " " + AdDirector.FOR_POSTERS,
-                                    why.isEmpty() ? ask : ask + "\nYOUR LAST DESIGN COULDN'T BE USED: " + why + " Design it again, fixing that.", 6000);
+                            raw = brain.ask(FlierDesign.system(wh[0], wh[1]), why.isEmpty() ? ask
+                                    : ask + "\nYOUR LAST DESIGN COULDN'T BE USED: " + why + " Design it again, fixing that.", 8000);
                         } catch (RuntimeException e) {
                             raw = "";
                         }
-                        String page = CampaignImage.page(raw);
-                        boolean boxes = photos.isEmpty() || page.contains("data-photo") || page.contains("<img");
-                        why = !page.isEmpty() && !boxes ? "The photo boxes weren't there. Leave an empty <div data-photo=\"N\"></div> for each photo."
-                                : AdDirector.posterProblem(page, head, phone);
+                        String layers = FlierDesign.layers(raw);
+                        why = FlierDesign.problem(layers, head, phone, photos.size());
                         if (why.isEmpty()) {
-                            return AdDirector.fillSlots(page, photos);
+                            return FlierDesign.page(layers, wh[0], wh[1], photos, false);
                         }
                     }
                     return ""; // every try failed: Ibiko's own layout draws it
@@ -738,7 +736,7 @@ public final class CampaignPlanner {
         if (!it.design.isEmpty() && !it.design.equals(new DesignGen.Spec().json())) {
             s.append("\nYour design idea for it: ").append(it.design);
         }
-        if (!it.product.isEmpty()) {
+        if (!it.product.isEmpty() && !c.posters) { // a flier takes its photos as photo layers instead
             s.append("\nShow the product photo large, as <img src=\"").append(Catalog.photoOf(c, it))
                     .append("\"> with object-fit:cover; it is the real product.");
         }
