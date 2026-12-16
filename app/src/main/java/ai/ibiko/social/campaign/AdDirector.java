@@ -34,7 +34,8 @@ public final class AdDirector {
 
     /** Added to the request for campaign posts: the model directs each post's poster. */
     public static final String POST_HOW = "For each post also direct its poster as \"poster\": {\"style\":\"bold, luxury,"
-            + " minimal or corporate\",\"cta\":\"2 to 5 words, an action the brief supports\"}; vary the styles across posts.";
+            + " minimal or corporate\",\"layout\":\"classic, hero, split or stamp\",\"cta\":\"2 to 5 words, an action the brief"
+            + " supports\"}; vary the styles and layouts across posts so no two posters look alike.";
 
     /** The plan, checked against the brief. */
     public static final class Plan {
