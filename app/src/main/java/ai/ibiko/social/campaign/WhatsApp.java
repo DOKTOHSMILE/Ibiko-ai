@@ -117,15 +117,32 @@ public final class WhatsApp {
         if (chat == null || chat.isEmpty() || p.contains(chat) || containsLink(p)) {
             return p;
         }
-        String add = "\n\nChat with us on WhatsApp: " + chat;
+        String n = number(chat);
+        String add = "\n\nChat with us on WhatsApp" + (n.isEmpty() ? "" : " " + n) + ": " + chat;
         if (p.length() + add.length() <= most) {
             return p + add;
         }
         if (most == 280) {
-            return p + "\n\nWhatsApp: " + chat; // X: counted as 23 there, and the words make room when it goes out
+            return p + "\n\n" + lead(chat) + chat; // X: counted as 23 there, and the words make room when it goes out
         }
-        String shortAdd = "\n\nWhatsApp: " + chat;
+        String shortAdd = "\n\n" + lead(chat) + chat;
         return p.length() + shortAdd.length() <= most ? p + shortAdd : p;
+    }
+
+    /**
+     * The number in a WhatsApp chat link as people read and dial it, with its plus: "+234 811 424 2536" for
+     * https://wa.me/2348114242536?text=…; "" when it isn't a number link. The link itself keeps no plus: wa.me wants
+     * digits only, so the number is written beside it.
+     */
+    public static String number(String chat) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)(?:wa\\.me/|phone=)\\+?(\\d{8,15})").matcher(chat == null ? "" : chat);
+        return m.find() ? AdPoster.phone("+" + m.group(1)) : "";
+    }
+
+    /** "WhatsApp +234 811 424 2536: " for a number link, else "WhatsApp: ". */
+    public static String lead(String chat) {
+        String n = number(chat);
+        return n.isEmpty() ? "WhatsApp: " : "WhatsApp " + n + ": ";
     }
 
     /** True when the post already has a WhatsApp chat link in it. */

@@ -28,12 +28,20 @@ public class WhatsAppTest {
     }
 
     @Test
+    public void theNumberIsShownWithItsPlus() {
+        assertEquals("+234 811 424 2536", WhatsApp.number("https://wa.me/2348114242536?text=Hello%20100%20by%2050"));
+        assertEquals("+447700900123", WhatsApp.number("https://wa.me/447700900123"));
+        assertEquals("", WhatsApp.number("https://chat.whatsapp.com/AbCdEf"));
+        assertEquals("WhatsApp: ", WhatsApp.lead(""));
+    }
+
+    @Test
     public void postsGetTheLinkWhenThereIsRoom() {
         String chat = "https://wa.me/2348031234567";
-        assertEquals("Fresh cakes!\n\nChat with us on WhatsApp: " + chat, WhatsApp.withLink("Fresh cakes!", chat, 280));
+        assertEquals("Fresh cakes!\n\nChat with us on WhatsApp +234 803 123 4567: " + chat, WhatsApp.withLink("Fresh cakes!", chat, 280));
         assertEquals("Order: " + chat, WhatsApp.withLink("Order: " + chat, chat, 280)); // there already
         String full = new String(new char[270]).replace('\0', 'a');
-        assertEquals("no room on X: the link goes all the same, the words make room as it posts", full + "\n\nWhatsApp: " + chat, WhatsApp.withLink(full, chat, 280));
+        assertEquals("no room on X: the link goes all the same, the words make room as it posts", full + "\n\nWhatsApp +234 803 123 4567: " + chat, WhatsApp.withLink(full, chat, 280));
         assertEquals("no WhatsApp given", "Hi", WhatsApp.withLink("Hi", "", 280));
     }
 

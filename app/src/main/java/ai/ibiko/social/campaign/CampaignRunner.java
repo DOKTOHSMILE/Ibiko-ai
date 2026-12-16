@@ -560,6 +560,11 @@ public final class CampaignRunner extends BroadcastReceiver {
                 return;
             }
             viaApi = " (The " + net.shown + " API didn't take it first: " + s.why + ")";
+            if (!a.signedIn) {
+                // no web sign-in to fall back on: the API's own reason is the answer, and it is tried again later
+                fail(c, camp, it, "the " + net.shown + " API didn't take it: " + s.why);
+                return;
+            }
         }
         SocialPoster.Result r;
         PostCheck.Seen seen = null;
@@ -1477,7 +1482,8 @@ public final class CampaignRunner extends BroadcastReceiver {
         if (a == null) {
             return "the account it posts from was removed";
         }
-        return a.signedIn ? null : a.label + " is signed out";
+        // the official API's key posts without the web sign-in: a signed-out page doesn't hold the post back
+        return a.signedIn || ai.ibiko.social.ApiPoster.ready(c, a.platform) ? null : a.label + " is signed out";
     }
 
     /** The line an AI-made post ends with when the campaign asks for it. */
@@ -1490,7 +1496,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             // the chat link always goes: on X words make room for it (X counts it as 23 whatever its length); elsewhere
             // when it fits the network (a post planned before the number was given, or with no room then)
             String link = Funnel.link(camp, Funnel.ref(camp, it));
-            String with = text.trim() + "\n\nWhatsApp: " + link;
+            String with = text.trim() + "\n\n" + WhatsApp.lead(link) + link;
             if (!link.isEmpty() && ("x".equals(it.network) || with.length() <= CampaignPlanner.maxChars(it.network))) {
                 text = with;
             }
