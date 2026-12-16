@@ -67,6 +67,8 @@ public final class CampaignWizard {
         public boolean explainer;
         /** Animate each video scene with an AI video model. */
         public boolean aiVideo;
+        /** Let the AI picture model draw the video scenes (charged per picture); off: made free on the phone. */
+        public boolean aiScenes;
         public String music = "upbeat";
         public boolean engage = true, prospect = true, optimize = true, aiLabel, whatsappShare;
         /** Save the business for the next campaign when this one isn't already a saved business. */
@@ -363,6 +365,7 @@ public final class CampaignWizard {
         c.textOnly = Campaign.FORMAT_TEXT.equals(fmt);
         c.explainer = d.explainer && !c.textOnly;
         c.aiVideo = d.aiVideo && !c.textOnly;
+        c.aiScenes = d.aiScenes && !c.textOnly;
         c.mixed = Campaign.FORMAT_MIX.equals(fmt);
         c.clips = Campaign.FORMAT_VIDEO.equals(fmt) || c.mixed || c.explainer;
         String music = d.music == null ? "" : d.music.trim().toLowerCase(Locale.US);
