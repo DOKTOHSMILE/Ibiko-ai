@@ -538,6 +538,12 @@ public final class CampaignsActivity extends AppCompatActivity implements Refres
         TextView name = Ui.text(this, c.name.isEmpty() ? "Campaign" : c.name, 16, Ui.TEXT, true);
         name.setMaxLines(2);
         top.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+        java.util.List<String> nets = NetBadges.networks(c);
+        if (!nets.isEmpty()) {
+            LinearLayout stack = NetBadges.stack(this, nets, 24, Ui.SURFACE);
+            stack.setTag("campaign_networks_" + c.id);
+            top.addView(stack, marginStart(8));
+        }
         top.addView(stateChip(state), marginStart(8));
         if (c.deletedAt == 0) {
             // its chat, one tap; the card itself opens its page (posts, results, settings)
