@@ -107,6 +107,18 @@ public final class CatalogActivity extends AppCompatActivity implements Refresha
             share.setOnClickListener(v -> sharePriceList());
             body.addView(share, Ui.wide(this, 8));
         }
+        final java.util.List<Product> restock = ai.ibiko.social.campaign.Stock.toRestock(catalog.all());
+        if (!restock.isEmpty()) {
+            TextView re = Ui.button(this, "Restock list (" + restock.size() + ")", false);
+            re.setTag("restock_list");
+            re.setOnClickListener(v -> {
+                ai.ibiko.social.campaign.Brand b = CampaignRunner.brands(this).current();
+                startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, ai.ibiko.social.campaign.Stock.restockList(b == null ? "" : b.name, catalog.all())),
+                        "Send the restock list with"));
+            });
+            body.addView(re, Ui.wide(this, 8));
+        }
         for (final Product p : catalog.all()) {
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);

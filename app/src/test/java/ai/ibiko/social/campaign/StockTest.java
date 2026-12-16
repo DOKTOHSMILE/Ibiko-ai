@@ -23,4 +23,24 @@ public class StockTest {
         assertEquals("", Stock.note("Fan", "0", "0"));
         assertEquals("", Stock.note("Fan", "", ""));
     }
+
+    private static Product p(String name, String stock, String variants) {
+        Product x = new Product();
+        x.name = name;
+        x.stock = stock;
+        x.variants = variants;
+        return x;
+    }
+
+    @Test
+    public void restockListHasSoldOutFirstThenFewLeft() {
+        java.util.List<Product> all = java.util.Arrays.asList(p("Fan", "2", ""), p("Torch", "0", "Black, silver"),
+                p("Speaker", "9", ""), p("Earbuds", "", ""), p("Charger", "1", ""));
+        assertEquals("Restock list \u2013 Ada Gadgets\n\n"
+                + "1. Torch (Black, silver) \u2013 sold out\n"
+                + "2. Charger \u2013 1 left\n"
+                + "3. Fan \u2013 2 left\n"
+                + "\nPlease send your best price and when you can deliver.", Stock.restockList("Ada Gadgets", all));
+        assertEquals("", Stock.restockList("Shop", java.util.Arrays.asList(p("Speaker", "9", ""), p("Earbuds", "", ""))));
+    }
 }
