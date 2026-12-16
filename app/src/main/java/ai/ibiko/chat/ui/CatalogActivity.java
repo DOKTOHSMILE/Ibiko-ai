@@ -207,6 +207,7 @@ public final class CatalogActivity extends AppCompatActivity implements Refresha
                     ? "Checking the marketplaces. Open the product again in a minute or two." : "Couldn't start the check. Try again.",
                     Toast.LENGTH_SHORT).show());
             body.addView(market, Ui.wide(this, 6));
+            askedFor(editing);
         }
         name = field("Name", "E.g. Rechargeable stun torch", editing.name, 1);
         price = field("Price in naira", "E.g. 18,000", plain(editing.price), 1);
@@ -557,5 +558,55 @@ public final class CatalogActivity extends AppCompatActivity implements Refresha
                         .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Send the price list with"));
             });
         }, "ibiko-price-list").start();
+    }
+
+    /** The customers who asked for something like this product, each with a WhatsApp message to tell them it's available. */
+    private void askedFor(final Product p) {
+        java.util.List<ai.ibiko.marketing.Customer> who = ai.ibiko.marketing.AskedFor.who(
+                ai.ibiko.marketing.CustomerStore.of(this).all(), p.name, 8);
+        if (who.isEmpty()) {
+            return;
+        }
+        body.addView(Ui.text(this, "Customers who asked for it", 15, Ui.TEXT, true), Ui.wide(this, 18));
+        for (final ai.ibiko.marketing.Customer c : who) {
+            LinearLayout line = new LinearLayout(this);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout words = new LinearLayout(this);
+            words.setOrientation(LinearLayout.VERTICAL);
+            words.addView(Ui.text(this, c.name.isEmpty() ? c.phone : c.name, 15, Ui.TEXT, false));
+            String wanted = (c.product + " " + c.interest).trim();
+            if (!wanted.isEmpty()) {
+                words.addView(Ui.oneLine(Ui.text(this, "Wanted: " + wanted, 12, Ui.SUB, false)));
+            }
+            line.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+            boolean told = ai.ibiko.marketing.AskedFor.told(c, p.name);
+            TextView tell = Ui.button(this, told ? "Tell again" : "Tell them", false);
+            tell.setTag("asked_for_" + c.id);
+            tell.setOnClickListener(v -> tellAvailable(c, p));
+            line.addView(tell, new LinearLayout.LayoutParams(-2, -2));
+            body.addView(line, Ui.wide(this, 8));
+        }
+    }
+
+    /** Opens WhatsApp to the customer with the message typed in; the owner sends it. */
+    private void tellAvailable(ai.ibiko.marketing.Customer c, Product p) {
+        String text = ai.ibiko.marketing.AskedFor.message(c, p.name, p.price);
+        String link = ai.ibiko.social.campaign.WhatsApp.link(c.phone, text);
+        if (link == null) {
+            Toast.makeText(this, "No WhatsApp number with a country code for this customer.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "WhatsApp couldn't be opened.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        c.said(text, System.currentTimeMillis());
+        try {
+            ai.ibiko.marketing.CustomerStore.of(this).put(c);
+        } catch (java.io.IOException ignored) {
+            // the message still went to WhatsApp
+        }
     }
 }
