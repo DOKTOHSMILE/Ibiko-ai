@@ -1435,6 +1435,18 @@ public final class CampaignRunner extends BroadcastReceiver {
         return VideoPlan.fingerprint(it) + Integer.toHexString(it.story.hashCode());
     }
 
+    /**
+     * With no clean photo, only the post's poster (words and all): it sits softened under the end card, and the scenes
+     * before are Ibiko's designed scenes (null), so the poster's words are never under a scene's own words.
+     */
+    static java.util.List<File> designedTurns(java.util.List<File> stills, int scenes) {
+        java.util.List<File> out = new java.util.ArrayList<File>();
+        for (int i = 0; i < scenes; i++) {
+            out.add(i == scenes - 1 ? stills.get(0) : null);
+        }
+        return out;
+    }
+
     static File directed(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files, File out, Object[] format) {
         java.util.List<File> stills = ClipMaker.stills(files);
         VideoPlan plan = VideoPlan.forPost(camp.brief, it, Math.max(1, stills.size()), format);
@@ -1464,21 +1476,29 @@ public final class CampaignRunner extends BroadcastReceiver {
                     }
                 }
             }
+            File cut = CampaignArt.keptCutout(c, camp, it); // made for the posters already: free to reuse
+            if (cut != null) {
+                clean.add(0, cut); // the product cut out floats over a designed scene first
+            }
             if (it.product.isEmpty() && clean.isEmpty()) {
-                File h = CampaignArt.heroFor(c, camp, it);
+                // the post's photo when the posters made one; a new one only when the owner allowed paid pictures
+                File h = camp.aiScenes ? CampaignArt.heroFor(c, camp, it) : CampaignArt.keptHero(c, camp, it);
                 if (h != null) {
                     clean.add(h);
                 }
             }
         }
         java.util.List<File> base = clean.isEmpty() ? stills : clean;
+        if (clean.isEmpty() && !stills.isEmpty() && !it.own && !camp.aiScenes) {
+            base = designedTurns(stills, plan.scenes.size()); // designed scenes, the poster under the end card
+        }
         for (int i = 0; i < plan.scenes.size(); i++) {
             VideoPlan.Scene sc = plan.scenes.get(i);
             File pic = base.isEmpty() ? null : base.get(i % base.size());
             if (sc.picture.startsWith(VideoPlan.OWN)) {
                 File own = new File(sc.picture.substring(VideoPlan.OWN.length()));
                 pic = own.isFile() ? own : pic; // the owner chose this photo for the scene
-            } else if (plan.directed && !sc.endCard && !sc.picture.isEmpty()) {
+            } else if (plan.directed && camp.aiScenes && !sc.endCard && !sc.picture.isEmpty()) { // paid: only when allowed
                 File home = new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id));
                 File kept = scenePicture(home, it, sc.picture);
                 if (!kept.isFile()) {

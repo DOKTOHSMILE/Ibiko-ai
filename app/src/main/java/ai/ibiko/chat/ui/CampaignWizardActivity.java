@@ -144,6 +144,7 @@ public class CampaignWizardActivity extends TabsActivity {
             out.putString("format", draft.format);
             out.putBoolean("explainer", draft.explainer);
             out.putBoolean("aiVideo", draft.aiVideo);
+            out.putBoolean("aiScenes", draft.aiScenes);
             out.putString("music", draft.music);
             out.putBoolean("engage", draft.engage);
             out.putBoolean("prospect", draft.prospect);
@@ -191,6 +192,7 @@ public class CampaignWizardActivity extends TabsActivity {
             draft.format = in.getString("format", Campaign.FORMAT_PICTURE);
             draft.explainer = in.getBoolean("explainer", false);
             draft.aiVideo = in.getBoolean("aiVideo", false);
+            draft.aiScenes = in.getBoolean("aiScenes", false);
             draft.music = in.getString("music", "upbeat");
             draft.engage = in.getBoolean("engage", true);
             draft.prospect = in.getBoolean("prospect", true);
@@ -485,6 +487,10 @@ public class CampaignWizardActivity extends TabsActivity {
             if (Campaign.FORMAT_VIDEO.equals(draft.format) || Campaign.FORMAT_MIX.equals(draft.format) || draft.explainer) {
                 body.addView(label("Music under the videos"));
                 body.addView(choiceRow(CampaignWizard.MUSIC, draft.music, m -> draft.music = m));
+                body.addView(note("Videos are made free on your phone: your photos and product cut-outs, Ibiko's moving"
+                        + " designs, your words, music and the end card with your phone number. The two extras below are paid."));
+                body.addView(toggleChip("AI pictures for the scenes (your picture provider charges per picture)", draft.aiScenes,
+                        on -> draft.aiScenes = on));
                 body.addView(toggleChip("Animate scenes with AI video (OpenAI Sora or Google Veo; they charge per clip)", draft.aiVideo,
                         on -> draft.aiVideo = on));
             }

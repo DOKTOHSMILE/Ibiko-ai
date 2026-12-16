@@ -394,6 +394,11 @@ public final class Campaign {
     public boolean explainer = false;
     /** Each video scene is animated by an AI video model (OpenAI Sora or Google Veo, charged per clip by them). */
     public boolean aiVideo = false;
+    /**
+     * The video scenes may have pictures made by the AI picture model (charged per picture by its provider). Off: the
+     * videos are made free on the phone, from the business's own photos and Ibiko's designed scenes.
+     */
+    public boolean aiScenes = false;
     /** Networks Ibiko prepares posts for and the person shares from the app (Instagram, LinkedIn). */
     public final List<String> handoff = new ArrayList<String>();
     /** Posts the planner couldn't write in this planning (not kept: said once when the plan is ready). */
@@ -487,6 +492,7 @@ public final class Campaign {
         m.put("song", song);
         m.put("explainer", explainer);
         m.put("aiVideo", aiVideo);
+        m.put("aiScenes", aiScenes);
         m.put("handoff", new ArrayList<Object>(handoff));
         m.put("chat", chat);
         m.put("themes", new ArrayList<Object>(themes));
@@ -543,6 +549,7 @@ public final class Campaign {
         c.song = MiniJson.str(m.get("song"), "");
         c.explainer = Boolean.TRUE.equals(m.get("explainer"));
         c.aiVideo = Boolean.TRUE.equals(m.get("aiVideo"));
+        c.aiScenes = Boolean.TRUE.equals(m.get("aiScenes"));
         c.handoff.addAll(MiniJson.strings(m.get("handoff")));
         c.chat = MiniJson.str(m.get("chat"), "");
         c.themes.addAll(MiniJson.strings(m.get("themes")));

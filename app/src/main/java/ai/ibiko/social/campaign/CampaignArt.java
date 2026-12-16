@@ -226,6 +226,24 @@ public final class CampaignArt {
         return kept;
     }
 
+    /** The post's product cut out of its photo when it was made already (never makes one: that may be paid), or null. */
+    static File keptCutout(Context c, Campaign camp, Campaign.Item it) {
+        String id = Catalog.photoOf(camp, it);
+        if (!id.startsWith(Catalog.PHOTO) || id.length() <= Catalog.PHOTO.length()) {
+            return null;
+        }
+        File kept = new File(new File(new File(c.getFilesDir(), "campaigns"), CampaignRunner.safe(camp.id)),
+                "cut-" + id.substring(Catalog.PHOTO.length()) + ".png");
+        return kept.isFile() && kept.length() > 0 ? kept : null;
+    }
+
+    /** The post's own photo when it was made already (never makes one: that may be paid), or null. */
+    static File keptHero(Context c, Campaign camp, Campaign.Item it) {
+        File kept = new File(new File(new File(c.getFilesDir(), "campaigns"), CampaignRunner.safe(camp.id)),
+                "hero-" + CampaignRunner.safe(it.id) + ".jpg");
+        return kept.isFile() && kept.length() > 0 ? kept : null;
+    }
+
     /** True when a picture's corners are see-through: its background was taken away. */
     static boolean clear(File png) {
         android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();

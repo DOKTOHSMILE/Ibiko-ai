@@ -28,7 +28,8 @@ import java.util.List;
  * out, pan, rise, drift), the next scene coming in by its transition, Ibiko's own words animated over it, the voice
  * line as a subtitle, and the end card with the brand, the call to act and the contacts, set exactly. The sound (the
  * narrator over music, ducked) is made first and muxed in with {@link ClipMaker}'s encoder drain. A scene without a
- * picture gets the brand's colours instead. Not the main thread.
+ * picture gets a designed, moving scene in the brand's colours (rays, bubbles, bands, rings or dots), and a product cut
+ * out of its photo floats over one. Everything is drawn on the phone: no video service is needed. Not the main thread.
  */
 public final class VideoStudio {
     private VideoStudio() {
@@ -338,6 +339,25 @@ public final class VideoStudio {
         }
     }
 
+    /** The designed scenes a video can have where there is no photo: all drawn on the phone, free. */
+    static final String[] GROUNDS = {"rays", "bubbles", "bands", "rings", "dots"};
+
+    /** Scene k's designed scene: they take turns, starting from one picked by the scene's length, so videos differ. */
+    static String ground(int k, float seconds) {
+        int start = Math.abs(Math.round(seconds * 10)) % GROUNDS.length;
+        return GROUNDS[(start + k) % GROUNDS.length];
+    }
+
+    /** True when a picture is a cut-out: its corners are see-through (the background was taken away). */
+    static boolean cutOut(Bitmap b) {
+        if (b == null || !b.hasAlpha() || b.getWidth() < 4 || b.getHeight() < 4) {
+            return false;
+        }
+        int x = b.getWidth() - 1, y = b.getHeight() - 1;
+        return Color.alpha(b.getPixel(0, 0)) < 16 && Color.alpha(b.getPixel(x, 0)) < 16
+                && Color.alpha(b.getPixel(0, y)) < 16 && Color.alpha(b.getPixel(x, y)) < 16;
+    }
+
     /** Draws the frames. */
     private static final class Painter {
         final VideoPlan plan;
@@ -490,13 +510,12 @@ public final class VideoStudio {
                 bmp.setAlpha(al);
                 cv.drawBitmap(moving, null, new RectF((w - bw) / 2f, (h - bh) / 2f, (w + bw) / 2f, (h + bh) / 2f), bmp);
             } else if (b == null) {
-                fill.setShader(new LinearGradient(0, 0, w * (0.3f + 0.4f * p), h, main, deep, Shader.TileMode.CLAMP));
-                fill.setAlpha(al);
-                cv.drawRect(0, 0, w, h, fill);
-                fill.setShader(null);
-                fill.setColor(accent);
-                fill.setAlpha(Math.round(al * 0.18f));
-                cv.drawCircle(w * (0.2f + 0.6f * p), h * 0.3f, Math.max(w, h) * 0.35f, fill);
+                designed(cv, k, p, al); // no photo: a designed, moving scene in the brand's colours
+            } else if (cutOut(b)) {
+                designed(cv, k, p, al); // a product cut out of its photo: it floats over a designed scene
+                if (!s.endCard) {
+                    product(cv, b, p, al);
+                }
             } else {
                 float[] cam = VideoPlan.camera(s.camera, p);
                 float scale = Math.max(w / (float) b.getWidth(), h / (float) b.getHeight()) * cam[0] * extra;
@@ -517,6 +536,98 @@ public final class VideoStudio {
                 fill.setShader(null);
             }
             cv.restore();
+        }
+
+        /** The designed scene for scene k: one of {@link #GROUNDS}, taking turns, in the brand's colours. */
+        void designed(Canvas cv, int k, float p, int al) {
+            String style = ground(k, plan.scenes.get(k).seconds);
+            fill.setShader(new LinearGradient(0, 0, w * (0.3f + 0.4f * p), h, main, deep, Shader.TileMode.CLAMP));
+            fill.setAlpha(al);
+            cv.drawRect(0, 0, w, h, fill);
+            fill.setShader(null);
+            float big = Math.max(w, h);
+            int soft = Math.round(al * 0.16f), softer = Math.round(al * 0.09f);
+            switch (style) {
+                case "rays": { // light turning slowly from behind the middle
+                    cv.save();
+                    cv.rotate(18 * p, w / 2f, h * 0.38f);
+                    fill.setColor(Color.WHITE);
+                    fill.setAlpha(softer);
+                    for (int r = 0; r < 12; r++) {
+                        android.graphics.Path ray = new android.graphics.Path();
+                        double a0 = Math.PI * 2 * r / 12, a1 = a0 + Math.PI / 18;
+                        ray.moveTo(w / 2f, h * 0.38f);
+                        ray.lineTo(w / 2f + (float) Math.cos(a0) * big, h * 0.38f + (float) Math.sin(a0) * big);
+                        ray.lineTo(w / 2f + (float) Math.cos(a1) * big, h * 0.38f + (float) Math.sin(a1) * big);
+                        ray.close();
+                        cv.drawPath(ray, fill);
+                    }
+                    cv.restore();
+                    break;
+                }
+                case "bubbles": { // soft circles rising
+                    java.util.Random r = new java.util.Random(k * 7919L);
+                    for (int i = 0; i < 14; i++) {
+                        float x = r.nextFloat() * w, size = (0.03f + r.nextFloat() * 0.09f) * big;
+                        float y = ((r.nextFloat() + 1.2f) * h - p * h * (0.5f + r.nextFloat())) % (h * 1.2f);
+                        fill.setColor(i % 3 == 0 ? accent : Color.WHITE);
+                        fill.setAlpha(i % 3 == 0 ? soft : softer);
+                        cv.drawCircle(x, y, size, fill);
+                    }
+                    break;
+                }
+                case "bands": { // wide stripes gliding across
+                    cv.save();
+                    cv.rotate(-24, w / 2f, h / 2f);
+                    float band = big * 0.16f, shift = p * band * 2;
+                    for (float x = -big - band * 2 + shift; x < big * 2; x += band * 2) {
+                        fill.setColor(Color.WHITE);
+                        fill.setAlpha(softer);
+                        cv.drawRect(x, -big, x + band, big * 2, fill);
+                    }
+                    cv.restore();
+                    break;
+                }
+                case "rings": { // rings opening out from the middle, like a pulse
+                    fill.setStyle(Paint.Style.STROKE);
+                    fill.setStrokeWidth(10 * u);
+                    for (int i = 0; i < 5; i++) {
+                        float t = (p + i / 5f) % 1f;
+                        fill.setColor(i % 2 == 0 ? accent : Color.WHITE);
+                        fill.setAlpha(Math.round(al * 0.22f * (1 - t)));
+                        cv.drawCircle(w / 2f, h * 0.38f, t * big * 0.7f, fill);
+                    }
+                    fill.setStyle(Paint.Style.FILL);
+                    break;
+                }
+                default: { // "dots": a grid of dots in a slow wave
+                    float gap = 64 * u;
+                    for (float y = gap / 2; y < h; y += gap) {
+                        for (float x = gap / 2; x < w; x += gap) {
+                            float wave = (float) Math.sin((x + y) / (gap * 3) + p * Math.PI * 2);
+                            fill.setColor(Color.WHITE);
+                            fill.setAlpha(Math.round(softer * (0.6f + 0.4f * wave)));
+                            cv.drawCircle(x, y, (4 + 3 * wave) * u, fill);
+                        }
+                    }
+                }
+            }
+            fill.setColor(accent); // a glow drifting across
+            fill.setAlpha(Math.round(al * 0.14f));
+            cv.drawCircle(w * (0.2f + 0.6f * p), h * 0.3f, big * 0.3f, fill);
+        }
+
+        /** The product cut out of its photo, floating above the words with a shadow under it. */
+        void product(Canvas cv, Bitmap b, float p, int al) {
+            float boxW = w * 0.74f, boxH = h * (h > w ? 0.42f : 0.56f);
+            float scale = Math.min(boxW / b.getWidth(), boxH / b.getHeight()) * (0.94f + 0.06f * p);
+            float bw = b.getWidth() * scale, bh = b.getHeight() * scale;
+            float cx = w / 2f, top = h * (h > w ? 0.14f : 0.08f) + (float) Math.sin(p * Math.PI * 2) * 10 * u;
+            fill.setColor(0xFF000000);
+            fill.setAlpha(Math.round(al * 0.28f));
+            cv.drawOval(new RectF(cx - bw * 0.36f, top + bh - 14 * u, cx + bw * 0.36f, top + bh + 22 * u), fill);
+            bmp.setAlpha(al);
+            cv.drawBitmap(b, null, new RectF(cx - bw / 2f, top, cx + bw / 2f, top + bh), bmp);
         }
 
         /** The scene's words, coming in by their motion. */
