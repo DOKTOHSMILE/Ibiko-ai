@@ -125,8 +125,8 @@ under 1 ms a question. "Forget what it was taught from files" removes them; what
 ### Finding taught answers by meaning (all-MiniLM-L6-v2)
 
 When the words of a question don't match a taught one, Ibiko v1 compares meanings with a trained sentence encoder:
-all-MiniLM-L6-v2 (Apache 2.0, about 22M parameters; Mozilla's GGUF Q8_0, 25 MB, pinned by SHA-256 in `app/build.gradle`
-appFiles and carried in the APK). It runs on Ibiko's own llama.cpp engine (`ibiko::Embedder`, JNI
+all-MiniLM-L6-v2 (Apache 2.0, about 22M parameters; Mozilla's GGUF Q8_0, 25 MB, pinned by URL and SHA-256 in
+`SentenceEncoder`, downloaded at the first start with the app's other files on phones whose processor runs it). It runs on Ibiko's own llama.cpp engine (`ibiko::Embedder`, JNI
 `neural/SentenceEncoder`): one 384-number vector a sentence, a few milliseconds each, nothing generated. Each taught
 question's vector is made once in the background (on a desktop CPU about 8 ms a question; on a phone expect several
 minutes for ~26,000) and kept in `brain/taught.vec`.
