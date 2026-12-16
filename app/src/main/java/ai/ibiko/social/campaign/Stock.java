@@ -59,4 +59,47 @@ public final class Stock {
             return "";
         }
     }
+
+    /** How many are left when the owner counts it and it is down to {@link #FEW} or fewer; -1 otherwise. */
+    static int low(Product p) {
+        String t = p.stock == null ? "" : p.stock.trim();
+        if (!t.matches("\\d{1,9}")) {
+            return -1;
+        }
+        int n = Integer.parseInt(t);
+        return n <= FEW ? n : -1;
+    }
+
+    /** The products to restock: sold out or with {@link #FEW} or fewer left, sold out first. */
+    public static java.util.List<Product> toRestock(java.util.List<Product> all) {
+        java.util.List<Product> out = new java.util.ArrayList<Product>();
+        for (Product p : all) {
+            if (!p.name.trim().isEmpty() && low(p) >= 0) {
+                out.add(p);
+            }
+        }
+        out.sort((a, b) -> Integer.compare(low(a), low(b)));
+        return out;
+    }
+
+    /** The restock list as text for the supplier ("" when nothing needs restocking). */
+    public static String restockList(String business, java.util.List<Product> all) {
+        java.util.List<Product> need = toRestock(all);
+        if (need.isEmpty()) {
+            return "";
+        }
+        StringBuilder b = new StringBuilder();
+        b.append(business == null || business.trim().isEmpty() ? "Restock list" : "Restock list \u2013 " + business.trim()).append("\n\n");
+        int i = 0;
+        for (Product p : need) {
+            int n = low(p);
+            b.append(++i).append(". ").append(p.name.trim());
+            String v = p.variants == null ? "" : p.variants.trim().replaceAll("\\s+", " ");
+            if (!v.isEmpty()) {
+                b.append(" (").append(v).append(")");
+            }
+            b.append(" \u2013 ").append(n == 0 ? "sold out" : n + " left").append("\n");
+        }
+        return b.append("\nPlease send your best price and when you can deliver.").toString();
+    }
 }
