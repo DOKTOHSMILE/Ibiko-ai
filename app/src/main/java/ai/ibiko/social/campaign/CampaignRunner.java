@@ -1267,6 +1267,7 @@ public final class CampaignRunner extends BroadcastReceiver {
             return "The campaign couldn't be saved: " + e.getMessage();
         }
         arm(c, 0);
+        videosAhead(c, camp); // its videos made now, ready to play before their day
         java.util.List<String> names = new java.util.ArrayList<String>();
         for (String id : sharedAccounts(store(c).all(), camp)) {
             SocialAccounts.Account a = SocialWeb.accounts(c).get(id);
@@ -1308,6 +1309,80 @@ public final class CampaignRunner extends BroadcastReceiver {
         return own || Campaign.FORMAT_VIDEO.equals(camp.formatOf(it)) || (it.format.isEmpty() && "tiktok".equals(it.network));
     }
 
+    /**
+     * Where a post's video is kept: {the plain clip, the video studio's}. The clip is named by its music, so a change of
+     * music makes it again; the studio's by what the post says too, so an edited post's video is made again.
+     */
+    static File[] videoFiles(Context c, Campaign camp, Campaign.Item it) {
+        File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + "-" + safe(camp.music)
+                + (camp.explainer ? "-explainer" : "") + ".mp4");
+        File studio = new File(out.getParentFile(), out.getName().replace(".mp4", "-studio-" + (camp.aiVideo ? "a" : "") + videoKey(it) + ".mp4"));
+        return new File[] {out, studio};
+    }
+
+    /** The post's video if it is made already (the owner's own, the studio's or the clip), else null. Never makes it. */
+    public static File madeVideo(Context c, Campaign camp, Campaign.Item it) {
+        for (String p : it.photos) {
+            if (CampaignMedia.moving(p) && new File(p).isFile()) {
+                return new File(p);
+            }
+        }
+        if (CampaignMedia.moving(it.imagePath) && new File(it.imagePath).isFile()) {
+            return new File(it.imagePath);
+        }
+        File[] where = videoFiles(c, camp, it);
+        for (File f : new File[] {where[1], where[0]}) {
+            if (f.isFile() && f.length() > 0) {
+                return f;
+            }
+        }
+        return null;
+    }
+
+    /** The posts whose videos are being made ahead, so each is made once. */
+    private static final java.util.Set<String> MAKING = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** One video at a time, in the background: making one takes the phone's full effort for up to a minute. */
+    private static final java.util.concurrent.ExecutorService VIDEOS = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "ibiko-videos-ahead");
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
+
+    /** True while the post's video is being made ahead. */
+    public static boolean makingVideo(Campaign camp, Campaign.Item it) {
+        return MAKING.contains(camp.id + "/" + it.id);
+    }
+
+    /**
+     * Makes the campaign's videos now, in the background, one after another (soonest post first), so each is ready to
+     * play and posts as it is. A video already made, or a post already out, is left alone.
+     */
+    public static void videosAhead(Context c, Campaign camp) {
+        final Context app = c.getApplicationContext();
+        java.util.List<Campaign.Item> todo = new java.util.ArrayList<Campaign.Item>();
+        for (Campaign.Item it : camp.items) {
+            if (it.state != Campaign.State.POSTED && isVideo(camp, it) && madeVideo(app, camp, it) == null) {
+                todo.add(it);
+            }
+        }
+        todo.sort((x, y) -> Long.compare(x.at, y.at));
+        for (final Campaign.Item it : todo) {
+            final String key = camp.id + "/" + it.id;
+            if (!MAKING.add(key)) {
+                continue;
+            }
+            VIDEOS.execute(() -> {
+                try {
+                    videoOf(app, camp, it);
+                } catch (RuntimeException ignored) {
+                    // made when it posts instead
+                } finally {
+                    MAKING.remove(key);
+                }
+            });
+        }
+    }
+
     public static java.util.List<File> clippedOf(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files) {
         return clipped(c, camp, it, files);
     }
@@ -1316,13 +1391,10 @@ public final class CampaignRunner extends BroadcastReceiver {
         if (!clipWanted(camp, it, files)) {
             return files;
         }
-        // named by its music, so a change of music makes it again
-        File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + "-" + safe(camp.music)
-                + (camp.explainer ? "-explainer" : "") + ".mp4");
+        File[] where = videoFiles(c, camp, it);
+        File out = where[0], studio = where[1];
         File clip = out.isFile() && out.length() > 0 ? out : null;
-        // named by what the post says too, so an edited post's video is made again from its storyboard in the new words
         final String stem = safe(it.id) + "-";
-        File studio = new File(out.getParentFile(), out.getName().replace(".mp4", "-studio-" + (camp.aiVideo ? "a" : "") + videoKey(it) + ".mp4"));
         if (studio.isFile() && studio.length() > 0) {
             return java.util.Collections.singletonList(studio);
         }

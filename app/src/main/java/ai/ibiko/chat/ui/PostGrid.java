@@ -59,7 +59,7 @@ final class PostGrid {
                 into.addView(row, Ui.wide(a, i == 0 ? 8 : 0));
             }
             final Campaign.Item it = items.get(i);
-            View tile = tile(a, it, when.format(new java.util.Date(it.at)), CampaignRunner.showsPicture(c, it));
+            View tile = tile(a, c, it, when.format(new java.util.Date(it.at)), CampaignRunner.showsPicture(c, it));
             tile.setOnClickListener(v -> open(a, c, it, results, redraw));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
             lp.setMargins(i % ACROSS == 0 ? 0 : gap / 2, 0, i % ACROSS == ACROSS - 1 ? 0 : gap / 2, gap);
@@ -85,7 +85,7 @@ final class PostGrid {
                 : it.result.startsWith("waiting") ? "Waiting" : "Planned";
     }
 
-    private static View tile(Activity a, Campaign.Item it, String when, boolean picture) {
+    private static View tile(Activity a, Campaign c, Campaign.Item it, String when, boolean picture) {
         Square sq = new Square(a);
         sq.setBackground(Ui.round(a, Ui.SURFACE, 0, 10));
         sq.setClipToOutline(true);
@@ -114,6 +114,11 @@ final class PostGrid {
         Ui.press(sq);
         if (picture) {
             thumb(a, pic, words, it.imagePath, 360); // a text-only post shows its words, not a picture it won't carry
+        }
+        if (CampaignRunner.isVideo(c, it)) {
+            // a video post looks like a video: its own first frame, a play button and its length
+            VideoTile.dress(a, sq, pic, words, CampaignRunner.madeVideo(a, c, it), false, Ui.dp(a, 20));
+            sq.setContentDescription("Video. " + sq.getContentDescription());
         }
         return sq;
     }
@@ -163,13 +168,22 @@ final class PostGrid {
         final TextView drawing = Ui.text(a, !(new File(it.imagePath).isFile()) && !it.imageHtml.isEmpty() ? "Drawing the picture…" : "No picture", 13, Ui.SUB, false);
         drawing.setGravity(Gravity.CENTER);
         sq.addView(drawing, new FrameLayout.LayoutParams(-1, Ui.dp(a, 160), Gravity.CENTER));
+        final boolean video = CampaignRunner.isVideo(c, it);
         pic.setOnClickListener(v -> {
+            File made = video ? CampaignRunner.madeVideo(a, c, it) : null;
+            if (made != null) {
+                VideoTile.play(a, made); // a video plays; a picture opens full screen
+                return;
+            }
             String path = !it.imagePath.isEmpty() ? it.imagePath : null;
             if (path != null && new File(path).isFile()) {
                 a.startActivity(new Intent(a, ImageViewActivity.class).putExtra(ImageViewActivity.EXTRA_PATH, path));
             }
         });
         box.addView(sq, new LinearLayout.LayoutParams(-1, -2));
+        if (video) {
+            VideoTile.dress(a, sq, pic, drawing, CampaignRunner.madeVideo(a, c, it), true, 0);
+        }
         if (!CampaignRunner.showsPicture(c, it)) {
             drawing.setText("Text only: this post goes out as words, no picture");
         } else if (!it.imagePath.isEmpty() && new File(it.imagePath).isFile()) {
@@ -220,8 +234,10 @@ final class PostGrid {
         }
         final Dialog[] sheet = new Dialog[1];
         if (CampaignRunner.isVideo(c, it)) {
-            // a video post is made into its video when it posts: this makes it now, to watch before it goes
-            final TextView play = Ui.button(a, "\u25B6  Preview video", true);
+            // made ahead in the background; if it isn't ready yet, this makes it now
+            File ready = CampaignRunner.madeVideo(a, c, it);
+            final TextView play = Ui.button(a, ready != null ? "Play video" : "Make the video now", true);
+            play.setTag("post_play_video");
             play.setOnClickListener(v -> previewVideo(a, c, it, play));
             box.addView(play, Ui.wide(a, 12));
         }
@@ -336,14 +352,13 @@ final class PostGrid {
             final File video = f;
             a.runOnUiThread(() -> {
                 button.setEnabled(true);
-                button.setText("\u25B6  Preview video");
+                button.setText("Play video");
                 if (video == null || !video.isFile()) {
                     android.widget.Toast.makeText(a, "The video couldn't be made. Its picture posts instead.",
                             android.widget.Toast.LENGTH_LONG).show();
                     return;
                 }
-                a.startActivity(new Intent(a, MediaPlayActivity.class).putExtra(MediaPlayActivity.EXTRA_PATH, video.getPath())
-                        .putExtra(MediaPlayActivity.EXTRA_VIDEO, true));
+                VideoTile.play(a, video);
             });
         }, "ibiko-video-preview").start();
     }
