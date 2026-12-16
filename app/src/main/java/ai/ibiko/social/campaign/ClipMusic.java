@@ -44,49 +44,179 @@ public final class ClipMusic {
         return path != null && path.toLowerCase(Locale.ROOT).matches(".*\\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|amr)$");
     }
 
-    // C, G, A minor, F: the four chords most pop songs turn on
-    private static final double[][] CHORDS = {
-            {261.63, 329.63, 392.00}, {196.00, 246.94, 293.66}, {220.00, 261.63, 329.63}, {174.61, 220.00, 261.63}};
+    /** The major scale's steps, in semitones from the key note. */
+    private static final int[] SCALE = {0, 2, 4, 5, 7, 9, 11};
+    /** Chord progressions as scale degrees (0 = the key's own chord): pop, soulful, gospel, highlife, minor, sunny. */
+    static final int[][] PROGRESSIONS = {
+            {0, 4, 5, 3}, {5, 3, 0, 4}, {0, 5, 3, 4}, {1, 4, 0, 5}, {0, 3, 4, 3}, {5, 4, 3, 4}, {0, 2, 3, 4}, {3, 4, 5, 5}};
+    /** The upbeat grooves: four on the floor, Afrobeats, a log-drum groove, highlife guitar. */
+    static final String[] GROOVES = {"pop", "afro", "log drum", "highlife"};
+    /** The calm grooves: soft pads, a piano, a slow lo-fi beat. */
+    static final String[] CALM_GROOVES = {"pads", "piano", "lo-fi"};
+
+    /** One tune's choices, all from the seed: so each video gets its own music, and the same video the same music. */
+    static final class Tune {
+        final int key, groove;
+        final int[] progression;
+        final double bpm;
+        final int[] melody; // a scale step per eighth note, -1 for a rest
+
+        Tune(boolean calm, long seed) {
+            java.util.Random r = new java.util.Random(seed * 0x9E3779B97F4A7C15L + 0x632BE59BD9B4E019L);
+            key = r.nextInt(12) - 5;
+            progression = PROGRESSIONS[r.nextInt(PROGRESSIONS.length)];
+            groove = r.nextInt(calm ? CALM_GROOVES.length : GROOVES.length);
+            bpm = calm ? 64 + r.nextInt(22) : 98 + r.nextInt(28);
+            melody = new int[16]; // two bars, repeated with the chords under it
+            int step = 2 + r.nextInt(3);
+            for (int i = 0; i < melody.length; i++) {
+                if (r.nextInt(calm ? 3 : 4) == 0) {
+                    melody[i] = -1;
+                    continue;
+                }
+                step = Math.max(0, Math.min(9, step + r.nextInt(5) - 2));
+                melody[i] = step;
+            }
+        }
+
+        String name(boolean calm) {
+            return (calm ? CALM_GROOVES : GROOVES)[groove];
+        }
+    }
+
+    /** The pitch of a scale step in the key (0 = the key note around middle C), in Hz. */
+    private static double pitch(int key, int step, int octave) {
+        int semis = SCALE[Math.floorMod(step, 7)] + 12 * (Math.floorDiv(step, 7) + octave) + key;
+        return 261.63 * Math.pow(2, semis / 12.0);
+    }
+
+    /** The three notes of the chord on a scale degree, in Hz. */
+    private static double[] chord(int key, int degree) {
+        return new double[]{pitch(key, degree, 0), pitch(key, degree + 2, 0), pitch(key, degree + 4, 0)};
+    }
+
+    /** A plucked string: a bright start that mellows (a few harmonics dying faster than the note). */
+    private static double pluck(double f, double t, double decay) {
+        return (Math.sin(2 * Math.PI * f * t) + 0.5 * Math.sin(4 * Math.PI * f * t) * Math.exp(-t * 6)
+                + 0.25 * Math.sin(6 * Math.PI * f * t) * Math.exp(-t * 12)) * Math.exp(-t * decay);
+    }
+
+    /** A bell or marimba: a clean note with an inharmonic shimmer that dies fast. */
+    private static double bell(double f, double t) {
+        return (Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(2 * Math.PI * f * 3.9 * t) * Math.exp(-t * 18)) * Math.exp(-t * 5);
+    }
 
     /** Composes {@code seconds} of music in the mood, interleaved stereo; the same every time for the same seed. */
     public static short[] compose(String mood, double seconds, long seed) {
+        boolean calm = CALM.equals(mood);
+        Tune tune = new Tune(calm, seed);
         int n = (int) (seconds * RATE);
         double[] l = new double[n], r = new double[n];
-        boolean calm = CALM.equals(mood);
-        double bpm = calm ? 72 : 112, beat = 60.0 / bpm;
-        java.util.Random rnd = new java.util.Random(seed);
-        int shift = rnd.nextInt(3); // a different start in the progression for some variety
+        double beat = 60.0 / tune.bpm, eighth = beat / 2, sixteenth = beat / 4, bar = beat * 4;
+        java.util.Random noise = new java.util.Random(seed);
+        String groove = tune.name(calm);
         for (int i = 0; i < n; i++) {
             double t = i / (double) RATE;
+            int barNo = (int) (t / bar);
+            double inBar = t - barNo * bar;
             int b = (int) (t / beat);
             double inBeat = t - b * beat;
-            double[] ch = CHORDS[((b / 2) + shift) % CHORDS.length];
-            double bass = ch[0] / 2;
-            if (calm) {
-                // soft pads, the chord held, slightly apart left and right; a quiet bass each bar
-                double inChord = t - (b / 2) * 2 * beat, swell = Math.min(1, inChord / 0.6);
-                double pl = 0, pr = 0;
-                for (double f : ch) {
-                    pl += Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(2 * Math.PI * f * 2 * t);
-                    pr += Math.sin(2 * Math.PI * f * 1.003 * t) + 0.3 * Math.sin(2 * Math.PI * f * 2.006 * t);
+            int e = (int) (t / eighth);
+            double inEighth = t - e * eighth;
+            int s16 = (int) (t / sixteenth);
+            double in16 = t - s16 * sixteenth;
+            int degree = tune.progression[barNo % tune.progression.length];
+            double[] ch = chord(tune.key, degree);
+            double bassF = ch[0] / 2;
+            double hiss = noise.nextDouble() * 2 - 1;
+            double left = 0, right = 0;
+            // the tune: a note per eighth from the two-bar melody, only from the second time round in calm music
+            int m = tune.melody[e % tune.melody.length];
+            double lead = m < 0 || (calm && barNo < 2) ? 0 : (calm ? bell(pitch(tune.key, degree + m, 1), inEighth) * 0.18
+                    : pluck(pitch(tune.key, degree + m, 1), inEighth, 9) * 0.22);
+            switch (groove) {
+                case "pads": {
+                    double swell = Math.min(1, inBar / 0.8);
+                    for (double f : ch) {
+                        left += Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(4 * Math.PI * f * t);
+                        right += Math.sin(2 * Math.PI * f * 1.003 * t) + 0.3 * Math.sin(4 * Math.PI * f * 1.003 * t);
+                    }
+                    double bs = 0.6 * Math.sin(2 * Math.PI * bassF * t) * Math.exp(-inBar * 0.8);
+                    left = 0.16 * swell * left + bs;
+                    right = 0.16 * swell * right + bs;
+                    break;
                 }
-                double bs = 0.6 * Math.sin(2 * Math.PI * bass * t) * Math.exp(-inChord * 1.2);
-                l[i] = 0.18 * swell * pl + bs;
-                r[i] = 0.18 * swell * pr + bs;
-                continue;
+                case "piano": {
+                    // broken chords, one note an eighth, ringing on
+                    double f = ch[new int[]{0, 1, 2, 1}[e % 4]];
+                    double p = pluck(f, inEighth, 2.2) * 0.45 + 0.5 * Math.sin(2 * Math.PI * bassF * t) * Math.exp(-inBar * 1.0);
+                    left = p;
+                    right = p * 0.9;
+                    break;
+                }
+                case "lo-fi": {
+                    double kick = b % 2 == 0 ? Math.sin(2 * Math.PI * (45 + 40 * Math.exp(-inBeat * 25)) * inBeat) * Math.exp(-inBeat * 8) : 0;
+                    double snare = b % 2 == 1 ? hiss * Math.exp(-inBeat * 18) * 0.25 : 0;
+                    double keys = 0;
+                    for (double f : ch) {
+                        keys += Math.sin(2 * Math.PI * f * t) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 0.5 * t));
+                    }
+                    double bs = Math.sin(2 * Math.PI * bassF * t) * Math.exp(-inBeat * 2) * 0.5;
+                    left = 0.7 * kick + snare + keys * 0.12 + bs + hiss * 0.008;
+                    right = 0.7 * kick + snare * 0.8 + keys * 0.1 + bs + hiss * 0.008;
+                    break;
+                }
+                case "afro": {
+                    // kick on one and the "and" of two, a rim on three, shaker sixteenths, a syncopated guitar
+                    int sb = s16 % 16;
+                    double kick = (sb == 0 || sb == 6 || sb == 8) ? Math.sin(2 * Math.PI * (48 + 60 * Math.exp(-in16 * 30)) * in16) * Math.exp(-in16 * 10) : 0;
+                    double rim = (sb == 4 || sb == 12) ? Math.sin(2 * Math.PI * 1700 * in16) * Math.exp(-in16 * 70) * 0.3 : 0;
+                    double shaker = hiss * Math.exp(-in16 * 55) * (sb % 2 == 1 ? 0.22 : 0.1);
+                    boolean hit = sb == 2 || sb == 5 || sb == 7 || sb == 10 || sb == 13 || sb == 15;
+                    double gtr = hit ? pluck(ch[sb % 3] * 2, in16, 14) * 0.32 : 0;
+                    double bs = (sb == 0 || sb == 3 || sb == 8 || sb == 11) ? Math.sin(2 * Math.PI * bassF * in16) * Math.exp(-in16 * 5) * 0.7 : 0;
+                    left = 0.9 * kick + rim + shaker * 0.7 + gtr + bs;
+                    right = 0.9 * kick + rim * 0.7 + shaker + gtr * 0.8 + bs;
+                    break;
+                }
+                case "log drum": {
+                    // a sliding low drum on the off-beats, a soft shaker, a held chord
+                    int sb = s16 % 16;
+                    boolean log = sb == 3 || sb == 6 || sb == 10 || sb == 14;
+                    double drop = log ? Math.sin(2 * Math.PI * (bassF * 1.4 * Math.exp(-in16 * 3)) * in16) * Math.exp(-in16 * 4) * 0.9 : 0;
+                    double kick = sb % 4 == 0 ? Math.sin(2 * Math.PI * (45 + 55 * Math.exp(-in16 * 30)) * in16) * Math.exp(-in16 * 9) : 0;
+                    double shaker = hiss * Math.exp(-in16 * 50) * 0.14;
+                    double pad = 0;
+                    for (double f : ch) {
+                        pad += Math.sin(2 * Math.PI * f * t);
+                    }
+                    left = 0.8 * kick + drop + shaker + pad * 0.07;
+                    right = 0.8 * kick + drop + shaker * 0.8 + pad * 0.07;
+                    break;
+                }
+                case "highlife": {
+                    // bright guitar running in sixteenths over the chord, a bell on the beat, kick on one and three
+                    int sb = s16 % 16;
+                    double gtr = pluck(ch[new int[]{0, 2, 1, 2}[sb % 4]] * 2, in16, 11) * 0.3;
+                    double bellHit = sb % 4 == 0 ? bell(ch[2] * 4, in16) * 0.15 : 0;
+                    double kick = (sb == 0 || sb == 8) ? Math.sin(2 * Math.PI * (50 + 60 * Math.exp(-in16 * 30)) * in16) * Math.exp(-in16 * 9) : 0;
+                    double bs = Math.sin(2 * Math.PI * bassF * t) * Math.exp(-inBeat * 3) * 0.6;
+                    left = gtr + bellHit * 0.6 + kick * 0.85 + bs;
+                    right = gtr * 0.8 + bellHit + kick * 0.85 + bs;
+                    break;
+                }
+                default: { // pop: a kick each beat, a tick off the beat, the chord picked in eighths
+                    double kick = Math.sin(2 * Math.PI * (50 + 70 * Math.exp(-inBeat * 30)) * inBeat) * Math.exp(-inBeat * 9);
+                    double off = inBeat - beat / 2;
+                    double hat = off >= 0 ? hiss * Math.exp(-off * 60) * 0.25 : 0;
+                    double bs = Math.sin(2 * Math.PI * bassF * t) * Math.exp(-inBeat * 4) * 0.7;
+                    double p = pluck(ch[e % 3] * 2, inEighth, 7) * 0.3;
+                    left = 0.9 * kick + bs + p * 0.8 + hat * 0.6;
+                    right = 0.9 * kick + bs + p * 0.6 + hat;
+                }
             }
-            // upbeat: a kick on each beat, a tick off the beat, the bass on the beat, the chord picked in eighths
-            double kick = Math.sin(2 * Math.PI * (50 + 70 * Math.exp(-inBeat * 30)) * inBeat) * Math.exp(-inBeat * 9);
-            double off = inBeat - beat / 2;
-            double hat = off >= 0 ? (rnd.nextDouble() * 2 - 1) * Math.exp(-off * 60) * 0.25 : 0;
-            double bs = Math.sin(2 * Math.PI * bass * t) * Math.exp(-inBeat * 4) * 0.7;
-            int eighth = (int) (t / (beat / 2));
-            double inEighth = t - eighth * beat / 2;
-            double f = ch[eighth % 3] * 2;
-            double pluck = (Math.sin(2 * Math.PI * f * t) + 0.4 * Math.sin(2 * Math.PI * 2 * f * t)) * Math.exp(-inEighth * 7) * 0.35;
-            double s = 0.9 * kick + bs;
-            l[i] = s + pluck * 0.8 + hat * 0.6;
-            r[i] = s + pluck * 0.6 + hat;
+            l[i] = left + lead * 0.8;
+            r[i] = right + lead;
         }
         return finish(l, r);
     }

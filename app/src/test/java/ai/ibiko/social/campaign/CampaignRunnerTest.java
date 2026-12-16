@@ -217,6 +217,12 @@ public class CampaignRunnerTest {
         assertEquals("fades in from silence", 0, a[0]);
         assertTrue("fades out", Math.abs(a[a.length - 1]) < 100);
         assertFalse(java.util.Arrays.equals(a, ClipMusic.compose(ClipMusic.CALM, 3, 7)));
+        java.util.Set<String> tunes = new java.util.HashSet<String>();
+        for (long seed = 1; seed <= 12; seed++) {
+            ClipMusic.Tune t = new ClipMusic.Tune(false, seed);
+            tunes.add(t.name(false) + t.key + java.util.Arrays.toString(t.progression) + t.bpm);
+        }
+        assertTrue("each video gets its own music, not one tune for all: " + tunes, tunes.size() >= 10);
         assertEquals(ClipMusic.CALM, ClipMusic.mood("something chill"));
         assertEquals(ClipMusic.NONE, ClipMusic.mood("no music"));
         assertEquals(ClipMusic.OWN, ClipMusic.mood("use my song"));
