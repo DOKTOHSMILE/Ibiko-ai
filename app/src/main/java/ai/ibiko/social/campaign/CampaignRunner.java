@@ -413,6 +413,40 @@ public final class CampaignRunner extends BroadcastReceiver {
         return null;
     }
 
+    /**
+     * Finds a posted post's own link on its network (the person asked to open it and none was kept): looks at the
+     * account's profile, keeps the link it finds (marking the post checked) and returns it; null when it can't be
+     * found now. Runs off the main thread.
+     */
+    public static String findLink(Context c, Campaign camp, Campaign.Item it) {
+        if (!it.url.isEmpty()) {
+            return it.url;
+        }
+        final SocialAccounts.Account a = SocialWeb.accounts(c).get(it.account);
+        if (a == null || !a.signedIn || it.state != Campaign.State.POSTED) {
+            return null;
+        }
+        final String text = it.text;
+        PostCheck.Seen seen = LeadSender.as(c, a, () -> PostCheck.look(c, a.platform, text, a.id), null);
+        if (seen == null || !seen.yes() || seen.url == null || seen.url.isEmpty()) {
+            return null;
+        }
+        it.url = seen.url;
+        if (it.checked == 0) {
+            it.checked = 1;
+            it.result = "Posted and checked: it's on " + a.platform.shown + " (" + a.label + "): " + it.url;
+        }
+        keep(c, camp.id, it);
+        return it.url;
+    }
+
+    /** Where to look for a post with no link kept: its account's profile or a search for its words. */
+    public static String whereToLook(Context c, Campaign.Item it) {
+        SocialAccounts.Account a = SocialWeb.accounts(c).get(it.account);
+        Platform p = a != null ? a.platform : "x".equalsIgnoreCase(it.network) ? Platform.X : Platform.FACEBOOK;
+        return PostCheck.whereToLook(c, p, it.text, a == null ? null : a.id);
+    }
+
     static Campaign.Item item(Campaign c, String id) {
         for (Campaign.Item i : c.items) {
             if (i.id.equals(id)) {
