@@ -24,8 +24,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Ibiko's own drawing board for designs: a brain writes the design as SVG (icons, logos, badges, diagrams, simple
- * layouts) and this draws it to a picture on the device, with no image service. The parts of SVG a design needs:
+ * Ibiko's drawing board for designs: a brain writes the design as SVG (icons, logos, badges, diagrams, simple
+ * layouts) and this draws it to a picture on the device, with no image service. AndroidSVG (Apache 2.0) draws it
+ * first, with SVG 1.1's paths, text on paths, patterns, clip paths and masks; Ibiko's own drawing below is the fallback:
  * rect (rounded), circle, ellipse, line, polyline, polygon, path, text, groups with transforms, linear and radial
  * gradients, fill, stroke, opacity. Scripts, images and anything else are ignored.
  */
@@ -56,8 +57,8 @@ public final class SvgDraw {
     /** The instruction a brain gets to write a design Ibiko can draw. */
     public static final String SYSTEM = "You are Ibiko's designer. Draw what the user asks as one SVG document and nothing else:"
             + " start with <svg and end with </svg>, no words before or after, no markdown fence. Use viewBox=\"0 0 512 512\"."
-            + " Use only rect (rx for rounded corners), circle, ellipse, line, polyline, polygon, path, text, g with transform,"
-            + " and linearGradient or radialGradient inside defs. No images, scripts, filters, masks, clip paths or fonts."
+            + " Use any SVG 1.1 shapes and paths, text (also textPath), g with transform, use, symbol, linearGradient,"
+            + " radialGradient, pattern, clipPath and mask inside defs. No images, scripts, filters or fonts."
             + " Make it look designed: a clear idea, balanced spacing, a small harmonious palette (2 to 4 colours), consistent"
             + " stroke widths, centred and filling the space with a little margin. Text only when asked for, short, large and"
             + " with text-anchor=\"middle\".";
@@ -105,6 +106,10 @@ public final class SvgDraw {
         if (svg == null || svg.contains("<!DOCTYPE") || svg.contains("<!ENTITY") || svg.contains("<!doctype")) {
             return null; // the model's SVG never needs a DTD; nested entities could expand to gigabytes ("billion laughs")
         }
+        Bitmap drawn = library(svg, size);
+        if (drawn != null) {
+            return drawn;
+        }
         try {
             javax.xml.parsers.DocumentBuilderFactory f = javax.xml.parsers.DocumentBuilderFactory.newInstance();
             f.setNamespaceAware(false);
@@ -123,6 +128,26 @@ public final class SvgDraw {
             draw(c, root, new Style(), defs);
             return bm;
         } catch (Exception | OutOfMemoryError e) {
+            return null;
+        }
+    }
+
+    /** The SVG drawn by AndroidSVG, centred in a square {@code size} across; null when it can't be read. */
+    static Bitmap library(String svg, int size) {
+        Bitmap bm = null;
+        try {
+            com.caverock.androidsvg.SVG doc = com.caverock.androidsvg.SVG.getFromString(svg);
+            if (doc.getDocumentViewBox() == null) {
+                float w = doc.getDocumentWidth(), h = doc.getDocumentHeight();
+                doc.setDocumentViewBox(0, 0, w > 0 ? w : 512, h > 0 ? h : 512);
+            }
+            bm = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            doc.renderToCanvas(new Canvas(bm), new RectF(0, 0, size, size)); // fitted and centred, as the viewBox asks
+            return bm;
+        } catch (Exception | OutOfMemoryError e) {
+            if (bm != null) {
+                bm.recycle();
+            }
             return null;
         }
     }
