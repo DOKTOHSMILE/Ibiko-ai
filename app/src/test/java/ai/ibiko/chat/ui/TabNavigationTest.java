@@ -46,6 +46,18 @@ public class TabNavigationTest {
         assertFalse("Home stays, so the chat isn't shown", a.isFinishing());
     }
 
+    @Test
+    public void aTabPageRefreshesWhenDraggedDown() {
+        HomeActivity a = Robolectric.buildActivity(HomeActivity.class).create().start().resume().visible().get();
+        View pull = a.getWindow().getDecorView().findViewWithTag("pull_refresh");
+        assertNotNull("Home can be dragged down to refresh", pull);
+        androidx.swiperefreshlayout.widget.SwipeRefreshLayout s = (androidx.swiperefreshlayout.widget.SwipeRefreshLayout) pull;
+        assertFalse("at its top, a drag refreshes", TabsActivity.scrolledDown(s.getChildAt(0)));
+        s.setRefreshing(true);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        assertFalse(a.isFinishing());
+    }
+
     private static boolean hasPager(View v) {
         if (v instanceof androidx.viewpager2.widget.ViewPager2) {
             return true;

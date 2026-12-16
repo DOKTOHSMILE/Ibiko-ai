@@ -141,8 +141,54 @@ public class TabsActivity extends AppCompatActivity {
             if (p.view == null) {
                 p.view = new View(this);
             }
+            p.view = refreshable(p);
         }
         return pages[i];
+    }
+
+    /**
+     * The page inside a drag-to-refresh holder: pulled down from its top, the page redraws what may have changed
+     * (the same as coming back to it). It only starts when the page's own list is already at its top.
+     */
+    View refreshable(final TabPage p) {
+        final androidx.swiperefreshlayout.widget.SwipeRefreshLayout pull =
+                new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this);
+        pull.setTag("pull_refresh");
+        pull.setColorSchemeColors(Ui.ACCENT);
+        pull.setProgressBackgroundColorSchemeColor(Ui.CARD);
+        final View inner = p.view;
+        if (inner.getParent() instanceof ViewGroup) {
+            ((ViewGroup) inner.getParent()).removeView(inner);
+        }
+        pull.addView(inner, new ViewGroup.LayoutParams(-1, -1));
+        pull.setOnChildScrollUpCallback((parent, child) -> scrolledDown(inner));
+        pull.setOnRefreshListener(() -> {
+            try {
+                p.onResume();
+            } finally {
+                pull.postDelayed(() -> pull.setRefreshing(false), 400);
+            }
+        });
+        return pull;
+    }
+
+    /** Whether any shown list in {@code v} is scrolled away from its top (then a drag scrolls it, not refreshes). */
+    static boolean scrolledDown(View v) {
+        if (v == null || !v.isShown()) {
+            return false;
+        }
+        if (v.canScrollVertically(-1)) {
+            return true;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (scrolledDown(g.getChildAt(i))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** The built page of this kind (for tests and links), building it when needed. */
