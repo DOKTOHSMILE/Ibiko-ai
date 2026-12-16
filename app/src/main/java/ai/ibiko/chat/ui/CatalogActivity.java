@@ -88,6 +88,7 @@ public final class CatalogActivity extends AppCompatActivity implements Refresha
     @Override
     protected void onResume() {
         super.onResume();
+        ai.ibiko.marketing.MarketWorker.keep(this); // deals and market prices, looked up in the background
         if (editing == null) {
             list(); // back from a product
         }
@@ -180,6 +181,14 @@ public final class CatalogActivity extends AppCompatActivity implements Refresha
             plan.setTag("product_campaign");
             plan.setOnClickListener(v -> startActivity(CampaignWizardActivity.forProduct(this, editing.id)));
             body.addView(plan, Ui.wide(this, 8));
+            body.addView(Ui.text(this, marketLine(ai.ibiko.marketing.MarketPrice.Store.of(this).get(editing.id), editing.price),
+                    13, Ui.SUB, false), Ui.wide(this, 12));
+            TextView market = Ui.button(this, "Check market price", false);
+            market.setTag("product_market_check");
+            market.setOnClickListener(v -> Toast.makeText(this, ai.ibiko.marketing.MarketWorker.priceNow(this, editing.id)
+                    ? "Checking Jiji, Jumia and Konga. Open the product again in a minute or two." : "Couldn't start the check. Try again.",
+                    Toast.LENGTH_SHORT).show());
+            body.addView(market, Ui.wide(this, 6));
         }
         name = field("Name", "E.g. Rechargeable stun torch", editing.name, 1);
         price = field("Price in naira", "E.g. 18,000", plain(editing.price), 1);
@@ -475,5 +484,14 @@ public final class CatalogActivity extends AppCompatActivity implements Refresha
     /** "18,000" typed on the number pad is kept as "₦18,000", as posts show it. */
     static String naira(String typed) {
         return typed.matches("[0-9][0-9,]*(\\.[0-9]+)?") ? "\u20a6" + typed : typed;
+    }
+
+    /** The product's market price in plain words, or how it is found when there is none yet. */
+    static String marketLine(ai.ibiko.marketing.MarketPrice m, String ownPrice) {
+        if (m == null) {
+            return "Market price: not found yet. Ibiko looks it up on Jiji, Jumia and Konga every few days.";
+        }
+        String cmp = m.compare(ownPrice);
+        return "Market price: " + m.line() + "." + (cmp.isEmpty() ? "" : " " + cmp);
     }
 }

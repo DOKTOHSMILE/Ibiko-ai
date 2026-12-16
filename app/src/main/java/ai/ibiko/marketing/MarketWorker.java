@@ -20,13 +20,15 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Every 6 hours, when the phone is online, looks up the deals still being sourced on Jiji, Jumia and Konga and adds
- * the cheapest matching listings (see {@link MarketWatch}). "Check now" on a deal runs it at once for that deal.
+ * the cheapest matching listings (see {@link MarketWatch}), then refreshes the market price of a few products
+ * (see {@link MarketPrice}). "Check now" on a deal runs it at once for that deal.
  */
 public final class MarketWorker extends Worker {
     static final String NAME = "ibiko-market-watch";
     static final String NOW = "ibiko-market-watch-now";
     static final String CHANNEL = "ibiko_deals";
     static final String DEAL = "deal";
+    static final String PRODUCT = "product";
     /** How long one search page gets, a "Just a moment" check included. */
     static final long PAGE_MS = 35_000L;
 
@@ -39,6 +41,15 @@ public final class MarketWorker extends Worker {
     public Result doWork() {
         Context c = getApplicationContext();
         String only = getInputData().getString(DEAL);
+        String product = getInputData().getString(PRODUCT);
+        if (product != null) {
+            try {
+                price(c, product);
+            } catch (RuntimeException | java.io.IOException ignored) {
+                // the product shows its last price; "Check market price" tries again
+            }
+            return Result.success();
+        }
         try {
             DealStore store = DealStore.of(c);
             List<Deal> due;
@@ -60,7 +71,53 @@ public final class MarketWorker extends Worker {
         } catch (RuntimeException | java.io.IOException ignored) {
             // looked at again in 6 hours
         }
+        if (only == null) {
+            try {
+                MarketPrice.Store prices = MarketPrice.Store.of(c);
+                long now = System.currentTimeMillis();
+                int done = 0;
+                for (ai.ibiko.social.campaign.Product p : ai.ibiko.social.campaign.CampaignRunner.catalog(c).all()) {
+                    if (done >= MarketPrice.PER_RUN || isStopped()) {
+                        break;
+                    }
+                    if (!p.name.trim().isEmpty() && now - prices.checked(p.id) >= MarketPrice.EVERY) {
+                        price(c, p.id);
+                        done++;
+                    }
+                }
+            } catch (RuntimeException | java.io.IOException ignored) {
+                // looked at again next run
+            }
+        }
         return Result.success();
+    }
+
+    /** One product on every watched site: what the market sells it for, saved for the product's page. */
+    static void price(Context c, String productId) throws java.io.IOException {
+        ai.ibiko.social.campaign.Product p = ai.ibiko.social.campaign.CampaignRunner.catalog(c).get(productId);
+        if (p == null || p.name.trim().isEmpty()) {
+            return;
+        }
+        List<Deal.Offer> found = new java.util.ArrayList<Deal.Offer>();
+        for (String site : MarketWatch.SITES) {
+            String page = PageReader.read(c, PriceSites.search(site, p.name), MarketWatch.LISTINGS, PAGE_MS);
+            if (page != null) {
+                found.addAll(MarketWatch.listings(page, site));
+            }
+        }
+        MarketPrice.Store.of(c).put(productId, MarketPrice.of(p.name, found, System.currentTimeMillis()), System.currentTimeMillis());
+    }
+
+    /** Looks one product's market price up now, in the background. False when it couldn't be started. */
+    public static boolean priceNow(Context c, String productId) {
+        try {
+            WorkManager.getInstance(c.getApplicationContext()).enqueueUniqueWork(NOW + "-p-" + productId, ExistingWorkPolicy.KEEP,
+                    new OneTimeWorkRequest.Builder(MarketWorker.class).setConstraints(online(c))
+                            .setInputData(new androidx.work.Data.Builder().putString(PRODUCT, productId).build()).build());
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /** One deal on every watched site; saves it and tells the owner when something cheaper turned up. */
