@@ -456,6 +456,7 @@ public final class StudioEdit {
         }
         if (m.get("clips") instanceof Boolean && (Boolean) m.get("clips") != c.clips) {
             c.clips = (Boolean) m.get("clips");
+            c.mixed = c.mixed && c.clips; // no videos: no mix either
             n++;
         }
         int target = (int) MiniJson.num(m.get("goalTarget"), -1);

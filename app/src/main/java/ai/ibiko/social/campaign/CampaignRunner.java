@@ -1618,7 +1618,8 @@ public final class CampaignRunner extends BroadcastReceiver {
         if (camp == null || camp.status == Campaign.Status.DONE) {
             return false;
         }
-        camp.clips = Campaign.FORMAT_VIDEO.equals(format);
+        camp.mixed = Campaign.FORMAT_MIX.equals(format);
+        camp.clips = Campaign.FORMAT_VIDEO.equals(format) || camp.mixed;
         camp.textOnly = Campaign.FORMAT_TEXT.equals(format);
         if (camp.clips && ClipMusic.NONE.equals(camp.music) && camp.song.isEmpty()) {
             camp.music = "upbeat";
