@@ -675,7 +675,7 @@ public final class SocialWeb {
                 s.setAllowFileAccess(false);
                 s.setAllowContentAccess(false);
                 s.setUserAgentString(userAgent(app));
-                s.setBlockNetworkImage(textOnly(p)); // reading a page needs its words, not its pictures
+                s.setBlockNetworkImage(textOnly(p) || ai.ibiko.main.DataMeter.saver(app)); // reading a page needs its words, not its pictures
                 CookieManager.getInstance().setAcceptCookie(true);
                 w.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
                         android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY));

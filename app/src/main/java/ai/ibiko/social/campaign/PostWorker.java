@@ -45,6 +45,11 @@ public final class PostWorker extends Worker {
             // the alarm still runs; the next backstop looks again
         }
         try {
+            ai.ibiko.main.DataMeter.sample(c); // the day's data use, read every 15 minutes
+        } catch (RuntimeException ignored) {
+            // read again next time
+        }
+        try {
             KeyWatch.daily(c); // a week's warning before the Page key runs out
         } catch (RuntimeException ignored) {
             // asked again tomorrow
