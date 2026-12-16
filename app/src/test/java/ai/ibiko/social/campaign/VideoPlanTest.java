@@ -186,4 +186,28 @@ public class VideoPlanTest {
         assertFalse("a new subject is a new video", VideoPlan.onlySizes("a video for my bakery in every size"));
         assertFalse(VideoPlan.onlySizes("save that"));
     }
+
+    @Test
+    public void scenesCanListStepsAndBenefitsAndShowOnlyAGivenPrice() {
+        Campaign.Brief b = AdPosterTest.land().brief;
+        b.offer = "Plots of land for sale in Sapele, 100 by 50 for 2,500,000 naira";
+        String reply = "{\"title\":\"Land\",\"cta\":\"Book a visit\",\"scenes\":["
+                + "{\"picture\":\"a plot\",\"text\":\"How to buy\",\"layout\":\"steps\",\"items\":[\"Chat on WhatsApp\","
+                + "\"Visit the plot\",\"Pay and get papers\",\"Fourth one\"]},"
+                + "{\"picture\":\"a road\",\"text\":\"Why here\",\"layout\":\"benefits\",\"items\":[\"Near the main road\"]},"
+                + "{\"picture\":\"a plot\",\"text\":\"100 by 50\",\"layout\":\"price\",\"price\":\"\u20a62,500,000\"},"
+                + "{\"picture\":\"a plot\",\"text\":\"Cheap\",\"layout\":\"price\",\"price\":\"\u20a61,000,000\"}]}";
+        VideoPlan p = VideoPlan.of(reply, b, 30, VideoPlan.FORMATS[0]);
+        assertEquals("steps", p.scenes.get(0).layout);
+        assertEquals(3, p.scenes.get(0).items.size());
+        assertEquals("one benefit is not a list: the scene stays full", "full", p.scenes.get(1).layout);
+        assertEquals("price", p.scenes.get(2).layout);
+        assertEquals("\u20a62,500,000", p.scenes.get(2).price);
+        assertEquals("a price the brief doesn't give is dropped", "full", p.scenes.get(3).layout);
+        assertEquals("", p.scenes.get(3).price);
+        VideoPlan kept = VideoPlan.read(p.json());
+        assertEquals("steps", kept.scenes.get(0).layout);
+        assertEquals("Visit the plot", kept.scenes.get(0).items.get(1));
+        assertEquals("\u20a62,500,000", kept.scenes.get(2).price);
+    }
 }
