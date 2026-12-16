@@ -53,6 +53,7 @@ public final class AttachmentReader {
         return doc(c, uri, name, mime == null ? guess(lower) : mime);
     }
 
+    static final long MAX_MOVING = 100L * 1024 * 1024;
     static final int MAX_FILE = 20 * 1024 * 1024, PDF_PAGES = 6, VIDEO_FRAMES = 4;
 
     /**
@@ -66,7 +67,23 @@ public final class AttachmentReader {
         dir.mkdirs();
         String id = UUID.randomUUID().toString();
         String ext = name.contains(".") ? name.substring(name.lastIndexOf('.')).replaceAll("[^A-Za-z0-9.]", "") : "";
+        boolean moving = mime.startsWith("video/") || mime.startsWith("audio/");
+        if (ext.isEmpty() && moving) {
+            ext = movingExtension(mime); // kept with its kind in its name, so a campaign takes it as a video or a song
+        }
         File out = new File(dir, id + ext);
+        if (moving) {
+            // a video or a song is kept whole, copied a piece at a time (it can be far bigger than a document)
+            if (!copy(c, uri, out, MAX_MOVING)) {
+                return new ComposerAttachments.Item("file", name, null, "The user attached " + name
+                        + ", over 100 MB or unreadable, so it couldn't be kept. Ask them for a shorter one.");
+            }
+            java.util.List<String> frames = new java.util.ArrayList<String>();
+            if (mime.startsWith("video/")) {
+                videoFrames(out, dir, id, frames);
+            }
+            return new ComposerAttachments.Item("doc", name, out.getAbsolutePath(), String.join(";", frames) + "\n" + label(name, mime) + "\n" + mime);
+        }
         byte[] bytes = readAll(c, uri, MAX_FILE + 1);
         if (bytes.length > MAX_FILE) {
             return new ComposerAttachments.Item("file", name, null, "The user attached " + name
@@ -157,6 +174,37 @@ public final class AttachmentReader {
     }
 
     /** A type from the name when the phone doesn't say. */
+    /** The name ending a video or song is kept with when its own name has none. */
+    public static String movingExtension(String mime) {
+        String t = mime == null ? "" : mime.toLowerCase(Locale.US);
+        if (t.startsWith("audio/")) {
+            return t.contains("mpeg") || t.contains("mp3") ? ".mp3" : t.contains("ogg") ? ".ogg" : t.contains("wav") ? ".wav" : ".m4a";
+        }
+        return t.contains("quicktime") ? ".mov" : t.contains("webm") ? ".webm" : t.contains("3gp") ? ".3gp" : t.contains("matroska") ? ".mkv" : ".mp4";
+    }
+
+    private static boolean copy(Context c, Uri uri, File to, long most) {
+        long total = 0;
+        try (InputStream in = c.getContentResolver().openInputStream(uri); java.io.FileOutputStream o = new java.io.FileOutputStream(to)) {
+            if (in == null) {
+                return false;
+            }
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > most) {
+                    throw new IOException("too big");
+                }
+                o.write(buf, 0, n);
+            }
+        } catch (IOException | RuntimeException e) {
+            to.delete();
+            return false;
+        }
+        return total > 0;
+    }
+
     static String guess(String lower) {
         String ext = lower.contains(".") ? lower.substring(lower.lastIndexOf('.') + 1) : "";
         String t = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);

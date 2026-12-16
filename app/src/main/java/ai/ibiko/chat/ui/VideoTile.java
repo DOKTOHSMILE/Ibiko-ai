@@ -13,7 +13,7 @@ import android.widget.TextView;
  * length in the corner, so a video never looks like a picture. While a video is still being made, the play button is
  * dimmed and the corner says so.
  */
-final class VideoTile {
+public final class VideoTile {
     private VideoTile() {
     }
 
@@ -165,6 +165,22 @@ final class VideoTile {
             corner.setText(length(ms));
             corner.setVisibility(View.VISIBLE);
         }
+    }
+
+    /** A video sent in the chat: its first frame with the play button and length; a tap plays it. */
+    public static View chat(Activity a, java.io.File video) {
+        FrameLayout tile = new FrameLayout(a);
+        int w = Ui.dp(a, 220);
+        tile.setLayoutParams(new android.view.ViewGroup.LayoutParams(w, w * 4 / 3));
+        tile.setBackground(Ui.round(a, 0xFF000000, 0, 12));
+        tile.setClipToOutline(true);
+        tile.setContentDescription("Video. Tap to play.");
+        ImageView into = new ImageView(a);
+        into.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        tile.addView(into, new FrameLayout.LayoutParams(-1, -1));
+        dress(a, tile, into, null, video, true, 0);
+        tile.setOnClickListener(v -> play(a, video));
+        return tile;
     }
 
     /** Plays a video full screen. */

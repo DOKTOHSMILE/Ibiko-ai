@@ -143,6 +143,9 @@ final class Attachments {
                 a.chats.add("user", "image", it.path, mode);
             } else if ("video".equals(it.kind) || "audio".equals(it.kind)) {
                 a.chats.add("user", it.kind, it.path == null ? it.name : it.path, mode);
+            } else if (movingKind(it) != null) {
+                // a sent video or song is kept as one, so a campaign posts the video itself (not a picture of it)
+                a.chats.add("user", movingKind(it), it.path, mode);
             } else {
                 String kind = "doc".equals(it.kind) ? ai.ibiko.chat.ui.ComposerAttachments.pages(it)
                         : "text".equals(it.kind) ? "Text" : "File";
@@ -155,6 +158,15 @@ final class Attachments {
         if (a.chatPane != null) {
             a.chatPane.show();
         }
+    }
+
+    /** "video" or "audio" for an attached video or song kept on the phone, else null. */
+    static String movingKind(ai.ibiko.chat.ui.ComposerAttachments.Item it) {
+        if (it == null || !"doc".equals(it.kind) || it.path == null || !new java.io.File(it.path).isFile()) {
+            return null;
+        }
+        String mime = ai.ibiko.chat.ui.ComposerAttachments.mime(it);
+        return mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : null;
     }
 
     /** Adds a picked file to the message being written (read off the main thread). */
