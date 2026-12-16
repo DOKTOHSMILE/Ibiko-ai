@@ -266,7 +266,7 @@ public final class Optimizer {
 
     static final String REWRITE_SYSTEM = "You rewrite one social media post for a small business. Keep every product name,"
             + " price, link and the WhatsApp chat link exactly as they are. Never make up facts, prices or reviews."
-            + " Reply with the post only, no quotes, no prose around it.";
+            + PlainEnglish.RULE + " Reply with the post only, no quotes, no prose around it.";
 
     /**
      * A post written again as the optimizer asked, or null when the brain's version isn't usable (empty, too long,
@@ -284,13 +284,41 @@ public final class Optimizer {
         return checked(it.text, reply, most);
     }
 
+    /**
+     * The picture's headline and the line under it written again in standard English, as {headline, line}, or null
+     * when the brain's reply isn't usable.
+     */
+    public static String[] plainHeadline(Campaign.Item it, CampaignPlanner.Brain brain) {
+        String reply;
+        try {
+            reply = brain.ask("You rewrite the words on a social media picture for a small business." + PlainEnglish.RULE
+                    + " Reply with two lines only: the headline (3 to 6 punchy words), then the line under it (at most 9 words).",
+                    "Headline: " + it.headline + "\nLine under it: " + it.line, 200);
+        } catch (RuntimeException e) {
+            return null;
+        }
+        if (reply == null) {
+            return null;
+        }
+        String[] l = reply.replaceAll("(?s)<think>.*?(</think>|$)", "").trim().split("\\s*\n+\\s*");
+        if (l.length < 2) {
+            return null;
+        }
+        String h = l[0].replaceAll("(?i)^headline:\\s*", "").replaceAll("^[\"“]|[\"”]$", "").trim();
+        String u = l[1].replaceAll("(?i)^line( under it)?:\\s*", "").replaceAll("^[\"“]|[\"”]$", "").trim();
+        if (h.isEmpty() || h.length() > 60 || u.length() > 90 || PlainEnglish.pidgin(h + " " + u)) {
+            return null;
+        }
+        return new String[] {h, u};
+    }
+
     /** The rewrite when it keeps every link and price of the original and fits; else null. */
     static String checked(String original, String reply, int most) {
         if (reply == null) {
             return null;
         }
         String t = reply.replaceAll("(?s)<think>.*?(</think>|$)", "").trim().replaceAll("^[\"“]|[\"”]$", "").trim();
-        if (t.length() < 20 || t.length() > most) {
+        if (t.length() < 20 || t.length() > most || PlainEnglish.pidgin(t)) {
             return null;
         }
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://\\S+|(?:wa\\.me|chat\\.whatsapp\\.com)/\\S+|[$₦£€]\\s?\\d[\\d,.]*").matcher(original);

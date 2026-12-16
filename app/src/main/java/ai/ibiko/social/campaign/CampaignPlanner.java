@@ -261,12 +261,7 @@ public final class CampaignPlanner {
      * phrasing); "" otherwise. Prices always stay exactly as the brief gives them.
      */
     static String language(String tone) {
-        String t = tone == null ? "" : tone.toLowerCase(java.util.Locale.ROOT);
-        if (t.contains("nigerian")) {
-            return " Write in Nigerian English, the way customers in Nigeria talk to a shop they trust; prices in naira"
-                    + " exactly as given.";
-        }
-        return "";
+        return PlainEnglish.RULE; // standard English for every business, whatever the tone says
     }
 
     /** The request for a batch of posts: each slot's network, theme and angle, numbered. */

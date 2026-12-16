@@ -222,7 +222,22 @@ final class SocialCampaigns {
                 CampaignRunner.funnel(ctx), java.util.TimeZone.getDefault(), now);
         int rewritten = 0;
         for (Campaign.Item it : c.planned()) {
-            if (it.rewrite.isEmpty() || rewritten >= REWRITES_A_ROUND) {
+            if (rewritten >= REWRITES_A_ROUND) {
+                break;
+            }
+            if (it.rewrite.isEmpty() && ai.ibiko.social.campaign.PlainEnglish.pidgin(it.text)) {
+                it.rewrite = ai.ibiko.social.campaign.PlainEnglish.REWRITE; // posts go out in standard English
+            }
+            if (!it.own && ai.ibiko.social.campaign.PlainEnglish.pidgin(it.headline + " " + it.line)) {
+                String[] hl = ai.ibiko.social.campaign.Optimizer.plainHeadline(it, brain);
+                if (hl != null) {
+                    it.headline = hl[0];
+                    it.line = hl[1];
+                    CampaignRunner.redraw(ctx, c, it); // the picture shows the new words
+                    rewritten++;
+                }
+            }
+            if (it.rewrite.isEmpty()) {
                 continue;
             }
             String t = ai.ibiko.social.campaign.Optimizer.rewritten(c, it, brain);
