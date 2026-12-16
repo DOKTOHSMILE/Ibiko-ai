@@ -28,7 +28,13 @@ import ai.ibiko.social.campaign.Product;
  * enquiries and sales its link brought (customers added in the Inbox). Opened from Results, or from a product's posts
  * with {@link #EXTRA_PRODUCT} to start one.
  */
-public final class ExperimentsActivity extends AppCompatActivity {
+public final class ExperimentsActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        draw();
+    }
+
     public static final String EXTRA_PRODUCT = "product";
     private LinearLayout body;
 

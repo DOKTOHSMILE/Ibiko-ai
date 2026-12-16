@@ -1,6 +1,8 @@
 package ai.ibiko.chat.ui;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
@@ -29,7 +31,16 @@ public class ToolbarLookTest {
         ShadowLooper.idleMainLooper();
         View d = deals.getWindow().getDecorView();
         d.getViewTreeObserver().dispatchOnGlobalLayout();
-        assertTrue("the back arrow sits in a round button", tiled(d.findViewWithTag("back")));
+        View back = d.findViewWithTag("back");
+        assertTrue("the back arrow sits in a round button", tiled(back));
+        float dn = deals.getResources().getDisplayMetrics().density;
+        assertTrue("48dp to tap", back.getLayoutParams().width == Math.round(48 * dn) && back.getLayoutParams().height == Math.round(48 * dn));
+        android.graphics.drawable.InsetDrawable tile = (android.graphics.drawable.InsetDrawable)
+                ((android.graphics.drawable.RippleDrawable) back.getBackground()).getDrawable(0);
+        android.graphics.Rect pad = new android.graphics.Rect();
+        tile.getPadding(pad);
+        assertEquals("a 35dp tile drawn in it", (float) (Math.round(48 * dn) - Math.round(35 * dn)), (float) (pad.left + pad.right), 2f);
+        assertNull("a screen of its own has no bottom bar", d.findViewWithTag("tab_home"));
     }
 
     private static boolean tiled(View v) {

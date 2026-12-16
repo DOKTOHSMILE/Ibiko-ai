@@ -25,7 +25,13 @@ import ai.ibiko.social.campaign.Product;
  * Product-to-Ad: one product's words for every network, each shown as the buyer first sees it (cut where the network
  * puts "See more"), with what to fix before it goes out, and Copy or Share with the product's own photo.
  */
-public final class ProductKitActivity extends AppCompatActivity {
+public final class ProductKitActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        draw();
+    }
+
     public static final String EXTRA_ID = "product";
 
     private LinearLayout body;

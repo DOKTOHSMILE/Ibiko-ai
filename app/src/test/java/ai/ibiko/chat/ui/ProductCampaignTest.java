@@ -27,9 +27,13 @@ public class ProductCampaignTest {
         p.name = "Stun torch";
         p.about = "Rechargeable, bright";
         CampaignRunner.catalog(c).put(p);
-        HomeActivity a = Robolectric.buildActivity(HomeActivity.class, CampaignWizardActivity.forProduct(c, "torch1"))
+        android.content.Intent go = CampaignWizardActivity.forProduct(c, "torch1");
+        assertEquals("Create is a screen of its own", CampaignWizardActivity.class.getName(), go.getComponent().getClassName());
+        CampaignWizardActivity a = Robolectric.buildActivity(CampaignWizardActivity.class, go)
                 .create().start().resume().visible().get();
         assertEquals(TabBar.CREATE, a.current());
+        org.junit.Assert.assertNull("no bottom bar on Create", a.getWindow().getDecorView().findViewWithTag("tab_home"));
+        assertNotNull("a back arrow", a.getWindow().getDecorView().findViewWithTag("back"));
         EditText offer = a.getWindow().getDecorView().findViewWithTag("offer");
         assertNotNull("it opens at what to promote", offer);
         assertTrue(offer.getText().toString(), offer.getText().toString().startsWith("Stun torch: Rechargeable"));

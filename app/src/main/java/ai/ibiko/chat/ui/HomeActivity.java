@@ -87,7 +87,7 @@ public class HomeActivity extends TabsActivity {
             business = Ui.text(this, "", 13, Ui.TEXT, true);
             business.setTag("home_business");
             business.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            business.setMaxWidth(Ui.dp(this, 168));
+            business.setMaxWidth(Ui.dp(this, 116));
             android.graphics.drawable.Drawable chevron = getDrawable(ai.ibiko.R.drawable.ic_chevron_down).mutate();
             chevron.setTint(Ui.SUB);
             chevron.setBounds(0, 0, Ui.dp(this, 16), Ui.dp(this, 16));
@@ -95,13 +95,13 @@ public class HomeActivity extends TabsActivity {
             business.setCompoundDrawablePadding(Ui.dp(this, 6));
             Ui.capsule(business);
             business.setOnClickListener(v -> switchBusiness());
-            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
-            bl.rightMargin = Ui.dp(this, 8);
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, Ui.dp(this, Toolbar.TARGET_DP));
+            bl.rightMargin = Ui.dp(this, 6);
             head.addView(business, bl);
             // the AI model that plans the marketing: one tap to change it
             TextView model = ModelPicker.pill(this, host);
-            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2);
-            ml.rightMargin = Ui.dp(this, 4);
+            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, Ui.dp(this, Toolbar.TARGET_DP));
+            ml.rightMargin = Ui.dp(this, 2);
             head.addView(model, ml);
             TextView more = Ui.text(this, "\u22EE", 22, Ui.TEXT, true);
             more.setTag("home_menu");

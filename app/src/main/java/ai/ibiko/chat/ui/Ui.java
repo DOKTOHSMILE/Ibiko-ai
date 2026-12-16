@@ -131,16 +131,25 @@ final class Ui {
      * A capsule in a top bar. The background is set first, then the padding: applying a background replaces whatever
      * padding the view already had, which left these pills with the words touching the outline.
      */
+    /** A top-bar pill (the business, the model): {@value Toolbar#SIZE_DP}dp tall like the bar's buttons, small words. */
     static void capsule(TextView t) {
         Context c = t.getContext();
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setSingleLine(true);
-        t.setMinHeight(dp(c, 48));
-        t.setMinimumWidth(dp(c, 48));
-        t.setBackground(round(c, SURFACE, LINE, 24));
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12);
+        t.setMinHeight(dp(c, Toolbar.TARGET_DP)); // 48dp to tap; the pill drawn in it is 35dp tall
+        t.setMinimumWidth(dp(c, Toolbar.TARGET_DP));
+        int g = Toolbar.gap(c);
+        t.setBackground(new android.graphics.drawable.InsetDrawable(round(c, SURFACE, LINE, Toolbar.SIZE_DP / 2), 0, g, 0, g));
         press(t);
-        int x = dp(c, 14);
-        t.setPadding(x, dp(c, 10), x, dp(c, 10));
+        int x = dp(c, 12);
+        t.setPadding(x, 0, x, 0);
+        android.graphics.drawable.Drawable[] d = t.getCompoundDrawablesRelative();
+        if (d[2] != null) { // the chevron, kept small
+            d[2].setBounds(0, 0, dp(c, 14), dp(c, 14));
+            t.setCompoundDrawablesRelative(d[0], d[1], d[2], d[3]);
+            t.setCompoundDrawablePadding(dp(c, 4));
+        }
     }
     public static android.widget.ImageView glyph(Context c, int res, int color, int size) {
         android.widget.ImageView v = new android.widget.ImageView(c);

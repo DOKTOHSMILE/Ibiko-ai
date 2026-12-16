@@ -25,7 +25,13 @@ import ai.ibiko.social.campaign.TodayPlan;
  * each day's posts in time order with their pictures, each with its own buttons to move, skip, let go or try again.
  * Tapping a post opens all its actions (edit, new picture, share …).
  */
-public final class TodayActivity extends AppCompatActivity {
+public final class TodayActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        draw();
+    }
+
     private LinearLayout body;
     private final TimeZone zone = TimeZone.getDefault();
 

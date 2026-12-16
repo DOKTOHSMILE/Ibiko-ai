@@ -28,7 +28,13 @@ import ai.ibiko.social.campaign.Results;
  * the brief it was made from, and every post by day with its time, account, state, responses and link. Tap a post
  * to see its picture, edit it, take it out, share it or try it again.
  */
-public final class CampaignActivity extends AppCompatActivity {
+public final class CampaignActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        fill();
+    }
+
     public static final String EXTRA_ID = "campaign";
     private LinearLayout body;
     private TextView title;

@@ -73,12 +73,10 @@ public class TabsActivity extends AppCompatActivity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
         solo = !(this instanceof HomeActivity);
-        if (solo) { // its own screen: just this page, a back arrow in its header, and the tabs to go elsewhere
+        if (solo) { // a screen of its own, outside Home's pager: just this page and a back arrow in its header, no tabs
             current = openedFor;
             View v = page(current).view;
             root.addView(v, new LinearLayout.LayoutParams(-1, 0, 1f));
-            bar = TabBar.make(this, current);
-            root.addView(bar);
             setContentView(root);
             Ui.fitInsets(root);
             return;
@@ -135,16 +133,62 @@ public class TabsActivity extends AppCompatActivity {
 
     /** The page for a tab, built the first time it is asked for. */
     TabPage page(String tab) {
-        int i = index(tab);
+        int i = solo ? 0 : index(tab); // a screen of its own holds only its page
         if (pages[i] == null) {
-            TabPage p = newPage(TabBar.TABS[i]);
+            TabPage p = newPage(solo ? openedFor : TabBar.TABS[i]);
             pages[i] = p;
             p.onCreate(saved == null ? null : saved.getBundle("page_" + i));
             if (p.view == null) {
                 p.view = new View(this);
             }
+            p.view = refreshable(p);
         }
         return pages[i];
+    }
+
+    /**
+     * The page inside a drag-to-refresh holder: pulled down from its top, the page redraws what may have changed
+     * (the same as coming back to it). It only starts when the page's own list is already at its top.
+     */
+    View refreshable(final TabPage p) {
+        final androidx.swiperefreshlayout.widget.SwipeRefreshLayout pull =
+                new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this);
+        pull.setTag("pull_refresh");
+        pull.setColorSchemeColors(Ui.ACCENT);
+        pull.setProgressBackgroundColorSchemeColor(Ui.CARD);
+        final View inner = p.view;
+        if (inner.getParent() instanceof ViewGroup) {
+            ((ViewGroup) inner.getParent()).removeView(inner);
+        }
+        pull.addView(inner, new ViewGroup.LayoutParams(-1, -1));
+        pull.setOnChildScrollUpCallback((parent, child) -> scrolledDown(inner));
+        pull.setOnRefreshListener(() -> {
+            try {
+                p.onResume();
+            } finally {
+                pull.postDelayed(() -> pull.setRefreshing(false), 400);
+            }
+        });
+        return pull;
+    }
+
+    /** Whether any shown list in {@code v} is scrolled away from its top (then a drag scrolls it, not refreshes). */
+    static boolean scrolledDown(View v) {
+        if (v == null || !v.isShown()) {
+            return false;
+        }
+        if (v.canScrollVertically(-1)) {
+            return true;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (scrolledDown(g.getChildAt(i))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** The built page of this kind (for tests and links), building it when needed. */
@@ -183,9 +227,6 @@ public class TabsActivity extends AppCompatActivity {
         if (cls.equals(InboxActivity.class.getName())) {
             return TabBar.INBOX;
         }
-        if (cls.equals(CampaignWizardActivity.class.getName())) {
-            return TabBar.CREATE;
-        }
         return null;
     }
 
@@ -195,6 +236,10 @@ public class TabsActivity extends AppCompatActivity {
 
     /** Shows a tab's page in place and lights its button. */
     void showTab(String tab) {
+        if (TabBar.CREATE.equals(tab)) { // not a page here: its own screen
+            startActivity(TabBar.create(this));
+            return;
+        }
         if (solo) { // another tab lives in Home's pager
             startActivity(TabBar.intent(this, tab));
             return;

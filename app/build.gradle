@@ -111,6 +111,7 @@ apply from: "tests.gradle"
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'androidx.viewpager2:viewpager2:1.1.0' // the tab pages above the bottom bar
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0' // drag down to refresh a page
     implementation 'androidx.core:core:1.12.0'
     implementation 'androidx.work:work-runtime:2.9.1' // a backstop for the posting alarm (PostWorker)
     implementation 'com.github.PhilJay:MPAndroidChart:v3.1.0' // the standard Android charts (Apache 2.0)

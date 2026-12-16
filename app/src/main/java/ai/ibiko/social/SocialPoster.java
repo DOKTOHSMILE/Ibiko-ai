@@ -169,8 +169,12 @@ public final class SocialPoster {
                 + "if(Uint8Array.from)return Uint8Array.from(bin,function(ch){return ch.charCodeAt(0);});"
                 + "var arr=new Uint8Array(bin.length);for(var k=0;k<bin.length;k++)arr[k]=bin.charCodeAt(k);return arr;}"
                 + "if(/login|checkpoint/.test(location.href))return 'signedout';"
-                // the picture's preview in the composer (a blob or a data image, or its Remove button)
-                + "function pic(){return all('[data-testid=attachments] img,[data-testid=attachments] video,img[src^=\\\"blob:\\\"],video[src^=\\\"blob:\\\"],[aria-label*=emove][role=button],img[src^=\\\"data:image/jpeg\\\"]').length>0;}"
+                // the picture's preview in the composer: a blob or data image (or a background drawn from one), its Remove
+                // or Delete button, or the "Add more photos" row Facebook shows only once a picture is in
+                + "function pic(){if(all('[data-testid=attachments] img,[data-testid=attachments] video,img[src^=\\\"blob:\\\"],video[src^=\\\"blob:\\\"],"
+                + "img[src^=\\\"data:image\\\"],[aria-label*=emove][role=button],[aria-label*=elete][role=button],[aria-label*=emove photo],[aria-label*=elete photo]').length>0)return true;"
+                + "var bg=all('[style*=\\\"blob:\\\"],[style*=\\\"data:image\\\"]');if(bg.length>0)return true;"
+                + "return !!byText(/^add more photos?(\\/videos?)?$/i);}"
                 + "if(d.stage==0){var b=box();"
                 + "if(!b&&net=='facebook'&&!comment){var o=byText(/what.?s on your mind|write something/i);if(o){o.click();return 'opening';}}"
                 + "if(!b&&comment){var c=byText(/^(comment|write a comment.*|reply)$/i);if(c){c.click();return 'opening';}}"
@@ -228,10 +232,16 @@ public final class SocialPoster {
                 // the picture must still be there when Post is pressed (a redraw can drop it): a few looks, then another way in
                 + "if(image&&!pic()){d.gone=(d.gone||0)+1;return d.gone>6?'noimage':'imgcheck';}"
                 + "if(!btn)return 'nobutton';if(btn.getAttribute('aria-disabled')=='true'||btn.disabled)return 'disabled';"
-                + "btn.click();d.stage=3;return 'clicked';}"
+                // the keyboard down first: it moves the page as it closes, so Post is found again once it has gone
+                + "var ae=document.activeElement;if(ae&&ae!==document.body&&!d.kb){d.kb=1;try{ae.blur();}catch(e){}return 'kbdown';}"
+                // a real finger on Post (Facebook's composer can ignore a script click), then the click as well
+                + "var xyP=point(btn);d.stage=3;d.btn=btn;if(xyP)return 'press:'+xyP;btn.click();return 'clicked';}"
                 + "if(d.stage==3){var b3=box();var body=document.body?document.body.innerText:'';"
                 + "if(/your post was sent|your post is now|posted|shared to|your reply was sent/i.test(body))return 'done';"
-                + "if(!b3||said(b3)=='')return 'done';return 'checking';}"
+                + "if(!b3||said(b3)=='')return 'done';"
+                // still there after the finger: one script click on the same Post
+                + "d.ck=(d.ck||0)+1;if(d.ck==3&&d.btn&&vis(d.btn)&&d.btn.getAttribute('aria-disabled')!='true'){d.btn.click();return 'clicked';}"
+                + "return 'checking';}"
                 + "return 'waiting';})(" + quote(net) + "," + quote(text) + "," + t + "," + comment + "," + image + ")";
     }
 
@@ -480,7 +490,8 @@ public final class SocialPoster {
                 || "noimage".equals(stage) || "opening".equals(stage) || "typed".equals(stage) || "disabled".equals(stage)
                 || "imgopen".equals(stage) || "imgready".equals(stage) || "imgset".equals(stage) || "imgcheck".equals(stage) || "offline".equals(stage)
                 // still getting ready when the time ran out (the words or the picture going in): Post was never pressed
-                || "typing".equals(stage) || "retyped".equals(stage) || "imgwait".equals(stage) || "imgload".equals(stage);
+                || "typing".equals(stage) || "retyped".equals(stage) || "imgwait".equals(stage) || "imgload".equals(stage)
+                || "kbdown".equals(stage);
     }
 
     /** How soon to look again. A step that just changed the page is checked quickly; a wait is not. */
@@ -636,6 +647,14 @@ public final class SocialPoster {
                     void steps() {
                         w.evaluateJavascript(js, value -> {
                             String st = value == null ? "" : value.replace("\"", "");
+                            if (st.startsWith("press:")) {
+                                // Post pressed with a real finger
+                                stage[0] = "clicked";
+                                PostWindow.report("clicked");
+                                finger(w, st.substring(6));
+                                main.postDelayed(this, 1200);
+                                return;
+                            }
                             if (st.startsWith("tap:")) {
                                 // the page asked for a real finger (its picture row ignores a script click)
                                 stage[0] = "imgopen";

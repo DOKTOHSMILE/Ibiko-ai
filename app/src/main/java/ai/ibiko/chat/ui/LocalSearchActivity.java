@@ -30,7 +30,13 @@ import ai.ibiko.social.campaign.Product;
  * Each is copied and pasted into the profile, which opens from here; posting through Google's API needs Google's
  * approval first. Opened from Results.
  */
-public final class LocalSearchActivity extends AppCompatActivity {
+public final class LocalSearchActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        draw();
+    }
+
     private LinearLayout body;
     private EditText reviewer, review, reply;
     private int stars = 5;

@@ -70,9 +70,8 @@ public class PlanScreenTest {
         assertTrue(all, all.contains("Research Leather sandals online"));
         root.findViewWithTag("plan_approve").performClick();
         android.content.Intent opened = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
-        assertEquals("approving opens the Create tab of the one shell", HomeActivity.class.getName(),
+        assertEquals("approving opens the Create screen", CampaignWizardActivity.class.getName(),
                 opened.getComponent().getClassName());
-        assertEquals(TabBar.CREATE, opened.getStringExtra(TabsActivity.EXTRA_TAB));
         a.draw();
         all = texts(a.getWindow().getDecorView());
         assertTrue(all, all.contains("APPROVED PLAN"));

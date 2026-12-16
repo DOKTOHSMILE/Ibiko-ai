@@ -46,6 +46,30 @@ public class TabNavigationTest {
         assertFalse("Home stays, so the chat isn't shown", a.isFinishing());
     }
 
+    @Test
+    public void aTabPageRefreshesWhenDraggedDown() {
+        HomeActivity a = Robolectric.buildActivity(HomeActivity.class).create().start().resume().visible().get();
+        View pull = a.getWindow().getDecorView().findViewWithTag("pull_refresh");
+        assertNotNull("Home can be dragged down to refresh", pull);
+        androidx.swiperefreshlayout.widget.SwipeRefreshLayout s = (androidx.swiperefreshlayout.widget.SwipeRefreshLayout) pull;
+        assertFalse("at its top, a drag refreshes", TabsActivity.scrolledDown(s.getChildAt(0)));
+        s.setRefreshing(true);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        assertFalse(a.isFinishing());
+    }
+
+    @Test
+    public void listScreensRefreshAndFormsDoNot() {
+        DealsActivity deals = Robolectric.buildActivity(DealsActivity.class).create().start().resume().visible().get();
+        View pull = deals.getWindow().getDecorView().findViewWithTag("pull_refresh");
+        assertNotNull("a list screen can be dragged down to refresh", pull);
+        deals.refresh(); // redraws without trouble
+        assertFalse(deals.isFinishing());
+        BusinessSetupActivity setup = Robolectric.buildActivity(BusinessSetupActivity.class).create().start().resume().visible().get();
+        assertNull("a form is not refreshed: nothing typed is lost", setup.getWindow().getDecorView().findViewWithTag("pull_refresh"));
+        assertNotNull("the form has a back arrow", setup.getWindow().getDecorView().findViewWithTag("back"));
+    }
+
     private static boolean hasPager(View v) {
         if (v instanceof androidx.viewpager2.widget.ViewPager2) {
             return true;
@@ -70,10 +94,7 @@ public class TabNavigationTest {
         assertNull("no close", withDescription(root, "Close"));
         View back = withDescription(root, "Back");
         assertNotNull(back);
-        root.findViewWithTag("tab_calendar").performClick(); // another tab opens in Home's pager
-        android.content.Intent go = Shadows.shadowOf(a).getNextStartedActivity();
-        assertEquals(HomeActivity.class.getName(), go.getComponent().getClassName());
-        assertEquals(TabBar.CALENDAR, go.getStringExtra(TabsActivity.EXTRA_TAB));
+        assertNull("no bottom bar: it is a screen of its own", root.findViewWithTag("tab_calendar"));
         back.performClick();
         assertTrue(a.isFinishing());
     }

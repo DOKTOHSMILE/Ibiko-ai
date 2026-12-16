@@ -24,7 +24,13 @@ import ai.ibiko.social.campaign.Product;
  * two web searches (people asking for the product; other sellers and their prices). It only finds: the owner decides
  * whom to contact.
  */
-public final class ProspectorActivity extends AppCompatActivity {
+public final class ProspectorActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        draw();
+    }
+
     private LinearLayout body;
     private List<Prospector.Find> demand, rivals;
     private boolean searching;

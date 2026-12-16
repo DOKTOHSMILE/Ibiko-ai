@@ -19,7 +19,13 @@ import ai.ibiko.marketing.StrategyPlanner;
  * The plan, opened from the chat ("show my plan") or Home: the strategy to approve or change, what Ibiko knows about
  * the market (verified and assumed), and a button that researches the lead product on the web.
  */
-public final class PlanActivity extends AppCompatActivity {
+public final class PlanActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        draw();
+    }
+
     private LinearLayout body;
     private boolean researching;
 

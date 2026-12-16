@@ -28,7 +28,7 @@ public final class ModelPicker {
         final TextView t = Ui.text(c, label(c), 13, Ui.TEXT, true);
         t.setTag("model_pick");
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.setMaxWidth(Ui.dp(c, 120));
+        t.setMaxWidth(Ui.dp(c, 96));
         android.graphics.drawable.Drawable chevron = c.getDrawable(ai.ibiko.R.drawable.ic_chevron_down).mutate();
         chevron.setTint(Ui.SUB);
         chevron.setBounds(0, 0, Ui.dp(c, 16), Ui.dp(c, 16));

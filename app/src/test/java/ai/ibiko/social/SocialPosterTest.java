@@ -20,7 +20,9 @@ public class SocialPosterTest {
         String js = SocialPoster.script("facebook", "Success is a habit");
         assertTrue(js, js.contains("what.?s on your mind"));
         assertTrue(js, js.contains("execCommand('insertText'"));
-        assertTrue("Post is pressed once (stage 2), then stage 3 only watches", js.contains("btn.click();d.stage=3"));
+        assertTrue("Post is pressed once with a real finger (stage 2), then stage 3 watches", js.contains("d.stage=3;d.btn=btn;if(xyP)return 'press:'+xyP"));
+        assertTrue("the keyboard goes down before Post is found", js.contains("return 'kbdown'"));
+        assertTrue("a picture is seen by its Add more photos row too", js.contains("add more photos?"));
         assertTrue(js, js.contains("'done'") && js.contains("signedout"));
         assertTrue(js, js.endsWith("(\"facebook\",\"Success is a habit\",[],false,false)"));
     }
@@ -30,7 +32,7 @@ public class SocialPosterTest {
         String js = SocialPoster.script("x", "Cakes", null, false, true);
         assertTrue(js, js.endsWith(",false,true)"));
         assertTrue("put in the composer's own file field", js.contains("inp.files=dt.files"));
-        assertTrue("Post waits for the preview", js.indexOf("'imgready'") < js.indexOf("btn.click();d.stage=3"));
+        assertTrue("Post waits for the preview", js.indexOf("'imgready'") < js.indexOf("return 'press:'"));
         assertTrue("no picture: nothing posted", js.contains("'noimage'"));
     }
 

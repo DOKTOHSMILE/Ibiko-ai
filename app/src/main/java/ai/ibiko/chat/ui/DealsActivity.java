@@ -30,7 +30,13 @@ import ai.ibiko.social.campaign.WhatsApp;
  * the listings here (private), sets a margin and sends the customer an offer at their own price, with no supplier,
  * site or listing in it. Then the deal goes through its stages: agreed, paid in, supplier paid, delivered.
  */
-public class DealsActivity extends AppCompatActivity {
+public class DealsActivity extends AppCompatActivity implements Refreshable {
+    /** Dragged down: redrawn from what is saved now. */
+    @Override
+    public void refresh() {
+        draw();
+    }
+
     static final String DEAL = "deal", PRODUCT = "product", CUSTOMER = "customer";
 
     private DealStore store;
