@@ -95,4 +95,52 @@ public class ImageMakerTest {
         assertTrue("a short answer that ends at its full stop is done", RemoteBrain.doneAtSmallCap("Hi.", 160));
         assertFalse("a long reply is always carried on", RemoteBrain.doneAtSmallCap("It ends here.", 1500));
     }
+
+    @Test
+    public void aProductPhotoLosesItsBackgroundThroughTheEditsEndpoint() throws Exception {
+        File dir = Files.createTempDirectory("cut").toFile();
+        File photo = new File(dir, "shoe.jpg");
+        Files.write(photo.toPath(), new byte[] {1, 2, 3, 4});
+        List<String> asked = new ArrayList<String>();
+        ImageMaker.Http http = new ImageMaker.Http() {
+            @Override
+            public byte[] post(String url, String key, String json) {
+                throw new AssertionError("a cut-out is a form, not JSON");
+            }
+
+            @Override
+            public byte[] get(String url) {
+                return null;
+            }
+
+            @Override
+            public byte[] form(String url, String key, String type, byte[] body) {
+                asked.add(url + " " + key + " " + type + "\n" + new String(body, StandardCharsets.ISO_8859_1));
+                String b64 = java.util.Base64.getEncoder().encodeToString(PNG);
+                return ("{\"data\":[{\"b64_json\":\"" + b64 + "\"}]}").getBytes(StandardCharsets.UTF_8);
+            }
+        };
+        File out = new File(dir, "cut.png");
+        ImageMaker.Result r = ImageMaker.cutout(Arrays.asList(new ImageMaker.Source("Google Gemini", "https://g.example/v1", "g", "imagen-3.0-generate-002"),
+                new ImageMaker.Source("OpenAI", "https://api.openai.com/v1/", "k1", "gpt-image-1")), photo, out, http);
+        assertNotNull(r.error, r.file);
+        assertEquals(1, asked.size()); // Imagen can't edit: only OpenAI is asked
+        String a = asked.get(0);
+        assertTrue(a, a.startsWith("https://api.openai.com/v1/images/edits k1 multipart/form-data; boundary="));
+        assertTrue(a.contains("name=\"background\"\r\n\r\ntransparent"));
+        assertTrue(a.contains("name=\"image\"; filename=\"shoe.jpg\"\r\nContent-Type: image/jpeg"));
+        assertTrue(a.contains("Keep the product exactly as it is"));
+        assertEquals(200, out.length());
+    }
+
+    @Test
+    public void noCutOutWithoutAnOpenAiKey() throws Exception {
+        File dir = Files.createTempDirectory("cut").toFile();
+        File photo = new File(dir, "p.jpg");
+        Files.write(photo.toPath(), new byte[] {1});
+        ImageMaker.Result r = ImageMaker.cutout(Arrays.asList(new ImageMaker.Source("Google Gemini", "https://g.example/v1", "g", "imagen-3.0-generate-002")),
+                photo, new File(dir, "c.png"), null);
+        assertNull(r.file);
+        assertTrue(r.error, r.error.contains("OpenAI"));
+    }
 }

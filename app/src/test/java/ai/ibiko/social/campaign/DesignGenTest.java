@@ -32,8 +32,8 @@ public class DesignGenTest {
         assertTrue(html.contains("#e11d48"));
         assertTrue("the accent word lit", html.contains(">Code</span>"));
         assertTrue("a card layout", html.contains("box-shadow:0 30px 80px"));
-        assertTrue("a grid background", html.contains("background-size"));
-        assertTrue("the ring and the sparkle", html.contains("border-radius:50%;border:") && html.contains("<path d=\"M50 0 C54"));
+        assertFalse("one plain ground: no pattern", html.contains("background-size"));
+        assertFalse("no decoration", html.contains("border-radius:50%;border:") || html.contains("<path d=\"M50 0 C54"));
     }
 
     @Test

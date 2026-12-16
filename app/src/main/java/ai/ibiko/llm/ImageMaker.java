@@ -54,6 +54,11 @@ public final class ImageMaker {
         byte[] post(String url, String key, String json) throws IOException;
 
         byte[] get(String url) throws IOException;
+
+        /** A form POST with a key ({@code type} names the form, its boundary included), for sending a picture. */
+        default byte[] form(String url, String key, String type, byte[] body) throws IOException {
+            throw new IOException("this connection can't send pictures");
+        }
     }
 
     /** The image model a provider uses by default, or null when it has no image endpoint. */
@@ -151,10 +156,88 @@ public final class ImageMaker {
         return new Result(null, "The picture couldn't be made (" + why + ").", null);
     }
 
+    /** What the picture model is asked when it takes a product photo's background away. */
+    static final String CUTOUT = "Remove the background completely so only the product remains, on a transparent background."
+            + " Keep the product exactly as it is: its shape, colours, labels and every detail unchanged. Add nothing.";
+
+    /** The models that can take a picture's background away (OpenAI's gpt-image models, by their edits endpoint). */
+    public static boolean cuts(Source s) {
+        return s.model.startsWith("gpt-image");
+    }
+
+    /** The edit request: the photo, the ask, and a transparent PNG back. {boundary-type, body}. */
+    static Object[] cutoutForm(String model, byte[] photo, String fileName) {
+        String bd = "ibiko" + Long.toHexString(System.nanoTime());
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        String[][] fields = {{"model", model}, {"prompt", CUTOUT}, {"background", "transparent"}, {"output_format", "png"},
+                {"input_fidelity", "high"}, {"n", "1"}};
+        try {
+            for (String[] f : fields) {
+                b.write(("--" + bd + "\r\nContent-Disposition: form-data; name=\"" + f[0] + "\"\r\n\r\n" + f[1] + "\r\n").getBytes(StandardCharsets.UTF_8));
+            }
+            String mime = fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".png") ? "image/png"
+                    : fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".webp") ? "image/webp" : "image/jpeg";
+            b.write(("--" + bd + "\r\nContent-Disposition: form-data; name=\"image\"; filename=\"" + fileName.replaceAll("[\"\\r\\n]", "")
+                    + "\"\r\nContent-Type: " + mime + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            b.write(photo);
+            b.write(("\r\n--" + bd + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        return new Object[] {"multipart/form-data; boundary=" + bd, b.toByteArray()};
+    }
+
+    /**
+     * The product in {@code photo} with its background taken away, saved as {@code out} (a PNG). Only a gpt-image model
+     * can do it; the reply names what went wrong when none could.
+     */
+    public static Result cutout(List<Source> sources, File photo, File out, Http http) {
+        StringBuilder why = new StringBuilder();
+        for (Source s : sources) {
+            if (!cuts(s)) {
+                continue;
+            }
+            try {
+                byte[] img = java.nio.file.Files.readAllBytes(photo.toPath());
+                Object[] f = cutoutForm(s.model, img, photo.getName());
+                byte[] got = http.form(s.address.replaceAll("/+$", "") + "/images/edits", s.key, (String) f[0], (byte[]) f[1]);
+                Map<String, Object> o = ai.ibiko.brain.MiniJson.obj(ai.ibiko.brain.MiniJson.parse(new String(got, StandardCharsets.UTF_8)));
+                List<Object> data = ai.ibiko.brain.MiniJson.list(o.get("data"));
+                String b64 = data.isEmpty() ? "" : ai.ibiko.brain.MiniJson.str(ai.ibiko.brain.MiniJson.obj(data.get(0)).get("b64_json"), "");
+                if (b64.isEmpty()) {
+                    throw new IOException(ai.ibiko.brain.MiniJson.str(ai.ibiko.brain.MiniJson.obj(o.get("error")).get("message"), "no picture came back"));
+                }
+                byte[] png = java.util.Base64.getDecoder().decode(b64);
+                if (png.length < 64) {
+                    throw new IOException("the picture came back empty");
+                }
+                out.getParentFile().mkdirs();
+                try (OutputStream w = new FileOutputStream(out)) {
+                    w.write(png);
+                }
+                return new Result(out, null, s.name + " (" + s.model + ")");
+            } catch (IOException | RuntimeException e) {
+                why.append(why.length() == 0 ? "" : "; ").append(s.name).append(": ")
+                        .append(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            }
+        }
+        return new Result(null, why.length() == 0 ? "Taking a photo's background away needs an OpenAI key (gpt-image-1)."
+                : "The background couldn't be taken away (" + why + ").", null);
+    }
+
     /** The web, for the app. */
     public static final Http WEB = new Http() {
         @Override
         public byte[] post(String url, String key, String json) throws IOException {
+            return send(url, key, "application/json", json.getBytes(StandardCharsets.UTF_8));
+        }
+
+        @Override
+        public byte[] form(String url, String key, String type, byte[] body) throws IOException {
+            return send(url, key, type, body);
+        }
+
+        private byte[] send(String url, String key, String type, byte[] body) throws IOException {
             if (url == null || !url.toLowerCase(java.util.Locale.US).startsWith("https://")) {
                 // as for chat: the key never travels in the clear, so a saved http:// address isn't used
                 throw new IOException("the address must start with https://, so your key isn't sent in the clear");
@@ -164,10 +247,10 @@ public final class ImageMaker {
             c.setReadTimeout(180000); // a picture can take a minute or two
             c.setRequestMethod("POST");
             c.setDoOutput(true);
-            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("Content-Type", type);
             c.setRequestProperty("Authorization", "Bearer " + key);
             try (OutputStream o = c.getOutputStream()) {
-                o.write(json.getBytes(StandardCharsets.UTF_8));
+                o.write(body);
             }
             int code = c.getResponseCode();
             InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();

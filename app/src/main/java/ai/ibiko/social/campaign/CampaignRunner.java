@@ -900,7 +900,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         }
         File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + ".jpg");
         int[] wh = CampaignImage.size(camp, it); // the shape of where it goes: tall for Status, TikTok and videos
-        if (camp.posters && !it.designed) {
+        if (!it.designed && (camp.posters || CampaignPlanner.realPhoto(it, Catalog.photoOf(camp, it)))) {
             // the poster with the post's photo: made for it by the picture model when one is set up (the campaign's
             // when it can't be), a product's or the person's own; without one, the drawn scene
             it.imageHtml = AdPoster.make(camp, it, CampaignArt.art(c, camp, it), wh[0], wh[1]);

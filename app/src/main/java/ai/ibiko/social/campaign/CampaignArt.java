@@ -179,6 +179,82 @@ public final class CampaignArt {
         return out;
     }
 
+    /**
+     * The post's product photo with its background taken away by the picture model, made once and kept (so each
+     * product photo costs one picture). Null when there is no photo, no OpenAI image model, or the model left the
+     * background in. Off the main thread.
+     */
+    static File cutoutFor(Context c, Campaign camp, Campaign.Item it) {
+        String id = Catalog.photoOf(camp, it);
+        if (!id.startsWith(Catalog.PHOTO) || id.length() <= Catalog.PHOTO.length()) {
+            return null;
+        }
+        id = id.substring(Catalog.PHOTO.length());
+        File dir = new File(new File(c.getFilesDir(), "campaigns"), CampaignRunner.safe(camp.id));
+        File kept = new File(dir, "cut-" + id + ".png");
+        if (kept.isFile()) {
+            return kept;
+        }
+        File no = new File(dir, kept.getName() + ".no"), tried = new File(dir, kept.getName() + ".tried");
+        if (no.isFile() || tried.isFile() && System.currentTimeMillis() - tried.lastModified() < 6 * 3_600_000L) {
+            return null;
+        }
+        File photo = CampaignRunner.catalog(c, camp).photoFile(id);
+        if (!photo.isFile()) {
+            return null;
+        }
+        java.util.List<ai.ibiko.llm.ImageMaker.Source> sources = ai.ibiko.llm.ImageMaker.sources(new ai.ibiko.llm.ProviderStore(c),
+                c.getSharedPreferences("ibiko", Context.MODE_PRIVATE).getString("image_model", ""));
+        boolean any = false;
+        for (ai.ibiko.llm.ImageMaker.Source s : sources) {
+            any |= ai.ibiko.llm.ImageMaker.cuts(s);
+        }
+        if (!any) {
+            return null;
+        }
+        dir.mkdirs();
+        ai.ibiko.llm.ImageMaker.Result r = ai.ibiko.llm.ImageMaker.cutout(sources, photo, kept, ai.ibiko.llm.ImageMaker.WEB);
+        if (r.file == null) {
+            mark(tried); // a passing failure: asked again in a few hours
+            return null;
+        }
+        if (!clear(kept)) {
+            kept.delete();
+            mark(no); // the background stayed: the photo is used as it is from now on
+            return null;
+        }
+        return kept;
+    }
+
+    /** True when a picture's corners are see-through: its background was taken away. */
+    static boolean clear(File png) {
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inSampleSize = 4;
+        android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(png.getPath(), o);
+        if (b == null) {
+            return false;
+        }
+        try {
+            int w = b.getWidth() - 1, h = b.getHeight() - 1, seeThrough = 0;
+            for (int[] p : new int[][]{{0, 0}, {w, 0}, {0, h}, {w, h}}) {
+                if (android.graphics.Color.alpha(b.getPixel(p[0], p[1])) < 40) {
+                    seeThrough++;
+                }
+            }
+            return seeThrough >= 3;
+        } finally {
+            b.recycle();
+        }
+    }
+
+    private static void mark(File f) {
+        try {
+            new java.io.FileOutputStream(f).close();
+        } catch (IOException ignored) {
+            // asked again next time
+        }
+    }
+
     /** Everything a poster may show for this campaign: the main photo and the tiles (made on first use). */
     public static AdPoster.Art art(Context c, Campaign camp, Campaign.Item it) {
         AdPoster.Art a = new AdPoster.Art();
@@ -186,6 +262,10 @@ public final class CampaignArt {
             a = CampaignMedia.framedArt(camp, it); // the person's own photos, framed in the banner
         } else if (!it.product.isEmpty()) {
             a.hero = Catalog.photoOf(camp, it); // the real product leads (one of its photos)
+            File cut = cutoutFor(c, camp, it);
+            if (cut != null) {
+                a.cutout = ART + cut.getName(); // the same photo with its background taken away, on the plain ground
+            }
         } else {
             File h = heroFor(c, camp, it); // a photo of its own for each post, so no two posts look alike
             a.hero = h == null ? "" : ART + h.getName();
