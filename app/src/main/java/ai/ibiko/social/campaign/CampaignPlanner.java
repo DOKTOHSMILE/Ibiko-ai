@@ -53,7 +53,8 @@ public final class CampaignPlanner {
 
     private static final String OUTLINE_SYSTEM = "You are a social media campaign strategist for a small business. You plan"
             + " honest, useful campaigns that attract real customers: value first, a clear offer, a call to action, no"
-            + " spam, no fake claims, no fake reviews, no engagement bait. Reply with one JSON object only, no prose.";
+            + " spam, no fake claims, no fake reviews, no engagement bait. " + Grounded.RULE
+            + " Reply with one JSON object only, no prose.";
 
     private CampaignPlanner() {
     }
@@ -76,7 +77,7 @@ public final class CampaignPlanner {
                 .append("{\"name\":\"short campaign name\",\"themes\":[{\"name\":\"a content theme\",\"angles\":[\"what one")
                 .append(" post on it says, in one line\"]}],\"searches\":[\"3 to 8 short searches that find public posts by people who")
                 .append(" need this offer\"],\"times\":{\"<network>\":[\"09:30\",\"19:00\"]}}\n")
-                .append("3 to 6 themes mixing value, proof and offer, each with ").append(Math.max(3, Math.min(8, days * perDay * seats.size() / 4 + 1)))
+                .append("3 to 6 themes about the product itself (what it is, where, its features, its price, how to buy or see it), each with ").append(Math.max(3, Math.min(8, days * perDay * seats.size() / 4 + 1)))
                 .append(" different angles; for each network the 2 to 4 times of day its audience is most active. Short lines only.")
                 .append(brief.lessons.isEmpty() ? "" : " Lean on what worked in earlier campaigns.");
         if (openWindow(fromMin, toMin)) {
@@ -217,10 +218,11 @@ public final class CampaignPlanner {
     public static final int WORKERS = 8;
 
     private static final String POSTS_SYSTEM = "You are a top social media copywriter for a small business. Every post"
-            + " stops the scroll: a first line that hooks (a bold claim, a question, a surprising fact, a relatable"
-            + " moment), then short lines with air between them, real value or a story, and one clear call to action."
-            + " Vary the format across posts: a quick tip list, a question to the reader, a mini story, myth versus fact,"
-            + " behind the scenes, a before and after, a straight offer. Sound like a person, warm and confident, never"
+            + " stops the scroll: a first line that hooks with the product itself (what it is, where, its price or its"
+            + " best feature from the brief, or a question to someone who needs it), then short lines with air between"
+            + " them and one clear call to action. Vary the format across posts: the offer with its price, its features"
+            + " one by one, where it is and how to see it, a question to a buyer who needs it, how to buy step by step."
+            + " " + Grounded.RULE + " Sound like a person, warm and confident, never"
             + " corporate filler (no \"in today's fast-paced world\", no \"unlock\", no \"elevate\"). Fit the network:"
             + " X short and punchy (under 260 characters, at most one emoji, one or two hashtags); Facebook"
             + " conversational, 50 to 120 words, 1 to 3 fitting emojis, ends with a question or the call to action;"
@@ -282,8 +284,9 @@ public final class CampaignPlanner {
                 .append(brief.chat().isEmpty() ? "" : "; where it fits, invite people to chat on WhatsApp with the WhatsApp chat link exactly as given")
                 .append("; no two alike in opening or format.")
                 .append(language(brief.tone))
-                .append(" For each also a picture headline (3 to 6 punchy words, no business name) and a short line under it"
-                        + " (at most 9 words) that adds to the headline, not repeats it.\n")
+                .append(" For each also a picture headline (3 to 6 punchy words, no business name) that sells the product: its name,"
+                        + " size, place, price or a feature from the brief; and a short line under it (at most 9 words) with another"
+                        + " fact from the brief, not a repeat. No invented selling points.\n")
                 // no design written out per post: the formula designs each picture fresh (no two alike), so the
                 // model writes only words, and a batch comes back in a fraction of the time
                 .append("Optionally a \"mood\" (dark or light) for its picture.\n")
@@ -945,6 +948,27 @@ public final class CampaignPlanner {
                         }
                         it.result = "Check the price: " + String.join(", ", wrong)
                                 + " isn't one of the business's prices. Edit the post before approving.";
+                    }
+                    // a selling claim the business never made ("no middleman", "prices are rising", "real photos")
+                    // is written again (asked once more); still there, it is flagged like a made-up price, and the
+                    // picture's words fall back to what is sold
+                    String words = c.brief.words();
+                    String claim = Grounded.unbacked(it.text, words);
+                    if (!claim.isEmpty()) {
+                        if (!d.again) {
+                            missing.add(d.slots.get(k));
+                            n--;
+                            continue;
+                        }
+                        it.result = (it.result == null || it.result.isEmpty() ? "" : it.result + " ") + "Check \"" + claim
+                                + "\": the business never said it. Edit the post before approving.";
+                    }
+                    if (!Grounded.unbacked(it.headline, words).isEmpty() || it.headline.trim().isEmpty()) {
+                        String h = Grounded.headline(c.brief, shown);
+                        it.headline = h.isEmpty() ? it.headline : h;
+                    }
+                    if (!Grounded.unbacked(it.line, words).isEmpty()) {
+                        it.line = Grounded.line(shown);
                     }
                     if (sameHeadline(c, it)) {
                         String own = CampaignRunner.firstWords(it.text, 6);

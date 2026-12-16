@@ -24,7 +24,7 @@ public final class AdDirector {
             + " to act, contacts), colours that fit the trade and the brand, a style that fits the feeling. Copy follows"
             + " attention, interest, desire, action. Never invent a price, discount, guarantee, title, location,"
             + " certification, testimonial or contact: use only what the brief says. Benefits are short (2 to 4 words) and"
-            + " each comes from the brief's facts. The photos have no words in them: Ibiko sets every word. Reply with one"
+            + " each comes from the brief's facts. " + Grounded.RULE + " The photos have no words in them: Ibiko sets every word. Reply with one"
             + " JSON object only: {\"concept\":\"one sentence\",\"trade\":\"property|tech|food|health|luxury|fashion|beauty|"
             + "education|auto|events|travel|finance|farm|services|faith|general\",\"style\":\"bold|luxury|minimal|corporate\","
             + "\"colors\":[\"#rrggbb main\",\"#rrggbb accent\"],\"kicker\":\"2 to 4 words over the corner\",\"headline\":\"3 to 6"
