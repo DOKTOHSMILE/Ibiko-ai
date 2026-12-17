@@ -28,7 +28,7 @@ public class SettingsSocialActivity extends SettingsActivity {
         g.addView(link("Social accounts", "Sign in to Facebook, X, Instagram, Reddit, Telegram; limits used today",
                 SocialActivity.class), Ui.wide(this, 4));
         g.addView(link("Campaigns", "Every campaign, its posts, calendar and leads", CampaignsActivity.class), Ui.wide(this, 10));
-        g.addView(link("Your business", "Name, what you sell, who buys, goal and budget, how you talk",
+        g.addView(link("Your business", "Name, what you sell, who buys, WhatsApp, city, goal and budget",
                 BusinessSetupActivity.class), Ui.wide(this, 10));
         g.addView(action("Home", "Your goal and sales, what needs a tap, today's posts; Sold, reply drafts, stop everything",
                 () -> startActivity(TabBar.intent(this, TabBar.HOME))), Ui.wide(this, 10));

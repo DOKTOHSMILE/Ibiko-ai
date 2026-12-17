@@ -1,13 +1,9 @@
 package ai.ibiko.chat.ui;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputType;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -18,11 +14,10 @@ import java.io.IOException;
 
 import ai.ibiko.social.campaign.Brand;
 import ai.ibiko.social.campaign.CampaignRunner;
-import ai.ibiko.social.campaign.Product;
 
 /**
- * Setting up the business in one place: what it is and who buys, its first product, the goal and monthly budget,
- * how it talks, then a network to post to, and "Plan my first week". Filled in again later, it edits the same business.
+ * The business itself: its name, what it sells and who buys. Only the name is required. Products, posts and
+ * networks are their own screens. Filled in again later, it edits the same business.
  */
 public final class BusinessSetupActivity extends AppCompatActivity {
     /** Where the goal and budget are kept (the campaign planner reads the goal; the agent's caps the budget). */
@@ -33,9 +28,8 @@ public final class BusinessSetupActivity extends AppCompatActivity {
     public static final String EXTRA_CLIENT = "client_business";
 
     private LinearLayout body;
-    private EditText name, sells, buyers, whatsapp, city, product, price, goal, budget, colours, fee;
+    private EditText name, sells, buyers, whatsapp, city, goal, budget, fee;
     private com.google.android.material.switchmaterial.SwitchMaterial client;
-    private RadioGroup voice;
     private Brand brand;
     private TextView logoRow;
     private static final int LOGO = 7411;
@@ -97,21 +91,13 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         Screen s = Screen.of(this, ai.ibiko.R.layout.screen_business_setup);
         LinearLayout root = s.column();
         body = s.body;
-        int pad = Ui.dp(this, 16);
-        TabBar.attach(this, root, TabBar.HOME);
-        setContentView(root);
-        Ui.fitInsets(root);
 
-        body.addView(Ui.text(this, "Set up your business", 19, Ui.TEXT, true));
-        body.addView(Ui.text(this, "Five short steps. Ibiko uses these to plan posts that sell; you approve everything before it goes out.",
-                14, Ui.SUB, false), Ui.wide(this, 6));
+        body.addView(Ui.text(this, "Only the name is required. Products and networks have their own screens.",
+                14, Ui.SUB, false));
 
-        step("1. Your business");
-        name = field("Business name, spelled as customers should see it", "E.g. Ada's Shoes", brand.name, false);
+        name = field("Business name", "As customers should see it", brand.name, false);
         name.setTag("setup_name");
-        name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
-        body.addView(Ui.text(this, "It goes on your posts and pictures. You can change it here any time.", 12, Ui.SUB, false),
-                Ui.wide(this, 4));
+        name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         logoRow = Ui.button(this, "", false);
         logoRow.setTag("setup_logo");
         logoRow.setOnClickListener(v -> {
@@ -122,81 +108,53 @@ public final class BusinessSetupActivity extends AppCompatActivity {
                 pickLogo();
             }
         });
-        body.addView(logoRow, Ui.wide(this, 10));
+        body.addView(logoRow, Ui.wide(this, 12));
         showLogo();
-        sells = field("What you sell", "E.g. Women's shoes and bags, made in Aba", brand.about, true);
-        buyers = field("Who buys", "E.g. Working women in Lagos, 25 to 40", brand.audience, true);
-        whatsapp = field("WhatsApp number for orders, with + and country code", "E.g. +234 803 123 4567", brand.whatsapp, false);
+        sells = field("What you sell (optional)", "Women's shoes and bags, made in Aba", brand.about, true);
+        buyers = field("Who buys (optional)", "Working women in Lagos, 25 to 40", brand.audience, true);
+        whatsapp = field("WhatsApp for orders (optional)", "+234 803 123 4567", brand.whatsapp, false);
         whatsapp.setInputType(InputType.TYPE_CLASS_PHONE);
-        city = field("City or area you serve", "E.g. Lekki, Lagos; nationwide delivery", p.getString(CITY, ""), false);
+        city = field("City or area (optional)", "Lekki, Lagos", p.getString(CITY, ""), false);
+        goal = field("This month's goal (optional)", "30 new customers", p.getString(GOAL, ""), false);
+        budget = field("Ad budget this month, in naira (optional)", "50000", p.getString(BUDGET, ""), false);
+        Ui.money(budget);
+
         client = new com.google.android.material.switchmaterial.SwitchMaterial(this);
-        client.setText("A client's business: I run it for them");
+        client.setText("This is a client's business");
         client.setTextColor(Ui.TEXT);
         client.setMinHeight(Ui.dp(this, 48));
         client.setTag("setup_client");
         client.setChecked(brand.client || (getIntent().getBooleanExtra(EXTRA_NEW, false) && getIntent().getBooleanExtra(EXTRA_CLIENT, false)));
-        body.addView(client, Ui.wide(this, 12));
-        fee = field("What they pay you each month, in naira", "E.g. 30000", brand.fee > 0 ? String.valueOf(brand.fee) : "", false);
+        body.addView(client, Ui.wide(this, 16));
+        fee = field("What they pay you each month", "30000", brand.fee > 0 ? String.valueOf(brand.fee) : "", false);
         Ui.money(fee);
         fee.setTag("setup_fee");
-        body.addView(Ui.text(this, "A client's customers, deals and sales are kept apart from yours.", 12, Ui.SUB, false),
-                Ui.wide(this, 4));
+        final android.view.View feeLabel = body.getChildAt(body.indexOfChild(fee) - 1);
+        Runnable showFee = () -> {
+            int shown = client.isChecked() ? android.view.View.VISIBLE : android.view.View.GONE;
+            fee.setVisibility(shown);
+            feeLabel.setVisibility(shown);
+        };
+        client.setOnCheckedChangeListener((b, on) -> showFee.run());
+        showFee.run();
 
-        step("2. Your first product");
-        product = field("Product name", "E.g. Leather block heels", "", false);
-        price = field("Price", "E.g. ₦18,000", "", false);
-        body.addView(Ui.text(this, "Add photos, stock and more products later in Products.", 12, Ui.SUB, false), Ui.wide(this, 4));
-
-        step("3. Goal and budget");
-        goal = field("What you want this month", "E.g. 30 new customers, or sell ₦500,000", p.getString(GOAL, ""), false);
-        budget = field("Monthly budget for ads, in naira (0 if none)", "E.g. 50000", p.getString(BUDGET, ""), false);
-        Ui.money(budget);
-
-        step("4. How you talk");
-        voice = new RadioGroup(this);
-        String[] voices = {"Standard English", "Nigerian English"};
-        int nigerian = 0;
-        for (int i = 0; i < voices.length; i++) {
-            RadioButton r = new RadioButton(this);
-            r.setText(voices[i]);
-            r.setTextColor(Ui.TEXT);
-            r.setId(android.view.View.generateViewId());
-            if (i == 1) {
-                nigerian = r.getId();
-            }
-            r.setMinHeight(Ui.dp(this, 48));
-            voice.addView(r);
-            if (brand.voice.toLowerCase(java.util.Locale.ROOT).contains(voices[i].toLowerCase(java.util.Locale.ROOT).split(" ")[0])) {
-                voice.check(r.getId());
-            }
-        }
-        if (voice.getCheckedRadioButtonId() == -1) {
-            voice.check(nigerian);
-        }
-        body.addView(voice, Ui.wide(this, 6));
-        colours = field("Brand colours (optional)", "E.g. #7B2CBF, gold", brand.colours, false);
-
-        step("5. Where to post");
-        body.addView(Ui.text(this, "Connect your Facebook Page (its ID and key) or sign in to a network. You can do this now or later.",
-                14, Ui.SUB, false), Ui.wide(this, 6));
-        TextView connect = Ui.button(this, "Connect a network", false);
-        connect.setOnClickListener(v -> startActivity(new Intent(this, SettingsSocialActivity.class)));
-        body.addView(connect, Ui.wide(this, 8));
-
-        TextView go = Ui.button(this, "Save and plan my first week", true);
+        TextView go = Ui.button(this, "Save", true);
         go.setTag("setup_save");
         go.setOnClickListener(v -> {
             if (save()) {
-                startActivity(new Intent(this, CampaignWizardActivity.class));
                 finish();
             }
         });
-        body.addView(go, Ui.wide(this, 24));
-    }
-
-    private void step(String title) {
-        TextView t = Ui.text(this, title, 17, Ui.TEXT, true);
-        body.addView(t, Ui.wide(this, 24));
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, -2);
+        int side = Ui.dp(this, 16);
+        gp.leftMargin = side;
+        gp.rightMargin = side;
+        gp.topMargin = Ui.dp(this, 8);
+        gp.bottomMargin = Ui.dp(this, 8);
+        root.addView(go, gp);
+        TabBar.attach(this, root, TabBar.HOME);
+        setContentView(root);
+        Ui.fitInsets(root);
     }
 
     private EditText field(String label, String hint, String value, boolean multi) {
@@ -213,7 +171,7 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         return e.getText().toString().trim();
     }
 
-    /** Saves the business, the product and the goal; false (and says why) when the name is missing or it can't save. */
+    /** Saves the business and the goal; false (and says why) when the name is missing or it can't save. */
     boolean save() {
         if (t(name).isEmpty()) {
             name.setError("Give your business a name, as customers should see it");
@@ -224,15 +182,12 @@ public final class BusinessSetupActivity extends AppCompatActivity {
         brand.about = t(sells);
         brand.audience = t(buyers);
         brand.whatsapp = t(whatsapp);
-        brand.colours = t(colours);
         brand.client = client.isChecked();
         try {
             brand.fee = t(fee).isEmpty() ? 0 : Long.parseLong(t(fee).replaceAll("[^0-9]", ""));
         } catch (NumberFormatException e) {
             brand.fee = 0;
         }
-        RadioButton picked = findViewById(voice.getCheckedRadioButtonId());
-        brand.voice = voiceLine(picked == null ? "" : picked.getText().toString(), brand.voice);
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(GOAL, t(goal)).putString(BUDGET, t(budget))
                 .putString(CITY, t(city)).apply();
         try {
@@ -244,13 +199,6 @@ public final class BusinessSetupActivity extends AppCompatActivity {
                 to.getParentFile().mkdirs();
                 draft.renameTo(to);
                 new File(draft.getPath() + ".pad").renameTo(new File(to.getPath() + ".pad"));
-            }
-            if (!t(product).isEmpty()) {
-                Product p = new Product();
-                p.id = "p" + System.currentTimeMillis();
-                p.name = t(product);
-                p.price = t(price);
-                CampaignRunner.catalog(this).put(p);
             }
             return true;
         } catch (IOException e) {

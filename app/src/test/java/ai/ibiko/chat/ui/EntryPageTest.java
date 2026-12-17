@@ -1,8 +1,8 @@
 package ai.ibiko.chat.ui;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Intent;
@@ -15,44 +15,41 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
-/** A text box on a tab never raises the keyboard there: tapping it opens a page to type on, and Done fills the box. */
+/** Typing on Home happens in the ask box. A tap must not open a second page titled with the hint. */
 @RunWith(RobolectricTestRunner.class)
 @Config(qualifiers = "w320dp-h640dp-xhdpi")
 public class EntryPageTest {
     @Test
-    public void typingOnATabHappensOnItsOwnPage() {
+    public void typingOnHomeStaysInTheBox() {
         HomeActivity a = Robolectric.buildActivity(HomeActivity.class).create().start().resume().visible().get();
         EditText ask = a.getWindow().getDecorView().findViewWithTag("home_ask");
         assertNotNull(ask);
-        assertFalse("the box on the tab takes no keyboard", ask.isFocusable());
-        assertFalse(ask.getShowSoftInputOnFocus());
-
-        ask.performClick();
-        Intent open = Shadows.shadowOf(a).getNextStartedActivity();
-        assertNotNull("tapping the box opens a page", open);
-        assertEquals(EntryActivity.class.getName(), open.getComponent().getClassName());
-
-        EntryActivity e = Robolectric.buildActivity(EntryActivity.class, open).create().start().resume().visible().get();
-        EditText box = e.getWindow().getDecorView().findViewWithTag("entry_box");
-        assertTrue("the page's box takes the keyboard", box.isFocusable());
-        box.setText("what should I post today?");
-        e.getWindow().getDecorView().findViewWithTag("entry_done").performClick();
-        assertTrue(e.isFinishing());
+        assertTrue("the box takes the keyboard where it sits", ask.isFocusable());
+        assertTrue(ask.isFocusableInTouchMode());
+        ask.requestFocus();
+        ask.setText("what should I post today?");
         assertEquals("what should I post today?", ask.getText().toString());
+        assertNull("a tap does not open a typing page", entryPage(a));
     }
 
     @Test
-    public void backLeavesTheBoxAsItWas() {
+    public void aTapDoesNotReplaceWhatWasTyped() {
         HomeActivity a = Robolectric.buildActivity(HomeActivity.class).create().start().resume().visible().get();
         EditText ask = a.getWindow().getDecorView().findViewWithTag("home_ask");
         ask.setText("first");
         ask.performClick();
-        Intent open = Shadows.shadowOf(a).getNextStartedActivity();
-        EntryActivity e = Robolectric.buildActivity(EntryActivity.class, open).create().start().resume().visible().get();
-        EditText box = e.getWindow().getDecorView().findViewWithTag("entry_box");
-        assertEquals("the page starts with what the box held", "first", box.getText().toString());
-        box.setText("changed");
-        e.getOnBackPressedDispatcher().onBackPressed();
+        assertNull(entryPage(a));
         assertEquals("first", ask.getText().toString());
+    }
+
+    /** An EntryActivity launch, if one was queued. Other screens Home may open are ignored. */
+    private static Intent entryPage(HomeActivity a) {
+        Intent open;
+        while ((open = Shadows.shadowOf(a).getNextStartedActivity()) != null) {
+            if (open.getComponent() != null && EntryActivity.class.getName().equals(open.getComponent().getClassName())) {
+                return open;
+            }
+        }
+        return null;
     }
 }
