@@ -130,6 +130,13 @@ public class CampaignRunnerTest {
                 "Your Facebook account is signed out here. Sign in again under Social accounts.", 0));
     }
 
+    @org.junit.Test
+    public void aSlowApiIsTriedAgainButARefusedKeyIsNot() {
+        org.junit.Assert.assertTrue(CampaignRunner.apiAgain("Instagram: the video wasn't ready after two minutes"));
+        org.junit.Assert.assertTrue(CampaignRunner.apiAgain("the Facebook API couldn't be reached (SocketTimeoutException)"));
+        org.junit.Assert.assertFalse(CampaignRunner.apiAgain("Facebook said: (#200) Requires pages_manage_posts permission"));
+    }
+
     /** A post the network's page wouldn't take is handed to the person, ready in the app; an account problem isn't. */
     @org.junit.Test
     public void aPageFailureIsHandedOverNotLost() {
