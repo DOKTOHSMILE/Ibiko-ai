@@ -43,10 +43,13 @@ public final class TodayActivity extends AppCompatActivity implements Refreshabl
         Screen s = Screen.of(this, ai.ibiko.R.layout.screen_today);
         LinearLayout root = s.column();
         body = s.body;
-        int pad = Ui.dp(this, 16);
         TextView calendar = s.text(ai.ibiko.R.id.today_calendar, 14, Ui.ACCENT, true);
         Ui.press(calendar);
-        calendar.setOnClickListener(v -> startActivity(new Intent(this, CalendarActivity.class)));
+        int side = Ui.dp(this, 12);
+        calendar.setPadding(side, 0, side, 0);
+        calendar.setMinHeight(Ui.dp(this, 48));
+        calendar.setGravity(Gravity.CENTER);
+        calendar.setOnClickListener(v -> startActivity(TabBar.intent(this, TabBar.CALENDAR)));
         TabBar.attach(this, root, TabBar.CALENDAR);
         setContentView(root);
         Ui.fitInsets(root);
