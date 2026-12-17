@@ -40,4 +40,16 @@ public class ApiPosterTest {
         assertTrue(no.why, no.why.contains("personal (user) token") && no.why.contains("tick your Page"));
         assertEquals("no second, contradicting hint", "", ai.ibiko.social.campaign.Fix.hint(no.why));
     }
+
+    @Test
+    public void aVideoIsNotSentAsAPhoto() {
+        assertEquals("video/mp4", ApiPoster.mimeOf("clip.mp4"));
+        assertEquals("video/mp4", ApiPoster.mimeOf("CLIP.M4V"));
+        assertEquals("video/quicktime", ApiPoster.mimeOf("take.mov"));
+        assertEquals("video/webm", ApiPoster.mimeOf("take.webm"));
+        assertEquals("video/3gpp", ApiPoster.mimeOf("take.3gp"));
+        assertEquals("image/png", ApiPoster.mimeOf("shot.png"));
+        assertEquals("image/jpeg", ApiPoster.mimeOf("shot.jpg"));
+        assertEquals("https://www.facebook.com/watch/?v=998877", ApiPoster.watchUrl("https://www.facebook.com/998877"));
+    }
 }
