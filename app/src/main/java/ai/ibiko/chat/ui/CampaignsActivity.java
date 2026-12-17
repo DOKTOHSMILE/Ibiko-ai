@@ -76,8 +76,11 @@ public final class CampaignsActivity extends AppCompatActivity implements Refres
         search.setTextColor(Ui.TEXT);
         search.setHintTextColor(Ui.SUB);
         search.setBackground(Ui.round(this, Ui.SURFACE, Ui.LINE, 22));
+        search.setMinHeight(Ui.dp(this, 48));
+        search.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        search.setMaxLines(1);
+        search.setHorizontallyScrolling(true);
         search.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
-        search.setSingleLine(true);
         search.setText(query);
         search.addTextChangedListener(new android.text.TextWatcher() {
             @Override

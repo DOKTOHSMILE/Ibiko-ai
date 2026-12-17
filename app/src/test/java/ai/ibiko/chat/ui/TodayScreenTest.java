@@ -1,9 +1,11 @@
 package ai.ibiko.chat.ui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.content.Intent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -16,6 +18,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 
 import ai.ibiko.social.campaign.Campaign;
 import ai.ibiko.social.campaign.CampaignRunner;
@@ -88,6 +91,12 @@ public class TodayScreenTest {
             String all = text(root);
             assertTrue(all, all.contains("Fresh cakes for your weekend") && all.contains("Tomorrow's cupcakes")
                     && all.contains("Cakes week") && all.contains("to come") && all.contains("Skip"));
+            find(root, "Calendar").performClick();
+            Intent open = Shadows.shadowOf(a).getNextStartedActivity();
+            assertNotNull(open);
+            assertEquals("Calendar is the tab, not a second copy of the app", HomeActivity.class.getName(),
+                    open.getComponent().getClassName());
+            assertEquals(TabBar.CALENDAR, open.getStringExtra(TabsActivity.EXTRA_TAB));
             find(root, "Skip").performClick();
             assertTrue(ContentCalendar.held(CampaignRunner.store(c).get("today").items.get(0)));
             find(a.getWindow().getDecorView(), "Let it go out").performClick();

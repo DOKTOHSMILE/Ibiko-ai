@@ -43,7 +43,7 @@ public final class PostingActivity extends Activity {
         status = s.text(ai.ibiko.R.id.posting_status, 14, Ui.SUB, false);
         LinearLayout row = s.find(ai.ibiko.R.id.posting_steps);
         for (int i = 0; i < steps.length; i++) {
-            steps[i] = Ui.text(this, "", 12, Ui.SUB, true);
+            steps[i] = Ui.oneLine(Ui.text(this, "", 12, Ui.SUB, true));
             steps[i].setGravity(android.view.Gravity.CENTER);
             steps[i].setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);

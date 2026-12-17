@@ -365,22 +365,32 @@ public class HomeActivity extends TabsActivity {
             TextView campaigns = Ui.button(this, "Your campaigns", false);
             campaigns.setTag("home_campaigns");
             campaigns.setOnClickListener(v -> startActivity(new Intent(this, CampaignsActivity.class)));
-            body.addView(campaigns, Ui.wide(this, 10));
             TextView soldBtn = Ui.button(this, "Sold! Record a sale", true);
             soldBtn.setOnClickListener(v -> sold(all));
-            body.addView(soldBtn, Ui.wide(this, 10));
             TextView reply = Ui.button(this, "Draft a WhatsApp reply", false);
             reply.setOnClickListener(v -> reply());
-            body.addView(reply, Ui.wide(this, 10));
             boolean stopped = getSharedPreferences(PREFS, MODE_PRIVATE).contains(STOPPED); // also stops the agent, even with no campaign running
             TextView stop = Ui.button(this, stopped ? "Resume the stopped campaigns" : "Stop everything", false);
             stop.setOnClickListener(v -> stop(all, stopped));
-            body.addView(stop, Ui.wide(this, 10));
+            body.addView(pair(campaigns, soldBtn), Ui.wide(this, 10));
+            body.addView(pair(reply, stop), Ui.wide(this, 8));
             LinearLayout more = new LinearLayout(this);
             more.addView(link("Products", new Intent(this, CatalogActivity.class)), new LinearLayout.LayoutParams(0, -2, 1f));
             more.addView(link("Results", LibraryActivity.intent(this, LibraryActivity.RESULTS)), new LinearLayout.LayoutParams(0, -2, 1f));
             more.addView(link("Accounts", new Intent(this, SettingsSocialActivity.class)), new LinearLayout.LayoutParams(0, -2, 1f));
             body.addView(more, Ui.wide(this, 14));
+        }
+
+        /** Two actions side by side, each on one line, so Home is not a stack of full-width bars. */
+        private LinearLayout pair(TextView left, TextView right) {
+            LinearLayout row = new LinearLayout(this);
+            Ui.oneLine(left);
+            Ui.oneLine(right);
+            row.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            rp.leftMargin = Ui.dp(this, 8);
+            row.addView(right, rp);
+            return row;
         }
 
         /** A quiet link under the actions, opening the screen that does that job. */
