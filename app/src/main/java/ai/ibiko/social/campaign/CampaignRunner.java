@@ -575,7 +575,12 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
             viaApi = " (The " + net.shown + " API didn't take it first: " + s.why + ")";
             if (!a.signedIn) {
-                // no web sign-in to fall back on: the API's own reason is the answer, and it is tried again later
+                // no web sign-in to fall back on. A slow upload is tried once more; a refused key is not.
+                if (apiAgain(s.why) && !it.result.startsWith("waiting: the ")) {
+                    it.at = now + RETRY_MS;
+                    it.result = "waiting: the " + net.shown + " API will be tried again (" + s.why + ")";
+                    return;
+                }
                 fail(c, camp, it, "the " + net.shown + " API didn't take it: " + s.why);
                 return;
             }
@@ -834,6 +839,13 @@ public final class CampaignRunner extends BroadcastReceiver {
         it.at = now + RETRY_MS;
         it.result = RETRY_NOTE + said + ")";
         return true;
+    }
+
+    /** A network that was slow or not ready, rather than a key or a permission it refused. */
+    static boolean apiAgain(String why) {
+        String w = why == null ? "" : why.toLowerCase(java.util.Locale.ROOT);
+        return w.contains("wasn't ready") || w.contains("couldn't be reached") || w.contains("couldn't be read")
+                || w.contains("didn't advance") || w.contains("http 5") || w.contains("timed out");
     }
 
     /** The page, not the account, stopped the post: the person can post it in the app with one tap. */

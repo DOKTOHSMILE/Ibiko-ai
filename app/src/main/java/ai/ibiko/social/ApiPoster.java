@@ -437,6 +437,25 @@ public final class ApiPoster {
         return "https://www.facebook.com/watch/?v=" + id;
     }
 
+    /** The id at the end of a Graph link, including a watch link's v= parameter. */
+    static String graphId(String pageUrl) {
+        String id = pageUrl == null ? "" : pageUrl;
+        int v = id.indexOf("v=");
+        if (v >= 0) {
+            id = id.substring(v + 2);
+        } else {
+            int slash = id.lastIndexOf('/');
+            if (slash >= 0) {
+                id = id.substring(slash + 1);
+            }
+        }
+        int cut = id.indexOf('&');
+        if (cut < 0) {
+            cut = id.indexOf('?');
+        }
+        return cut >= 0 ? id.substring(0, cut) : id;
+    }
+
     /**
      * A video in pieces (start, transfer, finish). One request with the whole file is what times out on a phone.
      * Null when this Page doesn't offer that upload, so the caller can try the single request.
@@ -512,16 +531,31 @@ public final class ApiPoster {
                 return reel;
             }
         }
-        String[] up = clip
-                ? multipart(GRAPH_VIDEO + enc(pageId) + "/videos", null, new String[][]{{"published", "false"}, {"access_token", token}}, "source", picture)
-                : multipart(GRAPH + enc(pageId) + "/photos", null, new String[][]{{"published", "false"}, {"access_token", token}}, "source", picture);
-        String held = MiniJson.str(json(up[1]).get("id"), "");
+        String[] up;
+        String held;
+        if (clip) {
+            Sent hosted = facebookVideo(pageId, token, "", picture, false);
+            if (hosted != null && !hosted.ok) {
+                return new Sent(false, "", "Instagram: " + hosted.why);
+            }
+            if (hosted != null) {
+                held = graphId(hosted.url);
+                up = new String[]{"200", ""};
+            } else {
+                up = multipart(GRAPH_VIDEO + enc(pageId) + "/videos", null,
+                        new String[][]{{"published", "false"}, {"access_token", token}}, "source", picture);
+                held = MiniJson.str(json(up[1]).get("id"), "");
+            }
+        } else {
+            up = multipart(GRAPH + enc(pageId) + "/photos", null,
+                    new String[][]{{"published", "false"}, {"access_token", token}}, "source", picture);
+            held = MiniJson.str(json(up[1]).get("id"), "");
+        }
         if (!up[0].startsWith("2") || held.isEmpty()) {
             return new Sent(false, "", "Instagram: " + facebookSaid(up[0], up[1]).why);
         }
         try {
-            String[] at = get(GRAPH + enc(held) + "?fields=" + (clip ? "source" : "images") + "&access_token=" + enc(token), null);
-            String url = clip ? MiniJson.str(json(at[1]).get("source"), "") : imageUrl(at[1]);
+            String url = hostedUrl(held, token, clip);
             if (url.isEmpty()) {
                 return new Sent(false, "", "Instagram: the picture's web address couldn't be read from Facebook");
             }
@@ -568,14 +602,24 @@ public final class ApiPoster {
         boolean media = picture != null && picture.isFile() && !fbToken.isEmpty() && !pageId.isEmpty();
         boolean clip = media && video(picture);
         String held = "", url = "";
-        if (media) {
-            String[] up = clip
-                    ? multipart(GRAPH_VIDEO + enc(pageId) + "/videos", null, new String[][]{{"published", "false"}, {"access_token", fbToken}}, "source", picture)
-                    : multipart(GRAPH + enc(pageId) + "/photos", null, new String[][]{{"published", "false"}, {"access_token", fbToken}}, "source", picture);
+        if (media && clip) {
+            Sent hosted = facebookVideo(pageId, fbToken, "", picture, false);
+            if (hosted != null && hosted.ok) {
+                held = graphId(hosted.url);
+            } else if (hosted == null) {
+                String[] up = multipart(GRAPH_VIDEO + enc(pageId) + "/videos", null,
+                        new String[][]{{"published", "false"}, {"access_token", fbToken}}, "source", picture);
+                held = up[0].startsWith("2") ? MiniJson.str(json(up[1]).get("id"), "") : "";
+            }
+            if (!held.isEmpty()) {
+                url = hostedUrl(held, fbToken, true);
+            }
+        } else if (media) {
+            String[] up = multipart(GRAPH + enc(pageId) + "/photos", null,
+                    new String[][]{{"published", "false"}, {"access_token", fbToken}}, "source", picture);
             held = MiniJson.str(json(up[1]).get("id"), "");
             if (up[0].startsWith("2") && !held.isEmpty()) {
-                String[] at = get(GRAPH + enc(held) + "?fields=" + (clip ? "source" : "images") + "&access_token=" + enc(fbToken), null);
-                url = clip ? MiniJson.str(json(at[1]).get("source"), "") : imageUrl(at[1]);
+                url = hostedUrl(held, fbToken, false);
             }
         }
         try {
@@ -660,6 +704,24 @@ public final class ApiPoster {
             // posted; the link is looked for later
         }
         return new Sent(true, link.isEmpty() ? "https://www.instagram.com/" : link, "");
+    }
+
+    /** Facebook often has no public address until the upload has settled. Tried for a few seconds. */
+    static String hostedUrl(String held, String token, boolean clip) throws IOException {
+        String url = "";
+        for (int i = 0; i < 8 && url.isEmpty(); i++) {
+            if (i > 0) {
+                try {
+                    Thread.sleep(1500);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            String[] at = get(GRAPH + enc(held) + "?fields=" + (clip ? "source" : "images") + "&access_token=" + enc(token), null);
+            url = clip ? MiniJson.str(json(at[1]).get("source"), "") : imageUrl(at[1]);
+        }
+        return url;
     }
 
     /** The largest picture's address in Facebook's answer to "?fields=images". */

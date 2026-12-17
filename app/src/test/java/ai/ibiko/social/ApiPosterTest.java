@@ -51,5 +51,7 @@ public class ApiPosterTest {
         assertEquals("image/png", ApiPoster.mimeOf("shot.png"));
         assertEquals("image/jpeg", ApiPoster.mimeOf("shot.jpg"));
         assertEquals("https://www.facebook.com/watch/?v=998877", ApiPoster.watchUrl("https://www.facebook.com/998877"));
+        assertEquals("998877", ApiPoster.graphId("https://www.facebook.com/998877"));
+        assertEquals("998877", ApiPoster.graphId("https://www.facebook.com/watch/?v=998877"));
     }
 }
