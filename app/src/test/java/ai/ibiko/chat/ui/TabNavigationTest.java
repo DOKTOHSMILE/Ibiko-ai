@@ -8,6 +8,8 @@ import static org.junit.Assert.assertNull;
 
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.TextView;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -68,6 +70,38 @@ public class TabNavigationTest {
         BusinessSetupActivity setup = Robolectric.buildActivity(BusinessSetupActivity.class).create().start().resume().visible().get();
         assertNull("a form is not refreshed: nothing typed is lost", setup.getWindow().getDecorView().findViewWithTag("pull_refresh"));
         assertNotNull("the form has a back arrow", setup.getWindow().getDecorView().findViewWithTag("back"));
+    }
+
+    @Test
+    public void businessSetupNeedsOnlyAName() {
+        BusinessSetupActivity setup = Robolectric.buildActivity(BusinessSetupActivity.class).create().start().resume().visible().get();
+        View root = setup.getWindow().getDecorView();
+        String all = words(root);
+        assertTrue(all, all.contains("Only the name is required"));
+        assertFalse(all, all.contains("Save and plan"));
+        assertFalse(all, all.contains("Connect a network"));
+        EditText fee = root.findViewWithTag("setup_fee");
+        assertEquals("a client fee is hidden until it is a client's business", View.GONE, fee.getVisibility());
+        assertFalse(setup.save());
+        assertFalse(setup.isFinishing());
+        ((EditText) root.findViewWithTag("setup_name")).setText("Ada's Shoes");
+        root.findViewWithTag("setup_save").performClick();
+        assertTrue(setup.isFinishing());
+        assertEquals("Ada's Shoes", ai.ibiko.social.campaign.CampaignRunner.brands(setup).current().name);
+    }
+
+    private static String words(View v) {
+        StringBuilder b = new StringBuilder();
+        if (v instanceof TextView) {
+            b.append(((TextView) v).getText()).append('\n');
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                b.append(words(g.getChildAt(i)));
+            }
+        }
+        return b.toString();
     }
 
     private static boolean hasPager(View v) {

@@ -275,17 +275,19 @@ final class Ui {
         e.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 14));
         if (secret) {
             e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            e.setMinHeight(dp(c, 48));
         } else if (multi) {
             e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             e.setMinLines(2);
             e.setMaxLines(6);
             e.setGravity(Gravity.TOP | Gravity.START);
         } else {
-            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-            e.setSingleLine(true);
-        }
-        if (c instanceof TabPage) { // on a tab, the words are typed on a page of their own: the tabs never move
-            EntryActivity.bind(e);
+            // one line, a sentence keyboard, the words in the middle of the box
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            e.setMaxLines(1);
+            e.setHorizontallyScrolling(true);
+            e.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            e.setMinHeight(dp(c, 48));
         }
         return e;
     }
@@ -336,9 +338,9 @@ final class Ui {
             m.setClickable(true);
             return m;
         }
-        b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
         b.setBackground(primary ? glow(c, CORAL, 16) : round(c, SURFACE, LINE, 16));
-        press(b); // the same ripple on every button
+        press(b); // a ripple replaces the padding, so the inset is set after it
+        b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
         return b;
     }
 

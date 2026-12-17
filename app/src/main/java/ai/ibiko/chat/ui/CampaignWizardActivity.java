@@ -74,6 +74,9 @@ public class CampaignWizardActivity extends TabsActivity {
                 restore(savedInstanceState);
             }
             load();
+            if (savedInstanceState == null) {
+                useSavedBusiness(); // a saved business is already known: don't ask for it, then turn the page into the offer
+            }
             // the frame (title, step line, scroll, message line, Back / Next) is res/layout/page_create.xml
             LinearLayout root = (LinearLayout) inflate(ai.ibiko.R.layout.page_create);
             root.setBackgroundColor(Ui.BG);
@@ -87,9 +90,9 @@ public class CampaignWizardActivity extends TabsActivity {
             stepLabel = Ui.look(root.findViewById(ai.ibiko.R.id.create_step), 13, Ui.SUB, true);
             body = root.findViewById(ai.ibiko.R.id.page_body);
             error = Ui.look(root.findViewById(ai.ibiko.R.id.create_error), 13, Ui.AMBER, false);
-            TextView back = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.create_back), false);
+            TextView back = Ui.oneLine(Ui.buttonLook(root.findViewById(ai.ibiko.R.id.create_back), false));
             back.setOnClickListener(v -> back());
-            next = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.create_next), true);
+            next = Ui.oneLine(Ui.buttonLook(root.findViewById(ai.ibiko.R.id.create_next), true));
             next.setOnClickListener(v -> forward());
             setContentView(root);
             if (!takeProduct()) {
@@ -224,6 +227,23 @@ public class CampaignWizardActivity extends TabsActivity {
             return v == null ? new ArrayList<String>() : v;
         }
 
+        /** The business saved on this phone fills the brief. When it has a name, Create opens on the offer. */
+        private void useSavedBusiness() {
+            Brand current = CampaignRunner.brands(this).current();
+            if (current == null) {
+                return;
+            }
+            CampaignWizard.applyBrand(draft, current);
+            if (draft.goal.trim().isEmpty()) {
+                String goal = getSharedPreferences(BusinessSetupActivity.PREFS, MODE_PRIVATE)
+                        .getString(BusinessSetupActivity.GOAL, "");
+                draft.goal = goal == null ? "" : goal.trim();
+            }
+            if (!draft.business.trim().isEmpty()) {
+                step = CampaignWizard.Step.OFFER.ordinal();
+            }
+        }
+
         private void load() {
             brands = CampaignRunner.brands(this).all();
             products = CampaignRunner.catalog(this).all();
@@ -329,6 +349,10 @@ public class CampaignWizardActivity extends TabsActivity {
 
         private void showOffer() {
             body.addView(note("What should the posts promote, and who are they for? Leave a price out unless it is a real one you add on the next step or on a product."));
+            String who = draft.business.trim().replaceAll("\\s+", " ");
+            if (!who.isEmpty()) {
+                body.addView(note("For " + who + ". Back changes the business."));
+            }
             body.addView(label("Offer"));
             body.addView(area("offer", "Birthday cakes, from the menu you already saved", draft.offer));
             body.addView(label("Audience"));
