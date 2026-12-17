@@ -3,6 +3,7 @@ package ai.ibiko.social;
 import ai.ibiko.brain.MiniJson;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -10,7 +11,6 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.Map;
 
 /**
@@ -33,6 +33,8 @@ public final class ApiPoster {
     public static final String THREADS_TOKEN = "threads_token";
     static final String THREADS_NAME = "threads_name", THREADS_API = "https://graph.threads.net/v1.0/";
     static final String GRAPH = "https://graph.facebook.com/v21.0/", X_API = "https://api.x.com/2/";
+    /** Chunked video upload. A video sent as one photo, or all at once, is what X and Facebook refuse. */
+    static final String X_UPLOAD = "https://upload.twitter.com/1.1/media/upload.json";
 
     /** What the network said: posted (with the post's link), or why not. */
     public static final class Sent {
@@ -402,10 +404,14 @@ public final class ApiPoster {
     static Sent facebook(String pageId, String token, String words, File picture) throws IOException {
         String[] r;
         if (video(picture)) {
+            Sent streamed = facebookVideo(pageId, token, words, picture, true);
+            if (streamed != null) {
+                return streamed;
+            }
             r = multipart(GRAPH_VIDEO + enc(pageId) + "/videos", null, new String[][]{{"description", words}, {"access_token", token}},
                     "source", picture);
             Sent v = facebookSaid(r[0], r[1]);
-            return v.ok ? new Sent(true, v.url.replace("facebook.com/", "facebook.com/watch/?v="), "") : v;
+            return v.ok ? new Sent(true, watchUrl(v.url), "") : v;
         }
         if (picture != null && picture.isFile()) {
             r = multipart(GRAPH + enc(pageId) + "/photos", null, new String[][]{{"caption", words}, {"access_token", token}},
@@ -417,7 +423,76 @@ public final class ApiPoster {
         return facebookSaid(r[0], r[1]);
     }
 
-    /** Whether the file is a video (a campaign's clip) rather than a picture. */
+    /** A video's watch page. The id is the last part of the Graph link, not a string replace of "facebook.com/". */
+    static String watchUrl(String pageUrl) {
+        String id = pageUrl == null ? "" : pageUrl;
+        int slash = id.lastIndexOf('/');
+        if (slash >= 0) {
+            id = id.substring(slash + 1);
+        }
+        int q = id.indexOf('?');
+        if (q >= 0) {
+            id = id.substring(0, q);
+        }
+        return "https://www.facebook.com/watch/?v=" + id;
+    }
+
+    /**
+     * A video in pieces (start, transfer, finish). One request with the whole file is what times out on a phone.
+     * Null when this Page doesn't offer that upload, so the caller can try the single request.
+     */
+    static Sent facebookVideo(String pageId, String token, String words, File picture, boolean publish) throws IOException {
+        String[] start = send("POST", GRAPH_VIDEO + enc(pageId) + "/videos", null, "application/x-www-form-urlencoded",
+                ("upload_phase=start&file_size=" + picture.length() + "&access_token=" + enc(token)).getBytes(StandardCharsets.UTF_8));
+        Map<String, Object> began = json(start[1]);
+        String session = MiniJson.str(began.get("upload_session_id"), "");
+        String videoId = MiniJson.str(began.get("video_id"), "");
+        if (!start[0].startsWith("2") || session.isEmpty()) {
+            return null;
+        }
+        long offset = longOf(began.get("start_offset"));
+        long end = longOf(began.get("end_offset"));
+        String url = GRAPH_VIDEO + enc(pageId) + "/videos";
+        int guard = 0;
+        while (offset < end && guard++ < 10000) {
+            long next = offset;
+            String[] moved = multipartRegion(url, null, new String[][]{
+                    {"upload_phase", "transfer"}, {"upload_session_id", session},
+                    {"start_offset", String.valueOf(offset)}, {"access_token", token}},
+                    "video_file_chunk", picture, offset, end - offset);
+            Map<String, Object> step = json(moved[1]);
+            if (!moved[0].startsWith("2")) {
+                return facebookSaid(moved[0], moved[1]);
+            }
+            offset = longOf(step.get("start_offset"));
+            end = longOf(step.get("end_offset"));
+            if (offset == next && offset < end) {
+                return new Sent(false, "", "Facebook said: the video upload didn't advance");
+            }
+        }
+        String finish = "upload_phase=finish&upload_session_id=" + enc(session) + "&description=" + enc(words)
+                + (publish ? "" : "&published=false") + "&access_token=" + enc(token);
+        String[] fin = send("POST", url, null, "application/x-www-form-urlencoded", finish.getBytes(StandardCharsets.UTF_8));
+        Sent done = facebookSaid(fin[0], fin[1]);
+        if (done.ok) {
+            return new Sent(true, publish ? watchUrl(done.url) : done.url, "");
+        }
+        if (fin[0].startsWith("2") && !videoId.isEmpty()) {
+            return new Sent(true, publish ? watchUrl("https://www.facebook.com/" + videoId) : "https://www.facebook.com/" + videoId, "");
+        }
+        return done;
+    }
+
+    private static long longOf(Object v) {
+        if (v instanceof Number) {
+            return ((Number) v).longValue();
+        }
+        try {
+            return Long.parseLong(MiniJson.str(v, "0"));
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
     static boolean video(File f) {
         return f != null && f.isFile() && f.getName().toLowerCase(java.util.Locale.ROOT).matches(".*\\.(mp4|m4v|mov|webm|3gp)$");
     }
@@ -431,6 +506,12 @@ public final class ApiPoster {
             return new Sent(false, "", "Instagram posts need a picture or a video");
         }
         boolean clip = video(picture);
+        if (clip) {
+            Sent reel = instagramReel(igId, token, words, picture);
+            if (reel != null) {
+                return reel;
+            }
+        }
         String[] up = clip
                 ? multipart(GRAPH_VIDEO + enc(pageId) + "/videos", null, new String[][]{{"published", "false"}, {"access_token", token}}, "source", picture)
                 : multipart(GRAPH + enc(pageId) + "/photos", null, new String[][]{{"published", "false"}, {"access_token", token}}, "source", picture);
@@ -542,6 +623,45 @@ public final class ApiPoster {
         }
     }
 
+    /**
+     * A Reel uploaded straight to Instagram. Instagram often cannot fetch a video that only lives on the Page, so the
+     * bytes go to the address Instagram hands back. Null when this key doesn't offer that upload.
+     */
+    static Sent instagramReel(String igId, String token, String words, File picture) throws IOException {
+        String form = "media_type=REELS&upload_type=resumable&caption=" + enc(words) + "&access_token=" + enc(token);
+        String[] made = send("POST", GRAPH + enc(igId) + "/media", null, "application/x-www-form-urlencoded",
+                form.getBytes(StandardCharsets.UTF_8));
+        String box = MiniJson.str(json(made[1]).get("id"), "");
+        String uri = MiniJson.str(json(made[1]).get("uri"), "");
+        if (!made[0].startsWith("2") || box.isEmpty() || uri.isEmpty()) {
+            String why = facebookSaid(made[0], made[1]).why.toLowerCase(java.util.Locale.ROOT);
+            if (uri.isEmpty() || why.contains("upload_type") || made[0].startsWith("5")) {
+                return null;
+            }
+            return new Sent(false, "", "Instagram: " + facebookSaid(made[0], made[1]).why);
+        }
+        String[] put = stream(uri, "OAuth " + token, picture.length(), picture);
+        if (!put[0].startsWith("2")) {
+            return new Sent(false, "", "Instagram: " + facebookSaid(put[0], put[1]).why);
+        }
+        if (!ready(box, token)) {
+            return new Sent(false, "", "Instagram: the video wasn't ready after two minutes; it is tried again later");
+        }
+        String[] pub = send("POST", GRAPH + enc(igId) + "/media_publish", null, "application/x-www-form-urlencoded",
+                ("creation_id=" + enc(box) + "&access_token=" + enc(token)).getBytes(StandardCharsets.UTF_8));
+        String media = MiniJson.str(json(pub[1]).get("id"), "");
+        if (!pub[0].startsWith("2") || media.isEmpty()) {
+            return new Sent(false, "", "Instagram: " + facebookSaid(pub[0], pub[1]).why);
+        }
+        String link = "";
+        try {
+            link = MiniJson.str(json(get(GRAPH + enc(media) + "?fields=permalink&access_token=" + enc(token), null)[1]).get("permalink"), "");
+        } catch (IOException ignored) {
+            // posted; the link is looked for later
+        }
+        return new Sent(true, link.isEmpty() ? "https://www.instagram.com/" : link, "");
+    }
+
     /** The largest picture's address in Facebook's answer to "?fields=images". */
     static String imageUrl(String body) {
         Object list = json(body).get("images");
@@ -608,10 +728,18 @@ public final class ApiPoster {
         String auth = "Bearer " + token;
         String media = "";
         if (picture != null && picture.isFile()) {
-            String[] up = multipart(X_API + "media/upload", auth, new String[][]{{"media_category", "tweet_image"}}, "media", picture);
-            media = MiniJson.str(MiniJson.obj(json(up[1]).get("data")).get("id"), "");
-            if (media.isEmpty()) {
-                return xSaid(up[0], up[1]);
+            if (video(picture)) {
+                String[] up = xVideo(token, picture);
+                media = up[0];
+                if (media.isEmpty()) {
+                    return new Sent(false, "", up[1].isEmpty() ? "X said: the video couldn't be uploaded" : up[1]);
+                }
+            } else {
+                String[] up = multipart(X_API + "media/upload", auth, new String[][]{{"media_category", "tweet_image"}}, "media", picture);
+                media = MiniJson.str(MiniJson.obj(json(up[1]).get("data")).get("id"), "");
+                if (media.isEmpty()) {
+                    return xSaid(up[0], up[1]);
+                }
             }
         }
         java.util.Map<String, Object> body = new java.util.LinkedHashMap<String, Object>();
@@ -682,19 +810,180 @@ public final class ApiPoster {
     }
 
     private static String[] multipart(String url, String auth, String[][] fields, String fileField, File file) throws IOException {
-        String b = "ibiko" + Long.toHexString(System.nanoTime());
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        for (String[] f : fields) {
-            out.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"" + f[0] + "\"\r\n\r\n" + f[1] + "\r\n")
-                    .getBytes(StandardCharsets.UTF_8));
+        return multipartRegion(url, auth, fields, fileField, file, 0, file.length());
+    }
+
+    /** The type a file is, so a video is not sent as a JPEG. */
+    static String mimeOf(String name) {
+        String n = name == null ? "" : name.toLowerCase(java.util.Locale.ROOT);
+        if (n.endsWith(".png")) {
+            return "image/png";
         }
-        String name = file.getName().toLowerCase(java.util.Locale.ROOT);
-        String mime = name.endsWith(".png") ? "image/png" : name.endsWith(".mp4") ? "video/mp4" : "image/jpeg";
-        out.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"" + fileField + "\"; filename=\"" + file.getName()
-                + "\"\r\nContent-Type: " + mime + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-        out.write(Files.readAllBytes(file.toPath()));
-        out.write(("\r\n--" + b + "--\r\n").getBytes(StandardCharsets.UTF_8));
-        return send("POST", url, auth, "multipart/form-data; boundary=" + b, out.toByteArray());
+        if (n.endsWith(".webp")) {
+            return "image/webp";
+        }
+        if (n.endsWith(".gif")) {
+            return "image/gif";
+        }
+        if (n.endsWith(".mp4") || n.endsWith(".m4v")) {
+            return "video/mp4";
+        }
+        if (n.endsWith(".mov")) {
+            return "video/quicktime";
+        }
+        if (n.endsWith(".webm")) {
+            return "video/webm";
+        }
+        if (n.endsWith(".3gp")) {
+            return "video/3gpp";
+        }
+        return "image/jpeg";
+    }
+
+    /** One region of a file, streamed, so a video is not held whole in memory. */
+    private static String[] multipartRegion(String url, String auth, String[][] fields, String fileField, File file,
+            long offset, long length) throws IOException {
+        String b = "ibiko" + Long.toHexString(System.nanoTime());
+        String mime = mimeOf(file.getName());
+        byte[] head = head(b, fields, fileField, file.getName(), mime);
+        byte[] tail = ("\r\n--" + b + "--\r\n").getBytes(StandardCharsets.UTF_8);
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            h.setRequestMethod("POST");
+            h.setConnectTimeout(20_000);
+            h.setReadTimeout(length > 1_000_000 ? 180_000 : 60_000);
+            if (auth != null) {
+                h.setRequestProperty("Authorization", auth);
+            }
+            h.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + b);
+            h.setFixedLengthStreamingMode(head.length + length + tail.length);
+            h.setDoOutput(true);
+            try (OutputStream o = h.getOutputStream(); InputStream in = new FileInputStream(file)) {
+                o.write(head);
+                long skip = offset;
+                while (skip > 0) {
+                    long s = in.skip(skip);
+                    if (s <= 0) {
+                        if (in.read() < 0) {
+                            break;
+                        }
+                        s = 1;
+                    }
+                    skip -= s;
+                }
+                byte[] buf = new byte[65536];
+                long left = length;
+                while (left > 0) {
+                    int n = in.read(buf, 0, (int) Math.min(buf.length, left));
+                    if (n < 0) {
+                        break;
+                    }
+                    o.write(buf, 0, n);
+                    left -= n;
+                }
+                o.write(tail);
+            }
+            int code = h.getResponseCode();
+            InputStream in = code >= 400 ? h.getErrorStream() : h.getInputStream();
+            return new String[]{String.valueOf(code), in == null ? "" : read(in)};
+        } finally {
+            h.disconnect();
+        }
+    }
+
+    private static byte[] head(String boundary, String[][] fields, String fileField, String filename, String mime) {
+        StringBuilder s = new StringBuilder();
+        for (String[] f : fields) {
+            s.append("--").append(boundary).append("\r\nContent-Disposition: form-data; name=\"").append(f[0])
+                    .append("\"\r\n\r\n").append(f[1]).append("\r\n");
+        }
+        s.append("--").append(boundary).append("\r\nContent-Disposition: form-data; name=\"").append(fileField)
+                .append("\"; filename=\"").append(filename).append("\"\r\nContent-Type: ").append(mime).append("\r\n\r\n");
+        return s.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** The raw video, for Instagram's resumable address. */
+    private static String[] stream(String url, String auth, long length, File file) throws IOException {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            h.setRequestMethod("POST");
+            h.setConnectTimeout(20_000);
+            h.setReadTimeout(180_000);
+            h.setRequestProperty("Authorization", auth);
+            h.setRequestProperty("offset", "0");
+            h.setRequestProperty("file_size", String.valueOf(length));
+            h.setRequestProperty("Content-Type", "application/octet-stream");
+            h.setFixedLengthStreamingMode(length);
+            h.setDoOutput(true);
+            try (OutputStream o = h.getOutputStream(); InputStream in = new FileInputStream(file)) {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    o.write(buf, 0, n);
+                }
+            }
+            int code = h.getResponseCode();
+            InputStream in = code >= 400 ? h.getErrorStream() : h.getInputStream();
+            return new String[]{String.valueOf(code), in == null ? "" : read(in)};
+        } finally {
+            h.disconnect();
+        }
+    }
+
+    /** A video in pieces. {media id, why}. X refuses a video sent as a photo. */
+    private static String[] xVideo(String token, File picture) throws IOException {
+        String auth = "Bearer " + token;
+        String mime = mimeOf(picture.getName());
+        String[] init = send("POST", X_UPLOAD, auth, "application/x-www-form-urlencoded",
+                ("command=INIT&total_bytes=" + picture.length() + "&media_type=" + enc(mime) + "&media_category=tweet_video")
+                        .getBytes(StandardCharsets.UTF_8));
+        String id = MiniJson.str(json(init[1]).get("media_id_string"), "");
+        if (!init[0].startsWith("2") || id.isEmpty()) {
+            Sent no = xSaid(init[0], init[1]);
+            return new String[]{"", no.why};
+        }
+        int index = 0;
+        long offset = 0;
+        int chunk = 1024 * 1024;
+        while (offset < picture.length()) {
+            long len = Math.min(chunk, picture.length() - offset);
+            String[] app = multipartRegion(X_UPLOAD, auth, new String[][]{
+                    {"command", "APPEND"}, {"media_id", id}, {"segment_index", String.valueOf(index)}},
+                    "media", picture, offset, len);
+            if (!app[0].startsWith("2")) {
+                return new String[]{"", xSaid(app[0], app[1]).why};
+            }
+            offset += len;
+            index++;
+        }
+        String[] fin = send("POST", X_UPLOAD, auth, "application/x-www-form-urlencoded",
+                ("command=FINALIZE&media_id=" + enc(id)).getBytes(StandardCharsets.UTF_8));
+        if (!fin[0].startsWith("2")) {
+            return new String[]{"", xSaid(fin[0], fin[1]).why};
+        }
+        for (int i = 0; i < 20; i++) {
+            Map<String, Object> info = MiniJson.obj(json(fin[1]).get("processing_info"));
+            String st = MiniJson.str(info.get("state"), "");
+            if (info.isEmpty() || "succeeded".equals(st)) {
+                return new String[]{id, ""};
+            }
+            if ("failed".equals(st)) {
+                return new String[]{"", "X said: " + MiniJson.str(MiniJson.obj(info.get("error")).get("message"), "the video was refused")};
+            }
+            int wait = 2;
+            Object sec = info.get("check_after_secs");
+            if (sec instanceof Number) {
+                wait = Math.max(1, Math.min(15, ((Number) sec).intValue()));
+            }
+            try {
+                Thread.sleep(wait * 1000L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return new String[]{"", "X said: the video upload was interrupted"};
+            }
+            fin = get(X_UPLOAD + "?command=STATUS&media_id=" + enc(id), auth);
+        }
+        return new String[]{id, ""};
     }
 
     private static String read(InputStream in) throws IOException {
