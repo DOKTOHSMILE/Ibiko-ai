@@ -344,4 +344,36 @@ public class CampaignRunnerTest {
                 new java.util.ArrayList<String>(), away, "plan it", 0);
         assertTrue(prompt, prompt.contains("Not signed in, so their posts are skipped: ") && prompt.contains("LinkedIn"));
     }
+
+    @Test
+    public void aBlankLogoIsNotDrawnAsAWhiteTile() {
+        android.graphics.Bitmap white = android.graphics.Bitmap.createBitmap(12, 12, android.graphics.Bitmap.Config.ARGB_8888);
+        white.eraseColor(android.graphics.Color.WHITE);
+        assertTrue(VideoStudio.blankMark(white));
+        android.graphics.Bitmap clear = android.graphics.Bitmap.createBitmap(12, 12, android.graphics.Bitmap.Config.ARGB_8888);
+        clear.eraseColor(android.graphics.Color.TRANSPARENT);
+        assertTrue(VideoStudio.blankMark(clear));
+        assertTrue(VideoStudio.blankMark(null));
+        android.graphics.Bitmap mark = android.graphics.Bitmap.createBitmap(24, 24, android.graphics.Bitmap.Config.ARGB_8888);
+        mark.eraseColor(android.graphics.Color.WHITE);
+        for (int y = 0; y < 12; y++) {
+            for (int x = 0; x < 24; x++) {
+                mark.setPixel(x, y, 0xFFC4A35A);
+            }
+        }
+        assertFalse(VideoStudio.blankMark(mark));
+    }
+
+    @Test
+    public void anOlderStudioClipIsNotTheOnePlayed() {
+        Context ctx = RuntimeEnvironment.getApplication();
+        Campaign c = campaign("vid", Campaign.Status.ACTIVE, 1L);
+        c.music = "upbeat";
+        Campaign.Item it = c.items.get(0);
+        it.headline = "Plots";
+        it.text = "Plots of land are for sale";
+        java.io.File studio = CampaignRunner.videoFiles(ctx, c, it)[1];
+        assertTrue(studio.getName(), studio.getName().contains("-studio-" + CampaignRunner.STUDIO_REV));
+        assertTrue(studio.getName(), studio.getName().endsWith(CampaignRunner.videoKey(it) + ".mp4"));
+    }
 }

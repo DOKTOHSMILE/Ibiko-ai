@@ -60,4 +60,14 @@ public class OutgoingFitTest {
         it.format = Campaign.FORMAT_PICTURE;
         assertFalse(CampaignRunner.isVideo(c, it));
     }
+
+    @Test
+    public void aClipIsSharedInsteadOfItsPoster() {
+        java.io.File poster = new java.io.File("/m/poster.jpg");
+        java.io.File clip = new java.io.File("/m/land.mp4");
+        assertEquals(java.util.Collections.singletonList(clip),
+                CampaignRunner.sharedMedia(java.util.Arrays.asList(poster, clip)));
+        assertEquals(java.util.Collections.singletonList(poster),
+                CampaignRunner.sharedMedia(java.util.Collections.singletonList(poster)));
+    }
 }

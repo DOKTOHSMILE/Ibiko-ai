@@ -402,7 +402,27 @@ public final class VideoStudio {
                 && Color.alpha(b.getPixel(0, y)) < 16 && Color.alpha(b.getPixel(x, y)) < 16;
     }
 
-    /** Draws the frames. */
+    /**
+     * A logo that is missing, clear or plain white. The initials stand in: a blank file must not become an empty white
+     * tile on every video.
+     */
+    static boolean blankMark(Bitmap b) {
+        if (b == null || b.getWidth() < 2 || b.getHeight() < 2) {
+            return true;
+        }
+        int w = b.getWidth(), h = b.getHeight(), n = 0, blank = 0;
+        for (int y = 0; y < 6; y++) {
+            for (int x = 0; x < 6; x++) {
+                int px = b.getPixel((int) ((x + 0.5f) * (w - 1) / 6f), (int) ((y + 0.5f) * (h - 1) / 6f));
+                n++;
+                int a = Color.alpha(px), r = Color.red(px), g = Color.green(px), bl = Color.blue(px);
+                if (a < 32 || (r > 242 && g > 242 && bl > 242)) {
+                    blank++;
+                }
+            }
+        }
+        return blank * 10 >= n * 9;
+    }
     private static final class Painter {
         final VideoPlan plan;
         final List<Bitmap> pics;
@@ -449,6 +469,12 @@ public final class VideoStudio {
             if (card.logo != null && card.logo.isFile()) {
                 l = android.graphics.BitmapFactory.decodeFile(card.logo.getPath());
             }
+            if (blankMark(l)) {
+                if (l != null) {
+                    l.recycle();
+                }
+                l = null;
+            }
             logo = l;
         }
 
@@ -470,11 +496,11 @@ public final class VideoStudio {
                 }
             }
             float out = a[3] > 0 ? 1 - a[3] : 1; // the words leave as the next scene comes in
+            boolean cover = i == 0 && !opensOnPicture() && (logo != null || !card.brand.isEmpty());
             if (s.endCard) {
                 endCard(cv, a[1], out);
             } else {
-                boolean stung = i == 0 && (logo != null || !card.brand.isEmpty());
-                float tw = stung ? Math.max(0, a[1] - VideoPlan.STING - 0.2f) : a[1]; // the words wait for the sting to clear
+                float tw = cover ? Math.max(0, a[1] - VideoPlan.STING - 0.2f) : a[1]; // the words wait for the sting to clear
                 if ("steps".equals(s.layout) || "benefits".equals(s.layout)) {
                     list(cv, s, tw, out);
                 } else {
@@ -484,11 +510,23 @@ public final class VideoStudio {
                     }
                 }
                 subtitle(cv, s.voice, tw, out);
-                badge(cv, i == 0 ? Math.max(0, Math.min(1, (a[1] - VideoPlan.STING) / 0.4f)) : 1);
+                if (wordsOn(s) || !opensOnPicture()) {
+                    badge(cv, i == 0 && cover ? Math.max(0, Math.min(1, (a[1] - VideoPlan.STING) / 0.4f)) : 1);
+                }
             }
-            if (i == 0 && a[1] < VideoPlan.STING + 0.4f) {
+            if (cover && a[1] < VideoPlan.STING + 0.4f) {
                 sting(cv, a[1]);
             }
+        }
+
+        /** The first scene has its own picture, so the video opens on that post and not a shared brand card. */
+        boolean opensOnPicture() {
+            return !pics.isEmpty() && pics.get(0) != null;
+        }
+
+        /** Words Ibiko would paint over the picture. A poster that already says them needs no shade and no second badge. */
+        static boolean wordsOn(VideoPlan.Scene s) {
+            return s != null && (!s.text.isEmpty() || !s.voice.isEmpty() || !s.price.isEmpty() || !s.items.isEmpty());
         }
 
         /** The brand's mark: its logo on a white tile, else its initials in a ring; centred at (cx, cy), {@code r} across half. */
@@ -585,7 +623,7 @@ public final class VideoStudio {
                     cv.drawRect(0, 0, w, h, fill);
                 }
             }
-            if (!s.endCard) { // shade where the words sit
+            if (!s.endCard && wordsOn(s)) { // shade where the words sit; a poster that already has them stays clear
                 fill.setShader(new LinearGradient(0, h * 0.42f, 0, h, 0x00000000, 0xD0000000, Shader.TileMode.CLAMP));
                 fill.setAlpha(al);
                 cv.drawRect(0, h * 0.42f, w, h, fill);

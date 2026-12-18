@@ -1380,9 +1380,16 @@ public final class CampaignRunner extends BroadcastReceiver {
     static File[] videoFiles(Context c, Campaign camp, Campaign.Item it) {
         File out = new File(new File(new File(c.getFilesDir(), "campaigns"), safe(camp.id)), safe(it.id) + "-" + safe(camp.music)
                 + (camp.explainer ? "-explainer" : "") + ".mp4");
-        File studio = new File(out.getParentFile(), out.getName().replace(".mp4", "-studio-" + (camp.aiVideo ? "a" : "") + videoKey(it) + ".mp4"));
+        File studio = new File(out.getParentFile(), out.getName().replace(".mp4", "-studio-"
+                + (camp.aiVideo ? "a" : "") + STUDIO_REV + videoKey(it) + ".mp4"));
         return new File[] {out, studio};
     }
+
+    /**
+     * Bumped when a studio clip's pictures change, so an older clip (one shared green design for every post) is made
+     * again instead of replayed. Hex, so it still matches the old-file name.
+     */
+    static final String STUDIO_REV = "2";
 
     /** The post's video if it is made already (the owner's own, the studio's or the clip), else null. Never makes it. */
     public static File madeVideo(Context c, Campaign camp, Campaign.Item it) {
@@ -1500,15 +1507,46 @@ public final class CampaignRunner extends BroadcastReceiver {
     }
 
     /**
-     * With no clean photo, only the post's poster (words and all): it sits softened under the end card, and the scenes
-     * before are Ibiko's designed scenes (null), so the poster's words are never under a scene's own words.
+     * With no clean photo, the post's own poster is every scene's picture, including under the end card, so each video
+     * looks like that post and not one shared design.
      */
     static java.util.List<File> designedTurns(java.util.List<File> stills, int scenes) {
         java.util.List<File> out = new java.util.ArrayList<File>();
+        File poster = stills.get(0);
         for (int i = 0; i < scenes; i++) {
-            out.add(i == scenes - 1 ? stills.get(0) : null);
+            out.add(poster);
         }
         return out;
+    }
+
+    /**
+     * The poster already carries its words. A scene that shows that poster does not paint a second headline over it.
+     * The end card is left as it is (the brand and the contacts).
+     */
+    static void quietIfPoster(VideoPlan.Scene sc, File pic, File poster) {
+        if (sc.endCard || poster == null || pic == null || !poster.equals(pic)) {
+            return;
+        }
+        sc.text = "";
+        sc.voice = "";
+        sc.price = "";
+        sc.items.clear();
+        sc.layout = "full";
+    }
+
+    /**
+     * What a share sends. A clip among the files is the post: the poster is not sent in its place, or beside it.
+     */
+    public static java.util.List<File> sharedMedia(java.util.List<File> files) {
+        java.util.List<File> clips = new java.util.ArrayList<File>();
+        if (files != null) {
+            for (File f : files) {
+                if (ai.ibiko.social.SocialPoster.isVideo(f)) {
+                    clips.add(f);
+                }
+            }
+        }
+        return clips.isEmpty() ? (files == null ? new java.util.ArrayList<File>() : files) : clips;
     }
 
     static File directed(Context c, Campaign camp, Campaign.Item it, java.util.List<File> files, File out, Object[] format) {
@@ -1553,8 +1591,10 @@ public final class CampaignRunner extends BroadcastReceiver {
             }
         }
         java.util.List<File> base = clean.isEmpty() ? stills : clean;
-        if (clean.isEmpty() && !stills.isEmpty() && !it.own && !camp.aiScenes) {
-            base = designedTurns(stills, plan.scenes.size()); // designed scenes, the poster under the end card
+        boolean posterOnly = clean.isEmpty() && !stills.isEmpty() && !it.own && !camp.aiScenes;
+        File poster = stills.isEmpty() ? null : stills.get(0);
+        if (posterOnly) {
+            base = designedTurns(stills, plan.scenes.size()); // the post's poster, not one shared design
         }
         for (int i = 0; i < plan.scenes.size(); i++) {
             VideoPlan.Scene sc = plan.scenes.get(i);
@@ -1588,7 +1628,13 @@ public final class CampaignRunner extends BroadcastReceiver {
                     pic = kept;
                 }
             }
-            pictures.add(sc.endCard ? null : pic);
+            if (posterOnly && sc.endCard) {
+                sc.seconds = 3; // the contact card is short: the post's own picture is the video
+            }
+            if (posterOnly) {
+                quietIfPoster(sc, pic, poster);
+            }
+            pictures.add(posterOnly || !sc.endCard ? pic : null);
         }
         LiveMaking.stage(camp.explainer ? "Recording the voice and mixing the music" : "Mixing the music");
         LiveMaking.progress(0.18f, 0.2f, 1f);
@@ -1629,7 +1675,7 @@ public final class CampaignRunner extends BroadcastReceiver {
         dir.mkdirs();
         java.util.List<File> made = new java.util.ArrayList<File>();
         for (Object[] f : VideoPlan.FORMATS) {
-            File out = new File(dir, safe(it.id) + "-" + f[1] + "x" + f[2] + "-" + videoKey(it) + ".mp4");
+            File out = new File(dir, safe(it.id) + "-" + f[1] + "x" + f[2] + "-" + STUDIO_REV + videoKey(it) + ".mp4");
             File v = out.isFile() && out.length() > 0 ? out : directed(c, camp, it, files, out, f);
             if (v != null) {
                 made.add(v);
