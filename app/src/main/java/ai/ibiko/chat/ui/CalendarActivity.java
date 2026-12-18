@@ -146,6 +146,24 @@ public class CalendarActivity extends TabsActivity {
             out.putString("mode", mode);
         }
 
+        /** Lights the selected Month / Week / Grid / Queues button without throwing away its inset or ripple. */
+        private void paintMode(TextView t, boolean on) {
+            int ink = on ? Ui.ON_CORAL : Ui.TEXT;
+            if (t instanceof com.google.android.material.button.MaterialButton) {
+                com.google.android.material.button.MaterialButton m =
+                        (com.google.android.material.button.MaterialButton) t;
+                m.setBackgroundTintList(android.content.res.ColorStateList.valueOf(on ? Ui.ACCENT : Ui.SURFACE));
+                m.setTextColor(ink);
+                m.setStrokeColor(android.content.res.ColorStateList.valueOf(on ? Ui.ACCENT : Ui.LINE));
+                m.setStrokeWidth(on ? 0 : Ui.dp(this, 1));
+                return;
+            }
+            t.setBackground(Ui.round(this, on ? Ui.ACCENT : 0, on ? 0 : Ui.BORDER, 12));
+            t.setTextColor(ink);
+            int x = Ui.dp(this, 8);
+            t.setPadding(x, 0, x, 0);
+        }
+
         private void move(int by) {
             if ("week".equals(mode)) {
                 week = ContentCalendar.weekStart(week, by, zone);
@@ -177,9 +195,7 @@ public class CalendarActivity extends TabsActivity {
             List<Campaign> all = CampaignRunner.store(this).all();
             long now = System.currentTimeMillis();
             for (int i = 0; i < modeTabs.length; i++) {
-                boolean on = modeTabs[i].getTag().equals("mode_" + mode);
-                modeTabs[i].setBackground(Ui.round(this, on ? Ui.ACCENT : 0, on ? 0 : Ui.BORDER, 12));
-                modeTabs[i].setTextColor(on ? 0xFFFFFFFF : Ui.TEXT);
+                paintMode(modeTabs[i], ("mode_" + mode).equals(modeTabs[i].getTag()));
             }
             // late posts first: the owner should know before planning more
             lateBox.removeAllViews();

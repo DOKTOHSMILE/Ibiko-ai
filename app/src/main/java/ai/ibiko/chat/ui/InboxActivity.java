@@ -59,11 +59,11 @@ public class InboxActivity extends TabsActivity {
             root.setBackgroundColor(Ui.BG);
             // the top bar (business, model, chat, menu) is the same on every tab: res/layout/top_bar.xml
             bar = TopBar.bind(this, root, "Inbox", this::draw);
-            TextView add = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.inbox_add), false);
+            TextView add = Ui.oneLine(Ui.buttonLook(root.findViewById(ai.ibiko.R.id.inbox_add), false));
             add.setOnClickListener(v -> edit(null));
-            TextView find = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.inbox_prospect), false);
+            TextView find = Ui.oneLine(Ui.buttonLook(root.findViewById(ai.ibiko.R.id.inbox_prospect), false));
             find.setOnClickListener(v -> startActivity(new Intent(this, ProspectorActivity.class)));
-            TextView refer = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.inbox_referrals), false);
+            TextView refer = Ui.oneLine(Ui.buttonLook(root.findViewById(ai.ibiko.R.id.inbox_referrals), false));
             refer.setOnClickListener(v -> startActivity(new Intent(this, ReferralsActivity.class)));
             body = root.findViewById(ai.ibiko.R.id.page_body);
             setContentView(root);
@@ -117,6 +117,7 @@ public class InboxActivity extends TabsActivity {
                 chip.setGravity(Gravity.CENTER);
                 chip.setMinHeight(Ui.dp(this, 48));
                 chip.setBackground(Ui.round(this, t == tab ? Ui.CARD_ON : Ui.CARD, Ui.BORDER, 22));
+                chip.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
                 chip.setOnClickListener(v -> {
                     tab = t;
                     draw();
@@ -199,8 +200,8 @@ public class InboxActivity extends TabsActivity {
                 chip.setTag("from_" + (ch.isEmpty() ? "all" : ch.toLowerCase(java.util.Locale.ROOT).replace(' ', '_')));
                 chip.setGravity(Gravity.CENTER);
                 chip.setMinHeight(Ui.dp(this, 48));
-                chip.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
                 chip.setBackground(Ui.round(this, on ? Ui.CARD_ON : Ui.CARD, Ui.BORDER, 22));
+                chip.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
                 chip.setContentDescription("Show customers from " + (ch.isEmpty() ? "everywhere" : ch) + (on ? ", selected" : ""));
                 chip.setOnClickListener(v -> {
                     from = ch;
@@ -225,8 +226,8 @@ public class InboxActivity extends TabsActivity {
                 boolean bad = ai.ibiko.marketing.Mood.UNHAPPY.equals(mood);
                 TextView chip = Ui.text(this, mood, 12, bad ? 0xFF0E0E14 : Ui.TEXT, true);
                 chip.setTag("mood_" + c.id);
-                chip.setPadding(Ui.dp(this, 10), Ui.dp(this, 3), Ui.dp(this, 10), Ui.dp(this, 3));
                 chip.setBackground(Ui.round(this, bad ? Ui.AMBER : Ui.CARD_ON, 0, 12));
+                chip.setPadding(Ui.dp(this, 10), Ui.dp(this, 3), Ui.dp(this, 10), Ui.dp(this, 3));
                 chip.setContentDescription("Mood: " + mood);
                 LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2);
                 ml.bottomMargin = Ui.dp(this, 6);
@@ -234,17 +235,17 @@ public class InboxActivity extends TabsActivity {
             }
             card.addView(Ui.text(this, Inbox.card(c), 15, Ui.TEXT, false));
             LinearLayout row = new LinearLayout(this);
-            TextView reply = Ui.button(this, "They wrote…", true);
+            TextView reply = Ui.oneLine(Ui.button(this, "They wrote…", true));
             reply.setTag("customer_reply");
             reply.setOnClickListener(v -> heard(c));
             row.addView(reply, new LinearLayout.LayoutParams(0, -2, 1f));
-            TextView sold = Ui.button(this, c.stage.ordinal() >= Customer.Stage.PAID.ordinal() ? "Sold again" : "Sold", false);
+            TextView sold = Ui.oneLine(Ui.button(this, c.stage.ordinal() >= Customer.Stage.PAID.ordinal() ? "Sold again" : "Sold", false));
             sold.setTag("customer_sold");
             sold.setOnClickListener(v -> sold(c));
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1f);
             sl.leftMargin = Ui.dp(this, 8);
             row.addView(sold, sl);
-            TextView more = Ui.button(this, "Edit", false);
+            TextView more = Ui.oneLine(Ui.button(this, "Edit", false));
             more.setOnClickListener(v -> edit(c));
             LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1f);
             ml.leftMargin = Ui.dp(this, 8);
@@ -302,7 +303,9 @@ public class InboxActivity extends TabsActivity {
             if (given == null) {
                 box.addView(said, Ui.wide(this, 6));
             }
-            new AlertDialog.Builder(this).setTitle(given == null ? "Add a customer" : "Edit customer").setView(box)
+            android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+            scroll.addView(box);
+            new AlertDialog.Builder(this).setTitle(given == null ? "Add a customer" : "Edit customer").setView(scroll)
                     .setPositiveButton("Save", (d, w) -> {
                         long now = System.currentTimeMillis();
                         Customer known = given == null ? store.byPhone(phone.getText().toString()) : null;
@@ -335,7 +338,9 @@ public class InboxActivity extends TabsActivity {
             int p = Ui.dp(this, 20);
             box.setPadding(p, Ui.dp(this, 8), p, 0);
             box.addView(said, new LinearLayout.LayoutParams(-1, -2));
-            new AlertDialog.Builder(this).setTitle("What did they write?").setView(box)
+            android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+            scroll.addView(box);
+            new AlertDialog.Builder(this).setTitle("What did they write?").setView(scroll)
                     .setPositiveButton("Draft a reply", (d, w) -> {
                         final String text = said.getText().toString();
                         c.heard(text, System.currentTimeMillis());
