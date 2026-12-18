@@ -940,6 +940,8 @@ public class CampaignWizardActivity extends TabsActivity {
             TextView t = Ui.text(this, label, 14, on ? Ui.PILL_TEXT : Ui.TEXT, on);
             t.setBackground(Ui.round(this, on ? Ui.PILL : Ui.FIELD, 0, 16));
             t.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+            t.setMinHeight(Ui.dp(this, 48));
+            t.setGravity(Gravity.CENTER);
             t.setOnClickListener(v -> tap.run());
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = Ui.dp(this, 8);

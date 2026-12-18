@@ -65,6 +65,10 @@ public class CalendarScreenTest {
 
         CalendarActivity a = Robolectric.buildActivity(CalendarActivity.class).create().start().resume().visible().get();
         android.view.View root = a.getWindow().getDecorView();
+        android.widget.TextView month = (android.widget.TextView) root.findViewWithTag("mode_month");
+        org.junit.Assert.assertEquals("the selected view uses the accent's own ink, not plain white",
+                Ui.ON_CORAL, month.getCurrentTextColor());
+        org.junit.Assert.assertTrue("the view button keeps its inset", month.getPaddingLeft() >= Ui.dp(a, 8));
         org.junit.Assert.assertNotNull("late posts are warned about", root.findViewWithTag("late_warning"));
         assertTrue(text(root), text(root).contains("1 post didn't go out on time"));
 
