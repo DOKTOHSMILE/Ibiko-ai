@@ -2,6 +2,7 @@ package ai.ibiko.chat.ui;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.widget.FrameLayout;
@@ -22,6 +23,9 @@ public class VideoTileTest {
         assertEquals("0:15", VideoTile.length(14_600));
         assertEquals("1:05", VideoTile.length(65_000));
         assertEquals("1:02:03", VideoTile.length(3_723_000));
+        assertEquals("a 15s clip is read after the brand sting", 2_500_000L, VideoTile.frameAt(15_000));
+        assertEquals(500_000L, VideoTile.frameAt(1_000));
+        assertTrue(VideoTile.frameAt(15_000) > 1_000_000L);
     }
 
     @Test

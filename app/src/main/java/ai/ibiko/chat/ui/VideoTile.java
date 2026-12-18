@@ -26,7 +26,14 @@ public final class VideoTile {
     };
     private static final java.util.Map<String, Long> LENGTHS = new java.util.concurrent.ConcurrentHashMap<String, Long>();
 
-    /** "0:07", "1:05", "1:02:03": a video's length as galleries write it. */
+    /** A moment past the opening brand sting, so the thumbnail is this post and not the same card on every video. */
+    static long frameAt(long ms) {
+        long us = Math.max(0, ms) * 1000L;
+        if (us <= 1_500_000L) {
+            return us / 2;
+        }
+        return Math.min(2_500_000L, us / 3);
+    }
     static String length(long ms) {
         long s = Math.max(0, Math.round(ms / 1000.0));
         long h = s / 3600, m = (s % 3600) / 60, sec = s % 60;
@@ -94,7 +101,7 @@ public final class VideoTile {
                     String dur = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
                     ms = dur == null ? 0 : Long.parseLong(dur.trim());
                     // a moment in, so it isn't a fade from black
-                    frame = r.getFrameAtTime(Math.min(1_000_000L, ms * 500L), android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                    frame = r.getFrameAtTime(frameAt(ms), android.media.MediaMetadataRetriever.OPTION_CLOSEST);
                 } catch (RuntimeException ignored) {
                     // the play button stays; the post's picture shows under it
                 } finally {
@@ -183,9 +190,18 @@ public final class VideoTile {
         return tile;
     }
 
-    /** Plays a video full screen. */
+    /** Plays a video full screen. {@code title} is what the person reads, never the file's storage name. */
     static void play(Activity a, java.io.File video) {
-        a.startActivity(new android.content.Intent(a, MediaPlayActivity.class).putExtra(MediaPlayActivity.EXTRA_PATH, video.getPath())
-                .putExtra(MediaPlayActivity.EXTRA_VIDEO, true));
+        play(a, video, null);
+    }
+
+    static void play(Activity a, java.io.File video, String title) {
+        android.content.Intent i = new android.content.Intent(a, MediaPlayActivity.class)
+                .putExtra(MediaPlayActivity.EXTRA_PATH, video.getPath())
+                .putExtra(MediaPlayActivity.EXTRA_VIDEO, true);
+        if (title != null && !title.trim().isEmpty()) {
+            i.putExtra(MediaPlayActivity.EXTRA_TITLE, title.trim());
+        }
+        a.startActivity(i);
     }
 }

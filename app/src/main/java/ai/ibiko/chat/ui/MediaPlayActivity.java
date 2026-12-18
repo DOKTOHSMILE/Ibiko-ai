@@ -3,6 +3,7 @@ package ai.ibiko.chat.ui;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.widget.TextView;
 import android.widget.VideoView;
 
@@ -16,6 +17,8 @@ import ai.ibiko.R;
 public final class MediaPlayActivity extends AppCompatActivity {
     public static final String EXTRA_PATH = "path";
     public static final String EXTRA_VIDEO = "video";
+    /** A name for the person, never the file's storage name. */
+    public static final String EXTRA_TITLE = "title";
 
     /** One sound at a time: when Ibiko starts to speak, the recording pauses. */
     private final ai.ibiko.voice.AudioGate.Owner gate = () -> runOnUiThread(() -> {
@@ -42,9 +45,14 @@ public final class MediaPlayActivity extends AppCompatActivity {
         }
         String path = getIntent().getStringExtra(EXTRA_PATH);
         File file = new File(path == null ? "" : path);
+        boolean videoFile = getIntent().getBooleanExtra(EXTRA_VIDEO, true);
         TextView title = findViewById(R.id.media_title);
+        String given = getIntent().getStringExtra(EXTRA_TITLE);
+        String name = given == null || given.trim().isEmpty() ? (videoFile ? "Video" : "Audio") : given.trim();
         if (title != null) {
-            title.setText(file.getName());
+            title.setMaxLines(2);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            title.setText(name);
         }
         if (!file.isFile()) {
             if (title != null) {
@@ -53,7 +61,7 @@ public final class MediaPlayActivity extends AppCompatActivity {
             return;
         }
         Uri uri = Uri.fromFile(file); // played here, never handed to another app
-        if (getIntent().getBooleanExtra(EXTRA_VIDEO, true)) {
+        if (videoFile) {
             video = findViewById(R.id.media_video);
             if (video != null) {
                 video.setVisibility(android.view.View.VISIBLE);

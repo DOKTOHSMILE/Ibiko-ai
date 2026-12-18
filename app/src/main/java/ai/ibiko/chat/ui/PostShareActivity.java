@@ -76,9 +76,10 @@ public final class PostShareActivity extends Activity {
             }
             File drawn = it == null ? null : CampaignRunner.pictureOf(app, camp, it);
             java.util.List<File> files = it == null ? new java.util.ArrayList<File>() : CampaignRunner.pictures(drawn, it);
-            if (it != null && it.handoff) {
-                files = CampaignRunner.clippedOf(app, camp, it, files); // a video campaign's post goes as its video
+            if (it != null && (it.handoff || CampaignRunner.isVideo(camp, it))) {
+                files = CampaignRunner.clippedOf(app, camp, it, files); // a video goes out as its clip, not the poster
             }
+            files = CampaignRunner.sharedMedia(files);
             final java.util.List<File> all = files;
             final File picture = all.isEmpty() ? drawn : all.get(0);
             // as it goes out: the owner's link tagged with where the visit came from ("whatsapp" for a Status share)
@@ -167,8 +168,14 @@ public final class PostShareActivity extends Activity {
     static void share(Activity a, String to, String text, File picture, java.util.List<File> all, String chosen, int request) {
         if (all.size() > 1) {
             java.util.ArrayList<Uri> uris = new java.util.ArrayList<Uri>();
+            int videos = 0, stills = 0;
             for (File f : all) {
                 if (f.isFile()) {
+                    if (ai.ibiko.social.SocialPoster.isVideo(f)) {
+                        videos++;
+                    } else {
+                        stills++;
+                    }
                     toGallery(a, f);
                     Uri u = ai.ibiko.main.Shareable.uri(a, f);
                     if (u != null) {
@@ -176,13 +183,15 @@ public final class PostShareActivity extends Activity {
                     }
                 }
             }
-            Intent many = new Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*").putExtra(Intent.EXTRA_TEXT, text)
+            String type = videos > 0 && stills == 0 ? "video/*" : videos > 0 ? "*/*" : "image/*";
+            Intent many = new Intent(Intent.ACTION_SEND_MULTIPLE).setType(type).putExtra(Intent.EXTRA_TEXT, text)
                     .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             ClipboardManager cm = a.getSystemService(ClipboardManager.class);
             if (cm != null) {
                 cm.setPrimaryClip(ClipData.newPlainText("Post", text)); // most apps drop shared words: pasted instead
             }
-            Toast.makeText(a, uris.size() + " pictures, and the words copied to paste as the caption.", Toast.LENGTH_LONG).show();
+            Toast.makeText(a, uris.size() + (videos > 0 && stills == 0 ? (uris.size() == 1 ? " video" : " videos") : " pictures")
+                    + ", and the words copied to paste as the caption.", Toast.LENGTH_LONG).show();
             String pkg = "instagram".equals(to) ? "com.instagram.android" : "linkedin".equals(to) ? "com.linkedin.android"
                     : "facebook".equals(to) ? "com.facebook.katana" : "reddit".equals(to) ? "com.reddit.frontpage"
                     : "telegram".equals(to) || "whatsapp".equals(to) ? installed(a.getPackageManager(), apps(to)) : null;

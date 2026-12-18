@@ -2,7 +2,6 @@ package ai.ibiko.social.campaign;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -44,12 +43,38 @@ public class FreeVideoTest {
     }
 
     @Test
-    public void thePosterSitsOnlyUnderTheEndCard() {
+    public void thePosterIsEverySceneNotOneSharedDesign() {
         File poster = new File("/m/poster.jpg");
         List<File> turns = CampaignRunner.designedTurns(Arrays.asList(poster), 4);
         assertEquals(4, turns.size());
-        assertNull(turns.get(0));
-        assertNull(turns.get(2));
+        assertEquals(poster, turns.get(0));
+        assertEquals(poster, turns.get(2));
         assertEquals(poster, turns.get(3));
+    }
+
+    @Test
+    public void aPosterDoesNotGetASecondHeadline() {
+        File poster = new File("/m/poster.jpg");
+        VideoPlan.Scene sc = new VideoPlan.Scene();
+        sc.text = "N2,000,000 per plot";
+        sc.voice = "Plots of land are for sale";
+        sc.price = "N2,000,000";
+        sc.layout = "price";
+        sc.items.add("Sapele");
+        CampaignRunner.quietIfPoster(sc, poster, poster);
+        assertEquals("", sc.text);
+        assertEquals("", sc.voice);
+        assertEquals("", sc.price);
+        assertEquals("full", sc.layout);
+        assertTrue(sc.items.isEmpty());
+        VideoPlan.Scene end = new VideoPlan.Scene();
+        end.endCard = true;
+        end.text = "Message us";
+        CampaignRunner.quietIfPoster(end, poster, poster);
+        assertEquals("Message us", end.text);
+        VideoPlan.Scene photo = new VideoPlan.Scene();
+        photo.text = "Keep this";
+        CampaignRunner.quietIfPoster(photo, new File("/m/photo.jpg"), poster);
+        assertEquals("Keep this", photo.text);
     }
 }

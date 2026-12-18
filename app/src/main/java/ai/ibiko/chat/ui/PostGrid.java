@@ -170,9 +170,16 @@ final class PostGrid {
         sq.addView(drawing, new FrameLayout.LayoutParams(-1, Ui.dp(a, 160), Gravity.CENTER));
         final boolean video = CampaignRunner.isVideo(c, it);
         pic.setOnClickListener(v -> {
+            if (video) {
+                TextView play = box.findViewWithTag("post_play_video");
+                if (play != null) {
+                    play.performClick(); // the picture is the video's poster: a tap plays the clip
+                    return;
+                }
+            }
             File made = video ? CampaignRunner.madeVideo(a, c, it) : null;
             if (made != null) {
-                VideoTile.play(a, made); // a video plays; a picture opens full screen
+                VideoTile.play(a, made, it.headline); // a video plays; a picture opens full screen
                 return;
             }
             String path = !it.imagePath.isEmpty() ? it.imagePath : null;
@@ -344,7 +351,7 @@ final class PostGrid {
     static void previewVideo(final android.app.Activity a, final Campaign c, final Campaign.Item it, final TextView button) {
         File ready = CampaignRunner.madeVideo(a, c, it);
         if (ready != null) {
-            VideoTile.play(a, ready);
+            VideoTile.play(a, ready, it.headline);
             return;
         }
         // the video builds on screen: its frames as they are drawn, the step, how far along, tips while it works
@@ -362,7 +369,7 @@ final class PostGrid {
             File made = CampaignRunner.madeVideo(a, c, it);
             button.setText(made != null ? "Play video" : "Make the video now");
             if (made != null) {
-                VideoTile.play(a, made);
+                VideoTile.play(a, made, it.headline);
             }
         });
         if (holder != null) {
@@ -398,7 +405,7 @@ final class PostGrid {
                 live[0].postDelayed(() -> { // the cheer shows a moment, then it plays
                     back.run();
                     if (!a.isFinishing()) {
-                        VideoTile.play(a, video);
+                        VideoTile.play(a, video, it.headline);
                     }
                 }, 900);
             });
