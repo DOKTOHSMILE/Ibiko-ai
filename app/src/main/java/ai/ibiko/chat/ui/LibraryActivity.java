@@ -237,9 +237,9 @@ public class LibraryActivity extends TabsActivity {
             row.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
             android.widget.FrameLayout holder = new android.widget.FrameLayout(this);
             int box = Ui.dp(this, 34);
-            android.widget.FrameLayout.LayoutParams ip = new android.widget.FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24));
+            android.widget.FrameLayout.LayoutParams ip = new android.widget.FrameLayout.LayoutParams(Ui.dp(this, ai.ibiko.IconSize.STANDARD), Ui.dp(this, ai.ibiko.IconSize.STANDARD));
             ip.gravity = Gravity.CENTER;
-            holder.addView(Ui.icon(this, icon, Ui.TEXT, 24), ip);
+            holder.addView(Ui.icon(this, icon, Ui.TEXT, ai.ibiko.IconSize.STANDARD), ip);
             if (fresh > 0) {
                 TextView badge = Ui.text(this, "+" + fresh, 10, 0xFFFFFFFF, true);
                 badge.setTag(tag + "_new");
