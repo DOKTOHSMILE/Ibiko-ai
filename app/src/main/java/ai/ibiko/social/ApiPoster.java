@@ -34,7 +34,7 @@ public final class ApiPoster {
     static final String THREADS_NAME = "threads_name", THREADS_API = "https://graph.threads.net/v1.0/";
     static final String GRAPH = "https://graph.facebook.com/v21.0/", X_API = "https://api.x.com/2/";
     /** Chunked video upload. A video sent as one photo, or all at once, is what X and Facebook refuse. */
-    static final String X_UPLOAD = "https://upload.twitter.com/1.1/media/upload.json";
+    static final String X_UPLOAD = "https://api.x.com/2/media/upload";
 
     /** What the network said: posted (with the post's link), or why not. */
     public static final class Sent {
@@ -992,14 +992,20 @@ public final class ApiPoster {
         }
     }
 
+    /** X's initialize body: the video's type, size and use. */
+    static String xInit(long bytes, String mime) {
+        return "{\"media_type\":\"" + mime + "\",\"total_bytes\":" + bytes + ",\"media_category\":\"tweet_video\"}";
+    }
+
     /** A video in pieces. {media id, why}. X refuses a video sent as a photo. */
     private static String[] xVideo(String token, File picture) throws IOException {
         String auth = "Bearer " + token;
         String mime = mimeOf(picture.getName());
-        String[] init = send("POST", X_UPLOAD, auth, "application/x-www-form-urlencoded",
-                ("command=INIT&total_bytes=" + picture.length() + "&media_type=" + enc(mime) + "&media_category=tweet_video")
-                        .getBytes(StandardCharsets.UTF_8));
-        String id = MiniJson.str(json(init[1]).get("media_id_string"), "");
+        // X API v2: initialize (JSON), append each piece, finalize, then wait for processing. The old v1.1 address only
+        // takes OAuth 1.0a, so the account's OAuth 2.0 token is refused there.
+        String[] init = send("POST", X_UPLOAD + "/initialize", auth, "application/json",
+                xInit(picture.length(), mime).getBytes(StandardCharsets.UTF_8));
+        String id = MiniJson.str(MiniJson.obj(json(init[1]).get("data")).get("id"), "");
         if (!init[0].startsWith("2") || id.isEmpty()) {
             Sent no = xSaid(init[0], init[1]);
             return new String[]{"", no.why};
@@ -1009,22 +1015,21 @@ public final class ApiPoster {
         int chunk = 1024 * 1024;
         while (offset < picture.length()) {
             long len = Math.min(chunk, picture.length() - offset);
-            String[] app = multipartRegion(X_UPLOAD, auth, new String[][]{
-                    {"command", "APPEND"}, {"media_id", id}, {"segment_index", String.valueOf(index)}},
-                    "media", picture, offset, len);
+            String[] app = multipartRegion(X_UPLOAD + "/" + enc(id) + "/append", auth, new String[][]{
+                    {"segment_index", String.valueOf(index)}}, "media", picture, offset, len);
             if (!app[0].startsWith("2")) {
                 return new String[]{"", xSaid(app[0], app[1]).why};
             }
             offset += len;
             index++;
         }
-        String[] fin = send("POST", X_UPLOAD, auth, "application/x-www-form-urlencoded",
-                ("command=FINALIZE&media_id=" + enc(id)).getBytes(StandardCharsets.UTF_8));
+        String[] fin = send("POST", X_UPLOAD + "/" + enc(id) + "/finalize", auth, "application/json",
+                "{}".getBytes(StandardCharsets.UTF_8));
         if (!fin[0].startsWith("2")) {
             return new String[]{"", xSaid(fin[0], fin[1]).why};
         }
         for (int i = 0; i < 20; i++) {
-            Map<String, Object> info = MiniJson.obj(json(fin[1]).get("processing_info"));
+            Map<String, Object> info = MiniJson.obj(MiniJson.obj(json(fin[1]).get("data")).get("processing_info"));
             String st = MiniJson.str(info.get("state"), "");
             if (info.isEmpty() || "succeeded".equals(st)) {
                 return new String[]{id, ""};
@@ -1045,7 +1050,7 @@ public final class ApiPoster {
             }
             fin = get(X_UPLOAD + "?command=STATUS&media_id=" + enc(id), auth);
         }
-        return new String[]{id, ""};
+        return new String[]{"", "X said: the video was still being processed; it is tried again later"};
     }
 
     private static String read(InputStream in) throws IOException {
