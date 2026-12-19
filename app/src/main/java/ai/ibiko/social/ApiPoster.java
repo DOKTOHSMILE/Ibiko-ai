@@ -33,8 +33,6 @@ public final class ApiPoster {
     public static final String THREADS_TOKEN = "threads_token";
     static final String THREADS_NAME = "threads_name", THREADS_API = "https://graph.threads.net/v1.0/";
     static final String GRAPH = "https://graph.facebook.com/v21.0/", X_API = "https://api.x.com/2/";
-    /** Chunked video upload. A video sent as one photo, or all at once, is what X and Facebook refuse. */
-    static final String X_UPLOAD = "https://upload.twitter.com/1.1/media/upload.json";
 
     /** What the network said: posted (with the post's link), or why not. */
     public static final class Sent {
@@ -790,18 +788,10 @@ public final class ApiPoster {
         String auth = "Bearer " + token;
         String media = "";
         if (picture != null && picture.isFile()) {
-            if (video(picture)) {
-                String[] up = xVideo(token, picture);
-                media = up[0];
-                if (media.isEmpty()) {
-                    return new Sent(false, "", up[1].isEmpty() ? "X said: the video couldn't be uploaded" : up[1]);
-                }
-            } else {
-                String[] up = multipart(X_API + "media/upload", auth, new String[][]{{"media_category", "tweet_image"}}, "media", picture);
-                media = MiniJson.str(MiniJson.obj(json(up[1]).get("data")).get("id"), "");
-                if (media.isEmpty()) {
-                    return xSaid(up[0], up[1]);
-                }
+            String[] up = xMedia(token, picture);
+            media = up[0];
+            if (media.isEmpty()) {
+                return new Sent(false, "", up[1].isEmpty() ? "X said: the upload failed" : up[1]);
             }
         }
         java.util.Map<String, Object> body = new java.util.LinkedHashMap<String, Object>();
@@ -826,7 +816,10 @@ public final class ApiPoster {
         String why = MiniJson.str(m.get("detail"), MiniJson.str(m.get("title"), ""));
         if (why.isEmpty()) {
             java.util.List<Object> errs = MiniJson.list(m.get("errors"));
-            why = errs.isEmpty() ? "" : MiniJson.str(MiniJson.obj(errs.get(0)).get("message"), "");
+            if (!errs.isEmpty()) {
+                Map<String, Object> e = MiniJson.obj(errs.get(0));
+                why = MiniJson.str(e.get("message"), MiniJson.str(e.get("detail"), MiniJson.str(e.get("title"), "")));
+            }
         }
         return new Sent(false, "", "X said: " + (why.isEmpty() ? "HTTP " + code : why));
     }
@@ -992,25 +985,119 @@ public final class ApiPoster {
         }
     }
 
-    /** A video in pieces. {media id, why}. X refuses a video sent as a photo. */
-    private static String[] xVideo(String token, File picture) throws IOException {
+    /** Where an X upload starts, continues, finishes and is checked. The old command=INIT form is refused. */
+    static String xInitUrl() {
+        return X_API + "media/upload/initialize";
+    }
+
+    static String xAppendUrl(String id) {
+        return X_API + "media/upload/" + id + "/append";
+    }
+
+    static String xFinalizeUrl(String id) {
+        return X_API + "media/upload/" + id + "/finalize";
+    }
+
+    static String xStatusUrl(String id) {
+        return X_API + "media/upload?command=STATUS&media_id=" + enc(id);
+    }
+
+    /** The JSON body that opens an upload. */
+    static String xInitBody(String mime, long bytes, String category) {
+        return "{\"media_type\":\"" + mime + "\",\"total_bytes\":" + bytes + ",\"media_category\":\"" + category + "\"}";
+    }
+
+    /** tweet_video, tweet_gif or tweet_image, from the file's name. */
+    static String xCategory(String name) {
+        String n = name == null ? "" : name.toLowerCase(java.util.Locale.ROOT);
+        if (n.endsWith(".gif")) {
+            return "tweet_gif";
+        }
+        if (n.matches(".*\\.(mp4|m4v|mov|webm|3gp)$")) {
+            return "tweet_video";
+        }
+        return "tweet_image";
+    }
+
+    /** Why a file cannot be uploaded to X, or "" when it can. */
+    static String xTooBig(String category, long bytes) {
+        if ("tweet_image".equals(category) && bytes > 5L * 1024 * 1024) {
+            return "X said: an image must be under 5 MB. This one is larger, so it was not uploaded.";
+        }
+        if ("tweet_gif".equals(category) && bytes > 15L * 1024 * 1024) {
+            return "X said: a GIF must be under 15 MB. This one is larger, so it was not uploaded.";
+        }
+        return "";
+    }
+
+    /** The media id in an initialize or finalize reply. */
+    static String mediaId(String body) {
+        Map<String, Object> m = json(body);
+        Map<String, Object> data = MiniJson.obj(m.get("data"));
+        String id = MiniJson.str(data.get("id"), MiniJson.str(data.get("media_id_string"), ""));
+        if (id.isEmpty()) {
+            id = MiniJson.str(m.get("media_id_string"), MiniJson.str(m.get("id"), ""));
+        }
+        return id.matches("[0-9]{1,19}") ? id : "";
+    }
+
+    /**
+     * What a status reply says. "" when the file is ready, a reason when X refused it, null while it is still processing.
+     */
+    static String xProcess(String body) {
+        Map<String, Object> m = json(body);
+        Map<String, Object> info = MiniJson.obj(MiniJson.obj(m.get("data")).get("processing_info"));
+        if (info.isEmpty()) {
+            info = MiniJson.obj(m.get("processing_info"));
+        }
+        String st = MiniJson.str(info.get("state"), "");
+        if (info.isEmpty() || "succeeded".equals(st)) {
+            return "";
+        }
+        if ("failed".equals(st)) {
+            return "X said: " + MiniJson.str(MiniJson.obj(info.get("error")).get("message"), "the upload was refused");
+        }
+        return null;
+    }
+
+    /** How many seconds X asked us to wait before the next status check. */
+    static int xWait(String body) {
+        Map<String, Object> info = MiniJson.obj(MiniJson.obj(json(body).get("data")).get("processing_info"));
+        if (info.isEmpty()) {
+            info = MiniJson.obj(json(body).get("processing_info"));
+        }
+        Object sec = info.get("check_after_secs");
+        if (sec instanceof Number) {
+            return Math.max(1, Math.min(15, ((Number) sec).intValue()));
+        }
+        return 2;
+    }
+
+    /**
+     * Uploads a picture, GIF or video the way X takes one now: initialize, append each piece, finalize, then wait
+     * until it is processed. {media id, why}. The old single call, and the v1.1 command form, are what X refuses.
+     */
+    private static String[] xMedia(String token, File picture) throws IOException {
+        String category = xCategory(picture.getName());
+        String too = xTooBig(category, picture.length());
+        if (!too.isEmpty()) {
+            return new String[]{"", too};
+        }
         String auth = "Bearer " + token;
         String mime = mimeOf(picture.getName());
-        String[] init = send("POST", X_UPLOAD, auth, "application/x-www-form-urlencoded",
-                ("command=INIT&total_bytes=" + picture.length() + "&media_type=" + enc(mime) + "&media_category=tweet_video")
-                        .getBytes(StandardCharsets.UTF_8));
-        String id = MiniJson.str(json(init[1]).get("media_id_string"), "");
+        String[] init = send("POST", xInitUrl(), auth, "application/json",
+                xInitBody(mime, picture.length(), category).getBytes(StandardCharsets.UTF_8));
+        String id = mediaId(init[1]);
         if (!init[0].startsWith("2") || id.isEmpty()) {
             Sent no = xSaid(init[0], init[1]);
             return new String[]{"", no.why};
         }
         int index = 0;
         long offset = 0;
-        int chunk = 1024 * 1024;
+        int chunk = 4 * 1024 * 1024;
         while (offset < picture.length()) {
             long len = Math.min(chunk, picture.length() - offset);
-            String[] app = multipartRegion(X_UPLOAD, auth, new String[][]{
-                    {"command", "APPEND"}, {"media_id", id}, {"segment_index", String.valueOf(index)}},
+            String[] app = multipartRegion(xAppendUrl(id), auth, new String[][]{{"segment_index", String.valueOf(index)}},
                     "media", picture, offset, len);
             if (!app[0].startsWith("2")) {
                 return new String[]{"", xSaid(app[0], app[1]).why};
@@ -1018,34 +1105,54 @@ public final class ApiPoster {
             offset += len;
             index++;
         }
-        String[] fin = send("POST", X_UPLOAD, auth, "application/x-www-form-urlencoded",
-                ("command=FINALIZE&media_id=" + enc(id)).getBytes(StandardCharsets.UTF_8));
+        String[] fin = postEmpty(xFinalizeUrl(id), auth);
         if (!fin[0].startsWith("2")) {
             return new String[]{"", xSaid(fin[0], fin[1]).why};
         }
-        for (int i = 0; i < 20; i++) {
-            Map<String, Object> info = MiniJson.obj(json(fin[1]).get("processing_info"));
-            String st = MiniJson.str(info.get("state"), "");
-            if (info.isEmpty() || "succeeded".equals(st)) {
-                return new String[]{id, ""};
-            }
-            if ("failed".equals(st)) {
-                return new String[]{"", "X said: " + MiniJson.str(MiniJson.obj(info.get("error")).get("message"), "the video was refused")};
-            }
-            int wait = 2;
-            Object sec = info.get("check_after_secs");
-            if (sec instanceof Number) {
-                wait = Math.max(1, Math.min(15, ((Number) sec).intValue()));
-            }
+        String ready = xProcess(fin[1]);
+        String watched = fin[1];
+        for (int i = 0; ready == null && i < 24; i++) {
             try {
-                Thread.sleep(wait * 1000L);
+                Thread.sleep(xWait(watched) * 1000L);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                return new String[]{"", "X said: the video upload was interrupted"};
+                return new String[]{"", "X said: the upload was interrupted"};
             }
-            fin = get(X_UPLOAD + "?command=STATUS&media_id=" + enc(id), auth);
+            String[] st = get(xStatusUrl(id), auth);
+            if (!st[0].startsWith("2")) {
+                return new String[]{"", xSaid(st[0], st[1]).why};
+            }
+            watched = st[1];
+            ready = xProcess(watched);
+        }
+        if (ready == null) {
+            return new String[]{"", "X said: the upload did not finish in time. Try again."};
+        }
+        if (!ready.isEmpty()) {
+            return new String[]{"", ready};
         }
         return new String[]{id, ""};
+    }
+
+    /** POST with no body: finalize takes none. */
+    private static String[] postEmpty(String url, String auth) throws IOException {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            h.setRequestMethod("POST");
+            h.setConnectTimeout(20_000);
+            h.setReadTimeout(60_000);
+            if (auth != null) {
+                h.setRequestProperty("Authorization", auth);
+            }
+            h.setFixedLengthStreamingMode(0);
+            h.setDoOutput(true);
+            h.getOutputStream().close();
+            int code = h.getResponseCode();
+            InputStream in = code >= 400 ? h.getErrorStream() : h.getInputStream();
+            return new String[]{String.valueOf(code), in == null ? "" : read(in)};
+        } finally {
+            h.disconnect();
+        }
     }
 
     private static String read(InputStream in) throws IOException {

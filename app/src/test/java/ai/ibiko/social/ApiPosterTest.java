@@ -27,6 +27,34 @@ public class ApiPosterTest {
         ApiPoster.Sent no = ApiPoster.xSaid("403", "{\"title\":\"Forbidden\",\"detail\":\"You are not permitted to perform this action.\"}");
         assertFalse(no.ok);
         assertTrue(no.why, no.why.contains("not permitted"));
+        ApiPoster.Sent detail = ApiPoster.xSaid("400", "{\"errors\":[{\"detail\":\"One or more parameters was invalid.\"}]}");
+        assertFalse(detail.ok);
+        assertTrue(detail.why, detail.why.contains("parameters was invalid"));
+    }
+
+    @Test
+    public void xUploadsThroughTheCurrentEndpoints() {
+        assertEquals("https://api.x.com/2/media/upload/initialize", ApiPoster.xInitUrl());
+        assertEquals("https://api.x.com/2/media/upload/1880/append", ApiPoster.xAppendUrl("1880"));
+        assertEquals("https://api.x.com/2/media/upload/1880/finalize", ApiPoster.xFinalizeUrl("1880"));
+        assertTrue(ApiPoster.xStatusUrl("1880").contains("command=STATUS") && ApiPoster.xStatusUrl("1880").contains("media_id=1880"));
+        assertFalse(ApiPoster.xInitUrl().contains("upload.twitter.com"));
+        String body = ApiPoster.xInitBody("video/mp4", 1048576, "tweet_video");
+        assertTrue(body, body.contains("\"media_type\":\"video/mp4\"") && body.contains("\"total_bytes\":1048576")
+                && body.contains("\"media_category\":\"tweet_video\""));
+        assertEquals("tweet_video", ApiPoster.xCategory("clip.mp4"));
+        assertEquals("tweet_gif", ApiPoster.xCategory("loop.GIF"));
+        assertEquals("tweet_image", ApiPoster.xCategory("poster.jpg"));
+        assertEquals("1880028106020515840", ApiPoster.mediaId("{\"data\":{\"id\":\"1880028106020515840\",\"media_key\":\"13_1880028106020515840\"}}"));
+        assertEquals("", ApiPoster.mediaId("{\"data\":{\"id\":\"not-a-number\"}}"));
+        assertEquals("", ApiPoster.xProcess("{\"data\":{\"id\":\"1880\",\"expires_after_secs\":86400}}"));
+        assertEquals(null, ApiPoster.xProcess("{\"data\":{\"processing_info\":{\"state\":\"pending\",\"check_after_secs\":5}}}"));
+        assertEquals(5, ApiPoster.xWait("{\"data\":{\"processing_info\":{\"state\":\"pending\",\"check_after_secs\":5}}}"));
+        String refused = ApiPoster.xProcess("{\"data\":{\"processing_info\":{\"state\":\"failed\",\"error\":{\"message\":\"Unsupported video\"}}}}");
+        assertTrue(refused, refused.contains("Unsupported video"));
+        assertTrue(ApiPoster.xTooBig("tweet_image", 6L * 1024 * 1024).contains("5 MB"));
+        assertEquals("", ApiPoster.xTooBig("tweet_image", 1000));
+        assertEquals("", ApiPoster.xTooBig("tweet_video", 20L * 1024 * 1024));
     }
 
     @Test

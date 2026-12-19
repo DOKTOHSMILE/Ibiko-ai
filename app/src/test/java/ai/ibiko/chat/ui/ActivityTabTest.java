@@ -57,6 +57,10 @@ public class ActivityTabTest {
         assertEquals("Facebook", nets.getContentDescription().toString());
         View accounts = root.findViewWithTag("activity_accounts");
         assertNotNull("the connected accounts strip is on the tab", accounts);
+        View hub = root.findViewWithTag("activity_hub");
+        assertNotNull("the activity page is two columns of actions", hub);
+        assertNotNull(root.findViewWithTag("activity_hub_campaigns"));
+        assertNotNull(root.findViewWithTag("activity_hub_results"));
         card.performClick();
         Intent opened = Shadows.shadowOf(a).getNextStartedActivity();
         assertEquals(CampaignActivity.class.getName(), opened.getComponent().getClassName());

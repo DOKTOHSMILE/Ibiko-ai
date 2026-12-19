@@ -102,6 +102,109 @@ public class LibraryActivity extends TabsActivity {
 
         // ------------------------------------------------------------ campaigns
 
+        /** Two columns of the business, the same shape as a profile: a card of rows, an icon and a label, a line between. */
+        private void hub(List<Campaign> all) {
+            int failed = 0;
+            for (Campaign c : all) {
+                failed += CampaignBoard.failed(c);
+            }
+            int clients = 0;
+            try {
+                clients = ai.ibiko.marketing.CustomerStore.of(this).all().size();
+            } catch (RuntimeException ignored) {
+                // the hub still opens
+            }
+            int notices = 0;
+            try {
+                notices = ai.ibiko.main.Notices.unread(this);
+            } catch (RuntimeException ignored) {
+                // the same
+            }
+            LinearLayout columns = new LinearLayout(this);
+            columns.setOrientation(LinearLayout.HORIZONTAL);
+            columns.setTag("activity_hub");
+            LinearLayout left = stack();
+            LinearLayout right = stack();
+            hubRow(left, ai.ibiko.R.drawable.ic_tab_results, "Campaigns · " + all.size(), 0, "activity_hub_campaigns",
+                    () -> startActivity(new Intent(this, CampaignsActivity.class)));
+            hubRow(left, ai.ibiko.R.drawable.ic_people, "Clients · " + clients, 0, "activity_hub_clients",
+                    () -> startActivity(new Intent(this, ClientsActivity.class)));
+            hubRow(left, ai.ibiko.R.drawable.ic_tab_inbox, "Inbox", 0, "activity_hub_inbox",
+                    () -> startActivity(TabBar.intent(this, TabBar.INBOX)));
+            hubRow(left, ai.ibiko.R.drawable.ic_speed, "Results", failed, "activity_hub_results", () -> show(RESULTS));
+            hubRow(left, ai.ibiko.R.drawable.ic_notifications, "Notifications", notices, "activity_hub_notices",
+                    () -> startActivity(new Intent(this, NotificationsActivity.class)));
+            hubRow(right, ai.ibiko.R.drawable.ic_plus, "Create", 0, "activity_hub_create",
+                    () -> startActivity(new Intent(this, CampaignWizardActivity.class)));
+            hubRow(right, ai.ibiko.R.drawable.ic_cube, "Products", 0, "activity_hub_products",
+                    () -> startActivity(new Intent(this, CatalogActivity.class)));
+            hubRow(right, ai.ibiko.R.drawable.ic_media, "Media", 0, "activity_hub_media", () -> show(MEDIA));
+            hubRow(right, ai.ibiko.R.drawable.ic_set_social, "Accounts", 0, "activity_hub_accounts",
+                    () -> startActivity(new Intent(this, SocialActivity.class)));
+            hubRow(right, ai.ibiko.R.drawable.ic_payments, "Deals", 0, "activity_hub_deals",
+                    () -> startActivity(DealsActivity.intent(this)));
+            hubRow(right, ai.ibiko.R.drawable.ic_settings, "Settings", 0, "activity_hub_settings",
+                    () -> startActivity(new Intent(this, SettingsActivity.class)));
+            columns.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            gap.leftMargin = Ui.dp(this, 10);
+            columns.addView(right, gap);
+            body.addView(columns, Ui.wide(this, 8));
+        }
+
+        private LinearLayout stack() {
+            LinearLayout g = new LinearLayout(this);
+            g.setOrientation(LinearLayout.VERTICAL);
+            g.setBackground(Ui.round(this, Ui.CARD, 0, 18));
+            g.setClipToOutline(true);
+            return g;
+        }
+
+        private void hubRow(LinearLayout group, int icon, String label, int badge, String tag, Runnable tap) {
+            if (group.getChildCount() > 0) {
+                android.view.View line = new android.view.View(this);
+                line.setBackgroundColor(Ui.LINE);
+                group.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(this, 1))));
+            }
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(Ui.dp(this, 52));
+            row.setTag(tag);
+            android.widget.FrameLayout mark = new android.widget.FrameLayout(this);
+            ImageView i = new ImageView(this);
+            i.setImageResource(icon);
+            i.setImageTintList(android.content.res.ColorStateList.valueOf(Ui.TEXT));
+            int s = Ui.dp(this, 22);
+            mark.addView(i, new android.widget.FrameLayout.LayoutParams(s, s, Gravity.CENTER));
+            if (badge > 0) {
+                TextView b = new TextView(this);
+                b.setText(badge > 99 ? "99+" : "+" + badge);
+                b.setTextColor(0xFFFFFFFF);
+                b.setTextSize(9);
+                b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                b.setGravity(Gravity.CENTER);
+                int h = Ui.dp(this, 16);
+                b.setMinWidth(h);
+                b.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+                b.setBackground(Ui.round(this, 0xFFE5484D, 0, 8));
+                mark.addView(b, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, h,
+                        Gravity.TOP | Gravity.END));
+            }
+            row.addView(mark, new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
+            TextView t = Ui.text(this, label, 15, Ui.TEXT, false);
+            t.setMaxLines(1);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            tl.leftMargin = Ui.dp(this, 12);
+            row.addView(t, tl);
+            row.setOnClickListener(v -> tap.run());
+            Ui.press(row);
+            int pad = Ui.dp(this, 14);
+            row.setPadding(pad, Ui.dp(this, 12), pad, Ui.dp(this, 12));
+            group.addView(row);
+        }
+
         /** The campaigns: running first, then coming up, then the latest finished; each opens its own page. */
         private void campaigns(List<Campaign> all) {
             long now = System.currentTimeMillis();
@@ -115,10 +218,12 @@ public class LibraryActivity extends TabsActivity {
             List<Campaign> upcoming = CampaignBoard.of(all, CampaignBoard.Bucket.UPCOMING, planning, now);
             List<Campaign> past = CampaignBoard.of(all, CampaignBoard.Bucket.PAST, planning, now);
             if (all.isEmpty()) {
+                hub(all);
                 body.addView(Ui.text(this, "No campaigns yet. Tap + below to plan your first one; it shows here while it runs.",
-                        13, Ui.SUB, false), Ui.wide(this, 4));
+                        13, Ui.SUB, false), Ui.wide(this, 12));
                 return;
             }
+            hub(all);
             accounts();
             section("Running now", running, planning, now, "Nothing is running right now.");
             section("Coming up", upcoming, planning, now, null);
