@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Activity (and the media Library): the top bar, the Campaigns / Results / Media switch, and the scrolling list. -->
+<!-- Activity (and the media Library): the top bar, the Overview / Campaigns / Results / Media switch, and the scrolling list. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/page_root"
     android:layout_width="match_parent"
@@ -18,9 +18,17 @@
         android:paddingBottom="8dp">
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/results_overview"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Overview" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/results_campaigns"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:text="Campaigns" />
 

@@ -20,7 +20,9 @@ import java.io.File;
 import java.util.List;
 
 /**
- * The Activity tab, what the business has going on, in three lists from all campaigns: the campaigns (running first,
+ * The Activity tab, what the business has going on. It opens on the overview, a grid of what to keep an eye on (posts,
+ * customers, new comments, performance, notifications, followers, campaigns, sales, media, accounts), each with its
+ * number and opening where it is shown in full; then three lists from all campaigns: the campaigns (running first,
  * then coming up, each one tap from its page), the results (every post that went out, best first, with its numbers and
  * a link to it) and the media library (every picture and video by the day it was made, each opening with its details
  * and Share, Use again, Edit and Delete).
@@ -32,7 +34,7 @@ public class LibraryActivity extends TabsActivity {
     }
 
     public static final String EXTRA_TAB = Page.EXTRA_TAB;
-    public static final String MEDIA = Page.MEDIA, RESULTS = Page.RESULTS, CAMPAIGNS = Page.CAMPAIGNS;
+    public static final String MEDIA = Page.MEDIA, RESULTS = Page.RESULTS, CAMPAIGNS = Page.CAMPAIGNS, OVERVIEW = Page.OVERVIEW;
 
     public static Intent intent(android.content.Context c, String tab) {
         return Page.intent(c, tab);
@@ -45,11 +47,11 @@ public class LibraryActivity extends TabsActivity {
         }
 
         public static final String EXTRA_TAB = "tab";
-        public static final String MEDIA = "media", RESULTS = "results", CAMPAIGNS = "campaigns";
+        public static final String MEDIA = "media", RESULTS = "results", CAMPAIGNS = "campaigns", OVERVIEW = "overview";
 
         private LinearLayout body;
         private String tab = MEDIA;
-        private TextView campaignsTab, mediaTab, resultsTab;
+        private TextView overviewTab, campaignsTab, mediaTab, resultsTab;
         private TopBar bar;
 
         public static Intent intent(android.content.Context c, String tab) {
@@ -61,16 +63,19 @@ public class LibraryActivity extends TabsActivity {
             super.onCreate(savedInstanceState);
             Ui.init(this);
             String asked = getIntent().getStringExtra(EXTRA_TAB);
-            tab = MEDIA.equals(asked) || RESULTS.equals(asked) ? asked : CAMPAIGNS; // a tab of the app opens on the campaigns
+            // a tab of the app opens on the overview
+            tab = MEDIA.equals(asked) || RESULTS.equals(asked) || CAMPAIGNS.equals(asked) ? asked : OVERVIEW;
             // the frame (top bar, Campaigns / Results / Media, scroll, body) is res/layout/page_results.xml
             LinearLayout root = (LinearLayout) inflate(ai.ibiko.R.layout.page_results);
             root.setBackgroundColor(Ui.BG);
             // the top bar (business, model, chat, menu) is the same on every tab: res/layout/top_bar.xml
             bar = TopBar.bind(this, root, MEDIA.equals(asked) && host.closable(this) ? "Library" : "Activity", () -> show(tab));
-            campaignsTab = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.results_campaigns), false);
+            overviewTab = pill(root.findViewById(ai.ibiko.R.id.results_overview));
+            overviewTab.setOnClickListener(v -> show(OVERVIEW));
+            campaignsTab = pill(root.findViewById(ai.ibiko.R.id.results_campaigns));
             campaignsTab.setOnClickListener(v -> show(CAMPAIGNS));
-            mediaTab = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.results_media), false);
-            resultsTab = Ui.buttonLook(root.findViewById(ai.ibiko.R.id.results_posts), false);
+            mediaTab = pill(root.findViewById(ai.ibiko.R.id.results_media));
+            resultsTab = pill(root.findViewById(ai.ibiko.R.id.results_posts));
             mediaTab.setOnClickListener(v -> show(MEDIA));
             resultsTab.setOnClickListener(v -> show(RESULTS));
             body = root.findViewById(ai.ibiko.R.id.page_body);
@@ -84,20 +89,242 @@ public class LibraryActivity extends TabsActivity {
             show(tab);
         }
 
+        /** One of the four switches: smaller words and padding, so four share a phone's width on one line each. */
+        private TextView pill(TextView b) {
+            Ui.buttonLook(b, false);
+            b.setTextSize(13);
+            b.setPadding(Ui.dp(this, 2), b.getPaddingTop(), Ui.dp(this, 2), b.getPaddingBottom());
+            b.setMaxLines(1);
+            return b;
+        }
+
         private void show(String which) {
             tab = which;
+            overviewTab.setAlpha(OVERVIEW.equals(tab) ? 1f : 0.55f);
             campaignsTab.setAlpha(CAMPAIGNS.equals(tab) ? 1f : 0.55f);
             mediaTab.setAlpha(MEDIA.equals(tab) ? 1f : 0.55f);
             resultsTab.setAlpha(RESULTS.equals(tab) ? 1f : 0.55f);
             body.removeAllViews();
             List<Campaign> all = CampaignRunner.store(this).all();
-            if (CAMPAIGNS.equals(tab)) {
+            if (OVERVIEW.equals(tab)) {
+                overview(all);
+            } else if (CAMPAIGNS.equals(tab)) {
                 campaigns(all);
             } else if (MEDIA.equals(tab)) {
                 media(all);
             } else {
                 results(all);
             }
+        }
+
+        // ------------------------------------------------------------ overview
+
+        /** A followers reading is under way (it reads each account's profile page). */
+        private volatile boolean readingFollowers;
+
+        /**
+         * The overview: two columns of tiles, each a thing to keep an eye on with its number (a red "+n" for what is new),
+         * opening where it is shown in full; under them, the followers of each connected account.
+         */
+        private void overview(List<Campaign> all) {
+            long now = System.currentTimeMillis();
+            ai.ibiko.social.campaign.Results results = CampaignRunner.results(this);
+            ai.ibiko.social.campaign.ActivitySummary s = ai.ibiko.social.campaign.ActivitySummary.of(all, results::of,
+                    CampaignRunner.sales(this).all(), ai.ibiko.social.campaign.ActivitySummary.monthStart(now, java.util.TimeZone.getDefault()));
+            java.util.Set<String> planning = new java.util.HashSet<String>();
+            for (Campaign c : all) {
+                if (ai.ibiko.social.campaign.CampaignDraft.planning(c.id) != null) {
+                    planning.add(c.id);
+                }
+            }
+            int running = CampaignBoard.of(all, CampaignBoard.Bucket.RUNNING, planning, now).size();
+            int customers = ai.ibiko.marketing.CustomerStore.of(this).all().size();
+            final android.content.SharedPreferences seen = getSharedPreferences("ibiko_activity", MODE_PRIVATE);
+            final int talk = s.talk;
+            int newTalk = ai.ibiko.social.campaign.ActivitySummary.unseen(talk, seen.getInt("talk_seen", 0));
+            int unread = ai.ibiko.main.Notices.unread(this);
+            List<ai.ibiko.social.intel.Followers.Reading> followers = ai.ibiko.social.intel.Followers.all(this);
+            long followed = 0, gained = 0;
+            for (ai.ibiko.social.intel.Followers.Reading r : followers) {
+                followed += r.now;
+                gained += r.change();
+            }
+            int connected = 0;
+            for (ai.ibiko.social.SocialAccounts.Account a : ai.ibiko.social.SocialWeb.accounts(this).all()) {
+                if (a.signedIn) {
+                    connected++;
+                }
+            }
+            int files = mediaFiles(all).size();
+
+            LinearLayout left = column(), right = column();
+            left.addView(group(
+                    tile("overview_posts", ai.ibiko.R.drawable.ic_file, "Posts", String.valueOf(s.posts), 0, v -> show(RESULTS)),
+                    tile("overview_customers", ai.ibiko.R.drawable.ic_people, "Customers", String.valueOf(customers), 0,
+                            v -> startActivity(new Intent(this, InboxActivity.class))),
+                    tile("overview_feedback", ai.ibiko.R.drawable.ic_tab_inbox, "Feedback", null, newTalk, v -> {
+                        seen.edit().putInt("talk_seen", talk).apply();
+                        show(RESULTS);
+                    }),
+                    tile("overview_performance", ai.ibiko.R.drawable.ic_usage, "Performance",
+                            s.views > 0 ? ai.ibiko.social.intel.Followers.shown(s.views) + " views" : null, 0, v -> show(RESULTS))));
+            left.addView(group(
+                    tile("overview_notifications", ai.ibiko.R.drawable.ic_notifications, "Notifications", null, unread,
+                            v -> startActivity(new Intent(this, NotificationsActivity.class))),
+                    tile("overview_followers", ai.ibiko.R.drawable.ic_follow_up, "Followers",
+                            followers.isEmpty() ? null : ai.ibiko.social.intel.Followers.shown(followed), (int) Math.max(0, Math.min(gained, 9_999)),
+                            v -> readFollowers())), gap());
+            right.addView(group(
+                    tile("overview_campaigns", ai.ibiko.R.drawable.ic_calendar, "Campaigns", running + " running", 0, v -> show(CAMPAIGNS)),
+                    tile("overview_sales", ai.ibiko.R.drawable.ic_payments, "Sales",
+                            s.sales == 0 ? "none this month" : ai.ibiko.social.campaign.Sales.naira(s.salesTotal), 0,
+                            v -> startActivity(TabBar.intent(this, TabBar.HOME))),
+                    tile("overview_media", ai.ibiko.R.drawable.ic_image, "Media", String.valueOf(files), 0, v -> show(MEDIA))));
+            right.addView(group(
+                    tile("overview_accounts", ai.ibiko.R.drawable.ic_set_social, "Accounts", String.valueOf(connected), 0,
+                            v -> startActivity(new Intent(this, SocialActivity.class))),
+                    tile("overview_experiments", ai.ibiko.R.drawable.ic_branch, "Experiments", null, 0,
+                            v -> startActivity(new Intent(this, ExperimentsActivity.class))),
+                    tile("overview_advertise", ai.ibiko.R.drawable.ic_speed, "Advertise", null, 0,
+                            v -> startActivity(new Intent(this, AdvertiseActivity.class)))), gap());
+            LinearLayout grid = new LinearLayout(this);
+            grid.setTag("activity_overview");
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            grid.addView(left, lp);
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -2, 1f);
+            rp.leftMargin = Ui.dp(this, 8);
+            grid.addView(right, rp);
+            body.addView(grid, Ui.wide(this, 4));
+            if (connected > 0 && !readingFollowers && ai.ibiko.social.intel.Followers.due(this, now)) {
+                startReading(); // once a day, when the overview is opened
+            }
+            followersCard(followers, connected);
+        }
+
+        private LinearLayout column() {
+            LinearLayout c = new LinearLayout(this);
+            c.setOrientation(LinearLayout.VERTICAL);
+            return c;
+        }
+
+        private LinearLayout.LayoutParams gap() {
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+            p.topMargin = Ui.dp(this, 8);
+            return p;
+        }
+
+        /** Tiles in one rounded card, a thin line between them. */
+        private LinearLayout group(android.view.View... tiles) {
+            LinearLayout g = column();
+            g.setBackground(Ui.round(this, Ui.CARD, Ui.LINE, 16));
+            for (int i = 0; i < tiles.length; i++) {
+                if (i > 0) {
+                    android.view.View line = new android.view.View(this);
+                    line.setBackgroundColor(Ui.LINE);
+                    g.addView(line, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1))));
+                }
+                g.addView(tiles[i], new LinearLayout.LayoutParams(-1, -2));
+            }
+            return g;
+        }
+
+        /** One tile: its icon (with a red "+n" when something is new), its name and, after a dot, its number. */
+        private LinearLayout tile(String tag, int icon, String name, String count, int fresh, android.view.View.OnClickListener tap) {
+            LinearLayout row = new LinearLayout(this);
+            row.setTag(tag);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(Ui.dp(this, 56));
+            row.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
+            android.widget.FrameLayout holder = new android.widget.FrameLayout(this);
+            int box = Ui.dp(this, 34);
+            android.widget.FrameLayout.LayoutParams ip = new android.widget.FrameLayout.LayoutParams(Ui.dp(this, ai.ibiko.IconSize.STANDARD), Ui.dp(this, ai.ibiko.IconSize.STANDARD));
+            ip.gravity = Gravity.CENTER;
+            holder.addView(Ui.icon(this, icon, Ui.TEXT, ai.ibiko.IconSize.STANDARD), ip);
+            if (fresh > 0) {
+                TextView badge = Ui.text(this, "+" + fresh, 10, 0xFFFFFFFF, true);
+                badge.setTag(tag + "_new");
+                badge.setGravity(Gravity.CENTER);
+                badge.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+                badge.setBackground(Ui.round(this, 0xFFE53935, 0, 8));
+                android.widget.FrameLayout.LayoutParams bp = new android.widget.FrameLayout.LayoutParams(-2, Ui.dp(this, 16));
+                bp.gravity = Gravity.TOP | Gravity.END;
+                holder.addView(badge, bp);
+            }
+            row.addView(holder, new LinearLayout.LayoutParams(box, box));
+            android.text.SpannableStringBuilder words = new android.text.SpannableStringBuilder(name);
+            if (count != null) {
+                int at = words.length();
+                words.append(" \u2022 ").append(count);
+                words.setSpan(new android.text.style.ForegroundColorSpan(Ui.SUB), at, words.length(), 0);
+            }
+            TextView t = Ui.text(this, "", 15, Ui.TEXT, false);
+            t.setText(words);
+            t.setMaxLines(2);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
+            tl.leftMargin = Ui.dp(this, 10);
+            row.addView(t, tl);
+            row.setContentDescription(name + (count == null ? "" : ", " + count) + (fresh > 0 ? ", " + fresh + " new" : ""));
+            row.setOnClickListener(tap);
+            Ui.press(row);
+            return row;
+        }
+
+        /** Each connected account's followers: the number its profile page showed, and the change since the reading before. */
+        private void followersCard(List<ai.ibiko.social.intel.Followers.Reading> followers, int connected) {
+            body.addView(Cards.label(this, "Followers"), Ui.wide(this, 16));
+            LinearLayout card = Cards.box(this);
+            card.setTag("overview_followers_card");
+            if (connected == 0) {
+                card.addView(Ui.text(this, "Connect an account to see its followers here.", 14, Ui.SUB, false));
+                card.setOnClickListener(v -> startActivity(new Intent(this, SocialActivity.class)));
+            } else if (followers.isEmpty()) {
+                card.addView(Ui.text(this, readingFollowers ? "Reading your profile pages\u2026"
+                        : "No follower number found on your profile pages yet. Tap Followers to read them again.", 14, Ui.SUB, false));
+            } else {
+                long now = System.currentTimeMillis();
+                for (ai.ibiko.social.intel.Followers.Reading r : followers) {
+                    long ch = r.change();
+                    String change = r.before < 0 ? "first reading" : ch == 0 ? "no change" : (ch > 0 ? "+" : "\u2212")
+                            + ai.ibiko.social.intel.Followers.shown(Math.abs(ch)) + " since the last reading";
+                    TextView line = Ui.text(this, CampaignRunner.shown(r.network.name().toLowerCase(java.util.Locale.ROOT)) + ": "
+                            + ai.ibiko.social.intel.Followers.shown(r.now) + " (" + change + ", read "
+                            + ai.ibiko.social.campaign.Library.dayLabel(r.at, now).toLowerCase(java.util.Locale.ROOT) + ")", 14, Ui.TEXT, false);
+                    line.setTag("followers_" + r.network.name().toLowerCase(java.util.Locale.ROOT));
+                    card.addView(line);
+                }
+                if (readingFollowers) {
+                    card.addView(Ui.text(this, "Reading again\u2026", 12, Ui.SUB, false));
+                }
+            }
+            body.addView(card, Ui.wide(this, 4));
+        }
+
+        /** Reads the followers again in the background, then redraws the overview if it is still showing. */
+        private void readFollowers() {
+            if (!readingFollowers) {
+                startReading();
+                show(OVERVIEW);
+            }
+        }
+
+        private void startReading() {
+            readingFollowers = true;
+            final android.content.Context app = getApplicationContext();
+            new Thread(() -> {
+                try {
+                    ai.ibiko.social.intel.Followers.read(app);
+                } catch (RuntimeException e) {
+                    // a page that couldn't be read leaves the last reading as it was
+                } finally {
+                    readingFollowers = false;
+                    runOnUiThread(() -> {
+                        if (!isFinishing() && OVERVIEW.equals(tab)) {
+                            show(OVERVIEW);
+                        }
+                    });
+                }
+            }, "followers").start();
         }
 
         // ------------------------------------------------------------ campaigns
@@ -230,14 +457,19 @@ public class LibraryActivity extends TabsActivity {
          * a phone's gallery shows them. Videos show their first frame, a play button and their length; every tile its
          * size. A tap opens it with its details and Share, Use again, Edit and Delete; Select marks several to delete.
          */
-        private void media(List<Campaign> all) {
-            final List<Library.Media> files = Library.media(all, p -> new File(p).isFile(), (c, it) -> {
+        /** Every picture and video of the campaigns still on the phone, the made videos included (as the Media list shows). */
+        private List<Library.Media> mediaFiles(List<Campaign> all) {
+            return Library.media(all, p -> new File(p).isFile(), (c, it) -> {
                 if (!CampaignRunner.isVideo(c, it)) {
                     return null;
                 }
                 File v = CampaignRunner.madeVideo(host, c, it);
                 return v == null ? null : v.getPath();
             });
+        }
+
+        private void media(List<Campaign> all) {
+            final List<Library.Media> files = mediaFiles(all);
             long bytes = 0;
             int videos = 0;
             for (Library.Media m : files) {

@@ -18,7 +18,7 @@ import org.robolectric.shadows.ShadowLooper;
 import ai.ibiko.social.campaign.Campaign;
 import ai.ibiko.social.campaign.CampaignRunner;
 
-/** The Activity tab opens on the campaigns, the running one first; every tab has the same top bar with the menu. */
+/** The Activity tab opens on the overview; its campaigns list puts the running one first; every tab has the same top bar with the menu. */
 @RunWith(RobolectricTestRunner.class)
 @Config(qualifiers = "w360dp-h720dp-xhdpi")
 public class ActivityTabTest {
@@ -61,6 +61,33 @@ public class ActivityTabTest {
         Intent opened = Shadows.shadowOf(a).getNextStartedActivity();
         assertEquals(CampaignActivity.class.getName(), opened.getComponent().getClassName());
         assertEquals("run1", opened.getStringExtra(CampaignActivity.EXTRA_ID));
+    }
+
+    @Test
+    public void theActivityTabOpensOnTheOverviewWithItsNumbers() throws Exception {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        long now = System.currentTimeMillis();
+        CampaignRunner.store(app).put(running("run2", "Rice week", now));
+        LibraryActivity a = Robolectric.buildActivity(LibraryActivity.class).create().start().resume().visible().get();
+        ShadowLooper.idleMainLooper();
+        View root = a.getWindow().getDecorView();
+        assertNotNull("the overview is the first thing on the tab", root.findViewWithTag("activity_overview"));
+        for (String tile : new String[]{"overview_posts", "overview_customers", "overview_feedback", "overview_performance",
+                "overview_notifications", "overview_followers", "overview_campaigns", "overview_sales", "overview_media",
+                "overview_accounts"}) {
+            assertNotNull(tile + " is on the overview", root.findViewWithTag(tile));
+        }
+        assertEquals("Posts, 1", root.findViewWithTag("overview_posts").getContentDescription().toString());
+        assertEquals("Campaigns, 1 running", root.findViewWithTag("overview_campaigns").getContentDescription().toString());
+        assertEquals("nothing new, no red count", null, root.findViewWithTag("overview_feedback_new"));
+        root.findViewWithTag("overview_feedback").performClick();
+        ShadowLooper.idleMainLooper();
+        assertNotNull("Feedback opens the results", a.getWindow().getDecorView().findViewWithTag("results_periods"));
+        a.getWindow().getDecorView().findViewById(ai.ibiko.R.id.results_overview).performClick();
+        ShadowLooper.idleMainLooper();
+        a.getWindow().getDecorView().findViewWithTag("overview_notifications").performClick();
+        Intent opened = Shadows.shadowOf(a).getNextStartedActivity();
+        assertEquals(NotificationsActivity.class.getName(), opened.getComponent().getClassName());
     }
 
     @Test
