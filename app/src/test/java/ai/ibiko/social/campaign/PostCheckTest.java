@@ -102,4 +102,21 @@ public class PostCheckTest {
                 PostCheck.profile(null, ai.ibiko.social.Platform.FACEBOOK, null));
         assertNull("X with no handle known: searched instead", PostCheck.profile(null, ai.ibiko.social.Platform.X, null));
     }
+
+    @Test
+    public void aLongPostCutAtTheEndOfItsBoxIsStillFound() {
+        StringBuilder post = new StringBuilder("Fresh 12.5kg gas cylinders delivered across Lagos today!");
+        for (int i = 0; i < 40; i++) {
+            post.append(" Line ").append(i).append(" of our full price list for refills and new cylinders.");
+        }
+        String shown = post.substring(0, 700);
+        String fb = page(shown + "\nLINK https://m.facebook.com/story.php?story_fbid=9&id=7\n"
+                + "Yesterday: New stock of blenders at the shop, come and see them today\nLINK https://m.facebook.com/story.php?story_fbid=8&id=7");
+        PostCheck.Seen s = PostCheck.seen(fb, post.toString(), "facebook");
+        assertEquals(Boolean.TRUE, s.found);
+        assertEquals("https://m.facebook.com/story.php?story_fbid=9&id=7", s.url);
+        assertEquals("a different post in the box after is still not this one", Boolean.FALSE, PostCheck.found(
+                page("Fresh 12.5kg gas cylinders delivered across Abuja today!\nLINK https://m.facebook.com/story.php?story_fbid=1&id=7"),
+                post.toString(), "facebook"));
+    }
 }

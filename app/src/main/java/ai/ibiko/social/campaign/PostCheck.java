@@ -45,16 +45,26 @@ public final class PostCheck {
         return out;
     }
 
-    /** The page's words without its LINK lines (a link line sitting inside a post would break the words apart). */
+    /**
+     * Where a post's box ends on the page: the reader closes each post's text with its LINK line, and keeps at most
+     * 700 characters of it, so a long post's words stop there and the next post's begin.
+     */
+    static final String END = "\u2063end";
+
+    /** The page's words, a LINK line marking where one post's box ends ({@link #END}). */
     static String[] pageWords(String page) {
-        StringBuilder b = new StringBuilder();
+        java.util.List<String> out = new java.util.ArrayList<String>();
         for (String line : page.split("\n")) {
-            if (!line.trim().regionMatches(true, 0, "LINK ", 0, 5)) {
-                b.append(line).append('\n');
+            if (line.trim().regionMatches(true, 0, "LINK ", 0, 5)) {
+                out.add(END);
+                continue;
+            }
+            String w = Results.plain(line);
+            if (!w.isEmpty()) {
+                java.util.Collections.addAll(out, w.split(" "));
             }
         }
-        String w = Results.plain(b.toString());
-        return w.isEmpty() ? new String[0] : w.split(" ");
+        return out.toArray(new String[0]);
     }
 
     /** At most this many words of the page between two runs, where a link or mention stood. */
@@ -62,13 +72,13 @@ public final class PostCheck {
     /** A page that cuts a post short ("… See more") must still show this many of its words, word for word. */
     static final int CUT_AT_LEAST = 5;
 
-    /** Where a page cuts a post short: "see more", "show more", "read more", "more", or the page's end. */
+    /** Where a page cuts a post short: "see more", "show more", "read more", "more", the end of its box, or the page's end. */
     static boolean cut(String[] shown, int j) {
         if (j >= shown.length) {
             return true;
         }
         String w = shown[j];
-        if ("more".equals(w)) {
+        if ("more".equals(w) || END.equals(w)) {
             return true;
         }
         return ("see".equals(w) || "show".equals(w) || "read".equals(w)) && j + 1 < shown.length && "more".equals(shown[j + 1]);
@@ -219,6 +229,8 @@ public final class PostCheck {
         java.util.List<String> words = new java.util.ArrayList<String>();
         for (int i = 0; i < lines.length; i++) {
             if (lines[i].trim().regionMatches(true, 0, "LINK ", 0, 5)) {
+                words.add(END);
+                owner.add(i);
                 continue;
             }
             String w = Results.plain(lines[i]);
