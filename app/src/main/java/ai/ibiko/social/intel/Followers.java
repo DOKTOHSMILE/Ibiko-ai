@@ -12,9 +12,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * How many people follow each connected account: the number the account's own profile page shows ("1,234 followers",
- * "1.2K Followers"), read with the user's sign-in at most once a day, and the reading before it, so the change shows.
- * Nothing is guessed: a page that shows no follower number leaves the last reading as it was.
+ * How many people follow each connected account: the number that account's own profile page shows ("1,234 followers",
+ * "1.2K Followers", or the same with the number on the line above the word). Read with that account's sign-in, at most
+ * once a day, and kept next to the reading before it so the change shows. One reading per signed-in account, not one
+ * per network: two pages on Facebook are two numbers, and the total is their sum. Nothing is guessed. A page with no
+ * follower number leaves that account's last reading as it was. Telegram has no follower count, so it is skipped.
  */
 public final class Followers {
     private Followers() {
@@ -23,15 +25,17 @@ public final class Followers {
     private static final String PREFS = "ibiko_followers";
     static final long DAY = 24L * 3600_000L;
 
-    /** "1,234 followers", "1.2K Followers", "Followers: 1,234", "12.5M followers"; the first one found. */
-    private static final Pattern BEFORE = Pattern.compile("(?i)(?<![\\w.,])(\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)\\s*([km])?\\s+followers\\b");
-    private static final Pattern AFTER = Pattern.compile("(?i)\\bfollowers\\s*[:\u00B7]?\\s*(\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)\\s*([km])?(?![\\w])");
+    /** "1,234 followers", "1.2K Followers", "Followers: 1,234", "12.5M followers", "2K subscribers"; the first one found.
+     * "following" is not this: that is how many the account follows. */
+    private static final Pattern BEFORE = Pattern.compile("(?i)(?<![\\w.,])(\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)\\s*([km])?\\s+(?:followers?|subscribers?)\\b");
+    private static final Pattern AFTER = Pattern.compile("(?i)\\b(?:followers?|subscribers?)\\s*[:\u00B7]?\\s*(\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)\\s*([km])?(?![\\w])");
 
     /** The follower number in a page's text, or -1 when it shows none. */
     public static long parse(String text) {
         if (text == null || text.isEmpty()) {
             return -1;
         }
+        text = text.replace('\u00A0', ' ').replace('\u202F', ' ');
         Matcher m = BEFORE.matcher(text);
         if (m.find()) {
             return number(m.group(1), m.group(2));
@@ -48,16 +52,24 @@ public final class Followers {
         return Math.round(v);
     }
 
-    /** One network's readings: the latest, the one before it (-1 when none), and when the latest was taken. */
+    /** One account's readings: the latest, the one before it (-1 when none), and when the latest was taken. */
     public static final class Reading {
         public final Platform network;
         public final long now, before, at;
+        /** The account this reading belongs to, and the name the user gave it. Empty for a number with no account. */
+        public final String account, label;
 
         Reading(Platform network, long now, long before, long at) {
+            this(network, now, before, at, "", "");
+        }
+
+        Reading(Platform network, long now, long before, long at, String account, String label) {
             this.network = network;
             this.now = now;
             this.before = before;
             this.at = at;
+            this.account = account == null ? "" : account;
+            this.label = label == null ? "" : label;
         }
 
         /** Gained (or lost) since the reading before; 0 when there is only one. */
@@ -80,6 +92,22 @@ public final class Followers {
                 return null;
             }
         }
+
+        Reading named(String account, String label) {
+            return new Reading(network, now, before, at, account, label);
+        }
+    }
+
+    /** The followers across these accounts, and the change across them. A loss counts in the change. */
+    public static long[] totals(List<Reading> readings) {
+        long now = 0, change = 0;
+        if (readings != null) {
+            for (Reading r : readings) {
+                now += r.now;
+                change += r.change();
+            }
+        }
+        return new long[]{now, change};
     }
 
     /** A new reading on top of the last one: the last becomes "before" (unless it was taken the same day). */
@@ -95,10 +123,50 @@ public final class Followers {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    /** The latest reading of each network that has one, Facebook first. */
+    /** The latest reading of each signed-in account that has one (not a signed-out account's old number). */
     public static List<Reading> all(Context c) {
         List<Reading> out = new ArrayList<Reading>();
         SharedPreferences p = prefs(c);
+        List<SocialAccounts.Account> accounts;
+        try {
+            accounts = SocialWeb.accounts(c).all();
+        } catch (RuntimeException e) {
+            return legacy(p);
+        }
+        int[] signed = signedOn(accounts);
+        for (SocialAccounts.Account a : accounts) {
+            if (!counts(a)) {
+                continue;
+            }
+            Reading r = Reading.of(a.platform, p.getString(a.id, null));
+            if (r == null && signed[a.platform.ordinal()] == 1) {
+                r = Reading.of(a.platform, p.getString(a.platform.name(), null)); // the old one-per-network reading
+            }
+            if (r != null) {
+                out.add(r.named(a.id, a.label));
+            }
+        }
+        return out;
+    }
+
+    /** How many signed-in accounts each network has, for the old one-number-per-network readings. */
+    private static int[] signedOn(List<SocialAccounts.Account> accounts) {
+        int[] n = new int[Platform.values().length];
+        for (SocialAccounts.Account a : accounts) {
+            if (counts(a)) {
+                n[a.platform.ordinal()]++;
+            }
+        }
+        return n;
+    }
+
+    /** A signed-in account whose profile can have a follower count. Telegram does not. */
+    private static boolean counts(SocialAccounts.Account a) {
+        return a != null && a.signedIn && a.platform != null && a.platform != Platform.TELEGRAM;
+    }
+
+    private static List<Reading> legacy(SharedPreferences p) {
+        List<Reading> out = new ArrayList<Reading>();
         for (Platform n : Platform.values()) {
             Reading r = Reading.of(n, p.getString(n.name(), null));
             if (r != null) {
@@ -114,7 +182,7 @@ public final class Followers {
     }
 
     /** The profile page of an account, or null when Ibiko can't tell which page it is. */
-    static String page(Platform p, String label) {
+    public static String page(Platform p, String label) {
         String h = label == null ? "" : label.trim();
         if (h.matches("@?[A-Za-z0-9._]{2,40}")) {
             return AccountProvider.profileUrl(p, h.replaceFirst("^@", ""));
@@ -130,26 +198,48 @@ public final class Followers {
         long now = System.currentTimeMillis();
         SharedPreferences p = prefs(c);
         p.edit().putLong("tried", now).apply();
-        List<Platform> done = new ArrayList<Platform>();
+        List<SocialAccounts.Account> accounts = SocialWeb.accounts(c).all();
+        int[] signed = signedOn(accounts);
         int found = 0;
-        for (SocialAccounts.Account a : SocialWeb.accounts(c).all()) {
-            if (!a.signedIn || a.platform == Platform.TELEGRAM || done.contains(a.platform)) {
+        for (SocialAccounts.Account a : accounts) {
+            if (!counts(a) || !SocialWeb.accounts(c).on(a.platform, true)) {
                 continue;
             }
             String url = page(a.platform, a.label);
             if (url == null) {
-                continue;
+                continue; // a display name, not a username: there is no page to open
             }
-            done.add(a.platform);
-            long n = parse(SocialWeb.open(c, url, 8000));
+            long n = readOne(c, a, url);
             if (n < 0) {
-                continue;
+                continue; // this account had no number; the next account on the same network is still read
             }
-            Reading r = next(Reading.of(a.platform, p.getString(a.platform.name(), null)), a.platform, n, now);
-            p.edit().putString(a.platform.name(), r.stored()).apply();
+            String previous = p.getString(a.id, null);
+            if (previous == null && signed[a.platform.ordinal()] == 1) {
+                previous = p.getString(a.platform.name(), null);
+            }
+            Reading r = next(Reading.of(a.platform, previous), a.platform, n, now);
+            p.edit().putString(a.id, r.stored()).apply();
             found++;
         }
         return found;
+    }
+
+    /** The profile, with that account's own sign-in, then the account that was in use goes back. */
+    private static long readOne(Context c, SocialAccounts.Account a, String url) {
+        synchronized (SocialWeb.SWITCH) {
+            SocialAccounts.Account before = SocialWeb.accounts(c).inUse(a.platform);
+            boolean switched = before == null || !before.id.equals(a.id);
+            if (switched && !SocialWeb.switchTo(c, a.id)) {
+                return -1;
+            }
+            try {
+                return parse(SocialWeb.open(c, url, 8000));
+            } finally {
+                if (switched && before != null) {
+                    SocialWeb.switchTo(c, before.id);
+                }
+            }
+        }
     }
 
     /** "1,234" or "12.5K". */

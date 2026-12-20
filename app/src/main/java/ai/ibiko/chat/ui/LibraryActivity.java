@@ -144,11 +144,8 @@ public class LibraryActivity extends TabsActivity {
             int newTalk = ai.ibiko.social.campaign.ActivitySummary.unseen(talk, seen.getInt("talk_seen", 0));
             int unread = ai.ibiko.main.Notices.unread(this);
             List<ai.ibiko.social.intel.Followers.Reading> followers = ai.ibiko.social.intel.Followers.all(this);
-            long followed = 0, gained = 0;
-            for (ai.ibiko.social.intel.Followers.Reading r : followers) {
-                followed += r.now;
-                gained += r.change();
-            }
+            long[] totals = ai.ibiko.social.intel.Followers.totals(followers);
+            long followed = totals[0], gained = totals[1];
             int connected = 0;
             for (ai.ibiko.social.SocialAccounts.Account a : ai.ibiko.social.SocialWeb.accounts(this).all()) {
                 if (a.signedIn) {
@@ -278,23 +275,47 @@ public class LibraryActivity extends TabsActivity {
             if (connected == 0) {
                 card.addView(Ui.text(this, "Connect an account to see its followers here.", 14, Ui.SUB, false));
                 card.setOnClickListener(v -> startActivity(new Intent(this, SocialActivity.class)));
-            } else if (followers.isEmpty()) {
-                card.addView(Ui.text(this, readingFollowers ? "Reading your profile pages\u2026"
-                        : "No follower number found on your profile pages yet. Tap Followers to read them again.", 14, Ui.SUB, false));
             } else {
-                long now = System.currentTimeMillis();
-                for (ai.ibiko.social.intel.Followers.Reading r : followers) {
-                    long ch = r.change();
-                    String change = r.before < 0 ? "first reading" : ch == 0 ? "no change" : (ch > 0 ? "+" : "\u2212")
-                            + ai.ibiko.social.intel.Followers.shown(Math.abs(ch)) + " since the last reading";
-                    TextView line = Ui.text(this, CampaignRunner.shown(r.network.name().toLowerCase(java.util.Locale.ROOT)) + ": "
-                            + ai.ibiko.social.intel.Followers.shown(r.now) + " (" + change + ", read "
-                            + ai.ibiko.social.campaign.Library.dayLabel(r.at, now).toLowerCase(java.util.Locale.ROOT) + ")", 14, Ui.TEXT, false);
-                    line.setTag("followers_" + r.network.name().toLowerCase(java.util.Locale.ROOT));
-                    card.addView(line);
+                if (followers.isEmpty()) {
+                    card.addView(Ui.text(this, readingFollowers ? "Reading your profile pages\u2026"
+                            : "No follower number found on your profile pages yet. Tap Followers to read them again.", 14, Ui.SUB, false));
+                } else {
+                    long now = System.currentTimeMillis();
+                    for (ai.ibiko.social.intel.Followers.Reading r : followers) {
+                        long ch = r.change();
+                        String change = r.before < 0 ? "first reading" : ch == 0 ? "no change" : (ch > 0 ? "+" : "\u2212")
+                                + ai.ibiko.social.intel.Followers.shown(Math.abs(ch)) + " since the last reading";
+                        String name = CampaignRunner.shown(r.network.name().toLowerCase(java.util.Locale.ROOT));
+                        if (!r.label.isEmpty()) {
+                            name = name + " \u00B7 " + r.label;
+                        }
+                        TextView line = Ui.text(this, name + ": " + ai.ibiko.social.intel.Followers.shown(r.now) + " (" + change
+                                + ", read " + ai.ibiko.social.campaign.Library.dayLabel(r.at, now).toLowerCase(java.util.Locale.ROOT) + ")",
+                                14, Ui.TEXT, false);
+                        line.setTag("followers_" + (r.account.isEmpty() ? r.network.name().toLowerCase(java.util.Locale.ROOT) : r.account));
+                        card.addView(line);
+                    }
+                    if (readingFollowers) {
+                        card.addView(Ui.text(this, "Reading again\u2026", 12, Ui.SUB, false));
+                    }
                 }
-                if (readingFollowers) {
-                    card.addView(Ui.text(this, "Reading again\u2026", 12, Ui.SUB, false));
+                java.util.HashSet<String> have = new java.util.HashSet<String>();
+                for (ai.ibiko.social.intel.Followers.Reading r : followers) {
+                    have.add(r.account);
+                }
+                for (ai.ibiko.social.SocialAccounts.Account a : ai.ibiko.social.SocialWeb.accounts(this).all()) {
+                    if (!a.signedIn || a.platform == ai.ibiko.social.Platform.TELEGRAM || have.contains(a.id)) {
+                        continue;
+                    }
+                    boolean named = ai.ibiko.social.intel.Followers.page(a.platform, a.label) != null;
+                    if (named && readingFollowers) {
+                        continue; // its page is being read now
+                    }
+                    String why = named ? "no follower number on its profile yet"
+                            : "name it by its @username to count its followers";
+                    TextView line = Ui.text(this, a.platform.shown + " \u00B7 " + a.label + ": " + why, 14, Ui.SUB, false);
+                    line.setTag("followers_need_" + a.id);
+                    card.addView(line);
                 }
             }
             body.addView(card, Ui.wide(this, 4));

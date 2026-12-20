@@ -102,6 +102,7 @@ public final class AccountProvider implements SocialProvider {
             case INSTAGRAM: return "https://www.instagram.com/" + h + "/";
             case FACEBOOK: return "https://m.facebook.com/" + h;
             case REDDIT: return "https://www.reddit.com/user/" + h + "/";
+            case THREADS: return "https://www.threads.com/@" + h;
             default: return p.home;
         }
     }

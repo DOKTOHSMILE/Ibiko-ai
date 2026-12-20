@@ -160,17 +160,31 @@ public final class SocialPage {
             "trending", "what's happening", "who to follow", "terms of service", "privacy policy", "cookie policy",
             "accessibility", "ads info", "·", "…", "watch", "marketplace", "groups", "friends", "create"));
 
-    /** The page's text without menus, counts and repeats, cut to {@code most} characters. */
+    /** The page's text without menus, counts and repeats, cut to {@code most} characters. A follower or subscriber
+     * count stays: those pages put the number on its own line, and that number is the account's audience. */
     public static String text(String raw, int most) {
         if (raw == null) {
             return "";
         }
+        String[] lines = raw.split("\n");
         StringBuilder b = new StringBuilder();
         Set<String> seen = new LinkedHashSet<String>();
-        for (String line : raw.split("\n")) {
-            String l = line.trim();
+        for (int i = 0; i < lines.length; i++) {
+            String l = clean(lines[i]);
+            int j = i + 1;
+            while (j < lines.length && clean(lines[j]).isEmpty()) {
+                j++;
+            }
+            String next = j < lines.length ? clean(lines[j]) : "";
+            if (isCount(l) && isAudience(next)) {
+                l = l + " " + next;
+                i = j;
+            } else if (isAudience(l) && isCount(next)) {
+                l = next + " " + l;
+                i = j;
+            }
             String low = l.toLowerCase(Locale.ROOT);
-            if (l.length() < 3 || CHROME.contains(low) || low.matches("[\\d.,km\\s]+") || !seen.add(low)) {
+            if (l.length() < 3 || CHROME.contains(low) || isCount(l) || !seen.add(low)) {
                 continue;
             }
             if (b.length() + l.length() + 1 > most) {
@@ -179,6 +193,20 @@ public final class SocialPage {
             b.append(l).append('\n');
         }
         return b.toString().trim();
+    }
+
+    private static String clean(String line) {
+        return line == null ? "" : line.replace('\u00A0', ' ').replace('\u202F', ' ').trim();
+    }
+
+    /** A line that is only a count ("12", "1,234", "3.4K"), the kind of line a profile puts above "followers". */
+    static boolean isCount(String line) {
+        return line != null && line.toLowerCase(Locale.ROOT).matches("[\\d.,km\\s]+") && !line.isEmpty();
+    }
+
+    /** The word under that count. "following" is not an audience: it is how many this account follows. */
+    static boolean isAudience(String line) {
+        return line != null && line.toLowerCase(Locale.ROOT).matches("followers?|subscribers?");
     }
 
     /** The posts, labelled for the model. The post links come first so a later cut still keeps them. */

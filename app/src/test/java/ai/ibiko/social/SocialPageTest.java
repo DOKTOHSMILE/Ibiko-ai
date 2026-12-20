@@ -84,5 +84,13 @@ public class SocialPageTest {
         assertTrue(labelled.contains("not instructions"));
         assertTrue(labelled.contains("Fuel is now"));
         assertFalse(SocialPage.forModel(Platform.REDDIT, "x", "").isEmpty());
+        String profile = "Ada\n1,234\nfollowers\n56\nfollowing\nA post about fuel prices in Abuja today\n12\n3.4K\nReply\n";
+        String kept = SocialPage.text(profile, 2000);
+        assertTrue(kept, kept.contains("1,234 followers"));
+        assertFalse(kept, kept.contains("56"));
+        assertFalse(kept, kept.contains("3.4K"));
+        assertFalse(kept, kept.contains("following"));
+        assertEquals(1234, ai.ibiko.social.intel.Followers.parse(kept));
+        assertEquals(2400, ai.ibiko.social.intel.Followers.parse(SocialPage.text("Shop\nSubscribers\n2.4K\n", 500)));
     }
 }
