@@ -24,7 +24,7 @@ public class LatePostsTest {
 
     @Test
     public void aLatePostIsSkippedMovedOrPostedAsChosen() {
-        long now = 10 * LatePosts.DAY_MS;
+        long now = 10 * LatePosts.DAY_MS + 15 * 3_600_000L; // mid-afternoon, so two hours earlier is still today
         long at = now - 2 * 3_600_000L;
         LatePosts.Found f = new LatePosts.Found();
         Campaign.Item skip = due(at);
@@ -48,5 +48,55 @@ public class LatePostsTest {
         assertEquals(LatePosts.POST, LatePosts.mode(c));
         c.latePosts = LatePosts.SKIP;
         assertEquals(LatePosts.SKIP, LatePosts.mode(Campaign.of(c.json())));
+    }
+
+    @Test
+    public void aMissedDayPostsNowInsteadOfHidingOnALaterDay() {
+        java.util.TimeZone was = java.util.TimeZone.getDefault();
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"));
+        try {
+            long now = 10 * LatePosts.DAY_MS + 12 * 3_600_000L;
+            long yesterday = now - LatePosts.DAY_MS;
+            Campaign.Item it = due(yesterday);
+            assertTrue(LatePosts.go(it, LatePosts.TOMORROW, now, new LatePosts.Found()));
+            assertEquals(yesterday, it.at);
+            assertEquals(Campaign.State.PLANNED, it.state);
+        } finally {
+            java.util.TimeZone.setDefault(was);
+        }
+    }
+
+    @Test
+    public void postsLeftOnTheNextDayAfterAGapComeDueNow() {
+        java.util.TimeZone utc = java.util.TimeZone.getTimeZone("UTC");
+        long day = LatePosts.DAY_MS;
+        long start = 10 * day + 9 * 3_600_000L;
+        long now = start + 3 * day + 3 * 3_600_000L; // afternoon of the fourth day
+        Campaign c = new Campaign();
+        c.status = Campaign.Status.ACTIVE;
+        for (int d = 0; d < 6; d++) {
+            if (d == 2) {
+                continue; // the missed day
+            }
+            int n = d == 3 ? 4 : 2;
+            for (int i = 0; i < n; i++) {
+                Campaign.Item it = new Campaign.Item();
+                it.state = d < 3 ? Campaign.State.POSTED : Campaign.State.PLANNED;
+                it.at = start + d * day + i * 3_600_000L;
+                if (d == 3 && i >= 2) {
+                    it.state = Campaign.State.PLANNED;
+                    it.at = now + (i - 1) * 3_600_000L; // still waiting, later today
+                }
+                c.items.add(it);
+            }
+        }
+        assertEquals(2, LatePosts.pullMissedDays(c, now, utc));
+        int due = 0;
+        for (Campaign.Item it : c.items) {
+            if (it.at == now && it.result != null && it.result.contains("goes out now")) {
+                due++;
+            }
+        }
+        assertEquals(2, due);
     }
 }

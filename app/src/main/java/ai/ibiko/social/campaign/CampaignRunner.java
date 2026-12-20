@@ -1235,11 +1235,23 @@ public final class CampaignRunner extends BroadcastReceiver {
         if (online(app)) {
             // posts put off because the phone was offline go now that it isn't, not at their retry time
             for (Campaign camp : store(app).all()) {
-                if (backOnline(camp, now) > 0) {
+                int n = backOnline(camp, now);
+                n += LatePosts.pullMissedDays(camp, now, java.util.TimeZone.getDefault());
+                if (n > 0) {
                     try {
                         store(app).put(camp);
                     } catch (IOException ignored) {
                         // their retry time still comes
+                    }
+                }
+            }
+        } else {
+            for (Campaign camp : store(app).all()) {
+                if (LatePosts.pullMissedDays(camp, now, java.util.TimeZone.getDefault()) > 0) {
+                    try {
+                        store(app).put(camp);
+                    } catch (IOException ignored) {
+                        // the next open still finds them
                     }
                 }
             }

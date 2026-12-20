@@ -61,6 +61,9 @@ public final class LatePosts {
             return false;
         }
         if (TOMORROW.equals(mode)) {
+            if (dayPassed(it.at, now, java.util.TimeZone.getDefault())) {
+                return true; // the day itself was missed: post it now, don't hide it on a later day
+            }
             while (it.at <= now) {
                 it.at += DAY_MS;
             }
@@ -68,6 +71,106 @@ public final class LatePosts {
             return false;
         }
         return true;
+    }
+
+    /** True when {@code at} falls on an earlier calendar day than {@code now}. */
+    static boolean dayPassed(long at, long now, java.util.TimeZone zone) {
+        java.util.TimeZone z = zone == null ? java.util.TimeZone.getDefault() : zone;
+        java.util.Calendar a = java.util.Calendar.getInstance(z);
+        java.util.Calendar b = java.util.Calendar.getInstance(z);
+        a.setTimeInMillis(at);
+        b.setTimeInMillis(now);
+        if (a.get(java.util.Calendar.YEAR) != b.get(java.util.Calendar.YEAR)) {
+            return a.get(java.util.Calendar.YEAR) < b.get(java.util.Calendar.YEAR);
+        }
+        return a.get(java.util.Calendar.DAY_OF_YEAR) < b.get(java.util.Calendar.DAY_OF_YEAR);
+    }
+
+    /**
+     * Posts that missed a day and were left waiting on a later one come due now. A day with nothing, followed by a
+     * heavier day, gives that heavier day's still-waiting posts to the gap. Ones already moved to "the same time
+     * tomorrow" come due too. Returns how many.
+     */
+    public static int pullMissedDays(Campaign camp, long now, java.util.TimeZone zone) {
+        if (camp == null || camp.status != Campaign.Status.ACTIVE || camp.items == null || camp.items.isEmpty()) {
+            return 0;
+        }
+        java.util.TimeZone z = zone == null ? java.util.TimeZone.getDefault() : zone;
+        java.text.SimpleDateFormat key = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+        key.setTimeZone(z);
+        java.util.Map<String, java.util.List<Campaign.Item>> by = new java.util.TreeMap<String, java.util.List<Campaign.Item>>();
+        long min = Long.MAX_VALUE, max = Long.MIN_VALUE;
+        java.util.Map<Integer, Integer> freq = new java.util.HashMap<Integer, Integer>();
+        for (Campaign.Item it : camp.items) {
+            if (it.at < min) {
+                min = it.at;
+            }
+            if (it.at > max) {
+                max = it.at;
+            }
+            String k = key.format(new java.util.Date(it.at));
+            java.util.List<Campaign.Item> list = by.get(k);
+            if (list == null) {
+                list = new java.util.ArrayList<Campaign.Item>();
+                by.put(k, list);
+            }
+            list.add(it);
+        }
+        for (java.util.List<Campaign.Item> list : by.values()) {
+            Integer n = freq.get(list.size());
+            freq.put(list.size(), n == null ? 1 : n + 1);
+        }
+        int usual = 0, best = 0;
+        for (java.util.Map.Entry<Integer, Integer> e : freq.entrySet()) {
+            if (e.getValue() > best || (e.getValue() == best && (usual == 0 || e.getKey() < usual))) {
+                best = e.getValue();
+                usual = e.getKey();
+            }
+        }
+        int missing = 0, pulled = 0;
+        if (usual > 0) {
+            java.util.Calendar cal = java.util.Calendar.getInstance(z);
+            cal.setTimeInMillis(min);
+            String last = key.format(new java.util.Date(max));
+            for (int guard = 0; guard < 800; guard++) {
+                String k = key.format(cal.getTime());
+                java.util.List<Campaign.Item> list = by.get(k);
+                int count = list == null ? 0 : list.size();
+                if (count == 0) {
+                    missing += usual;
+                } else if (missing > 0 && count > usual) {
+                    java.util.List<Campaign.Item> waiting = new java.util.ArrayList<Campaign.Item>();
+                    for (Campaign.Item it : list) {
+                        if (it.state == Campaign.State.PLANNED && it.at > now) {
+                            waiting.add(it);
+                        }
+                    }
+                    waiting.sort((a, b) -> Long.compare(b.at, a.at));
+                    int take = Math.min(missing, Math.min(count - usual, waiting.size()));
+                    for (int i = 0; i < take; i++) {
+                        dueNow(waiting.get(i), now);
+                        pulled++;
+                    }
+                    missing -= take;
+                }
+                if (k.equals(last)) {
+                    break;
+                }
+                cal.add(java.util.Calendar.DATE, 1);
+            }
+        }
+        for (Campaign.Item it : camp.planned()) {
+            if (it.at > now && it.result != null && it.result.startsWith("Moved to the same time the next day")) {
+                dueNow(it, now);
+                pulled++;
+            }
+        }
+        return pulled;
+    }
+
+    private static void dueNow(Campaign.Item it, long now) {
+        it.at = now;
+        it.result = "Its day was missed, so it goes out now.";
     }
 
     /** "40 minutes", "2 hours", "3 days". */
