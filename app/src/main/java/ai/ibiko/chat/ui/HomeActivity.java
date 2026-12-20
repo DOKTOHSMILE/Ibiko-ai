@@ -377,7 +377,7 @@ public class HomeActivity extends TabsActivity {
             LinearLayout more = new LinearLayout(this);
             more.addView(link("Products", new Intent(this, CatalogActivity.class)), new LinearLayout.LayoutParams(0, -2, 1f));
             more.addView(link("Results", LibraryActivity.intent(this, LibraryActivity.RESULTS)), new LinearLayout.LayoutParams(0, -2, 1f));
-            more.addView(link("Accounts", new Intent(this, SettingsSocialActivity.class)), new LinearLayout.LayoutParams(0, -2, 1f));
+            more.addView(link("Accounts", new Intent(this, SocialActivity.class)), new LinearLayout.LayoutParams(0, -2, 1f));
             body.addView(more, Ui.wide(this, 14));
         }
 
