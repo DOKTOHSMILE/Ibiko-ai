@@ -2921,6 +2921,41 @@ public final class ChatPane extends LinearLayout {
                 .show();
     }
 
+    /** The picture or video, and Save under it, so a made picture can be kept in the phone's gallery. */
+    private View mediaWithSave(View media, String path, boolean video, boolean user) {
+        LinearLayout col = new LinearLayout(getContext());
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(user ? Gravity.END : Gravity.START);
+        LayoutParams colLp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        colLp.topMargin = dp(6);
+        colLp.gravity = user ? Gravity.END : Gravity.START;
+        col.setLayoutParams(colLp);
+        col.addView(media);
+        TextView save = plain("Save");
+        save.setTextColor(color(R.color.accent));
+        save.setTextSize(13f);
+        save.setMinHeight(dp(48));
+        save.setGravity(Gravity.CENTER_VERTICAL);
+        save.setPadding(dp(2), 0, dp(2), 0);
+        save.setContentDescription("Save to device");
+        save.setTag("chat_save_media");
+        save.setOnClickListener(v -> {
+            java.io.File f = new java.io.File(path == null ? "" : path);
+            if (!f.isFile()) {
+                android.widget.Toast.makeText(getContext(), "This file isn't on the device any more.",
+                        android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            boolean ok = video ? ai.ibiko.chat.ui.PostShareActivity.videoToGallery(getContext(), f)
+                    : ai.ibiko.chat.ui.PostShareActivity.toGallery(getContext(), f);
+            android.widget.Toast.makeText(getContext(),
+                    ok ? (video ? "Saved to Movies \u203A Ibiko." : "Saved to Pictures \u203A Ibiko.") : "Couldn't save it.",
+                    android.widget.Toast.LENGTH_LONG).show();
+        });
+        col.addView(save);
+        return col;
+    }
+
     private View bubble(ChatBook.Message m) {
         boolean user = "user".equals(m.role);
         if ("planning".equals(m.kind)) {
@@ -2948,14 +2983,14 @@ public final class ChatPane extends LinearLayout {
             });
             image.setContentDescription(user ? "Your picture. Tap to open." : "Picture. Tap to open.");
             LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-            lp.topMargin = dp(6);
             lp.gravity = user ? Gravity.END : Gravity.START;
             image.setLayoutParams(lp);
             image.setOnClickListener(v -> open(ai.ibiko.chat.ui.ImageViewActivity.class, "path", m.body));
-            return image;
+            return mediaWithSave(image, m.body, false, user);
         }
         if ("video".equals(m.kind) && getContext() instanceof android.app.Activity && m.body != null && new java.io.File(m.body).isFile()) {
-            return ai.ibiko.chat.ui.VideoTile.chat((android.app.Activity) getContext(), new java.io.File(m.body));
+            return mediaWithSave(ai.ibiko.chat.ui.VideoTile.chat((android.app.Activity) getContext(), new java.io.File(m.body)),
+                    m.body, true, user);
         }
         if ("video".equals(m.kind) || "audio".equals(m.kind)) {
             TextView tap = plain("audio".equals(m.kind) ? "Audio. Tap to play." : "Video. Tap to play.");

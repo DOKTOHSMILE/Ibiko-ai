@@ -44,16 +44,42 @@ public final class CampaignChart {
         int out, planned, failed, views, reactions, talk;
     }
 
-    /** The campaign's posts by day, in order, with what each day's posts got. */
+    /** The campaign's posts by day, in order, with what each day's posts got. Quiet days stay, so a gap is not hidden. */
     static List<Row> days(Campaign c, Results r, TimeZone zone) {
         Map<String, Row> m = new LinkedHashMap<String, Row>();
-        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("d MMM", java.util.Locale.US);
-        f.setTimeZone(zone);
+        java.text.SimpleDateFormat label = new java.text.SimpleDateFormat("d MMM", java.util.Locale.US);
+        java.text.SimpleDateFormat key = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+        label.setTimeZone(zone);
+        key.setTimeZone(zone);
+        if (c.items == null || c.items.isEmpty()) {
+            return new ArrayList<Row>();
+        }
+        long min = Long.MAX_VALUE, max = Long.MIN_VALUE;
+        for (Campaign.Item it : c.items) {
+            if (it.at < min) {
+                min = it.at;
+            }
+            if (it.at > max) {
+                max = it.at;
+            }
+        }
+        java.util.Calendar cal = java.util.Calendar.getInstance(zone);
+        cal.setTimeInMillis(min);
+        String last = key.format(new java.util.Date(max));
+        for (int guard = 0; guard < 800; guard++) {
+            String k = key.format(cal.getTime());
+            Row row = new Row();
+            row.label = label.format(cal.getTime());
+            m.put(k, row);
+            if (k.equals(last)) {
+                break;
+            }
+            cal.add(java.util.Calendar.DATE, 1);
+        }
         List<Campaign.Item> inOrder = new ArrayList<Campaign.Item>(c.items);
         inOrder.sort((x, y) -> Long.compare(x.at, y.at));
         for (Campaign.Item it : inOrder) {
-            String key = f.format(new java.util.Date(it.at));
-            add(m, key, it, r);
+            add(m, key.format(new java.util.Date(it.at)), it, r);
         }
         return new ArrayList<Row>(m.values());
     }
