@@ -55,4 +55,20 @@ public class SocialPosterTest {
         org.junit.Assert.assertFalse("a page saying 'posted' anywhere is not proof", js.contains("|posted|"));
         org.junit.Assert.assertFalse("Post pressed is never retried (no doubles)", SocialPoster.retryable("gone"));
     }
+
+    @Test
+    public void instagramOnScreenOpensInstagramNotFacebook() {
+        assertEquals("https://www.instagram.com/", SocialPoster.composeUrl(Platform.INSTAGRAM, "A plot in Sapele"));
+        String[] pages = SocialPoster.entryPages(Platform.INSTAGRAM, "A plot in Sapele");
+        assertTrue(pages[0].startsWith("https://www.instagram.com/"));
+        for (String u : pages) {
+            org.junit.Assert.assertFalse(u, u.contains("facebook.com"));
+        }
+        String js = SocialPoster.script("instagram", "A plot in Sapele", null, false, true);
+        assertTrue(js, js.contains("select from computer"));
+        assertTrue(js, js.contains("net=='instagram'?/^(share)$/i"));
+        assertTrue(js, js.endsWith("(\"instagram\",\"A plot in Sapele\",[],false,true)"));
+        String facebook = SocialPoster.script("facebook", "A plot");
+        assertTrue(facebook, facebook.contains("/^(post|share now|publish)$/i"));
+    }
 }

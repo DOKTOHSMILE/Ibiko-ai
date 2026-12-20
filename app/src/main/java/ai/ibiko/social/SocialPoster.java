@@ -91,10 +91,13 @@ public final class SocialPoster {
         return a != null && all.on(p, true);
     }
 
-    /** Where the composer is: X opens it with the words already in; Facebook's is opened from its feed. */
+    /** Where the composer is: X opens it with the words already in; Instagram's is its own site; Facebook's is its feed. */
     static String composeUrl(Platform p, String text) {
         if (p == Platform.X) {
             return "https://x.com/intent/post?text=" + android.net.Uri.encode(text);
+        }
+        if (p == Platform.INSTAGRAM) {
+            return "https://www.instagram.com/";
         }
         return "https://m.facebook.com/";
     }
@@ -200,6 +203,9 @@ public final class SocialPoster {
                 + "return !!byText(/^add more photos?(\\/videos?)?$/i);}"
                 + "if(d.stage==0){var b=box();"
                 + "if(!b&&net=='facebook'&&!comment){var o=byText(/what.?s on your mind|write something/i);if(o){o.click();return 'opening';}}"
+                + "if(!b&&net=='instagram'&&!comment){if(image&&d.img!==2)return att();"
+                + "if(d.img==2){var nx=byText(/^next$/i);if(nx){var nxy=point(row(nx));if(nxy)return 'tap:'+nxy;row(nx).click();return 'opening';}}"
+                + "var cr=byText(/^(new post|create|select from computer)$/i);if(cr){var cxy=point(row(cr));if(cxy)return 'tap:'+cxy;row(cr).click();return 'opening';}}"
                 + "if(!b&&comment){var c=byText(/^(comment|write a comment.*|reply)$/i);if(c){c.click();return 'opening';}}"
                 + "if(!b)return 'waiting';if(image&&!comment&&d.img!==2)return att();if(!anyHas())put(b,text,false);"
                 // the words not in yet (the composer still loading): typed again on the next tick, a few times
@@ -217,6 +223,8 @@ public final class SocialPoster {
                 + "var found=all(sel);if(!found.length)found=all('input[type=file]');var inp=found.length?found[0]:null;"
                 + "if(!inp&&net=='facebook'){var ph=photoRow();"
                 + "if(ph&&(d.opened||0)<4){d.opened=(d.opened||0)+1;var xy=point(row(ph));if(xy)return 'tap:'+xy;row(ph).click();return 'imgopen';}}"
+                + "if(!inp&&net=='instagram'){var ig=byText(/^(select from computer|new post|create)$/i);"
+                + "if(ig&&(d.opened||0)<6){d.opened=(d.opened||0)+1;var ixy=point(row(ig));if(ixy)return 'tap:'+ixy;row(ig).click();return 'imgopen';}}"
                 + "if(!inp){d.it=(d.it||0)+1;return d.it>12?'noimage':'imgwait';}"
                 // every picture of the post at once (window.__dvimgs), else the one picture: one file field takes them all
                 + "try{var L=window.__dvimgs||[{d:window.__dvimg,t:window.__dvtype,n:window.__dvname}];var dt=new DataTransfer();"
@@ -237,13 +245,15 @@ public final class SocialPoster {
                 + "d.pt=(d.pt||0)+1;return d.pt>14?'noimage':'imgload';}"
                 + "if(d.stage==2&&image&&d.img!==2)return att();"
                 // the box can be redrawn empty (Facebook does, after a picture is added): the words go in again, never doubled
-                + "if(d.stage==2){var b2=box();if(b2&&!anyHas()){if((d.rt=(d.rt||0)+1)<=4){put(b2,text,false);return 'retyped';}return 'nottyped';}"
+                + "if(d.stage==2){var b2=box();"
+                + "if(net=='instagram'&&!b2){var nx2=byText(/^next$/i);if(nx2){var nxy2=point(row(nx2));if(nxy2)return 'tap:'+nxy2;row(nx2).click();return 'opening';}return 'waiting';}"
+                + "if(b2&&!anyHas()){if((d.rt=(d.rt||0)+1)<=4){put(b2,text,false);return 'retyped';}return 'nottyped';}"
                 // mbasic is a real form: the file set above goes out with the words, with no React composer in the way
                 + "var classic=q('textarea[name=xc_message]');"
                 + "if(classic&&classic.form&&(!image||(d.field&&d.field.files&&d.field.files.length))){if(!has(classic))put(classic,text,false);"
                 + "classic.form.submit();d.stage=3;return 'clicked';}"
                 // the wide blue Post, not the grey one in the header (that one stays disabled until the words are in)
-                + "function press(){var re=comment?/^(comment|post|reply|send)$/i:/^(post|share now|publish)$/i;"
+                + "function press(){var re=comment?/^(comment|post|reply|send)$/i:(net=='instagram'?/^(share)$/i:/^(post|share now|publish)$/i);"
                 + "var nodes=all('[role=button],button,a,div,span'),grey=null,best=null;"
                 + "for(var i=0;i<nodes.length;i++){var raw=(nodes[i].getAttribute('aria-label')||nodes[i].innerText||'').replace(/\\s+/g,' ').trim();"
                 + "if(!raw||raw.length>20||!re.test(raw)||!vis(nodes[i]))continue;"
@@ -401,7 +411,7 @@ public final class SocialPoster {
         if (!v.ok) {
             return new Result(false, "Not posted: " + v.why);
         }
-        final String net = p == Platform.X ? "x" : "facebook";
+        final String net = p == Platform.X ? "x" : p == Platform.INSTAGRAM ? "instagram" : "facebook";
         String data = null;
         if (image != null && !comment) {
             boolean video = isVideo(image);
@@ -524,6 +534,9 @@ public final class SocialPoster {
     static String[] entryPages(Platform p, String text) {
         if (p == Platform.X) {
             return new String[]{composeUrl(p, text), "https://x.com/compose/post"};
+        }
+        if (p == Platform.INSTAGRAM) {
+            return new String[]{"https://www.instagram.com/", "https://www.instagram.com/create/select/"};
         }
         return new String[]{composeUrl(p, text), "https://mbasic.facebook.com/", "https://m.facebook.com/home.php"};
     }
