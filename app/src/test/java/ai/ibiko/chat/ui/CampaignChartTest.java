@@ -39,6 +39,28 @@ public class CampaignChartTest {
     }
 
     @Test
+    public void aQuietDayStillShows() {
+        Campaign c = new Campaign();
+        long day = 86_400_000L;
+        long start = 1_700_000_000_000L - 1_700_000_000_000L % day + 3_600_000L;
+        Campaign.Item a = new Campaign.Item();
+        a.state = Campaign.State.POSTED;
+        a.at = start;
+        Campaign.Item b = new Campaign.Item();
+        b.state = Campaign.State.PLANNED;
+        b.at = start + 2 * day;
+        c.items.add(a);
+        c.items.add(b);
+        List<CampaignChart.Row> days = CampaignChart.days(c, null, TimeZone.getTimeZone("UTC"));
+        assertEquals(3, days.size());
+        assertEquals(0, days.get(1).out);
+        assertEquals(0, days.get(1).planned);
+        assertEquals(0, days.get(1).failed);
+        assertEquals(1, days.get(0).out);
+        assertEquals(1, days.get(2).planned);
+    }
+
+    @Test
     public void aLongCampaignDrawsOnANarrowCard() {
         // 30 days on a 300px card: labels are thinned out to fit, and drawing never fails
         java.util.List<CampaignChart.Row> rows = new java.util.ArrayList<CampaignChart.Row>();

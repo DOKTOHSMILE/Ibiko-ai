@@ -12,6 +12,21 @@
         android:layout_height="match_parent"
         android:contentDescription="Picture. Pinch to zoom, double-tap to zoom in or out." />
 
+    <TextView
+        android:id="@+id/image_save"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="36dp"
+        android:layout_marginEnd="12dp"
+        android:gravity="center"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:text="Save"
+        android:textColor="#FFFFFFFF"
+        android:textStyle="bold"
+        android:contentDescription="Save to device" />
+
     <ImageButton
         android:id="@+id/image_close"
         android:layout_width="48dp"

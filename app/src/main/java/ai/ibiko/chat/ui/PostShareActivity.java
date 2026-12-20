@@ -301,6 +301,15 @@ public final class PostShareActivity extends Activity {
         }
     }
 
+    /** A still picture's type from its name. Generated chat pictures are PNG; a wrong type makes the gallery refuse them. */
+    static String pictureMime(File picture) {
+        String n = picture.getName().toLowerCase(java.util.Locale.ROOT);
+        if (n.endsWith(".png")) {
+            return "image/png";
+        }
+        return n.endsWith(".webp") ? "image/webp" : "image/jpeg";
+    }
+
     /**
      * The post's picture saved to the phone's gallery (Pictures/Ibiko), once: an app that drops a shared picture, or a
      * post the person makes by hand, can pick it from there. True when it is there.
@@ -322,7 +331,7 @@ public final class PostShareActivity extends Activity {
         }
         android.content.ContentValues v = new android.content.ContentValues();
         v.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name);
-        v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+        v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, pictureMime(picture));
         v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/Ibiko");
         v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
         Uri at = null;

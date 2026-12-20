@@ -60,6 +60,16 @@ public final class MediaPlayActivity extends AppCompatActivity {
             }
             return;
         }
+        TextView save = findViewById(R.id.media_save);
+        if (save != null) {
+            save.setVisibility(android.view.View.VISIBLE);
+            save.setOnClickListener(v -> {
+                boolean ok = videoFile ? PostShareActivity.videoToGallery(this, file) : saveAudio(file);
+                android.widget.Toast.makeText(this, ok
+                        ? (videoFile ? "Saved to Movies \u203A Ibiko." : "Saved to Music \u203A Ibiko.")
+                        : "Couldn't save it.", android.widget.Toast.LENGTH_LONG).show();
+            });
+        }
         Uri uri = Uri.fromFile(file); // played here, never handed to another app
         if (videoFile) {
             video = findViewById(R.id.media_video);
@@ -78,6 +88,45 @@ public final class MediaPlayActivity extends AppCompatActivity {
                 play.setVisibility(android.view.View.VISIBLE);
                 play.setOnClickListener(v -> toggleAudio(uri, play));
             }
+        }
+    }
+
+    /** A recording kept in Music/Ibiko, where the phone's music apps can find it. */
+    private boolean saveAudio(File audio) {
+        String n = audio.getName().toLowerCase(java.util.Locale.ROOT);
+        String mime = n.endsWith(".wav") ? "audio/wav" : n.endsWith(".m4a") ? "audio/mp4"
+                : n.endsWith(".ogg") ? "audio/ogg" : "audio/mpeg";
+        android.content.ContentResolver cr = getContentResolver();
+        android.net.Uri at = null;
+        try {
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.Audio.Media.DISPLAY_NAME, "ibiko-" + audio.getName());
+            v.put(android.provider.MediaStore.Audio.Media.MIME_TYPE, mime);
+            v.put(android.provider.MediaStore.Audio.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_MUSIC + "/Ibiko");
+            v.put(android.provider.MediaStore.Audio.Media.IS_PENDING, 1);
+            at = cr.insert(android.provider.MediaStore.Audio.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+            if (at == null) {
+                return false;
+            }
+            try (java.io.OutputStream o = cr.openOutputStream(at)) {
+                if (o == null) {
+                    cr.delete(at, null, null);
+                    return false;
+                }
+                java.nio.file.Files.copy(audio.toPath(), o);
+            }
+            android.content.ContentValues done = new android.content.ContentValues();
+            done.put(android.provider.MediaStore.Audio.Media.IS_PENDING, 0);
+            cr.update(at, done, null, null);
+            return true;
+        } catch (java.io.IOException | RuntimeException e) {
+            if (at != null) {
+                try {
+                    cr.delete(at, null, null);
+                } catch (RuntimeException ignored) {
+                }
+            }
+            return false;
         }
     }
 

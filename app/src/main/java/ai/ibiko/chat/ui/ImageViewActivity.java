@@ -4,9 +4,11 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -35,10 +37,20 @@ public final class ImageViewActivity extends AppCompatActivity {
         ImageButton close = s.find(R.id.image_close);
         close.setColorFilter(0xFFFFFFFF); // white on the black backdrop
         close.setOnClickListener(v -> finish());
+        TextView save = s.find(R.id.image_save);
         setContentView(root);
         Ui.fitInsets(((android.view.ViewGroup) findViewById(android.R.id.content)).getChildAt(0)); // below the status bar, above the navigation bar
 
         String path = getIntent().getStringExtra(EXTRA_PATH);
+        File file = new File(path == null ? "" : path);
+        if (!file.isFile()) {
+            save.setVisibility(View.GONE);
+        } else {
+            save.setOnClickListener(v -> {
+                boolean ok = PostShareActivity.toGallery(this, file);
+                Toast.makeText(this, ok ? "Saved to Pictures \u203A Ibiko." : "Couldn't save it.", Toast.LENGTH_LONG).show();
+            });
+        }
         Bitmap bitmap = decode(path == null ? "" : path, Math.max(getResources().getDisplayMetrics().widthPixels,
                 getResources().getDisplayMetrics().heightPixels) * 2);
         if (bitmap != null) {
