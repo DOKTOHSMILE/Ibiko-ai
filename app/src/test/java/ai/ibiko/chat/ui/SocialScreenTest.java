@@ -37,6 +37,10 @@ public class SocialScreenTest {
         android.view.View close = find(a.getWindow().getDecorView(), "Back");
         assertNotNull(close);
         assertEquals(48f, close.getHeight() / d, 0.5f);
+        android.view.View posting = find(a.getWindow().getDecorView(), "Posting");
+        assertNotNull(posting);
+        posting.performClick();
+        ShadowLooper.idleMainLooper();
         android.widget.CompoundButton auto = (android.widget.CompoundButton) find(a.getWindow().getDecorView(), "Auto-post on your behalf");
         assertNotNull(auto);
         auto.setChecked(true);

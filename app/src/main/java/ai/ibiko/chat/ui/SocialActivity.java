@@ -19,9 +19,8 @@ import ai.ibiko.social.SocialLimits;
 import ai.ibiko.social.SocialWeb;
 
 /**
- * The user's social accounts: several on each network, one in use at a time (tap another to switch), each signed in on
- * the site itself; what Ibiko has done with each today against its limits, and a Resume when the site showed a
- * warning and the account was paused; the pace (careful or normal) and whether fact checks look at what people post.
+ * Social accounts, in three parts so the page is not one long scroll: the accounts (one card a network), campaigns and
+ * leads, and how posts go out. One account on a network is in use at a time. A paused account offers Resume.
  */
 public final class SocialActivity extends AppCompatActivity implements Refreshable {
     /** Dragged down: redrawn from what is saved now. */
@@ -31,7 +30,13 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
     }
 
     private LinearLayout body;
+    private LinearLayout tabs;
     private SharedPreferences prefs;
+    /** Which part of the screen is showing: accounts, campaigns or posting. */
+    private String page = "accounts";
+    private String drawn = "";
+    /** The recent-activity list is three lines until this is opened. */
+    private boolean showActivity;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -42,6 +47,7 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
         Screen s = Screen.of(this, ai.ibiko.R.layout.screen_social);
         LinearLayout root = s.column();
         body = s.body;
+        tabs = s.find(ai.ibiko.R.id.page_tabs);
         int pad = Ui.dp(this, 16);
         s.title.setText(leadsOnly() ? "Leads" : "Social accounts");
         TabBar.attach(this, root, "");
@@ -99,38 +105,81 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
     private void fill() {
         body.removeCallbacks(refresh);
         planningNow = false;
+        if (!leadsOnly() && !focused && "leads".equals(getIntent().getStringExtra(EXTRA_FOCUS))) {
+            page = "campaigns"; // opened from a lead: that part, not the account list
+        }
         final android.view.View scroller = (android.view.View) body.getParent();
         final int place = scroller == null ? 0 : scroller.getScrollY();
+        final boolean keepPlace = page.equals(drawn);
+        drawn = page;
         if (scroller != null) {
-            scroller.post(() -> scroller.setScrollY(place)); // a redraw keeps the place on the screen
+            final int to = keepPlace ? place : 0;
+            scroller.post(() -> scroller.setScrollY(to));
         }
         body.removeAllViews();
         if (leadsOnly()) {
+            if (tabs != null) {
+                tabs.setVisibility(android.view.View.GONE);
+            }
             KeepOnline.card(this, body); // lead finding stays online while Ibiko is minimised
             leadsScreen();
             return;
         }
-        TextView intro = Ui.text(this, "Sign in on the sites themselves. Ibiko reads with your accounts when you ask (“search X"
-                + " for …”, “what are people saying on Reddit about …”) and in fact checks, and posts and comments for you on"
-                + " Facebook and X after your yes, a little at a time like a person; it stops if a site shows a warning.", 14, Ui.SUB, false);
-        intro.setPadding(Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6), 0);
+        segments();
+        if ("campaigns".equals(page)) {
+            campaigns();
+        } else if ("posting".equals(page)) {
+            posting();
+        } else {
+            accounts();
+        }
+        if (planningNow) {
+            body.postDelayed(refresh, 3000); // the planning line moves on while this screen is open
+        }
+    }
+
+    /** Accounts, Campaigns, Posting: one at a time, so the screen is not one long page. */
+    private void segments() {
+        if (tabs == null) {
+            return;
+        }
+        tabs.setVisibility(android.view.View.VISIBLE);
+        tabs.removeAllViews();
+        String[][] choices = {{"Accounts", "accounts"}, {"Campaigns", "campaigns"}, {"Posting", "posting"}};
+        for (int i = 0; i < choices.length; i++) {
+            final String name = choices[i][0], id = choices[i][1];
+            boolean on = id.equals(page);
+            TextView pill = Ui.text(this, name, 14, on ? Ui.BG : Ui.TEXT, true);
+            pill.setGravity(Gravity.CENTER);
+            pill.setMaxLines(1);
+            pill.setMinHeight(Ui.dp(this, 44));
+            pill.setBackground(Ui.round(this, on ? Ui.TEXT : Ui.FIELD, 0, 22));
+            pill.setContentDescription(name);
+            pill.setOnClickListener(v -> {
+                page = id;
+                fill();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            lp.rightMargin = Ui.dp(this, i == choices.length - 1 ? 0 : 8);
+            tabs.addView(pill, lp);
+        }
+    }
+
+    /** The accounts: one card a network, a short line of what was used today, the rest on the other tabs. */
+    private void accounts() {
+        TextView intro = Ui.text(this, "The checked account is the one Ibiko uses.", 15, Ui.SUB, false);
+        intro.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), Ui.dp(this, 2));
         body.addView(intro);
         SocialAccounts accounts = SocialWeb.accounts(this);
         SocialLimits limits = SocialWeb.limits(this);
         long now = System.currentTimeMillis();
         for (final Platform p : Platform.values()) {
-            LinearLayout card = section(p.shown, icon(p));
             List<SocialAccounts.Account> on = accounts.on(p);
+            LinearLayout card = card();
+            card.addView(networkHead(p));
             for (final SocialAccounts.Account a : on) {
                 String paused = limits.pausedWhy(a.id, now);
-                String state = paused != null ? "Paused: " + paused
-                        : !a.signedIn ? "Signed out: tap Add account to sign in again"
-                        : (a.inUse ? "In use · " : "Tap to use · ") + limits.used(a.id, SocialLimits.Kind.READ, now)
-                                + " of " + limits.cap(p, SocialLimits.Kind.READ, true) + " reads today"
-                                + (ai.ibiko.social.SocialPoster.direct(p == Platform.X ? "x" : p == Platform.FACEBOOK ? "facebook" : "") == null ? ""
-                                        : " · " + limits.used(a.id, SocialLimits.Kind.POST, now) + " of " + limits.cap(p, SocialLimits.Kind.POST, true)
-                                        + " posts · " + limits.used(a.id, SocialLimits.Kind.COMMENT, now) + " of "
-                                        + limits.cap(p, SocialLimits.Kind.COMMENT, true) + " comments");
+                String state = usage(a, p, paused, limits, now);
                 LinearLayout row = row(a.label, a.inUse, state, () -> remove(a), () -> rename(a));
                 row.setContentDescription(a.label + ", " + p.shown + ". " + state);
                 if (!a.inUse) {
@@ -146,7 +195,7 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
                 });
                 card.addView(row);
                 if (a.inUse && a.signedIn && paused == null) {
-                    card.addView(actions(p, a)); // the standard things to do with the account in use
+                    card.addView(actions(p, a));
                 }
                 if (paused != null) {
                     TextView resume = Ui.text(this, "Resume " + a.label, 15, Ui.ACCENT, false);
@@ -166,36 +215,85 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
                     card.addView(resume);
                 }
             }
-            TextView add = Ui.text(this, on.isEmpty() ? "Sign in to " + p.shown : "Add account", 15, Ui.ACCENT, false);
-            add.setGravity(Gravity.CENTER_VERTICAL);
-            add.setMinHeight(Ui.dp(this, 48));
-            Ui.press(add);
-            add.setOnClickListener(v -> startActivity(new Intent(this, SocialLoginActivity.class)
-                    .putExtra(SocialLoginActivity.EXTRA_PLATFORM, p.name())));
-            card.addView(add);
+            card.addView(signIn(p, on.isEmpty() ? "Sign in to " + p.shown : "Add account"));
         }
+    }
 
-        campaigns();
+    /** A short line under the name. The full cap is on Posting, not repeated on every account. */
+    private String usage(SocialAccounts.Account a, Platform p, String paused, SocialLimits limits, long now) {
+        if (paused != null) {
+            String why = paused.length() > 72 ? paused.substring(0, 72) + "\u2026" : paused;
+            return "Paused \u00B7 " + why;
+        }
+        if (!a.signedIn) {
+            return "Signed out \u00B7 tap Add account";
+        }
+        StringBuilder s = new StringBuilder(a.inUse ? "In use" : "Tap to use");
+        s.append(" \u00B7 ").append(limits.used(a.id, SocialLimits.Kind.READ, now)).append(" reads today");
+        if (ai.ibiko.social.SocialPoster.direct(p == Platform.X ? "x" : p == Platform.FACEBOOK ? "facebook" : "") != null) {
+            s.append(" \u00B7 ").append(limits.used(a.id, SocialLimits.Kind.POST, now)).append(" posts");
+        }
+        return s.toString();
+    }
 
-        // ---- posting: how Ibiko posts, the scheduled posts, and what it did
-        LinearLayout posting = section("Posting", ai.ibiko.R.drawable.ic_send);
-        posting.addView(toggle("Post directly from your account", "After your yes, Ibiko types the post into Facebook or X in the"
-                + " account in use and presses Post, then tells you whether the site confirmed it. Off: it opens the app with the"
-                + " post ready, and you press Post.", "social_direct", true), Ui.wide(this, 10));
-        posting.addView(toggle("Auto-post on your behalf", "Posts and comments you ask for go out at once, without asking you"
-                + " first. Still only what you ask for, within the limits below, and never tagging people you didn't name."
-                + " Off: each one waits for your yes.", "social_auto", false), Ui.wide(this, 10));
-        posting.addView(toggle("Three versions to pick from", "A post you ask for is written three ways (professional, personal,"
-                + " short); you pick one before anything goes out.", "post_versions", true), Ui.wide(this, 10));
+    private LinearLayout networkHead(Platform p) {
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 2));
+        ImageView i = new ImageView(this);
+        i.setImageResource(icon(p));
+        i.setColorFilter(Ui.ACCENT);
+        int box = Ui.dp(this, ai.ibiko.IconSize.STANDARD);
+        head.addView(i, new LinearLayout.LayoutParams(box, box));
+        TextView t = Ui.text(this, p.shown, 17, Ui.TEXT, true);
+        t.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        head.addView(t);
+        return head;
+    }
+
+    private TextView signIn(final Platform p, String label) {
+        TextView add = Ui.text(this, label, 15, Ui.ACCENT, false);
+        add.setGravity(Gravity.CENTER_VERTICAL);
+        add.setMinHeight(Ui.dp(this, 48));
+        add.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        Ui.press(add);
+        add.setOnClickListener(v -> startActivity(new Intent(this, SocialLoginActivity.class)
+                .putExtra(SocialLoginActivity.EXTRA_PLATFORM, p.name())));
+        return add;
+    }
+
+    /** A card with room inside it, and a gap before the next one. */
+    private LinearLayout card() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.round(this, Ui.SURFACE, 0, 18));
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 8));
+        body.addView(card, Ui.wide(this, 12));
+        return card;
+    }
+
+    /** How posts go out, what is scheduled, and the pace. One screen, not a wall of notes. */
+    private void posting() {
+        SocialLimits limits = SocialWeb.limits(this);
+        LinearLayout posting = section("How posts go out", ai.ibiko.R.drawable.ic_send);
+        posting.addView(toggle("Post directly from your account", "Ibiko presses Post. Off: the app opens and you press it.",
+                "social_direct", true), Ui.wide(this, 4));
+        posting.addView(toggle("Auto-post on your behalf", "What you ask for goes out without a second yes.",
+                "social_auto", false), Ui.wide(this, 4));
+        posting.addView(toggle("Three versions to pick from", "You choose from three ways of writing the post.",
+                "post_versions", true), Ui.wide(this, 4));
+
+        LinearLayout when = section("Scheduled", ai.ibiko.R.drawable.ic_calendar);
         java.util.List<ai.ibiko.social.PostPlan> plans = ai.ibiko.social.PostAlarm.plans(this);
         java.util.Collections.sort(plans, (x, y) -> Long.compare(x.at, y.at));
         java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT);
-        posting.addView(Ui.text(this, plans.isEmpty() ? "No posts scheduled. Ask: \u201cschedule a Facebook post every Monday at 9\u201d."
-                : "Scheduled (" + plans.size() + ") \u00B7 tap one to cancel it", 14, Ui.SUB, false), Ui.wide(this, 12));
+        when.addView(Ui.text(this, plans.isEmpty() ? "Nothing scheduled."
+                : plans.size() + (plans.size() == 1 ? " post" : " posts") + " \u00B7 tap one to cancel it", 14, Ui.SUB, false),
+                Ui.wide(this, 8));
         for (final ai.ibiko.social.PostPlan plan : plans) {
             LinearLayout r = iconRow(ai.ibiko.R.drawable.ic_calendar, df.format(new java.util.Date(plan.at)) + " \u00B7 " + plan.network
                     + " \u00B7 " + plan.repeatWords(), plan.text);
-            r.setMinimumHeight(Ui.dp(this, 48));
+            r.setMinimumHeight(Ui.dp(this, 56));
             Ui.press(r);
             r.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
                     .setMessage("Cancel this scheduled post?\n\n" + plan.text)
@@ -205,8 +303,9 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
                     })
                     .setNegativeButton("Keep", null)
                     .show());
-            posting.addView(r);
+            when.addView(r);
         }
+
         java.util.List<String> done = new java.util.ArrayList<String>();
         for (String line : ai.ibiko.act.ActionLog.read(getFilesDir())) {
             String[] f = line.split("\t", -1);
@@ -214,24 +313,38 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
                 done.add(line);
             }
         }
-        posting.addView(Ui.text(this, done.isEmpty() ? "Nothing posted from Ibiko yet." : "Recent activity", 14, Ui.SUB, false),
-                Ui.wide(this, 12));
-        for (String line : done) {
-            String[] f = line.split("\t", -1);
-            posting.addView(iconRow(ai.ibiko.R.drawable.ic_history, f[0] + " \u00B7 " + f[1] + " \u00B7 " + f[2] + " \u00B7 " + f[4],
-                    f[5].length() > 120 ? f[5].substring(0, 120) + "\u2026" : f[5]));
+        LinearLayout recent = section("Recent", ai.ibiko.R.drawable.ic_history);
+        recent.addView(Ui.text(this, done.isEmpty() ? "Nothing posted from Ibiko yet." : "The latest things Ibiko did with your accounts.",
+                14, Ui.SUB, false), Ui.wide(this, 8));
+        int shown = showActivity ? done.size() : Math.min(3, done.size());
+        for (int i = 0; i < shown; i++) {
+            String[] f = done.get(i).split("\t", -1);
+            String detail = f[5];
+            boolean noise = detail.contains("buttons:") || detail.contains("composer") || detail.length() > 90;
+            recent.addView(iconRow(ai.ibiko.R.drawable.ic_history, f[0] + " \u00B7 " + f[2] + " \u00B7 " + f[4], noise ? "" : detail));
+        }
+        if (!showActivity && done.size() > 3) {
+            TextView more = Ui.text(this, "Show " + (done.size() - 3) + " earlier", 15, Ui.ACCENT, false);
+            more.setGravity(Gravity.CENTER_VERTICAL);
+            more.setMinHeight(Ui.dp(this, 48));
+            Ui.press(more);
+            more.setOnClickListener(v -> {
+                showActivity = true;
+                fill();
+            });
+            recent.addView(more);
         }
 
-        LinearLayout safe = section("Keeping accounts safe", ai.ibiko.R.drawable.ic_key);
-        safe.addView(Ui.text(this, "Pace", 16, Ui.TEXT, false), Ui.wide(this, 8));
+        LinearLayout safe = section("Pace and limits", ai.ibiko.R.drawable.ic_key);
         LinearLayout pace = new LinearLayout(this);
+        pace.setPadding(0, Ui.dp(this, 8), 0, 0);
         for (final String[] c : new String[][]{{"Careful", "careful"}, {"Normal", "normal"}}) {
             boolean picked = c[1].equals(prefs.getString("social_pace", "normal"));
             TextView pill = Ui.text(this, c[0], 14, picked ? Ui.BG : Ui.TEXT, picked);
             pill.setBackground(Ui.round(this, picked ? Ui.TEXT : Ui.FIELD, 0, 16));
-            pill.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
+            pill.setPadding(Ui.dp(this, 18), 0, Ui.dp(this, 18), 0);
             pill.setGravity(Gravity.CENTER);
-            pill.setMinHeight(Ui.dp(this, 40));
+            pill.setMinHeight(Ui.dp(this, 44));
             pill.setSelected(picked);
             pill.setContentDescription(c[0] + " pace" + (picked ? ", selected" : ""));
             pill.setOnClickListener(v -> {
@@ -243,24 +356,16 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
             lp.rightMargin = Ui.dp(this, 8);
             pace.addView(pill, lp);
         }
-        safe.addView(pace, Ui.wide(this, 6));
-        safe.addView(Ui.text(this, "Normal keeps each account to about a third of what an active person does by hand, with"
-                + " gaps that vary like a person's; Careful halves that. Limits an hour and a day, for reads (X: "
-                + limits.cap(Platform.X, SocialLimits.Kind.READ, false) + " an hour, " + limits.cap(Platform.X, SocialLimits.Kind.READ, true)
-                + " a day). When a site asks for a check or shows a warning, that account stops for 24 hours or until you"
-                + " resume it.", 13, Ui.SUB, false), Ui.wide(this, 8));
-        safe.addView(toggle("Look at what people post in fact checks", "Online fact checks also search your signed-in accounts;"
-                + " posts count as what people say, not as proof.", "social_factcheck", true), Ui.wide(this, 12));
-        TextView only = Ui.text(this, "Posts and comments go out only after your yes (or when a post you scheduled is due), within"
-                + " these limits: on Facebook " + limits.cap(Platform.FACEBOOK, SocialLimits.Kind.POST, true) + " posts and "
-                + limits.cap(Platform.FACEBOOK, SocialLimits.Kind.COMMENT, true) + " comments a day; on X "
-                + limits.cap(Platform.X, SocialLimits.Kind.POST, true) + " posts and " + limits.cap(Platform.X, SocialLimits.Kind.COMMENT, true)
-                + " comments a day. Ibiko never tags people you didn't name.", 13, Ui.SUB, false);
-        only.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 10));
-        safe.addView(only);
-        if (planningNow) {
-            body.postDelayed(refresh, 3000); // the planning line moves on while this screen is open
-        }
+        safe.addView(pace);
+        safe.addView(Ui.text(this, "Careful is half of Normal. A warning pauses that account until you resume it.",
+                14, Ui.SUB, false), Ui.wide(this, 10));
+        safe.addView(Ui.text(this, "A day: Facebook " + limits.cap(Platform.FACEBOOK, SocialLimits.Kind.POST, true) + " posts and "
+                + limits.cap(Platform.FACEBOOK, SocialLimits.Kind.COMMENT, true) + " comments. X "
+                + limits.cap(Platform.X, SocialLimits.Kind.POST, true) + " posts and "
+                + limits.cap(Platform.X, SocialLimits.Kind.COMMENT, true) + " comments. Ibiko never tags people you didn't name.",
+                14, Ui.SUB, false), Ui.wide(this, 6));
+        safe.addView(toggle("Look at what people post in fact checks", "Fact checks may read posts. Posts are claims, not proof.",
+                "social_factcheck", true), Ui.wide(this, 8));
     }
 
     /**
@@ -269,10 +374,8 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
      */
     private void campaigns() {
         LinearLayout card = section("Campaigns", ai.ibiko.R.drawable.ic_calendar);
-        card.addView(toggle("Run campaigns", "Give Ibiko a short brief (your business, the offer, who it's for) and it plans"
-                + " the whole campaign: themes, a dated post calendar with words and a picture for each, and searches for people"
-                + " who need what you offer. You approve the plan once; then posts go out by themselves from the accounts you"
-                + " chose, within each account's daily limits.", "social_campaigns", false), Ui.wide(this, 4));
+        card.addView(toggle("Run campaigns", "A short brief becomes a plan you approve once. Then it posts itself.",
+                "social_campaigns", false), Ui.wide(this, 4));
         if (!prefs.getBoolean("social_campaigns", false)) {
             return;
         }
@@ -306,8 +409,8 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
         card.addView(add);
         int products = ai.ibiko.social.campaign.CampaignRunner.catalog(this).all().size();
         LinearLayout catalog = iconRow(ai.ibiko.R.drawable.ic_image, "Products",
-                products == 0 ? "Add what you sell, with photos and prices: campaigns show the real thing"
-                        : products + (products == 1 ? " product" : " products") + " · photos and prices campaigns use");
+                products == 0 ? "Photos and prices campaigns can show"
+                        : products + (products == 1 ? " product" : " products"));
         catalog.setMinimumHeight(Ui.dp(this, 52));
         Ui.press(catalog);
         catalog.setOnClickListener(v -> startActivity(new Intent(this, CatalogActivity.class)));
@@ -405,10 +508,9 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
         // replies to people who spoke to the business first (they are waiting for an answer), then leads by fit
         waiting.sort((x, y) -> x.kind != y.kind ? (x.kind == ai.ibiko.social.campaign.Lead.Kind.REPLY ? -1 : 1)
                 : Double.compare(y.fit, x.fit));
-        card.addView(Ui.text(this, waiting.isEmpty() ? "No leads waiting. While a campaign runs, Ibiko looks for people who"
-                + " need your offer about every 45 minutes (Ibiko has to be running, with a brain)." + (sent > 0 ? " Sent so far: " + sent + "." : "")
-                : waiting.size() + " waiting, best fit first · tap one to read the post and the reply drafted for it"
-                + (sent > 0 ? " · " + sent + " sent" : ""), 13, Ui.SUB, false), Ui.wide(this, 8));
+        card.addView(Ui.text(this, waiting.isEmpty() ? "No leads yet. A running campaign looks for people who need your offer."
+                + (sent > 0 ? " Sent so far: " + sent + "." : "")
+                : waiting.size() + " waiting, best fit first" + (sent > 0 ? " \u00B7 " + sent + " sent" : ""), 14, Ui.SUB, false), Ui.wide(this, 8));
         followUps(card);
         for (int i = 0; i < waiting.size() && i < 30; i++) {
             final ai.ibiko.social.campaign.Lead l = waiting.get(i);
@@ -656,10 +758,10 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
         }
     }
 
-    /** The standard actions for the account in use: write a post, open the profile, see what people say. */
-    private LinearLayout actions(final Platform p, final SocialAccounts.Account a) {
+    /** The standard actions for the account in use. They scroll sideways so a narrow phone doesn't crush them. */
+    private android.view.View actions(final Platform p, final SocialAccounts.Account a) {
         LinearLayout row = new LinearLayout(this);
-        row.setPadding(0, 0, 0, Ui.dp(this, 6));
+        row.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
         boolean posts = p == Platform.FACEBOOK || p == Platform.X;
         if (posts) {
             row.addView(chip(ai.ibiko.R.drawable.ic_edit, "Write a post", () -> ask("Write a " + p.shown + " post about ")));
@@ -674,7 +776,10 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
         if (p != Platform.TELEGRAM) {
             row.addView(chip(ai.ibiko.R.drawable.ic_search, "Trending", () -> ask("What's trending on " + p.shown + "?")));
         }
-        return row;
+        android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.addView(row);
+        return scroll;
     }
 
     /** Back to the chat with words ready in the message box, for the user to finish and send. */
@@ -702,7 +807,7 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
         if (cur == null) {
             return; // no campaign: nothing finds leads
         }
-        card.addView(Ui.text(this, "Leads from posts written in the last:", 13, Ui.SUB, false), Ui.wide(this, 4));
+        card.addView(Ui.text(this, "Posts from the last", 14, Ui.SUB, false), Ui.wide(this, 8));
         android.widget.HorizontalScrollView sv = new android.widget.HorizontalScrollView(this);
         sv.setHorizontalScrollBarEnabled(false);
         LinearLayout row = new LinearLayout(this);
@@ -742,7 +847,7 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
         TextView t = Ui.text(this, label, 13, Ui.TEXT, false);
         t.setPadding(Ui.dp(this, 6), 0, 0, 0);
         c.addView(t);
-        c.setMinimumHeight(Ui.dp(this, 40));
+        c.setMinimumHeight(Ui.dp(this, 44));
         c.setContentDescription(label);
         Ui.press(c);
         c.setOnClickListener(v -> tap.run());
@@ -756,7 +861,8 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
     private LinearLayout iconRow(int icon, String title, String under) {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        r.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        r.setMinimumHeight(Ui.dp(this, 52));
         ImageView i = new ImageView(this);
         i.setImageResource(icon);
         i.setColorFilter(Ui.ACCENT);
@@ -764,9 +870,12 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
         words.setPadding(Ui.dp(this, 12), 0, 0, 0);
-        words.addView(Ui.text(this, title, 14, Ui.TEXT, false));
+        words.addView(Ui.text(this, title, 15, Ui.TEXT, false));
         if (under != null && !under.isEmpty()) {
-            words.addView(Ui.text(this, under, 13, Ui.SUB, false));
+            TextView sub = Ui.text(this, under, 14, Ui.SUB, false);
+            sub.setMaxLines(2);
+            sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            words.addView(sub);
         }
         r.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
         return r;
@@ -775,7 +884,7 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
     private LinearLayout section(String name, int icon) {
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 6), Ui.dp(this, 20), Ui.dp(this, 6), Ui.dp(this, 6));
+        head.setPadding(Ui.dp(this, 2), Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 8));
         ImageView i = new ImageView(this);
         i.setImageResource(icon);
         i.setColorFilter(Ui.ACCENT);
@@ -787,21 +896,21 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(Ui.round(this, Ui.SURFACE, 0, 20));
-        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4));
-        body.addView(card, Ui.wide(this, 4));
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 10));
+        body.addView(card, Ui.wide(this, 8));
         return card;
     }
 
     private LinearLayout row(String what, boolean inUse, String under, final Runnable remove, final Runnable rename) {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setMinimumHeight(Ui.dp(this, 52));
+        r.setMinimumHeight(Ui.dp(this, 64));
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
-        words.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        words.setPadding(0, Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10));
         LinearLayout name = new LinearLayout(this);
         name.setGravity(Gravity.CENTER_VERTICAL);
-        name.addView(Ui.text(this, what, 15, Ui.TEXT, false));
+        name.addView(Ui.text(this, what, 16, Ui.TEXT, false));
         if (inUse) {
             ImageView check = new ImageView(this); // the standard check mark: the account in use
             check.setImageResource(ai.ibiko.R.drawable.ic_check);
@@ -812,7 +921,10 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
             name.addView(check, lp);
         }
         words.addView(name);
-        words.addView(Ui.text(this, under, 13, Ui.SUB, false));
+        TextView sub = Ui.text(this, under, 14, Ui.SUB, false);
+        sub.setMaxLines(2);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        words.addView(sub);
         r.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
         ImageView edit = new ImageView(this);
         edit.setImageResource(ai.ibiko.R.drawable.ic_edit);
@@ -838,13 +950,13 @@ public final class SocialActivity extends AppCompatActivity implements Refreshab
     private android.view.View toggle(String title, String about, final String key, boolean def) {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12)); // as in Settings: air around each switch
-        r.setMinimumHeight(Ui.dp(this, 56));
+        r.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
+        r.setMinimumHeight(Ui.dp(this, 64));
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
         words.setPadding(0, 0, Ui.dp(this, 16), 0);
         words.addView(Ui.text(this, title, 16, Ui.TEXT, false));
-        words.addView(Ui.text(this, about, 13, Ui.SUB, false), Ui.wide(this, 4));
+        words.addView(Ui.text(this, about, 14, Ui.SUB, false), Ui.wide(this, 4));
         r.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
         final com.google.android.material.switchmaterial.SwitchMaterial sw = new com.google.android.material.switchmaterial.SwitchMaterial(this);
         sw.setChecked(prefs.getBoolean(key, def));

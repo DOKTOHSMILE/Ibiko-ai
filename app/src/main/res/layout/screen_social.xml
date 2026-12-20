@@ -38,6 +38,16 @@
             android:layout_height="1dp" />
     </LinearLayout>
 
+    <LinearLayout
+        android:id="@+id/page_tabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="8dp" />
+
     <androidx.core.widget.NestedScrollView
         android:id="@+id/page_scroll"
         android:layout_width="match_parent"
