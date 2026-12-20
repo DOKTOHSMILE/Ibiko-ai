@@ -182,7 +182,7 @@ public final class Followers {
     }
 
     /** The profile page of an account, or null when Ibiko can't tell which page it is. */
-    static String page(Platform p, String label) {
+    public static String page(Platform p, String label) {
         String h = label == null ? "" : label.trim();
         if (h.matches("@?[A-Za-z0-9._]{2,40}")) {
             return AccountProvider.profileUrl(p, h.replaceFirst("^@", ""));
