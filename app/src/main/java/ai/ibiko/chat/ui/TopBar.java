@@ -162,7 +162,7 @@ final class TopBar {
             case "Clients and reports": to = ClientsActivity.class; break;
             case "Notifications": to = NotificationsActivity.class; break;
             case "Your business": to = BusinessSetupActivity.class; break;
-            case "Social accounts": to = SettingsSocialActivity.class; break;
+            case "Social accounts": to = SocialActivity.class; break;
             case "Autopilot and limits": to = SettingsAutonomyActivity.class; break;
             case "Payments": to = PaymentsActivity.class; break;
             default: to = SettingsActivity.class; break;

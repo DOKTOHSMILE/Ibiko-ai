@@ -155,6 +155,7 @@ public class LibraryActivity extends TabsActivity {
             int files = mediaFiles(all).size();
 
             LinearLayout left = column(), right = column();
+            // one card a column, six rows each, so the two sides line up instead of staggered stacks
             left.addView(group(
                     tile("overview_posts", ai.ibiko.R.drawable.ic_file, "Posts", String.valueOf(s.posts), 0, v -> show(RESULTS)),
                     tile("overview_customers", ai.ibiko.R.drawable.ic_people, "Customers", String.valueOf(customers), 0,
@@ -164,26 +165,24 @@ public class LibraryActivity extends TabsActivity {
                         show(RESULTS);
                     }),
                     tile("overview_performance", ai.ibiko.R.drawable.ic_usage, "Performance",
-                            s.views > 0 ? ai.ibiko.social.intel.Followers.shown(s.views) + " views" : null, 0, v -> show(RESULTS))));
-            left.addView(group(
+                            s.views > 0 ? ai.ibiko.social.intel.Followers.shown(s.views) + " views" : null, 0, v -> show(RESULTS)),
                     tile("overview_notifications", ai.ibiko.R.drawable.ic_notifications, "Notifications", null, unread,
                             v -> startActivity(new Intent(this, NotificationsActivity.class))),
                     tile("overview_followers", ai.ibiko.R.drawable.ic_follow_up, "Followers",
                             followers.isEmpty() ? null : ai.ibiko.social.intel.Followers.shown(followed), (int) Math.max(0, Math.min(gained, 9_999)),
-                            v -> readFollowers())), gap());
+                            v -> readFollowers())));
             right.addView(group(
                     tile("overview_campaigns", ai.ibiko.R.drawable.ic_calendar, "Campaigns", running + " running", 0, v -> show(CAMPAIGNS)),
                     tile("overview_sales", ai.ibiko.R.drawable.ic_payments, "Sales",
                             s.sales == 0 ? "none this month" : ai.ibiko.social.campaign.Sales.naira(s.salesTotal), 0,
                             v -> startActivity(TabBar.intent(this, TabBar.HOME))),
-                    tile("overview_media", ai.ibiko.R.drawable.ic_image, "Media", String.valueOf(files), 0, v -> show(MEDIA))));
-            right.addView(group(
+                    tile("overview_media", ai.ibiko.R.drawable.ic_image, "Media", String.valueOf(files), 0, v -> show(MEDIA)),
                     tile("overview_accounts", ai.ibiko.R.drawable.ic_set_social, "Accounts", String.valueOf(connected), 0,
                             v -> startActivity(new Intent(this, SocialActivity.class))),
                     tile("overview_experiments", ai.ibiko.R.drawable.ic_branch, "Experiments", null, 0,
                             v -> startActivity(new Intent(this, ExperimentsActivity.class))),
                     tile("overview_advertise", ai.ibiko.R.drawable.ic_speed, "Advertise", null, 0,
-                            v -> startActivity(new Intent(this, AdvertiseActivity.class)))), gap());
+                            v -> startActivity(new Intent(this, AdvertiseActivity.class)))));
             LinearLayout grid = new LinearLayout(this);
             grid.setTag("activity_overview");
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
@@ -202,12 +201,6 @@ public class LibraryActivity extends TabsActivity {
             LinearLayout c = new LinearLayout(this);
             c.setOrientation(LinearLayout.VERTICAL);
             return c;
-        }
-
-        private LinearLayout.LayoutParams gap() {
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-            p.topMargin = Ui.dp(this, 8);
-            return p;
         }
 
         /** Tiles in one rounded card, a thin line between them. */
@@ -644,18 +637,31 @@ public class LibraryActivity extends TabsActivity {
                     body.addView(why, Ui.wide(this, 8));
                 }
             }
-            TextView tests = Ui.button(this, "Experiments: which version sells", false);
+            LinearLayout tools = new LinearLayout(this);
+            tools.setTag("results_tools");
+            TextView tests = Ui.button(this, "Experiments", false);
             tests.setTag("results_experiments");
+            tests.setContentDescription("Experiments: which version sells");
             tests.setOnClickListener(v -> startActivity(new Intent(this, ExperimentsActivity.class)));
-            body.addView(tests, Ui.wide(this, 8));
-            TextView ads = Ui.button(this, "Advertise with a budget", false);
+            TextView ads = Ui.button(this, "Advertise", false);
             ads.setTag("results_ads");
+            ads.setContentDescription("Advertise with a budget");
             ads.setOnClickListener(v -> startActivity(new Intent(this, AdvertiseActivity.class)));
-            body.addView(ads, Ui.wide(this, 8));
-            TextView local = Ui.button(this, "Google: listing, posts and reviews", false);
+            TextView local = Ui.button(this, "Google", false);
             local.setTag("results_local");
+            local.setContentDescription("Google: listing, posts and reviews");
             local.setOnClickListener(v -> startActivity(new Intent(this, LocalSearchActivity.class)));
-            body.addView(local, Ui.wide(this, 8));
+            Ui.oneLine(tests);
+            Ui.oneLine(ads);
+            Ui.oneLine(local);
+            tools.addView(tests, new LinearLayout.LayoutParams(0, -2, 1f));
+            LinearLayout.LayoutParams mid = new LinearLayout.LayoutParams(0, -2, 1f);
+            mid.leftMargin = Ui.dp(this, 8);
+            tools.addView(ads, mid);
+            LinearLayout.LayoutParams end = new LinearLayout.LayoutParams(0, -2, 1f);
+            end.leftMargin = Ui.dp(this, 8);
+            tools.addView(local, end);
+            body.addView(tools, Ui.wide(this, 8));
             Results res = CampaignRunner.results(this);
             List<Library.Row> rows = new java.util.ArrayList<Library.Row>();
             for (Library.Row r : Library.results(all, res)) {
