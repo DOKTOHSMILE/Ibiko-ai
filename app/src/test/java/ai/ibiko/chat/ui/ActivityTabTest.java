@@ -2,6 +2,7 @@ package ai.ibiko.chat.ui;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Intent;
@@ -57,10 +58,7 @@ public class ActivityTabTest {
         assertEquals("Facebook", nets.getContentDescription().toString());
         View accounts = root.findViewWithTag("activity_accounts");
         assertNotNull("the connected accounts strip is on the tab", accounts);
-        View hub = root.findViewWithTag("activity_hub");
-        assertNotNull("the activity page is two columns of actions", hub);
-        assertNotNull(root.findViewWithTag("activity_hub_campaigns"));
-        assertNotNull(root.findViewWithTag("activity_hub_results"));
+        assertNull("the icon menu lives on the overview, not a second time here", root.findViewWithTag("activity_hub"));
         card.performClick();
         Intent opened = Shadows.shadowOf(a).getNextStartedActivity();
         assertEquals(CampaignActivity.class.getName(), opened.getComponent().getClassName());
