@@ -2982,6 +2982,9 @@ public final class ChatPane extends LinearLayout {
                 }
             });
             image.setContentDescription(user ? "Your picture. Tap to open." : "Picture. Tap to open.");
+            LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+            lp.gravity = user ? Gravity.END : Gravity.START;
+            image.setLayoutParams(lp);
             image.setOnClickListener(v -> open(ai.ibiko.chat.ui.ImageViewActivity.class, "path", m.body));
             return mediaWithSave(image, m.body, false, user);
         }
