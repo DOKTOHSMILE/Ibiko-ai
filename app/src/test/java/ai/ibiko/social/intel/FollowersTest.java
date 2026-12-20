@@ -16,6 +16,13 @@ public class FollowersTest {
         assertEquals(12_500_000, Followers.parse("12.5M followers"));
         assertEquals(87, Followers.parse("Followers: 87"));
         assertEquals(318, Followers.parse("318 Followers, 40 Following, 12 Posts"));
+        assertEquals(1234, Followers.parse("1,234\nfollowers"));
+        assertEquals(1, Followers.parse("1 follower"));
+        assertEquals(2000, Followers.parse("2K subscribers"));
+        assertEquals(87, Followers.parse("Subscribers: 87"));
+        assertEquals(1234, Followers.parse("1,234\u00A0followers"));
+        assertEquals(-1, Followers.parse("40 Following"));
+        assertEquals(-1, Followers.parse("56 following"));
     }
 
     @Test
@@ -51,9 +58,25 @@ public class FollowersTest {
     }
 
     @Test
+    public void theTotalAddsEveryAccount() {
+        Followers.Reading facebook = Followers.next(null, Platform.FACEBOOK, 1000, 0);
+        Followers.Reading instagram = Followers.next(null, Platform.INSTAGRAM, 250, 0);
+        Followers.Reading x = Followers.next(Followers.next(null, Platform.X, 40, 0), Platform.X, 55, Followers.DAY);
+        long[] totals = Followers.totals(java.util.Arrays.asList(facebook, instagram, x));
+        assertEquals(1305, totals[0]);
+        assertEquals(15, totals[1]);
+        assertEquals(0, Followers.totals(null)[0]);
+    }
+
+    @Test
     public void theProfilePageOfEachAccount() {
         assertEquals("https://www.instagram.com/adaskitchen/", Followers.page(Platform.INSTAGRAM, "@adaskitchen"));
+        assertEquals("https://x.com/ada_obi", Followers.page(Platform.X, "@ada_obi"));
+        assertEquals("https://www.threads.com/@shop", Followers.page(Platform.THREADS, "shop"));
         assertEquals("https://m.facebook.com/me/", Followers.page(Platform.FACEBOOK, "Ada Obi"));
+        assertEquals("https://www.reddit.com/user/me/", Followers.page(Platform.REDDIT, "Ada Obi"));
         assertNull(Followers.page(Platform.X, "Ada Obi"));
+        assertNull(Followers.page(Platform.INSTAGRAM, "Ada Obi"));
+        assertNull(Followers.page(Platform.THREADS, "Ada Obi"));
     }
 }
