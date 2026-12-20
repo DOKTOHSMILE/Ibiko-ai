@@ -12,6 +12,9 @@ public class FollowersTest {
     @Test
     public void readsTheNumberAsPagesWriteIt() {
         assertEquals(1234, Followers.parse("Ada's Kitchen\n1,234 followers \u00B7 56 following"));
+        assertEquals(4500, Followers.parse("Valentine Inetanbor\n4.5K followers \u00B7 615 following"));
+        assertEquals(133, Followers.parse("193 Following 133 Followers"));
+        assertEquals(133, Followers.parse("Chief Everything Officer\n193 Following\n133 Followers"));
         assertEquals(1200, Followers.parse("1.2K Followers"));
         assertEquals(12_500_000, Followers.parse("12.5M followers"));
         assertEquals(87, Followers.parse("Followers: 87"));
@@ -78,5 +81,24 @@ public class FollowersTest {
         assertNull(Followers.page(Platform.X, "Ada Obi"));
         assertNull(Followers.page(Platform.INSTAGRAM, "Ada Obi"));
         assertNull(Followers.page(Platform.THREADS, "Ada Obi"));
+    }
+
+    @Test
+    public void xTakesTheSignedInProfileLinkNotTheHomeTimeline() {
+        String home = "For you\nSomeone else\n4.2K Followers\nPROFILE https://x.com/Doktoh_smile?s=11";
+        assertEquals("https://x.com/Doktoh_smile", Followers.profileLink(Platform.X, home));
+        assertEquals("https://x.com/Doktoh_smile", Followers.urlFor(Platform.X, "Valentine Inetanbor", home));
+        assertEquals("https://x.com/Doktoh_smile", Followers.profileLink(Platform.X, "PROFILE https://twitter.com/Doktoh_smile/"));
+        assertNull(Followers.profileLink(Platform.X, "PROFILE https://x.com/home"));
+        assertNull(Followers.profileLink(Platform.X, "PROFILE https://x.com/explore"));
+        assertNull(Followers.profileLink(Platform.X, "PROFILE https://x.com/i/flow/login"));
+        assertNull(Followers.profileLink(Platform.X, "PROFILE https://x.com/settings"));
+        assertNull(Followers.profileLink(Platform.X, "no profile tab"));
+        assertNull(Followers.profileLink(Platform.FACEBOOK, "PROFILE https://x.com/Doktoh_smile"));
+        assertNull(Followers.urlFor(Platform.X, "Ada Obi", "PROFILE https://x.com/home"));
+        assertEquals("https://m.facebook.com/me/", Followers.urlFor(Platform.FACEBOOK, "Ada Obi", null));
+        assertNull(Followers.urlFor(Platform.INSTAGRAM, "Ada Obi", home));
+        assertEquals(4200, Followers.parse(home)); // the home text is not what gets counted; the profile link is
+        assertEquals(133, Followers.parse("193 Following\n133 Followers\nPROFILE https://x.com/Doktoh_smile"));
     }
 }

@@ -193,6 +193,50 @@ public final class Followers {
         return p == Platform.REDDIT ? "https://www.reddit.com/user/me/" : null;
     }
 
+    /** X's own tabs, which are not a person's handle. */
+    private static final Pattern X_RESERVED = Pattern.compile(
+            "(?i)^(home|explore|search|settings|i|messages|notifications|compose|intent)$");
+
+    /**
+     * The signed-in profile link a header read wrote as {@code PROFILE <href>}. X only: the home timeline also shows
+     * other people's follower counts, so the tab link is opened and that profile is what gets counted. Null when the
+     * link is missing or is a reserved tab (home, explore, …).
+     */
+    public static String profileLink(Platform p, String header) {
+        if (p != Platform.X || header == null || header.isEmpty()) {
+            return null;
+        }
+        Matcher m = Pattern.compile("(?m)^PROFILE\\s+(https?://\\S+)").matcher(header);
+        String href = null;
+        while (m.find()) {
+            href = m.group(1);
+        }
+        if (href == null) {
+            return null;
+        }
+        String bare = href.split("[?#]")[0];
+        Matcher h = Pattern.compile("(?i)^https?://(?:www\\.)?(?:mobile\\.)?(?:x|twitter)\\.com/([A-Za-z0-9_]{1,15})/?$").matcher(bare);
+        if (!h.find()) {
+            return null;
+        }
+        String handle = h.group(1);
+        if (X_RESERVED.matcher(handle).matches()) {
+            return null;
+        }
+        return "https://x.com/" + handle;
+    }
+
+    /** A profile Ibiko can open: a known page, or X, whose handle is read from the signed-in profile tab. */
+    public static boolean countable(Platform p, String label) {
+        return page(p, label) != null || p == Platform.X;
+    }
+
+    /** The page to count: the known profile, or (for X) the profile link found on the signed-in home tab. */
+    static String urlFor(Platform p, String label, String homeHeader) {
+        String url = page(p, label);
+        return url != null ? url : profileLink(p, homeHeader);
+    }
+
     /** Reads every signed-in account's profile page (on a worker thread: it uses the network) and keeps what it shows. */
     public static int read(Context c) {
         long now = System.currentTimeMillis();
@@ -206,8 +250,8 @@ public final class Followers {
                 continue;
             }
             String url = page(a.platform, a.label);
-            if (url == null) {
-                continue; // a display name, not a username: there is no page to open
+            if (url == null && a.platform != Platform.X) {
+                continue; // a display name on a network with no "my profile" page and no profile tab to read
             }
             long n = readOne(c, a, url);
             if (n < 0) {
@@ -233,7 +277,12 @@ public final class Followers {
                 return -1;
             }
             try {
-                return parse(SocialWeb.open(c, url, 8000));
+                String target = url != null ? url : profileLink(a.platform, SocialWeb.header(c, a.platform.home));
+                if (target == null) {
+                    return -1; // the signed-in profile tab was not on the page
+                }
+                // the header, not the post list: a post read throws away "133 Followers" once two posts are drawn
+                return parse(SocialWeb.header(c, target));
             } finally {
                 if (switched && before != null) {
                     SocialWeb.switchTo(c, before.id);

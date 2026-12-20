@@ -638,6 +638,18 @@ public final class SocialWeb {
             + "seen[g]=1;links.push('LINK '+clean(g));}"
             + "return t+(links.length?'\\n'+links.join('\\n'):'');})()";
 
+    /**
+     * The top of the page, not its posts. {@link #READ_PAGE} drops the header once two posts are drawn, and that header
+     * is where a profile writes "4.5K followers" or "133 Followers". X's own profile tab is kept as a last line
+     * {@code PROFILE <href>} so a display name can still be opened.
+     */
+    static final String READ_HEADER = "(function(){var t=document.body?(document.body.innerText||''):'';"
+            + "t=t.slice(0,4000);"
+            + "var a=document.querySelector('a[data-testid=\"AppTabBar_Profile_Link\"]')"
+            + "||document.querySelector('a[aria-label=\"Profile\"]');"
+            + "var h=a&&a.href?String(a.href).split('?')[0].split('#')[0]:'';"
+            + "return h?t+'\\nPROFILE '+h:t;})()";
+
     /** How many post links the page has drawn so far. */
     static final String DRAWN = "(function(){var n=0,as=document.links||[];for(var i=0;i<as.length;i++){var l=(as[i].href||'')"
             + ".toLowerCase();if(l.indexOf('/posts/')>=0||l.indexOf('/permalink/')>=0||l.indexOf('story.php')>=0"
@@ -657,6 +669,24 @@ public final class SocialWeb {
     }
 
     static String[] load(Context c, final Platform p, final String url, long budget) {
+        return load(c, p, url, budget, false);
+    }
+
+    /**
+     * The top of a signed-in page (the profile header a post read drops) and, when that page has the account's own
+     * profile tab, a last line {@code PROFILE <href>}. For follower counts. Blocking: call it off the main thread.
+     */
+    public static String header(Context c, String url) {
+        for (Platform p : Platform.values()) {
+            if (p.owns(url)) {
+                String[] got = load(c, p, url, 15_000L, true);
+                return got == null || got[1] == null ? "" : got[1];
+            }
+        }
+        return "";
+    }
+
+    static String[] load(Context c, final Platform p, final String url, long budget, boolean header) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             throw new IllegalStateException("reading a page blocks: call it off the main thread");
         }
@@ -665,6 +695,7 @@ public final class SocialWeb {
         final CountDownLatch done = new CountDownLatch(1);
         final String[] out = new String[2];
         final WebView[] holder = new WebView[1];
+        final String script = header ? READ_HEADER : READ_PAGE;
         main.post(() -> {
             try {
                 WebView w = new WebView(app);
@@ -711,11 +742,16 @@ public final class SocialWeb {
                         final long began = android.os.SystemClock.uptimeMillis();
                         final boolean[] scrolled = {false};
                         final Runnable[] look = new Runnable[1];
-                        final Runnable read = () -> view.evaluateJavascript(READ_PAGE, v -> {
+                        final Runnable read = () -> view.evaluateJavascript(script, v -> {
                             out[0] = view.getUrl();
                             out[1] = unjson(v);
                             done.countDown();
                         });
+                        if (header) {
+                            // the follower number is in the profile header; scrolling would only bring in other posts
+                            main.postDelayed(read, SETTLE_MS);
+                            return;
+                        }
                         look[0] = () -> view.evaluateJavascript(DRAWN, v -> {
                             int drawn;
                             try {
@@ -751,7 +787,7 @@ public final class SocialWeb {
             CountDownLatch late = new CountDownLatch(1);
             main.post(() -> {
                 try {
-                    holder[0].evaluateJavascript(READ_PAGE, v -> {
+                    holder[0].evaluateJavascript(script, v -> {
                         out[0] = holder[0].getUrl();
                         out[1] = unjson(v);
                         late.countDown();
