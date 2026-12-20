@@ -45,4 +45,12 @@ public class VideoUploadTest {
         m.read(1_000 + 20 * mb, 60_000);
         assertEquals("kept under 100% until the network says it's done", 0.99f, m.done(), 0.001f);
     }
+
+    @Test
+    public void xVideosGoToTheV2UploadThatTakesTheAccountsToken() {
+        assertEquals("https://api.x.com/2/media/upload", ApiPoster.X_UPLOAD);
+        String body = ApiPoster.xInit(1_048_576, "video/mp4");
+        assertEquals("{\"media_type\":\"video/mp4\",\"total_bytes\":1048576,\"media_category\":\"tweet_video\"}", body);
+        assertTrue(ai.ibiko.brain.MiniJson.obj(ai.ibiko.brain.MiniJson.parse(body)).containsKey("total_bytes"));
+    }
 }

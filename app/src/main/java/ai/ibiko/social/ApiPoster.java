@@ -33,6 +33,8 @@ public final class ApiPoster {
     public static final String THREADS_TOKEN = "threads_token";
     static final String THREADS_NAME = "threads_name", THREADS_API = "https://graph.threads.net/v1.0/";
     static final String GRAPH = "https://graph.facebook.com/v21.0/", X_API = "https://api.x.com/2/";
+    /** Chunked upload. A file sent as one photo, or all at once, is what X refuses. */
+    static final String X_UPLOAD = "https://api.x.com/2/media/upload";
 
     /** What the network said: posted (with the post's link), or why not. */
     public static final class Sent {
@@ -987,24 +989,29 @@ public final class ApiPoster {
 
     /** Where an X upload starts, continues, finishes and is checked. The old command=INIT form is refused. */
     static String xInitUrl() {
-        return X_API + "media/upload/initialize";
+        return X_UPLOAD + "/initialize";
     }
 
     static String xAppendUrl(String id) {
-        return X_API + "media/upload/" + id + "/append";
+        return X_UPLOAD + "/" + id + "/append";
     }
 
     static String xFinalizeUrl(String id) {
-        return X_API + "media/upload/" + id + "/finalize";
+        return X_UPLOAD + "/" + id + "/finalize";
     }
 
     static String xStatusUrl(String id) {
-        return X_API + "media/upload?command=STATUS&media_id=" + enc(id);
+        return X_UPLOAD + "?command=STATUS&media_id=" + enc(id);
     }
 
     /** The JSON body that opens an upload. */
     static String xInitBody(String mime, long bytes, String category) {
         return "{\"media_type\":\"" + mime + "\",\"total_bytes\":" + bytes + ",\"media_category\":\"" + category + "\"}";
+    }
+
+    /** A video initialize body: the type, the size, and tweet_video. */
+    static String xInit(long bytes, String mime) {
+        return xInitBody(mime, bytes, "tweet_video");
     }
 
     /** tweet_video, tweet_gif or tweet_image, from the file's name. */
@@ -1126,7 +1133,7 @@ public final class ApiPoster {
             ready = xProcess(watched);
         }
         if (ready == null) {
-            return new String[]{"", "X said: the upload did not finish in time. Try again."};
+            return new String[]{"", "X said: the video was still being processed; it is tried again later"};
         }
         if (!ready.isEmpty()) {
             return new String[]{"", ready};
