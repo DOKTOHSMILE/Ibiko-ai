@@ -37,12 +37,17 @@ public final class Passage {
     public final List<PromptReader.Hidden> hidden = new ArrayList<PromptReader.Hidden>();
     /** This brain's lightweight model, when one is loaded. Null keeps the frozen neural match. */
     ai.ibiko.ibiko1.neural.LiteFrame ranker;
+    /** Each stem, and the sentences that use it. Built once, so a question is a lookup. */
+    private final Map<String, List<Integer>> where;
+    /** Said when the question is about this text and the text never says. */
+    static final String NOT_SAID = "The text does not say.";
 
     private Passage(String text, String question, long at) {
         this.text = text;
         this.question = question;
         this.at = at;
         this.sentences = split(text);
+        this.where = index(sentences);
         this.names = names(text);
         this.words = mainWords(sentences);
     }
@@ -137,6 +142,30 @@ public final class Passage {
         for (Map.Entry<String, Integer> e : all) {
             if (out.size() < 5 && (e.getValue() > 1 || out.size() < 2)) {
                 out.add(e.getKey());
+            }
+        }
+        return out;
+    }
+
+    /** Stem to sentence numbers, once. A stem used twice in one sentence is listed once. */
+    private static Map<String, List<Integer>> index(List<String> sentences) {
+        Map<String, List<Integer>> out = new HashMap<String, List<Integer>>();
+        for (int i = 0; i < sentences.size(); i++) {
+            Set<String> seen = new HashSet<String>();
+            for (String w : EncyclopediaQA.words(sentences.get(i))) {
+                if (EncyclopediaQA.STOP.contains(w) || w.length() <= 2 || w.matches("\\d+")) {
+                    continue;
+                }
+                String stem = EncyclopediaQA.stem(w);
+                if (!seen.add(stem)) {
+                    continue;
+                }
+                List<Integer> list = out.get(stem);
+                if (list == null) {
+                    list = new ArrayList<Integer>();
+                    out.put(stem, list);
+                }
+                list.add(i);
             }
         }
         return out;
@@ -403,27 +432,27 @@ public final class Passage {
             return null;
         }
         // a question that names nothing in the text isn't about it
-        Set<String> mine = new HashSet<String>();
-        for (String s : sentences) {
-            for (String w : EncyclopediaQA.words(s)) {
-                mine.add(EncyclopediaQA.stem(w));
-            }
-        }
         int shared = 0;
         for (String w : EncyclopediaQA.words(q)) {
-            if (!EncyclopediaQA.STOP.contains(w) && w.length() > 2 && mine.contains(EncyclopediaQA.stem(w))) {
+            if (!EncyclopediaQA.STOP.contains(w) && w.length() > 2 && where.containsKey(EncyclopediaQA.stem(w))) {
                 shared++;
             }
         }
         boolean named = false;
-        String low = q.toLowerCase(Locale.ROOT);
+        String low = q.toLowerCase(Locale.ROOT).replaceAll("[?.!]+$", "").trim();
         for (String n : names) {
             for (String part : n.toLowerCase(Locale.ROOT).split("\\s+")) {
                 named |= part.length() > 2 && low.matches("(?s).*\\b" + Pattern.quote(part) + "\\b.*");
             }
         }
-        if (!named && shared < 2) {
+        boolean person = aboutPerson(low);
+        boolean bare = low.matches("why|why not");
+        if (!named && !person && !bare && shared < 2) {
             return null; // a question about the world that shares a word with the text isn't about the text
+        }
+        // why, what they wanted, who stood in the way: the sentence that says it, or a plain gap
+        if (storyAsk(low) && (named || person || bare)) {
+            return narrative(low);
         }
         // its roles first: "who started the company?" from "Ada Tunde started the company in 2019"
         List<String> said = named();
@@ -445,7 +474,103 @@ public final class Passage {
             }
         }
         EncyclopediaQA.Found f = new EncyclopediaQA(null).from(as, nameWords, q);
-        return f != null ? f.text : closest(q);
+        if (f != null) {
+            return f.text;
+        }
+        String near = closest(q);
+        if (near != null) {
+            return near;
+        }
+        if ((named || person) && !hits(low)) {
+            return NOT_SAID;
+        }
+        return null;
+    }
+
+    /** A why, a want, or who stood in the way. Other questions stay on the sentence finder. */
+    private static boolean storyAsk(String low) {
+        return low.matches("(?s)why\\b.*")
+                || low.matches("(?s)what did .{0,80}\\b(want|hope|need|try|eat|drink|say|do)\\b.*")
+                || low.matches("(?s)who .{0,40}\\b(accus\\w*|stop\\w*|oppos\\w*|block\\w*|refus\\w*|betray\\w*)\\b.*");
+    }
+
+    /** "She" or "he" in the question means the person this text already talks about. */
+    private boolean aboutPerson(String low) {
+        String t = " " + text.toLowerCase(Locale.ROOT).replaceAll("[^a-z' ]", " ") + " ";
+        if (low.matches("(?s).*\\b(she|her)\\b.*") && (t.contains(" she ") || t.contains(" her "))) {
+            return true;
+        }
+        return low.matches("(?s).*\\b(he|him|his)\\b.*") && (t.contains(" he ") || t.contains(" him ") || t.contains(" his "));
+    }
+
+    /**
+     * The one section a story question uses. A want, a because, or the person who stood in the way, from the
+     * sentence that says it. When none does, the gap is said. Nothing is filled in.
+     */
+    private String narrative(String low) {
+        if (low.matches("(?s)why\\b.*")) {
+            int line = best(low, "(?i).*\\b(because|so that|in order to)\\b.*");
+            return line < 0 ? NOT_SAID : sentences.get(line);
+        }
+        if (low.matches("(?s)what did .{0,80}\\b(want|hope|need|try)\\b.*")) {
+            int line = best(low, "(?i).*\\b(wanted|hoped|wished|needed|tried)\\b.*");
+            return line < 0 ? NOT_SAID : sentences.get(line);
+        }
+        if (low.matches("(?s)who .{0,40}\\b(accus\\w*|stop\\w*|oppos\\w*|block\\w*|refus\\w*|betray\\w*)\\b.*")) {
+            int line = best(low, "(?i).*\\b(accused|stopped|refused|blocked|opposed|betrayed)\\b.*");
+            return line < 0 ? NOT_SAID : sentences.get(line);
+        }
+        // "what did she eat?": the name being in the text is not an answer. The verb has to be.
+        String verb = low.replaceFirst("(?s).*\\b(eat|drink|say|do)\\b.*", "$1");
+        if (verb.equals(low) || !where.containsKey(EncyclopediaQA.stem(verb))) {
+            return NOT_SAID;
+        }
+        int line = best(low, "(?i).*\\b" + verb + "\\w*\\b.*");
+        return line < 0 ? NOT_SAID : sentences.get(line);
+    }
+
+    /** The sentence matching {@code must} (or any sentence) that shares the most of the question's stems. -1 when none. */
+    private int best(String low, String must) {
+        int best = -1;
+        int top = 0;
+        for (int i = 0; i < sentences.size(); i++) {
+            if (must != null && !sentences.get(i).matches(must)) {
+                continue;
+            }
+            int n = 0;
+            for (String w : EncyclopediaQA.words(low)) {
+                if (EncyclopediaQA.STOP.contains(w) || w.length() <= 2) {
+                    continue;
+                }
+                List<Integer> at = where.get(EncyclopediaQA.stem(w));
+                if (at != null && at.contains(i)) {
+                    n++;
+                }
+            }
+            if (must != null) {
+                n++; // a sentence of the right kind beats one that merely shares a word
+            }
+            if (n > top) {
+                top = n;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** Whether any content word of the question is in the text. */
+    private boolean hits(String low) {
+        for (String w : EncyclopediaQA.words(low)) {
+            if (!EncyclopediaQA.STOP.contains(w) && w.length() > 2 && where.containsKey(EncyclopediaQA.stem(w))) {
+                return true;
+            }
+        }
+        for (String n : names) {
+            if (low.contains(n.toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
