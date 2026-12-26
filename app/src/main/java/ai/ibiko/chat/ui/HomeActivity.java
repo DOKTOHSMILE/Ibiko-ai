@@ -56,17 +56,9 @@ public class HomeActivity extends TabsActivity {
         /** In the "ibiko" settings: whether Ibiko opens on Home once a business is set up. */
         public static final String FIRST = "home_first";
 
-        /** Whether Ibiko opens on Home: a business or campaign is set up, and the person hasn't turned it off. */
+        /** The chat is the app's main screen. Campaigns stay in the menu; they no longer open in front of the chat. */
         public static boolean opensFirst(android.content.Context c) {
-            if (!c.getSharedPreferences("ibiko", MODE_PRIVATE).getBoolean(FIRST, true)) {
-                return false;
-            }
-            try {
-                return !ai.ibiko.social.campaign.CampaignRunner.brands(c).all().isEmpty()
-                        || !ai.ibiko.social.campaign.CampaignRunner.store(c).all().isEmpty();
-            } catch (RuntimeException e) {
-                return false; // never keeps the app from opening
-            }
+            return c == null;
         }
 
         private LinearLayout body;

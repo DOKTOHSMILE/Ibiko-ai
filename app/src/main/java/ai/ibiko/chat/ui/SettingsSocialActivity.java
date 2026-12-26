@@ -32,8 +32,6 @@ public class SettingsSocialActivity extends SettingsActivity {
                 BusinessSetupActivity.class), Ui.wide(this, 10));
         g.addView(action("Home", "Your goal and sales, what needs a tap, today's posts; Sold, reply drafts, stop everything",
                 () -> startActivity(TabBar.intent(this, TabBar.HOME))), Ui.wide(this, 10));
-        g.addView(toggle("Open Ibiko on Home", "Once a business is set up, Ibiko opens on Home; the chat is one tap away",
-                HomeActivity.FIRST, true, null), Ui.wide(this, 4));
         g.addView(toggle("Show advanced tools in the menu", "Workspace and the Ibiko network in the chat menu; they are always in Settings \u203a Advanced",
                 Advanced.SHOW, false, null), Ui.wide(this, 4));
         g.addView(link("Autopilot", "How much Ibiko does alone: spending limits, permissions, what always needs your tap",
