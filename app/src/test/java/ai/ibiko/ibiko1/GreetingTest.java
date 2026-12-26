@@ -25,6 +25,17 @@ public class GreetingTest {
     }
 
     @Test
+    public void aHelloThatAlsoAsksKeepsTheQuestion() {
+        assertEquals(null, Ibiko1.afterGreeting("Hello"));
+        assertEquals(null, Ibiko1.afterGreeting("Hello there"));
+        assertEquals(null, Ibiko1.afterGreeting("Good morning"));
+        assertEquals(null, Ibiko1.afterGreeting("Good morning Ada"));
+        assertEquals("how are you?", Ibiko1.afterGreeting("Hello, how are you?"));
+        assertEquals("what's the time?", Ibiko1.afterGreeting("Hi, what's the time?"));
+        assertEquals("Good evening Ada.", Ibiko1.hello("Ada", 19));
+    }
+
+    @Test
     public void anUnreachableApiIsTold() {
         assertTrue(ai.ibiko.MainActivity.unreachable("I couldn't reach brewkeg.dev (Unable to resolve host \"brewkeg.dev\")"));
         assertFalse(ai.ibiko.MainActivity.unreachable("the model refused"));

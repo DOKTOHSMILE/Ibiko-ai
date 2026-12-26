@@ -1041,6 +1041,15 @@ public final class Ibiko1 {
      * up.
      */
     public void answer(final String asIs) {
+        // "Hello, how are you?": the hello and the question, not a greeting that swallows the question
+        final String beside = inquiry == null && disputed == null && ratingQuestion == null ? afterGreeting(asIs) : null;
+        if (beside != null) {
+            int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+            leadIn = hello(host.pilotName(), hour);
+            greeted++;
+            answer(beside);
+            return;
+        }
         // the same said another way ("what's today?", "much appreciated"): understood by meaning with the sentence
         // encoder and read as the plain form Ibiko v1 already answers well (Intents), before anything else reads it,
         // so the conversation sees only the plain form; real questions never match, and an answer to Ibiko's own
@@ -2346,6 +2355,37 @@ public final class Ibiko1 {
             "Hi" + who + ", I'm here. What's on your mind?",
         };
         return again[(times - 1) % again.length];
+    }
+
+    /**
+     * The question that follows a hello ("Hello, how are you?" → "how are you?"), or null when the message is only a
+     * greeting ("Hello", "Hello there", "Good morning Ada").
+     */
+    static String afterGreeting(String message) {
+        if (message == null) {
+            return null;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                "(?i)^(hi|hello|hey|yo|good (?:morning|afternoon|evening))\\b[\\s,!.]*(.*)$").matcher(message.trim());
+        if (!m.matches()) {
+            return null;
+        }
+        String rest = m.group(2).trim();
+        if (rest.isEmpty() || rest.matches("(?i)(there|ibiko|friend|everyone|folks)[.!?]*")) {
+            return null;
+        }
+        if (!rest.contains("?") && !rest.matches("(?i).*(how|what|who|why|when|where|which|can|could|would|will|"
+                + "do|does|did|is|are|please|tell)\\b.*")) {
+            return null;
+        }
+        return rest;
+    }
+
+    /** The time of day and the name, and nothing more: said in front of the question that came with the hello. */
+    static String hello(String name, int hour) {
+        String part = hour < 5 ? "Hello" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+        String who = name == null || name.trim().isEmpty() ? "" : " " + name.trim();
+        return part + who + ".";
     }
 
     /** A set reply (a greeting, its memory list, "noted", "I don't know"): no check and cancel, nothing to learn. */
