@@ -61,6 +61,15 @@ public final class Attention {
         return common;
     }
 
+    /** Recent sentences already read. A passage scores one question against many lines; the question is read once. */
+    private final java.util.Map<String, Reading> seen = java.util.Collections.synchronizedMap(
+            new java.util.LinkedHashMap<String, Reading>(24, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, Reading> eldest) {
+                    return size() > 24;
+                }
+            });
+
     /** The words that only frame a sentence or a question: they weigh almost nothing. */
     static final java.util.Set<String> FRAME = new java.util.HashSet<String>(java.util.Arrays.asList(("how much many what which who "
             + "whom whose where when why did do does done will would can could shall should may might must is are was were be been "
@@ -77,7 +86,18 @@ public final class Attention {
     }
 
     public Reading read(String text) {
-        return read(Tokenizer.words(text));
+        String t = text == null ? "" : text;
+        if (t.length() <= 400) {
+            Reading kept = seen.get(t);
+            if (kept != null) {
+                return kept;
+            }
+        }
+        Reading r = read(Tokenizer.words(t));
+        if (t.length() <= 400) {
+            seen.put(t, r);
+        }
+        return r;
     }
 
     public Reading read(List<String> words) {
@@ -175,7 +195,7 @@ public final class Attention {
     }
 
     /** Same weights as {@link #match(String, String)}, from readings already made. */
-    double match(Reading question, Reading sentence) {
+    public double match(Reading question, Reading sentence) {
         double sim = question.sentence == null || sentence.sentence == null ? 0
                 : Embeddings.dot(question.sentence, sentence.sentence);
         double aligned = question.words.isEmpty() || sentence.words.isEmpty() ? 0

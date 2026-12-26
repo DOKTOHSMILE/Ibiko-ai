@@ -33,6 +33,19 @@ public class ContextTest {
         assertEquals("What is the capital of Ghana?", c.resolve("What about Ghana?", T + 3).text);
         assertEquals("What is Nigeria's population?", c.resolve("What is its population?", T + 3).text);
         assertEquals("Tell me more about Nigeria", c.resolve("Tell me more", T + 3).text);
+        assertEquals("When was Nigeria founded?", c.resolve("When?", T + 4).text);
+        assertEquals("Where is Nigeria?", c.resolve("where", T + 4).text);
+        assertEquals("why?", c.resolve("why?", T + 4).text);
+    }
+
+    @Test
+    public void aShortFollowUpAboutAPerson() {
+        Context c = new Context();
+        c.about("Who was Nelson Mandela?", "Nelson Mandela", "Nelson Mandela", Context.Kind.MAN, T);
+        assertEquals("When was Nelson Mandela born?", c.resolve("When?", T + 1).text);
+        assertEquals("Where was Nelson Mandela born?", c.resolve("Where?", T + 1).text);
+        assertEquals("Who is Nelson Mandela?", c.resolve("Who?", T + 1).text);
+        assertFalse(c.resolve("When?", T + Context.FRESH_MS + 1).changed());
     }
 
     @Test

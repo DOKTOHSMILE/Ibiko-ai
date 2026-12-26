@@ -61,17 +61,24 @@ public final class LiteFrame {
      * After corrections it moves by at most {@link #HEAD_CAP}.
      */
     public double score(String question, String candidate) {
-        Attention.Reading q = neural.attention.read(question == null ? "" : question);
-        Attention.Reading c = neural.attention.read(candidate == null ? "" : candidate);
-        double base = neural.attention.match(q, c);
-        if (q.sentence == null || c.sentence == null) {
+        return score(neural.attention.read(question == null ? "" : question),
+                neural.attention.read(candidate == null ? "" : candidate));
+    }
+
+    /** The same score when the question was already read (a passage scored against many sentences). */
+    public double score(Attention.Reading question, Attention.Reading candidate) {
+        if (question == null || candidate == null) {
+            return 0;
+        }
+        double base = neural.attention.match(question, candidate);
+        if (question.sentence == null || candidate.sentence == null) {
             return base;
         }
         double h = 0;
         synchronized (lock) {
-            int n = Math.min(head.length, Math.min(q.sentence.length, c.sentence.length));
+            int n = Math.min(head.length, Math.min(question.sentence.length, candidate.sentence.length));
             for (int i = 0; i < n; i++) {
-                h += head[i] * (c.sentence[i] - q.sentence[i]);
+                h += head[i] * (candidate.sentence[i] - question.sentence[i]);
             }
         }
         if (h > HEAD_CAP) {
