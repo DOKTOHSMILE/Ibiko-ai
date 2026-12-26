@@ -1208,7 +1208,7 @@ public class LaunchTest {
         sheet.getWindow().getDecorView().findViewsWithText(found, "Images", android.view.View.FIND_VIEWS_WITH_TEXT);
         org.junit.Assert.assertFalse("every tool is offered", found.isEmpty());
         found.clear();
-        sheet.getWindow().getDecorView().findViewsWithText(found, "on in this chat", android.view.View.FIND_VIEWS_WITH_TEXT);
+        sheet.getWindow().getDecorView().findViewsWithText(found, "Tap one to switch", android.view.View.FIND_VIEWS_WITH_TEXT);
         org.junit.Assert.assertFalse("how many are on, at the top", found.isEmpty());
         android.view.View github = described(sheet.getWindow().getDecorView(), "GitHub settings");
         assertNotNull("a tool with settings has its own Set up link", github);
