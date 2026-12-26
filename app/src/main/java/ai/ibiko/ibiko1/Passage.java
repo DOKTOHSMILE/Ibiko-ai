@@ -13,10 +13,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A text the person pasted, read and kept for the conversation: what it is about (the names it keeps coming back to,
- * its main words), its main points (the sentences that carry the most of its words), and its sentences, so questions
- * about it are answered from it ("Who started the company?", "When did she move to Lagos?", "Summarise it", "What
- * are the key points?"), the same way an encyclopedia article's are. "He" and "she" are its main person. Pure Java.
+ * A text the person pasted, read and kept for the conversation. A story is read as an arc, not as a bag of
+ * repeated words: who it is about, the sentences that change things, and how it ends all stay in the key points.
+ * Questions about it are answered from it ("Who started the company?", "When did she move to Lagos?", "Summarise it",
+ * "What happened?", "How does it end?"). "He" and "she" are its main person. Pure Java.
  */
 public final class Passage {
     /** How long a pasted text stays the one questions are about. */
@@ -173,35 +173,133 @@ public final class Passage {
         return out;
     }
 
-    /** Its main points: the sentences that carry the most of its words, in the order they come. */
+    /** Words that mark a turn in a story: the sentence that changes what happens, not another line of the same scene. */
+    private static final Pattern TURN = Pattern.compile("(?i)\\b(but|however|although|until|suddenly|instead|accused|"
+            + "apologis\\w*|refus\\w*|decid\\w*|discover\\w*|reali[sz]\\w*|betray\\w*|promis\\w*|died|killed|lost|won|"
+            + "returned|escaped|stole|stealing|agreed|offered|failed|saved|forgave|forgiven)\\b");
+
+    /** Its main points, in the order they happen. A long story keeps one point from the ending, and skips a sentence that only repeats one already chosen. */
     public List<String> points(int most) {
+        int n = sentences.size();
+        List<String> out = new ArrayList<String>();
+        if (n == 0 || most <= 0) {
+            return out;
+        }
         Map<String, Integer> f = frequencies(sentences);
-        double[] score = new double[sentences.size()];
-        for (int i = 0; i < sentences.size(); i++) {
-            List<String> ws = EncyclopediaQA.words(sentences.get(i));
-            double sum = 0;
-            for (String w : ws) {
-                if (!EncyclopediaQA.STOP.contains(w) && w.length() > 2) {
-                    sum += f.getOrDefault(EncyclopediaQA.stem(w), 0);
+        double[] score = new double[n];
+        List<Set<String>> stems = new ArrayList<Set<String>>(n);
+        for (int i = 0; i < n; i++) {
+            stems.add(contentStems(sentences.get(i)));
+            score[i] = sentenceScore(sentences.get(i), i, n, f);
+        }
+        boolean[] taken = new boolean[n];
+        List<Integer> chosen = new ArrayList<Integer>();
+        int slots = Math.min(most, n);
+        if (n >= 6 && slots >= 3) {
+            int end = bestBetween(score, (2 * n) / 3, n);
+            if (end >= 0) {
+                taken[end] = true;
+                chosen.add(end);
+            }
+        }
+        while (chosen.size() < slots) {
+            int best = -1;
+            double top = Double.NEGATIVE_INFINITY;
+            for (int i = 0; i < n; i++) {
+                if (taken[i]) {
+                    continue;
+                }
+                double s = score[i] - 1.6 * overlap(stems.get(i), chosen, stems);
+                if (s > top) {
+                    top = s;
+                    best = i;
                 }
             }
-            score[i] = sum / Math.sqrt(Math.max(4, ws.size())) + (i == 0 ? 2 : 0);
-        }
-        Integer[] order = new Integer[sentences.size()];
-        for (int i = 0; i < order.length; i++) {
-            order[i] = i;
-        }
-        Arrays.sort(order, (a, b) -> Double.compare(score[b], score[a]));
-        List<Integer> chosen = new ArrayList<Integer>();
-        for (int i = 0; i < Math.min(most, order.length); i++) {
-            chosen.add(order[i]);
+            if (best < 0) {
+                break;
+            }
+            taken[best] = true;
+            chosen.add(best);
         }
         chosen.sort(null);
-        List<String> out = new ArrayList<String>();
         for (int i : chosen) {
             out.add(sentences.get(i));
         }
         return out;
+    }
+
+    /** How much a sentence carries the story: its words, a turn, a time, and whether it opens or closes the text. */
+    private static double sentenceScore(String sentence, int i, int n, Map<String, Integer> f) {
+        List<String> ws = EncyclopediaQA.words(sentence);
+        double sum = 0;
+        for (String w : ws) {
+            if (!EncyclopediaQA.STOP.contains(w) && w.length() > 2) {
+                sum += f.getOrDefault(EncyclopediaQA.stem(w), 0);
+            }
+        }
+        double score = sum / Math.sqrt(Math.max(4, ws.size()));
+        if (i == 0) {
+            score += 2;
+        }
+        if (i == n - 1) {
+            score += 1.15;
+        }
+        if (TURN.matcher(sentence).find()) {
+            score += 1.7;
+        }
+        if (TIME.matcher(sentence).find()) {
+            score += 0.5;
+        }
+        return score;
+    }
+
+    private static Set<String> contentStems(String sentence) {
+        Set<String> out = new HashSet<String>();
+        for (String w : EncyclopediaQA.words(sentence)) {
+            if (!EncyclopediaQA.STOP.contains(w) && w.length() > 2 && !w.matches("\\d+")) {
+                out.add(EncyclopediaQA.stem(w));
+            }
+        }
+        return out;
+    }
+
+    /** The highest-scoring sentence in {@code [from, to)}, or -1. */
+    private static int bestBetween(double[] score, int from, int to) {
+        int best = -1;
+        double top = Double.NEGATIVE_INFINITY;
+        for (int i = Math.max(0, from); i < to && i < score.length; i++) {
+            if (score[i] > top) {
+                top = score[i];
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** How much a sentence repeats one already chosen: 0 is new, 1 is the same words. */
+    private static double overlap(Set<String> a, List<Integer> chosen, List<Set<String>> all) {
+        if (a.isEmpty() || chosen.isEmpty()) {
+            return 0;
+        }
+        double worst = 0;
+        for (int i : chosen) {
+            Set<String> b = all.get(i);
+            if (b.isEmpty()) {
+                continue;
+            }
+            int inter = 0;
+            for (String w : a) {
+                if (b.contains(w)) {
+                    inter++;
+                }
+            }
+            int union = a.size() + b.size() - inter;
+            double j = union == 0 ? 0 : inter / (double) union;
+            if (j > worst) {
+                worst = j;
+            }
+        }
+        return worst;
     }
 
     /** Its main person or thing: of the names it keeps coming back to, the one it starts with. */
@@ -270,13 +368,24 @@ public final class Passage {
         return q != null && q.trim().toLowerCase(Locale.ROOT).replaceAll("[?.!]+$", "").matches(
                 "(please )?(can you )?(summari[sz]e|sum up|give me a summary of|what('s| is| are) (the )?(summary|gist|main points?|key points?)|"
                         + "what('s| is) (it|this|the text|the passage|the article|the story) about|key points|main points|tl;?dr|"
-                        + "give me the (key|main) points|list the (key|main) points)( (of )?(it|this|that|the text|the passage|the article|the story|"
+                        + "give me the (key|main) points|list the (key|main) points|what happened( in (it|this|that|the (story|text|passage|article)))?|"
+                        + "how (does|did) (it|this|the story) end|what happens (at|in) the end)( (of )?(it|this|that|the text|the passage|the article|the story|"
                         + "what i (sent|pasted|shared)))?");
     }
 
-    /** The text as a whole, as asked for: its summary or points. */
+    /** The text as a whole, as asked for: its summary, its points, what happens, or how it ends. */
     public String whole(String q) {
-        String low = q.toLowerCase(Locale.ROOT);
+        String low = q == null ? "" : q.toLowerCase(Locale.ROOT);
+        if (low.matches("(?s).*\\b(how (does|did) (it|this|the story) end|what happens (at|in) the end)\\b.*")) {
+            return "It ends like this: " + sentences.get(sentences.size() - 1);
+        }
+        if (low.contains("what happened")) {
+            StringBuilder b = new StringBuilder("What happens:");
+            for (String s : points(Math.min(5, Math.max(3, sentences.size() / 3)))) {
+                b.append("\n\u2022 ").append(s);
+            }
+            return b.toString();
+        }
         if (low.contains("point") || low.contains("list")) {
             StringBuilder b = new StringBuilder("The key points:");
             for (String s : points(Math.min(5, Math.max(3, sentences.size() / 3)))) {
