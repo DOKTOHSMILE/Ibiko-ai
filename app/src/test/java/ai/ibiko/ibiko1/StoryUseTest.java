@@ -60,6 +60,10 @@ public class StoryUseTest {
                         assertTrue(who, who != null && who.toLowerCase().contains("clerk"));
                         assertEquals(Passage.NOT_SAID, p.answer("What did she eat?"));
                         assertEquals(Passage.NOT_SAID, p.answer("What did " + name + " drink?"));
+                        String did = p.answer("What did she do?");
+                        assertTrue(name + " did: " + did, did != null && !Passage.NOT_SAID.equals(did) && did.toLowerCase().contains("left"));
+                        assertTrue(p.answer("Where did she leave?").toLowerCase().contains("town"));
+                        assertEquals(Passage.NOT_SAID, p.answer("When did she leave?"));
                         assertNull(p.answer("What is the capital of Ghana?"));
                         assertTrue(p.whole("How does it end?").toLowerCase().contains("stall"));
                         // the ways a person actually types it

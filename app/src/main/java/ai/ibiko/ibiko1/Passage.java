@@ -39,6 +39,8 @@ public final class Passage {
     ai.ibiko.ibiko1.neural.LiteFrame ranker;
     /** Each stem, and the sentences that use it. Built once, so a question is a lookup. */
     private final Map<String, List<Integer>> where;
+    /** The main verb of each sentence, from the part-of-speech reading. Empty when the sentence has none. */
+    private final String[] verb;
     /** Said when the question is about this text and the text never says. */
     static final String NOT_SAID = "The text does not say.";
 
@@ -48,6 +50,7 @@ public final class Passage {
         this.at = at;
         this.sentences = split(text);
         this.where = index(sentences);
+        this.verb = verbs(sentences);
         this.names = names(text);
         this.words = mainWords(sentences);
     }
@@ -169,6 +172,47 @@ public final class Passage {
             }
         }
         return out;
+    }
+
+    /** The main verb of each sentence. A proper name is a subject, so "Ada left" is a verb even when the tagger would call "left" a noun. */
+    private static String[] verbs(List<String> sentences) {
+        String[] out = new String[sentences.size()];
+        for (int i = 0; i < sentences.size(); i++) {
+            out[i] = mainVerb(sentences.get(i));
+        }
+        return out;
+    }
+
+    private static String mainVerb(String sentence) {
+        List<ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word> words = ai.ibiko.ibiko1.formulas.PartsOfSpeech.tag(sentence, null);
+        for (int i = 0; i + 1 < words.size(); i++) {
+            ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word prev = words.get(i);
+            String p = prev.text.toLowerCase(Locale.ROOT);
+            boolean name = i == 0 && Character.isUpperCase(prev.text.charAt(0))
+                    && prev.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.NOUN;
+            boolean subject = name || prev.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PROPER_NOUN
+                    || prev.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PRONOUN && p.matches("i|you|he|she|it|we|they|who");
+            if (!subject) {
+                continue;
+            }
+            ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word w = words.get(i + 1);
+            if (closed(w.tag)) {
+                continue;
+            }
+            return w.text.toLowerCase(Locale.ROOT);
+        }
+        for (ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word w : words) {
+            if (w.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.VERB) {
+                return w.text.toLowerCase(Locale.ROOT);
+            }
+        }
+        return "";
+    }
+
+    private static boolean closed(ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag t) {
+        return t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.DETERMINER || t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PREPOSITION
+                || t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.CONJUNCTION || t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PUNCTUATION
+                || t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.AUXILIARY || t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PRONOUN;
     }
 
     private static Map<String, Integer> frequencies(List<String> sentences) {
@@ -490,6 +534,7 @@ public final class Passage {
     /** A why, a want, or who stood in the way. Other questions stay on the sentence finder. */
     private static boolean storyAsk(String low) {
         return low.matches("(?s)why\\b.*")
+                || low.matches("(?s)(when|where)\\b.*")
                 || low.matches("(?s)what did .{0,80}\\b(want|hope|need|try|eat|drink|say|do)\\b.*")
                 || low.matches("(?s)who .{0,40}\\b(accus\\w*|stop\\w*|oppos\\w*|block\\w*|refus\\w*|betray\\w*)\\b.*");
     }
@@ -512,6 +557,14 @@ public final class Passage {
             int line = best(low, "(?i).*\\b(because|so that|in order to)\\b.*");
             return line < 0 ? NOT_SAID : sentences.get(line);
         }
+        if (low.matches("(?s)when\\b.*")) {
+            int line = bestWhen(low);
+            return line < 0 ? NOT_SAID : sentences.get(line);
+        }
+        if (low.matches("(?s)where\\b.*")) {
+            int line = bestPlace(low);
+            return line < 0 ? NOT_SAID : sentences.get(line);
+        }
         if (low.matches("(?s)what did .{0,80}\\b(want|hope|need|try)\\b.*")) {
             int line = best(low, "(?i).*\\b(wanted|hoped|wished|needed|tried)\\b.*");
             return line < 0 ? NOT_SAID : sentences.get(line);
@@ -520,6 +573,10 @@ public final class Passage {
             int line = best(low, "(?i).*\\b(accused|stopped|refused|blocked|opposed|betrayed)\\b.*");
             return line < 0 ? NOT_SAID : sentences.get(line);
         }
+        // "what did she do?": the verbs the part-of-speech reading found, not a guess from the word "did"
+        if (low.matches("(?s)what did .{0,80}\\bdo\\b.*")) {
+            return actions();
+        }
         // "what did she eat?": the name being in the text is not an answer. The verb has to be.
         String verb = low.replaceFirst("(?s).*\\b(eat|drink|say|do)\\b.*", "$1");
         if (verb.equals(low) || !where.containsKey(EncyclopediaQA.stem(verb))) {
@@ -527,6 +584,96 @@ public final class Passage {
         }
         int line = best(low, "(?i).*\\b" + verb + "\\w*\\b.*");
         return line < 0 ? NOT_SAID : sentences.get(line);
+    }
+
+    /** What the person did, in order: the sentences whose main verb is about them. At most four. */
+    private String actions() {
+        StringBuilder b = new StringBuilder();
+        int n = 0;
+        String who = main();
+        String whoLow = who == null ? "" : who.toLowerCase(Locale.ROOT);
+        for (int i = 0; i < sentences.size() && n < 4; i++) {
+            if (verb[i].isEmpty()) {
+                continue;
+            }
+            String s = sentences.get(i);
+            String low = s.toLowerCase(Locale.ROOT);
+            if (!low.matches("(?s).*\\b(she|he)\\b.*") && (whoLow.isEmpty() || !low.contains(whoLow))) {
+                continue;
+            }
+            if (b.length() > 0) {
+                b.append(' ');
+            }
+            b.append(s);
+            n++;
+        }
+        return b.length() == 0 ? NOT_SAID : b.toString();
+    }
+
+    /** The sentence that gives a time and shares the question. -1 when the text never says when. */
+    private int bestWhen(String low) {
+        int best = -1;
+        int top = 0;
+        for (int i = 0; i < sentences.size(); i++) {
+            if (!TIME.matcher(sentences.get(i)).find()) {
+                continue;
+            }
+            int n = 1;
+            for (String w : EncyclopediaQA.words(low)) {
+                if (EncyclopediaQA.STOP.contains(w) || w.length() <= 2) {
+                    continue;
+                }
+                List<Integer> at = where.get(EncyclopediaQA.stem(w));
+                if (at != null && at.contains(i)) {
+                    n++;
+                }
+            }
+            if (n > top) {
+                top = n;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** A sentence that names a place. The one whose verb is the verb they asked about wins. */
+    private int bestPlace(String low) {
+        int best = -1;
+        int top = -1;
+        for (int i = 0; i < sentences.size(); i++) {
+            if (!sentences.get(i).matches("(?i).*\\b(town|city|village|lagos|abuja|enugu|from|into)\\b.*")) {
+                continue;
+            }
+            int n = 0;
+            for (String w : EncyclopediaQA.words(low)) {
+                if (EncyclopediaQA.STOP.contains(w) || w.length() <= 2) {
+                    continue;
+                }
+                List<Integer> at = where.get(EncyclopediaQA.stem(w));
+                if (at != null && at.contains(i)) {
+                    n++;
+                }
+            }
+            if (askedVerb(low, verb[i])) {
+                n += 3;
+            }
+            if (n > top) {
+                top = n;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** "leave" asks about "left". The stemmer keeps "left" as itself, so this is checked beside it. */
+    private static boolean askedVerb(String low, String verb) {
+        if (verb == null || verb.isEmpty()) {
+            return false;
+        }
+        if (low.matches("(?s).*\\b" + java.util.regex.Pattern.quote(verb) + "\\b.*")) {
+            return true;
+        }
+        return "left".equals(verb) && low.matches("(?s).*\\bleave\\b.*") || "born".equals(verb) && low.matches("(?s).*\\bborn\\b.*");
     }
 
     /** The sentence matching {@code must} (or any sentence) that shares the most of the question's stems. -1 when none. */
