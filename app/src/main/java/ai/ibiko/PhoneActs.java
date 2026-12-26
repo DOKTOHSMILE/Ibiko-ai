@@ -33,8 +33,9 @@ final class PhoneActs {
                 } else if (a.model.state() == ai.ibiko.llm.LocalModel.State.DOWNLOADING) {
                     a.play(LocalTurn.speakAs(agent, "My model is still downloading. I'll understand that once it's here."), null);
                 } else {
-                    a.play(LocalTurn.speakAs(agent, "I need a model to understand that: download one, or add an API key."), null);
-                    a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.SetupActivity.class));
+                    a.prefs.edit().putString("brain_pick", "ibiko").apply();
+                    a.applyProvider();
+                    a.play(LocalTurn.speakAs(agent, "I'll answer that with my own model."), null);
                 }
                 return;
             }

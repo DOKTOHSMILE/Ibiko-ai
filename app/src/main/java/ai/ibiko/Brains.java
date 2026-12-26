@@ -209,13 +209,17 @@ final class Brains {
         if (!use.isEmpty() && "api".equals(brainPick())) {
             return providers.model(use.get(0)) + (use.size() > 1 ? " +" + (use.size() - 1) : "");
         }
-        return a.hub == null ? "Ibiko model" : a.hub.chosen().weights; // the offline model on the phone, by its own name
+        if (ibikoOwn() || a.hub == null || a.model == null || !a.model.installed()) {
+            return a.IBIKO_OWN;
+        }
+        return a.hub.chosen().weights;
     }
 
-    /** No brain on the phone and no API: the setup screen (download or API key) comes first. */
+    /** No downloaded file and no API key: use Ibiko's own model. The chat is never blocked on a download. */
     void askForBrainIfNone() {
-        if (a.model != null && ai.ibiko.chat.ui.SetupActivity.needed(a)) {
-            a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.SetupActivity.class));
+        if (a.model != null && !a.model.installed() && !new ai.ibiko.llm.ProviderStore(a).hasApi() && !"ibiko".equals(brainPick())) {
+            a.prefs.edit().putString("brain_pick", "ibiko").apply();
+            applyProvider();
         }
     }
 

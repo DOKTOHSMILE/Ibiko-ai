@@ -3385,9 +3385,9 @@ public final class Ibiko1 {
                     steps.add("It matches my tested recipe to " + ai.ibiko.ibiko1.formulas.Recipes.titleOf(task));
                     steps.add("Taking the same recipe in " + ai.ibiko.ibiko1.formulas.Recipes.shown(f.lang));
                 } else {
-                    said = "I can't convert that one to " + ai.ibiko.ibiko1.formulas.Recipes.shown(f.lang) + " exactly on my own yet: it isn't one of my "
-                            + "tested recipes, and I won't guess at code. Choose a model from the menu at the top and the coding agent will convert it;"
-                            + " or ask me for a task (\"how do I sort a list in " + ai.ibiko.ibiko1.formulas.Recipes.shown(f.lang) + "?\").";
+                    said = "I can't convert that one to " + ai.ibiko.ibiko1.formulas.Recipes.shown(f.lang)
+                            + " exactly: it isn't one of my tested recipes, and I won't guess at code. Ask me for a task I know, such as how to sort a list in "
+                            + ai.ibiko.ibiko1.formulas.Recipes.shown(f.lang) + ".";
                     steps.add("It isn't one of my tested recipes");
                 }
                 break;

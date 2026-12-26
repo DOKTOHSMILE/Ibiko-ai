@@ -21,12 +21,9 @@ import ai.ibiko.llm.ProviderStore;
  * phone that can't run the downloaded brain, only the API is offered.
  */
 public final class SetupActivity extends AppCompatActivity {
-    /** Whether the app has a brain, or is getting one: then there is nothing to set up. */
+    /** Ibiko's own model is always on the phone, so setup is never required. */
     public static boolean needed(android.content.Context c) {
-        ModelHub hub = ModelHub.get(c);
-        LocalModel m = hub.model;
-        return !m.installed() && m.state() != LocalModel.State.DOWNLOADING && !hub.downloading()
-                && !new ProviderStore(c).hasApi();
+        return false;
     }
 
     private ModelHub hub;
@@ -49,24 +46,19 @@ public final class SetupActivity extends AppCompatActivity {
         TextView lead = s.text(ai.ibiko.R.id.setup_lead, 16, Ui.SUB, false);
         lead.setLineSpacing(0, 1.2f);
 
-        // ---- download
         LinearLayout phone = card();
-        phone.addView(Ui.text(this, "Download the model", 19, Ui.TEXT, true));
-        LocalModel m = hub.model;
-        phone.addView(Ui.text(this, m.spec.weights + " runs on this device, private and offline. "
-                + m.spec.sizeWords() + ", best on Wi-Fi.", 14, Ui.SUB, false), Ui.wide(this, 6));
+        phone.addView(Ui.text(this, "Ibiko's own model", 19, Ui.TEXT, true));
+        phone.addView(Ui.text(this, "Built in. It writes on this phone. Nothing is downloaded.", 14, Ui.SUB, false), Ui.wide(this, 6));
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(100);
-        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.CORAL));
         bar.setVisibility(View.GONE);
         phone.addView(bar, Ui.wide(this, 14));
         downloadNote = Ui.text(this, "", 13, Ui.SUB, false);
         downloadNote.setVisibility(View.GONE);
         phone.addView(downloadNote, Ui.wide(this, 6));
-        downloadButton = Ui.button(this, "Download", true);
+        downloadButton = Ui.button(this, "Use Ibiko", true);
         downloadButton.setOnClickListener(v -> {
-            hub.startDownload(this);
-            refresh();
+            getSharedPreferences("ibiko", MODE_PRIVATE).edit().putString("brain_pick", "ibiko").apply();
+            finish();
         });
         phone.addView(downloadButton, Ui.wide(this, 14));
         page.addView(phone, Ui.wide(this, 32));
@@ -81,7 +73,7 @@ public final class SetupActivity extends AppCompatActivity {
         api.addView(add, Ui.wide(this, 14));
         page.addView(api, Ui.wide(this, 12));
 
-        continueButton = Ui.button(this, "Continue to the chat while it downloads", false);
+        continueButton = Ui.button(this, "Continue to the chat", false);
         continueButton.setVisibility(View.GONE);
         continueButton.setOnClickListener(v -> finish());
         page.addView(continueButton, Ui.wide(this, 24));
