@@ -148,6 +148,10 @@ public final class Context {
             + "((?!what about|how about|what of)(?:what|who|whom|whose|where|when|why|how|which|is|are|was|were|do|does|did|can|could|will|would|should|has|have|had)\\b.+)$");
     private static final Pattern MORE = Pattern.compile("(?i)^\\s*(?:(?:please )?tell me more|more|go on|continue|say more|anything else|what else|more please|tell me more about (?:him|her|it|them|that))\\s*[?.!]*$");
     private static final Pattern BARE = Pattern.compile("(?i)^\\s*(when|where|who|how)\\s*[?.!]*$");
+    /** One fact named on its own after a subject: "capital?", "wife?", "born?". */
+    private static final Pattern ONE = Pattern.compile("(?i)^\\s*(?:the |its |his |her |their )?(capital|population|president|"
+            + "currency|language|languages|area|flag|born|died|wife|husband|age|children|father|mother|founder|founded|"
+            + "independence)\\s*[?.!]*$");
     private static final Pattern HIS = Pattern.compile("(?i)^\\s*(?:and |so |what about |how about )?(his|her|its|their)\\s+([a-z][a-z ]{1,30}?)\\s*[?.!]*$");
 
     /** The message as it stands on its own, using what was talked about. */
@@ -185,6 +189,33 @@ public final class Context {
             r.put.put(w, cur.name);
             return r;
         }
+        Matcher one = ONE.matcher(t);
+        if (one.matches()) {
+            String w = one.group(1).toLowerCase(Locale.ROOT);
+            boolean person = cur.kind == Kind.MAN || cur.kind == Kind.WOMAN || cur.kind == Kind.PERSON;
+            String q;
+            if (w.equals("born")) {
+                q = person ? "When was " + cur.name + " born?" : "When was " + cur.name + " founded?";
+            } else if (w.equals("died")) {
+                q = "When did " + cur.name + " die?";
+            } else if (w.equals("founded") || w.equals("independence")) {
+                q = "When was " + cur.name + " founded?";
+            } else if (w.equals("founder")) {
+                q = "Who founded " + cur.name + "?";
+            } else if (w.matches("wife|husband|father|mother")) {
+                q = "Who is " + cur.name + "'s " + w + "?";
+            } else if (w.equals("children")) {
+                q = "Who are " + cur.name + "'s children?";
+            } else if (w.equals("age")) {
+                q = "How old is " + cur.name + "?";
+            } else {
+                String noun = w.equals("languages") ? "language" : w;
+                q = "What is the " + noun + " of " + cur.name + "?";
+            }
+            Resolved r = new Resolved(q);
+            r.put.put(w, cur.name);
+            return r;
+        }
         // "and his wife?" → "Who is Nelson Mandela's wife?"
         Matcher h = HIS.matcher(t);
         if (h.matches()) {
@@ -209,6 +240,12 @@ public final class Context {
         Matcher a = ABOUT.matcher(t);
         if (a.matches() && lastQuestion != null && lastSubjectWords != null && now - lastAt <= FRESH_MS) {
             String other = a.group(1).trim();
+            String pointed = pointed(other, who, they, cur);
+            if (pointed != null) {
+                Resolved r = new Resolved("Tell me more about " + pointed);
+                r.put.put(other.toLowerCase(Locale.ROOT), pointed);
+                return r;
+            }
             java.util.function.BiPredicate<String, String> same = peers;
             if (!other.matches("(?i)(you|me|us|him|her|it|them|that|this|so|then|yes|no|ok|okay)") && other.split("\\s+").length <= 6
                     && same != null && !same.test(other, cur.name)) {
@@ -317,6 +354,23 @@ public final class Context {
         r.link = from.link;
         r.linkTo = from.linkTo;
         return r;
+    }
+
+    /** "him", "her", "it", "that" as the person or thing already in the talk; null when it names something new. */
+    private static String pointed(String other, Focus who, Focus they, Focus cur) {
+        if (other.matches("(?i)him|he")) {
+            return who != null && who.kind != Kind.WOMAN ? who.name : cur.name;
+        }
+        if (other.matches("(?i)her|she")) {
+            return who != null && who.kind != Kind.MAN ? who.name : null;
+        }
+        if (other.matches("(?i)them|they")) {
+            return they != null ? they.name : cur.name;
+        }
+        if (other.matches("(?i)it|that|this")) {
+            return cur.name;
+        }
+        return null;
     }
 
     private static Focus owner(String word, Focus who, Focus it, Focus they, Focus cur) {

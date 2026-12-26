@@ -36,6 +36,9 @@ public class ContextTest {
         assertEquals("When was Nigeria founded?", c.resolve("When?", T + 4).text);
         assertEquals("Where is Nigeria?", c.resolve("where", T + 4).text);
         assertEquals("why?", c.resolve("why?", T + 4).text);
+        assertEquals("What is the capital of Nigeria?", c.resolve("capital?", T + 4).text);
+        assertEquals("What is the population of Nigeria?", c.resolve("population", T + 4).text);
+        assertEquals("Tell me more about Nigeria", c.resolve("what about it?", T + 4).text);
     }
 
     @Test
@@ -45,6 +48,9 @@ public class ContextTest {
         assertEquals("When was Nelson Mandela born?", c.resolve("When?", T + 1).text);
         assertEquals("Where was Nelson Mandela born?", c.resolve("Where?", T + 1).text);
         assertEquals("Who is Nelson Mandela?", c.resolve("Who?", T + 1).text);
+        assertEquals("Who is Nelson Mandela's wife?", c.resolve("wife?", T + 1).text);
+        assertEquals("When was Nelson Mandela born?", c.resolve("born?", T + 1).text);
+        assertEquals("Tell me more about Nelson Mandela", c.resolve("what about him?", T + 1).text);
         assertFalse(c.resolve("When?", T + Context.FRESH_MS + 1).changed());
     }
 
