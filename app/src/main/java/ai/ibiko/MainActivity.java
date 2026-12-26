@@ -1012,7 +1012,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
     /**
      * Turned, folded or resized: nothing restarts (the conversation, a drawing and the brain carry on); the stage lays itself out again for the new size and the text field fits the new width.
      */
-    /** Back: leaves full screen, closes the drawer, returns to Home, or sends Ibiko to the background. */
+    /** Back: leaves full screen, closes the drawer, or sends Ibiko to the background. The chat stays the main screen. */
     private void back() {
         if (objectCanvas.isFull()) {
             designFullScreen(false); // Back leaves full screen first
@@ -1023,12 +1023,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             closeDrawer();
             return;
         }
-        if (ai.ibiko.chat.ui.HomeActivity.opensFirst(this)) {
-            // Home is the app's main screen (the chat sits under it): Back from the chat returns there
-            startActivity(ai.ibiko.chat.ui.TabBar.intent(this, ai.ibiko.chat.ui.TabBar.HOME));
-            return;
-        }
-        // Back never quits Ibiko: it goes to the background like Home, and everything carries on. Closing is the
+        // Back never quits Ibiko, and it never opens the campaign Home over the chat. Closing is the
         // notification's "Close Ibiko", or swiping it away from the recent apps.
         moveTaskToBack(true);
     }
@@ -1155,11 +1150,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             return;
         }
         crash.install();
-        if (savedInstanceState == null && android.content.Intent.ACTION_MAIN.equals(getIntent().getAction())
-                && ai.ibiko.chat.ui.HomeActivity.opensFirst(this)) {
-            // a business is set up: Ibiko opens on its Home, with the chat underneath
-            startActivity(new android.content.Intent(this, ai.ibiko.chat.ui.HomeActivity.class));
-        }
+        // the chat is the screen that opens. Campaigns are reached from the menu, not put in front of it.
         // the splash (Ibiko's face, glancing and blinking) stays while the start-up work finishes, at most a moment
         final android.view.View splashHold = findViewById(android.R.id.content);
         splashHold.getViewTreeObserver()

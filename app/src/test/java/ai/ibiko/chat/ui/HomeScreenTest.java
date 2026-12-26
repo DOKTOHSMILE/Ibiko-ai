@@ -160,16 +160,14 @@ public class HomeScreenTest {
     }
 
     @Test
-    public void ibikoOpensOnHomeOnceABusinessIsSetUp() throws Exception {
+    public void theChatOpensEvenWhenABusinessIsSetUp() throws Exception {
         Context c = RuntimeEnvironment.getApplication();
         org.junit.Assert.assertFalse("no business yet: the chat opens", HomeActivity.opensFirst(c));
         Campaign camp = new Campaign();
         camp.id = "c2";
         camp.name = "Bags week";
         CampaignRunner.store(c).put(camp);
-        assertTrue(HomeActivity.opensFirst(c));
-        c.getSharedPreferences("ibiko", Context.MODE_PRIVATE).edit().putBoolean(HomeActivity.FIRST, false).commit();
-        org.junit.Assert.assertFalse("turned off in Settings", HomeActivity.opensFirst(c));
+        org.junit.Assert.assertFalse("a campaign does not take the main screen", HomeActivity.opensFirst(c));
     }
 
     @Test
