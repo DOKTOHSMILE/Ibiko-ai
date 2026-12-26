@@ -35,6 +35,8 @@ public final class Passage {
     public final String question;
     /** Sentences in it that gave the reader orders (a prompt injection): left out of it, never followed. */
     public final List<PromptReader.Hidden> hidden = new ArrayList<PromptReader.Hidden>();
+    /** This brain's lightweight model, when one is loaded. Null keeps the frozen neural match. */
+    ai.ibiko.ibiko1.neural.LiteFrame ranker;
 
     private Passage(String text, String question, long at) {
         this.text = text;
@@ -349,8 +351,9 @@ public final class Passage {
         }
         String best = null;
         double top = CLOSEST;
+        ai.ibiko.ibiko1.neural.LiteFrame frame = ranker;
         for (String s : sentences) {
-            double sim = n.attention.match(q, s) + kindFits(q, s);
+            double sim = (frame == null ? n.attention.match(q, s) : frame.score(q, s)) + kindFits(q, s);
             if (sim > top) {
                 top = sim;
                 best = s;

@@ -24,9 +24,12 @@ public final class Attention {
     static final double A = 1e-4;
 
     private final Embeddings e;
+    /** The direction every sentence shares. Built once, so the first question does not pay for it and two threads cannot race. */
+    private final float[] common;
 
     public Attention(Embeddings e) {
         this.e = e;
+        common = commonOf(e);
     }
 
     /** A sentence read in context: each known word with its vector before and after attention. */
@@ -45,20 +48,17 @@ public final class Attention {
         }
     }
 
-    private volatile float[] common;
-
-    /** The common direction: the mean of the most frequent words' vectors, weighted by how often each is used. */
-    float[] common() {
-        float[] u = common;
-        if (u == null) {
-            u = new float[e.dims];
-            int top = Math.min(5000, e.vocabulary());
-            for (int i = 0; i < top; i++) {
-                Embeddings.add(u, e.row(i), (float) (1.0 / (i + 1)));
-            }
-            common = u = Embeddings.normalise(u);
+    private static float[] commonOf(Embeddings e) {
+        float[] u = new float[e.dims];
+        int top = Math.min(5000, e.vocabulary());
+        for (int i = 0; i < top; i++) {
+            Embeddings.add(u, e.row(i), (float) (1.0 / (i + 1)));
         }
-        return u;
+        return Embeddings.normalise(u);
+    }
+
+    float[] common() {
+        return common;
     }
 
     /** The words that only frame a sentence or a question: they weigh almost nothing. */
@@ -140,7 +140,10 @@ public final class Attention {
      * vectors). It answers "does this sentence say what the question asks about" better than one vector per sentence.
      */
     public double alignment(String a, String b) {
-        Reading x = read(a), y = read(b);
+        return alignment(read(a), read(b));
+    }
+
+    double alignment(Reading x, Reading y) {
         if (x.words.isEmpty() || y.words.isEmpty()) {
             return 0;
         }
@@ -168,7 +171,16 @@ public final class Attention {
 
     /** Meaning match for a question against a sentence: the sentence vectors and the word alignment together. */
     public double match(String question, String sentence) {
-        return 0.35 * similarity(question, sentence) + 0.65 * alignment(question, sentence);
+        return match(read(question), read(sentence));
+    }
+
+    /** Same weights as {@link #match(String, String)}, from readings already made. */
+    double match(Reading question, Reading sentence) {
+        double sim = question.sentence == null || sentence.sentence == null ? 0
+                : Embeddings.dot(question.sentence, sentence.sentence);
+        double aligned = question.words.isEmpty() || sentence.words.isEmpty() ? 0
+                : (covered(question, sentence) + covered(sentence, question)) / 2;
+        return 0.35 * sim + 0.65 * aligned;
     }
 
     /** How alike in meaning two texts are, -1 to 1 (0 when either has no known word). */

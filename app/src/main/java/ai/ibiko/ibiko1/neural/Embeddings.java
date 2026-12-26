@@ -36,6 +36,7 @@ public final class Embeddings {
         for (int i = 0; i < names.length; i++) {
             index.put(names[i], i);
         }
+        norms = normsOf(words, dims, values, scales);
     }
 
     /** Reads vectors.ibk ("IBKN", version 1). */
@@ -60,13 +61,13 @@ public final class Embeddings {
     }
 
     /** How many whole words have their own vector. */
-    /** The words it has vectors for, commonest first (their rank order). */
-    public List<String> words() {
-        return java.util.Collections.unmodifiableList(java.util.Arrays.asList(names));
-    }
-
     public int vocabulary() {
         return words;
+    }
+
+    /** The words it has vectors for, commonest first, then the subword pieces. */
+    public List<String> words() {
+        return java.util.Collections.unmodifiableList(java.util.Arrays.asList(names));
     }
 
     /** Whether the word has a vector of its own (not one made from its pieces). */
@@ -167,21 +168,24 @@ public final class Embeddings {
         return out;
     }
 
-    private float[] norms;
+    private final float[] norms;
+
+    /** Length of each whole word's de-quantised vector. Built once at load so two threads cannot see a half-written table. */
+    private static float[] normsOf(int words, int dims, byte[] values, float[] scales) {
+        float[] n = new float[words];
+        for (int r = 0; r < words; r++) {
+            double s = 0;
+            int at = r * dims;
+            for (int d = 0; d < dims; d++) {
+                double x = values[at + d] * scales[r];
+                s += x * x;
+            }
+            n[r] = (float) Math.max(1e-8, Math.sqrt(s));
+        }
+        return n;
+    }
 
     private float norm(int i) {
-        if (norms == null) {
-            float[] n = new float[words];
-            for (int r = 0; r < words; r++) {
-                double s = 0;
-                for (int d = 0; d < dims; d++) {
-                    double x = values[r * dims + d] * scales[r];
-                    s += x * x;
-                }
-                n[r] = (float) Math.max(1e-8, Math.sqrt(s));
-            }
-            norms = n;
-        }
         return norms[i];
     }
 
