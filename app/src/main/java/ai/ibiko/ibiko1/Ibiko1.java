@@ -79,6 +79,18 @@ public final class Ibiko1 {
 
         void onScreen(Runnable r);
 
+        /**
+         * A way back onto this reply, taken while this reply is the one being answered. Work finished on another
+         * thread (a review) comes back as this reply, not as whichever message started afterwards.
+         */
+        interface ReplyThread {
+            void back(Runnable r);
+        }
+
+        default ReplyThread replyThread() {
+            return this::onScreen;
+        }
+
         android.content.Context context();
 
         /** What the person likes to be called, or null when they haven't said. */
@@ -146,6 +158,38 @@ public final class Ibiko1 {
 
     private final Host host;
     private final File dir;
+    /** The lightweight head for this brain directory. Null until the vectors are on the device. */
+    private volatile ai.ibiko.ibiko1.neural.LiteFrame liteFrame;
+
+    private ai.ibiko.ibiko1.neural.LiteFrame lite() {
+        ai.ibiko.ibiko1.neural.LiteFrame f = liteFrame;
+        if (f != null) {
+            return f;
+        }
+        synchronized (this) {
+            if (liteFrame != null) {
+                return liteFrame;
+            }
+            ai.ibiko.ibiko1.neural.Neural n = ai.ibiko.ibiko1.neural.Neural.get();
+            if (n == null) {
+                return null; // the files are not plugged in yet; the next message tries again
+            }
+            liteFrame = new ai.ibiko.ibiko1.neural.LiteFrame(n, dir);
+            return liteFrame;
+        }
+    }
+
+    /** The reply joins the lightweight model's short context. */
+    private void told(String text) {
+        try {
+            ai.ibiko.ibiko1.neural.LiteFrame frame = lite();
+            if (frame != null && text != null) {
+                frame.hear("ibiko", text);
+            }
+        } catch (RuntimeException e) {
+            // context is a help, never a reason to drop the reply
+        }
+    }
     private Knowledge knowledge;
     private Facts facts;
     private Lexicon lexicon;
@@ -1008,6 +1052,10 @@ public final class Ibiko1 {
         understood = null; // worked out again for this message
         final String message = typosFixed(asQuestion(person().fillIn(typed))); // "the country I live in": the country they said // "capital of france", typed as a search: "What is the capital of france?"
         final String who = host.mode();
+        ai.ibiko.ibiko1.neural.LiteFrame heard = lite();
+        if (heard != null && message != null) {
+            heard.hear("user", message);
+        }
         ai.ibiko.ibiko1.neural.IbikoTokenizer tokens = ai.ibiko.ibiko1.neural.IbikoTokenizer.shared();
         if (tokens != null && message != null) {
             messageTokens = tokens.count(message);
@@ -1134,6 +1182,7 @@ public final class Ibiko1 {
             return;
         }
         if (pasted != null) {
+            pasted.ranker = lite();
             passage = pasted;
             final String main = pasted.main();
             for (String n : pasted.names) {
@@ -1163,6 +1212,7 @@ public final class Ibiko1 {
         // a question about the text pasted earlier: answered from it, before anything else
         final Passage held = passage;
         if (held != null && held.fresh(heardAt)) {
+            held.ranker = lite();
             final String fromText = Passage.asksWhole(message) || Passage.asksWhole(t) ? held.whole(message) : held.answer(t);
             if (fromText != null) {
                 how = How.MEMORY;
@@ -2320,6 +2370,7 @@ public final class Ibiko1 {
             Plug.workers.end(worker, true);
             worker = null;
         }
+        told(text);
         host.say(who, suitable(text));
         answeredNow(how);
     }
@@ -4927,9 +4978,10 @@ public final class Ibiko1 {
             final int mine = token;
             final String q = asking != null ? asking : current;
             host.step("Council: " + (host.teacherReady() ? host.teacherName() : "the device's model") + " is checking the answer");
+            final Host.ReplyThread back = host.replyThread();
             Thread review = new Thread(() -> {
                 final String checked = councilReview(q, reply);
-                host.onScreen(() -> {
+                back.back(() -> {
                     if (mine != token) {
                         return; // stopped, or a newer message took over
                     }
@@ -4979,6 +5031,7 @@ public final class Ibiko1 {
             Plug.workers.end(worker, true);
             worker = null;
         }
+        told(text);
         host.say(who, suitable(text));
         answeredNow(how);
     }
@@ -5463,6 +5516,14 @@ public final class Ibiko1 {
     public void rate(String question, String answer, boolean right) {
         if (question == null || answer == null) {
             return;
+        }
+        try {
+            ai.ibiko.ibiko1.neural.LiteFrame frame = lite();
+            if (frame != null) {
+                frame.learn(question, answer, right);
+            }
+        } catch (RuntimeException e) {
+            // the rating still counts below; the head is only a nudge
         }
         learner().judged(right, System.currentTimeMillis());
         methods().judge(question, right); // the way that reached it, too

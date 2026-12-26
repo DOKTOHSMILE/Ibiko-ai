@@ -96,10 +96,7 @@ public final class Ibiko1Model {
     /** Answers one message, waiting at most {@code timeoutMs}. The text is null when it ran out of time. */
     public Reply reply(final String message, long timeoutMs) {
         final Run run = new Run();
-        thread.execute(() -> {
-            host.run = run;
-            model.answer(message);
-        });
+        thread.execute(() -> host.bind(run, () -> model.answer(message)));
         try {
             run.done.await(Math.max(1, timeoutMs), TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
@@ -147,6 +144,30 @@ public final class Ibiko1Model {
     private final class Headless implements Ibiko1.Host {
         final android.content.Context context;
         volatile Run run;
+        /** The reply this thread is producing. Scheduled work keeps it, so the next message cannot take the answer. */
+        private final ThreadLocal<Run> bound = new ThreadLocal<Run>();
+
+        void bind(Run mine, Runnable work) {
+            Run prev = bound.get();
+            if (mine != null) {
+                bound.set(mine);
+                run = mine;
+            }
+            try {
+                work.run();
+            } finally {
+                if (prev == null) {
+                    bound.remove();
+                } else {
+                    bound.set(prev);
+                }
+            }
+        }
+
+        private Run mine() {
+            Run b = bound.get();
+            return b != null ? b : run;
+        }
         /** What the other models taught it, kept here when no app holds a brain box for it. */
         private final java.util.Map<String, String> talk = new java.util.concurrent.ConcurrentHashMap<String, String>();
 
@@ -161,7 +182,7 @@ public final class Ibiko1Model {
 
         @Override
         public void step(String step) {
-            Run r = run;
+            Run r = mine();
             if (r != null) {
                 synchronized (r) {
                     r.steps.add(step);
@@ -175,7 +196,7 @@ public final class Ibiko1Model {
 
         @Override
         public void say(String mode, String text) {
-            Run r = run;
+            Run r = mine();
             if (r != null) {
                 synchronized (r) {
                     r.text = text;
@@ -266,14 +287,27 @@ public final class Ibiko1Model {
 
         @Override
         public void later(Runnable r, long ms) {
-            // no screen to pace the steps for: a step's short pause is cut, but a real wait (the device model's time
-            // limit, tens of seconds) is kept, or the fallback would always beat the model's answer
-            thread.schedule(r, paced(ms), TimeUnit.MILLISECONDS);
+            // A step's short pause runs now, still inside this reply, before the next message is taken.
+            // A real wait (the device model's time limit) keeps this reply when it comes back.
+            long wait = paced(ms);
+            final Run mine = mine();
+            if (wait < 10_000) {
+                bind(mine, r);
+                return;
+            }
+            thread.schedule(() -> bind(mine, r), wait, TimeUnit.MILLISECONDS);
         }
 
         @Override
         public void onScreen(Runnable r) {
-            thread.execute(r);
+            final Run mine = mine();
+            thread.execute(() -> bind(mine, r));
+        }
+
+        @Override
+        public Ibiko1.Host.ReplyThread replyThread() {
+            final Run mine = mine();
+            return work -> thread.execute(() -> bind(mine, work));
         }
 
         @Override
@@ -288,7 +322,7 @@ public final class Ibiko1Model {
 
         @Override
         public void act(String message, String codeLine) {
-            Run r = run;
+            Run r = mine();
             if (r != null) {
                 synchronized (r) {
                     r.code = codeLine;

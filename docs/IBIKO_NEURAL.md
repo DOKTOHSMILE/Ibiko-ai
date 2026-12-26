@@ -149,3 +149,26 @@ What the build taught (and what it changed):
 2. `neural/Tokenizer`, `neural/Embeddings`, `neural/Attention` (Java, pure), with tests against the shipped files.
 3. The evaluation tests (N5), with their thresholds.
 4. The wiring (N4), each with its own test, then the full suite.
+
+## N8. The lightweight model (`neural/LiteFrame`)
+
+The frozen vectors and the one attention layer are a model, not only a library call. `LiteFrame` is that model for one
+brain directory:
+
+* **Score.** A question against a candidate sentence. Before anything is marked, the score is the neural match
+  (`0.35` sentence cosine + `0.65` word alignment), computed from one reading of each side.
+* **Head.** When the pilot marks an answer right or wrong, one clipped step updates a vector of the same width as the
+  embeddings (`brain/lite.head`, a few hundred bytes). The head can add or take at most 0.12 from the frozen match, so
+  a handful of corrections can move a close call and cannot overturn a clear one.
+* **Context.** The last eight turns. `encode` pulls a short follow-up slightly toward the latest turn. Scoring stays
+  on the frozen match plus the head, so context never silently rewrites a fact.
+* **Rank.** Several candidate sentences, best first, ties in their original order.
+
+Passage questions from this brain use that score. The dictionary and the encyclopedia's own readers do not, so a
+marked answer cannot drag a definition off the word it defines.
+
+The word-vector table's lengths are computed once when the file is read. They used to be filled on first use with no
+memory barrier, so a second thread could divide by a length it had not yet seen. The shared sentence direction is
+built once for the same reason. The plain model entry (`Ibiko1Model`) keeps each reply on the message that asked:
+a short step runs inside that reply, and a review that finishes later is posted back onto that same reply.
+
