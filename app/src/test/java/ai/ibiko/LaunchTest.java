@@ -309,7 +309,7 @@ public class LaunchTest {
         c.get().findViewById(ai.ibiko.R.id.tv_header_sub).performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         android.app.Dialog sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog();
-        for (String name : new String[]{"All offline models", "AI providers"}) {
+        for (String name : new String[]{"Ibiko's own model", "AI providers"}) {
             java.util.ArrayList<android.view.View> found = new java.util.ArrayList<android.view.View>();
             sheet.getWindow().getDecorView().findViewsWithText(found, name, android.view.View.FIND_VIEWS_WITH_TEXT);
             org.junit.Assert.assertFalse(name, found.isEmpty());
@@ -341,44 +341,10 @@ public class LaunchTest {
             c = Robolectric.buildActivity(ai.ibiko.chat.ui.SettingsActivity.screen(page), page).create().start().resume().visible();
             ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
             found.clear();
-            // every offline model is listed, not folded: one not here has Download
-            assertNotNull(described(c.get().getWindow().getDecorView(), "Download Qwen3 8B"));
-            assertNotNull(described(c.get().getWindow().getDecorView(), "Download Phi-4 mini"));
-            // a downloaded one has Use and Test (a sparse file of the full size stands in for the download)
-            phi = new java.io.File(hub.model.file().getParentFile(), ai.ibiko.llm.ModelSpec.PHI_4_MINI.file);
-            phi.getParentFile().mkdirs();
-            try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(phi, "rw")) {
-                f.setLength(ai.ibiko.llm.ModelSpec.PHI_4_MINI.bytes);
-            }
-            c.pause().resume();
-            ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-            assertNotNull(described(c.get().getWindow().getDecorView(), "Test the speed of Phi-4 mini"));
-            described(c.get().getWindow().getDecorView(), "Use Phi-4 mini").performClick();
-            ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-            org.junit.Assert.assertSame(ai.ibiko.llm.ModelSpec.PHI_4_MINI, hub.chosen()); // shown at once
-            hub.worker.submit(() -> { }).get(5, java.util.concurrent.TimeUnit.SECONDS); // the switch itself, on the model's thread
-            org.junit.Assert.assertSame(ai.ibiko.llm.ModelSpec.PHI_4_MINI, hub.model.spec);
-            c.get().getWindow().getDecorView().findViewsWithText(found = new java.util.ArrayList<android.view.View>(), "On this device: Phi-4 mini",
-                    android.view.View.FIND_VIEWS_WITH_TEXT);
-            org.junit.Assert.assertEquals(1, found.size()); // the card names the model now in use
-            assertNotNull(described(c.get().getWindow().getDecorView(), "Phi-4 mini is in use"));
-            // a model on the phone is listed with Delete, to free the space
-            java.io.File kept = new java.io.File(hub.model.file().getParentFile(), ai.ibiko.llm.ModelSpec.QWEN3_4B.file);
-            kept.getParentFile().mkdirs();
-            java.nio.file.Files.write(kept.toPath(), new byte[2048]);
-            c.pause().resume(); // the card is filled again
-            ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-            // a part-download is listed with Delete, to free the space
-            android.view.View delete = described(c.get().getWindow().getDecorView(), "Delete Qwen3 4B");
-            assertNotNull(delete);
-            delete.performClick();
-            ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-            ((androidx.appcompat.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog()).getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
-            for (int i = 0; i < 20 && kept.exists(); i++) {
-                Thread.sleep(50);
-                ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS);
-            }
-            org.junit.Assert.assertFalse(kept.exists());
+            c.get().getWindow().getDecorView().findViewsWithText(found, "Ibiko's own model", android.view.View.FIND_VIEWS_WITH_TEXT);
+            org.junit.Assert.assertFalse(found.isEmpty());
+            org.junit.Assert.assertNull(described(c.get().getWindow().getDecorView(), "Download Qwen3 8B"));
+            org.junit.Assert.assertNull(described(c.get().getWindow().getDecorView(), "Download Phi-4 mini"));
         } finally {
             if (phi != null) {
                 phi.delete();

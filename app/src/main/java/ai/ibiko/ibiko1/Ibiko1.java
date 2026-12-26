@@ -5127,6 +5127,15 @@ public final class Ibiko1 {
     /** The text the person pasted last, for questions about it ({@link Passage}). */
     private volatile Passage passage;
 
+    /** A reply written by Ibiko's own model from the text it is holding, or null when that text does not answer. */
+    public String generate(String question) {
+        Passage held = passage;
+        if (held == null) {
+            return null;
+        }
+        return ai.ibiko.ibiko1.neural.OwnVoice.write(question, held.sentences, ai.ibiko.ibiko1.neural.OwnVoice.WORDS);
+    }
+
     /** A question about the person asking it ("what's my…", "where do I…", "am I…"), not about the world. */
     static boolean aboutThePerson(String t) {
         String q = Paraphrase.normalize(t);

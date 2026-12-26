@@ -792,20 +792,15 @@ public final class Passage {
         return null;
     }
 
-    /** What the person did, in order. A sentence already given is skipped when another action remains. */
+    /** What the person did, in order: the sentences whose main verb is about them. At most four. */
     private String actions() {
-        String open = actions(true);
-        return open != null ? open : actions(false);
-    }
-
-    private String actions(boolean openOnly) {
         StringBuilder b = new StringBuilder();
         int n = 0;
         String who = main();
         String whoLow = who == null ? "" : who.toLowerCase(Locale.ROOT);
         List<Integer> used = new ArrayList<Integer>();
         for (int i = 0; i < sentences.size() && n < 4; i++) {
-            if (openOnly && claimed[i] || verb[i].isEmpty()) {
+            if (verb[i].isEmpty()) {
                 continue;
             }
             boolean hers = (mark[i] & (M_SHE | M_HE)) != 0;
@@ -820,12 +815,20 @@ public final class Passage {
             n++;
         }
         if (b.length() == 0) {
-            return openOnly ? null : NOT_SAID;
+            return NOT_SAID;
         }
         for (int i : used) {
             claimed[i] = true;
         }
         return b.toString();
+    }
+
+    /** An unused sentence only when it answers at least as well as the best one. A weaker line is not said just because the best was already used. */
+    private static int prefer(int open, double openTop, int any, double anyTop) {
+        if (open >= 0 && openTop >= anyTop) {
+            return open;
+        }
+        return any;
     }
 
     /** The sentence of {@code flag} that shares the most of the question. {@code floor} is 0 for time (must share) and -1 for a place. */
@@ -850,7 +853,7 @@ public final class Passage {
                 used = i;
             }
         }
-        return best >= 0 ? best : used;
+        return prefer(best, top, used, usedTop);
     }
 
     /** A describing sentence that actually names what was asked. A "was" with no shared word is not an answer. */
@@ -872,7 +875,7 @@ public final class Passage {
                 used = i;
             }
         }
-        return best >= 0 ? best : used;
+        return prefer(best, top, used, usedTop);
     }
 
     /** "leave" asks about "left", and "start" asks about "started". */
@@ -914,7 +917,7 @@ public final class Passage {
                 used = i;
             }
         }
-        return best >= 0 ? best : used;
+        return prefer(best, top, used, usedTop);
     }
 
     /** The sentence that uses {@code stem}, preferring the one that shares the most of the question. */
@@ -936,7 +939,7 @@ public final class Passage {
                 used = i;
             }
         }
-        return best >= 0 ? best : used;
+        return prefer(best, top, used, usedTop);
     }
 
     /** The question as the lightweight model read it, for this answer only. */
@@ -1066,7 +1069,7 @@ public final class Passage {
                 used = i;
             }
         }
-        int i = pick >= 0 ? pick : used;
+        int i = prefer(pick, top, used, usedTop);
         if (i < 0) {
             return null;
         }

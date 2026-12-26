@@ -60,12 +60,11 @@ final class ModelWords {
                 if (!a.model.localReady()) {
                     a.loadModel(true);
                 }
-            } else if (a.model.state() == ai.ibiko.llm.LocalModel.State.DOWNLOADING) {
-                a.play(LocalTurn.speakAs(agent,
-                        "It's downloading now. I'll tell you when it's ready."), null);
             } else {
-                // a button, not a spoken yes: the setup screen has the download and its progress
-                a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.SetupActivity.class));
+                a.prefs.edit().putString("brain_pick", "ibiko").apply();
+                a.applyProvider();
+                a.play(LocalTurn.speakAs(agent,
+                        "I write with my own model, on this phone. Nothing is downloaded."), null);
             }
             return true;
         }
@@ -73,11 +72,7 @@ final class ModelWords {
             return false; // naming the download is not authorization to stop it
         }
         if (said.matches("^(continue|resume|restart|carry on with) (the |my )?download$")) {
-            if (a.model.installed()) {
-                a.play(LocalTurn.speakAs(agent, "It's already downloaded."), null);
-            } else {
-                a.startModelDownload();
-            }
+            a.play(LocalTurn.speakAs(agent, "Nothing is downloaded. I write with my own model."), null);
             return true;
         }
         String dl = "(the |my |your )?(download|downloading)( progress| bar| status)?";

@@ -354,20 +354,7 @@ final class Brains {
     }
 
     void startModelDownload() {
-        if (a.connectivity == null || !a.connectivity.isOnline()) {
-            a.play(LocalTurn.speakAs(a.stage.agent(),
-                    "I'm offline right now. Connect to the internet, ideally Wi-Fi, and ask me again."),
-                    null);
-            return;
-        }
-        if (a.hub.downloading()) {
-            a.play(LocalTurn.speakAs(a.stage.agent(), a.hub.status.spoken()), null);
-            return;
-        }
-        a.downloadBarHidden = false;
-        a.hub.startDownload(a);
         a.play(LocalTurn.speakAs(a.stage.agent(),
-                "Downloading now, in the background. You can minimise me; the notification shows how far it is."),
-                null);
+                "I write with my own model, on this phone. Nothing is downloaded."), null);
     }
 }

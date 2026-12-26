@@ -139,34 +139,6 @@ final class ModelMenu {
                         () -> addModel(providers, p, sheet[0])));
             }
         }
-        boolean anyHere = false;
-        for (final ai.ibiko.llm.ModelSpec m : ai.ibiko.llm.ModelSpec.ALL) {
-            if (a.model == null || !a.model.has(m)) {
-                continue;
-            }
-            if (!anyHere) {
-                list.addView(brainHeader("Offline models on this device"));
-                anyHere = true;
-            }
-            boolean on = "device".equals(pick) && m.file.equals(a.hub.chosen().file)
-                    || "api".equals(pick) && apis.isEmpty() && m.file.equals(a.hub.chosen().file);
-            list.addView(brainRow(m.weights, "Offline, on this device. " + m.about + " Needs " + m.ramGb + " GB of memory.", on, () -> {
-                if (!m.file.equals(a.hub.chosen().file) && a.hub.downloading()) {
-                    a.note("Pause the model download first, then switch."); // the API stays connected meanwhile
-                    return;
-                }
-                a.prefs.edit().putString("brain_pick", "device").putBoolean("llm_on", true).apply();
-                a.applyProvider();
-                if (m.file.equals(a.hub.chosen().file)) {
-                    if (!a.model.localReady()) {
-                        a.loadModel(true);
-                    }
-                } else {
-                    switchOfflineModel(m);
-                }
-                sheet[0].dismiss();
-            }));
-        }
         list.addView(brainHeader("More"));
         ai.ibiko.ibiko1.LearningSchedule.Plan night = ai.ibiko.ibiko1.LearningJob.plan(a);
         list.addView(brainLink("Learning schedule", night.on ? "On, " + night.words() : "Off. Let " + a.IBIKO_OWN + " learn at the hours you choose",
@@ -174,9 +146,7 @@ final class ModelMenu {
                     sheet[0].dismiss();
                     showNightLearning();
                 }));
-        list.addView(brainLink("All offline models", "Download another family or size, or delete one",
-                () -> a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.SettingsActivity.class)
-                        .putExtra(ai.ibiko.chat.ui.SettingsActivity.EXTRA_SECTION, "Models"))));
+        list.addView(brainLink("Ibiko's own model", "It writes on this phone. Nothing is downloaded.", () -> { }));
         list.addView(brainLink("AI providers", "API models and keys", a::openProviders));
         sheet[0] = ai.ibiko.chat.ui.BottomSheet.showView(a, "Choose the brain", list);
     }

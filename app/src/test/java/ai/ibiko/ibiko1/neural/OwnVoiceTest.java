@@ -1,0 +1,29 @@
+package ai.ibiko.ibiko1.neural;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Arrays;
+import java.util.Collections;
+
+import org.junit.Test;
+
+/** Ibiko's own generator: it writes only from sentences it was given, and it stops before a clause that does not answer. */
+public class OwnVoiceTest {
+    @Test
+    public void itWritesTheClauseThatAnswersAndDoesNotInvent() {
+        String known = "Ada left the town because the farm had failed. The road out of the town was long and the sun was hot.";
+        String said = OwnVoice.write("Why did the farm fail?", Arrays.asList(known), 40);
+        assertTrue(said, said != null && said.toLowerCase().contains("farm") && said.toLowerCase().contains("because"));
+        assertTrue(said, !said.toLowerCase().contains("sun"));
+        assertNull(OwnVoice.write("What is the capital of Ghana?", Arrays.asList(known), 40));
+        assertNull(OwnVoice.write("Why?", Collections.<String>emptyList(), 40));
+    }
+
+    @Test
+    public void itStopsAtTheWordLimit() {
+        String said = OwnVoice.write("Where is the market?", Arrays.asList("The market sits beside the river and the old bridge."), 3);
+        assertEquals("The market sits", said);
+    }
+}

@@ -546,79 +546,17 @@ public class SettingsActivity extends AppCompatActivity {
     /** The model a Test is running on (its file), or null. One at a time: they share the device. */
     protected String testing;
 
-    /**
-     * Every offline model Ibiko offers, always listed: its size, the memory it wants (against this device's) and its
-     * state. A downloaded one has Use and Test, and a Delete link; one not here has Download (or Resume).
-     */
+    /** Ibiko writes with its own model. Downloaded weights are not offered. */
     protected void fillOnPhone() {
         if (onPhone == null) {
             return;
         }
         onPhone.removeAllViews();
-        int here = 0;
-        for (ai.ibiko.llm.ModelSpec m : ai.ibiko.llm.ModelSpec.ALL) {
-            if (hub.model.has(m)) {
-                here++;
-            }
-        }
-        TextView head = Ui.text(this, "Offline models (" + here + " on this device)", 16, Ui.TEXT, true);
+        TextView head = Ui.text(this, "Ibiko's own model", 16, Ui.TEXT, true);
         head.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 4));
         onPhone.addView(head);
-        long ram = phoneMemoryGb();
-        onPhone.addView(Ui.text(this, "Bigger answers better, smaller is faster. Test runs the same question on a model and"
-                + " measures it." + (ram > 0 ? " This device has " + ram + " GB of memory: a model that wants more may not"
-                + " start, and a big one makes the device slow and warm." : ""), 12, Ui.SUB, false), Ui.wide(this, 2));
-        for (final ai.ibiko.llm.ModelSpec m : ai.ibiko.llm.ModelSpec.ALL) {
-            final long bytes = hub.model.onPhone(m);
-            final boolean has = hub.model.has(m);
-            final boolean using = m.file.equals(hub.chosen().file);
-            final boolean tooBig = ram > 0 && ram < m.ramGb;
-            LinearLayout item = new LinearLayout(this);
-            item.setOrientation(LinearLayout.VERTICAL);
-            item.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 4));
-            item.addView(Ui.text(this, m.weights + (using ? "  \u00B7  in use" : ""), 15, Ui.TEXT, using));
-            String state = has ? "Downloaded" : bytes > 0 ? "Part downloaded (" + bytes(bytes) + ")" : "Not downloaded";
-            item.addView(Ui.text(this, String.format(java.util.Locale.US, "%.1f GB", m.bytes / 1e9) + "  \u00B7  needs "
-                    + m.ramGb + " GB memory  \u00B7  " + state, 12, tooBig ? Ui.CORAL : Ui.SUB, false));
-            if (m.about != null && !m.about.isEmpty()) {
-                item.addView(Ui.text(this, m.about, 12, Ui.SUB, false));
-            }
-            LinearLayout buttons = new LinearLayout(this);
-            buttons.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            if (has) {
-                TextView use = Ui.button(this, using ? "In use" : "Use", !using);
-                use.setEnabled(!using);
-                use.setContentDescription(using ? m.weights + " is in use" : "Use " + m.weights);
-                use.setOnClickListener(v -> pick(m));
-                buttons.addView(use, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-                boolean busy = m.file.equals(testing);
-                TextView test = Ui.button(this, busy ? "Testing\u2026" : "Test", false);
-                test.setEnabled(testing == null);
-                test.setContentDescription("Test the speed of " + m.weights);
-                test.setOnClickListener(v -> speedTest(m));
-                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-                tp.leftMargin = Ui.dp(this, 10);
-                buttons.addView(test, tp);
-            } else {
-                TextView get = Ui.button(this, bytes > 0 ? "Resume" : "Download", true);
-                get.setContentDescription("Download " + m.weights);
-                get.setOnClickListener(v -> downloadModel(m, tooBig, ram));
-                buttons.addView(get, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            }
-            if (has || bytes > 0) {
-                TextView delete = Ui.text(this, "Delete", 15, Ui.CORAL, true);
-                delete.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 12));
-                delete.setContentDescription("Delete " + m.weights);
-                delete.setOnClickListener(v -> deleteModel(m, bytes, using));
-                buttons.addView(delete);
-            }
-            item.addView(buttons, Ui.wide(this, 10));
-            String result = tested.get(m.file);
-            if (result != null) {
-                item.addView(Ui.text(this, result, 13, Ui.SUB, false), Ui.wide(this, 6));
-            }
-            onPhone.addView(item);
-        }
+        onPhone.addView(Ui.text(this, "Ibiko writes on this phone with its own model. Nothing is downloaded.", 12, Ui.SUB, false),
+                Ui.wide(this, 2));
     }
 
     protected void deleteModel(final ai.ibiko.llm.ModelSpec m, long bytes, final boolean using) {
@@ -641,25 +579,9 @@ public class SettingsActivity extends AppCompatActivity {
                 .show();
     }
 
-    /** Downloads a model that isn't here: it becomes the offline model and its download starts. */
+    /** Downloads are not offered. Ibiko writes with its own model. */
     protected void downloadModel(final ai.ibiko.llm.ModelSpec m, boolean tooBig, long ram) {
-        if (hub.downloading()) {
-            toast("One download at a time: pause the one running first.");
-            return;
-        }
-        Runnable go = () -> {
-            new ai.ibiko.llm.ModelGuard(getSharedPreferences("ibiko", MODE_PRIVATE)).clear(m.file);
-            hub.choose(this, m, false);
-            hub.startDownload(this);
-            refreshModel();
-            toast("Downloading " + m.weights + " (" + m.sizeWords() + ").");
-        };
-        new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setMessage("Download " + m.weights + " (" + m.sizeWords() + ", best on Wi-Fi)? It becomes the offline model."
-                        + (tooBig ? " It wants " + m.ramGb + " GB of memory and this device has " + ram + " GB: it may not start." : ""))
-                .setPositiveButton("Download", (d, w) -> go.run())
-                .setNegativeButton("Cancel", null)
-                .show();
+        toast("Ibiko writes with its own model. Nothing is downloaded.");
     }
 
     protected TextView modelTitle, modelAbout, speed;
