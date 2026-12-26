@@ -24,6 +24,14 @@ public final class Embeddings {
     private final float[] scales;
     private final Map<String, Integer> index;
     private final Tokenizer tokenizer;
+    /** Words already de-quantised. A sentence is mostly the same small words; they are not rebuilt each time. */
+    private final Map<String, float[]> kept = java.util.Collections.synchronizedMap(
+            new java.util.LinkedHashMap<String, float[]>(256, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, float[]> eldest) {
+                    return size() > 384;
+                }
+            });
 
     private Embeddings(int dims, int words, String[] names, byte[] values, float[] scales, Tokenizer tokenizer) {
         this.dims = dims;
@@ -85,8 +93,24 @@ public final class Embeddings {
         return i != null && i < words ? i : words;
     }
 
-    /** The word's vector, length 1; made from its pieces when it isn't in the vocabulary; null if nothing is known. */
+    /** The word's vector, length 1; made from its pieces when it isn't in the vocabulary; null if nothing is known.
+     *  The array is shared: do not write into it. */
     public float[] vector(String word) {
+        if (word == null || word.isEmpty()) {
+            return null;
+        }
+        float[] hit = kept.get(word);
+        if (hit != null) {
+            return hit;
+        }
+        float[] v = build(word);
+        if (v != null && word.length() <= 48) {
+            kept.put(word, v);
+        }
+        return v;
+    }
+
+    private float[] build(String word) {
         Integer i = index.get(word);
         if (i != null && i < words) {
             return row(i);

@@ -174,13 +174,17 @@ public final class Conversation {
     /** The turns about a subject: named as what a turn was about, or in what was asked; in order. */
     public synchronized List<Turn> about(String subject) {
         List<Turn> out = new ArrayList<Turn>();
+        if (subject == null || subject.isEmpty()) {
+            return out;
+        }
         String s = subject.toLowerCase(Locale.ROOT);
+        Pattern word = Pattern.compile("(?i)\\b" + Pattern.quote(subject) + "\\b");
         for (Turn t : turns) {
             if (Conversation.read(t.asked) != null) {
                 continue;
             }
             boolean named = t.about != null && (t.about.toLowerCase(Locale.ROOT).contains(s) || s.contains(t.about.toLowerCase(Locale.ROOT)));
-            if (named || Pattern.compile("(?i)\\b" + Pattern.quote(subject) + "\\b").matcher(t.asked).find()) {
+            if (named || word.matcher(t.asked).find()) {
                 out.add(t);
             }
         }
