@@ -438,7 +438,7 @@ public final class ChatBook {
         }
         if ("code".equals(kind) || "image".equals(kind) || "video".equals(kind) || "audio".equals(kind)
                 || "html".equals(kind) || "text".equals(kind) || "activity".equals(kind) || "step".equals(kind) || "file".equals(kind)
-                || "work".equals(kind) || "handoff".equals(kind)) {
+                || "work".equals(kind) || "handoff".equals(kind) || "report".equals(kind)) {
             s.messages.add(new Message(role, kind, body, mode));
         } else {
             s.messages.add(new Message(role, "text", body, mode));
@@ -672,6 +672,16 @@ public final class ChatBook {
             } else if ("code".equals(m.kind) || "html".equals(m.kind)) {
                 String code = m.body.replace('\n', ' ').trim();
                 line = who + " code: " + (code.length() > 180 ? code.substring(0, 180) : code);
+            } else if ("report".equals(m.kind)) {
+                String title = "";
+                for (String bit : (m.body == null ? "" : m.body).split("\n")) {
+                    String t = bit.trim();
+                    if (t.startsWith("#") && !t.startsWith("##")) {
+                        title = t.substring(1).trim();
+                        break;
+                    }
+                }
+                line = who + ": [" + (title.isEmpty() ? "a report is in this chat" : "a " + title + " report is in this chat") + "]";
             } else {
                 String t = m.body.replace('\n', ' ').trim();
                 line = who + ": " + (t.length() > perMessage ? t.substring(0, perMessage) : t);
