@@ -41,18 +41,35 @@ public final class Passage {
     private final Map<String, List<Integer>> where;
     /** The main verb of each sentence, from the part-of-speech reading. Empty when the sentence has none. */
     private final String[] verb;
+    /** What each sentence is, set once: a because, a want, an obstacle, a time, a place, a turn, she, he. */
+    private final int[] mark;
+    /** Content stems of each sentence. A question checks this set instead of splitting the sentence again. */
+    private final List<Set<String>> stems;
+    /** How much each sentence carries the story. Counted once, reused by every summary. */
+    private final double[] score;
+    /** The text uses "she" or "her", and "he", "him" or "his". Checked once, not on every question. */
+    private final boolean textShe, textHe;
     /** Said when the question is about this text and the text never says. */
     static final String NOT_SAID = "The text does not say.";
+
+    private static final int M_BECAUSE = 1, M_WANT = 2, M_BLOCK = 4, M_TIME = 8, M_PLACE = 16, M_TURN = 32, M_SHE = 64, M_HE = 128, M_QUALITY = 256;
+    private static final int K_WHY = 1, K_WHEN = 2, K_WHERE = 3, K_WANT = 4, K_BLOCK = 5, K_DO = 6, K_VERB = 7, K_HOW = 8;
 
     private Passage(String text, String question, long at) {
         this.text = text;
         this.question = question;
         this.at = at;
         this.sentences = split(text);
-        this.where = index(sentences);
-        this.verb = verbs(sentences);
+        Read read = read(sentences);
+        this.where = read.where;
+        this.verb = read.verb;
+        this.mark = read.mark;
+        this.stems = read.stems;
+        this.score = read.score;
+        this.textShe = read.she;
+        this.textHe = read.he;
         this.names = names(text);
-        this.words = mainWords(sentences);
+        this.words = read.words;
     }
 
     private static final Pattern ENDS_WITH_QUESTION = Pattern.compile("(?s)^(.*\\S)\\s*\\n+\\s*([^\\n]{3,200}\\?)\\s*$");
@@ -150,64 +167,206 @@ public final class Passage {
         return out;
     }
 
-    /** Stem to sentence numbers, once. A stem used twice in one sentence is listed once. */
-    private static Map<String, List<Integer>> index(List<String> sentences) {
-        Map<String, List<Integer>> out = new HashMap<String, List<Integer>>();
-        for (int i = 0; i < sentences.size(); i++) {
-            Set<String> seen = new HashSet<String>();
-            for (String w : EncyclopediaQA.words(sentences.get(i))) {
-                if (EncyclopediaQA.STOP.contains(w) || w.length() <= 2 || w.matches("\\d+")) {
+    /** One walk over the sentences: the stem index, the verb, the marks and the scores. Nothing here runs again per question. */
+    private static final class Read {
+        final Map<String, List<Integer>> where;
+        final String[] verb;
+        final int[] mark;
+        final List<Set<String>> stems;
+        final double[] score;
+        final List<String> words;
+        final boolean she, he;
+
+        Read(Map<String, List<Integer>> where, String[] verb, int[] mark, List<Set<String>> stems, double[] score, List<String> words,
+                boolean she, boolean he) {
+            this.where = where;
+            this.verb = verb;
+            this.mark = mark;
+            this.stems = stems;
+            this.score = score;
+            this.words = words;
+            this.she = she;
+            this.he = he;
+        }
+    }
+
+    private static Read read(List<String> sentences) {
+        int n = sentences.size();
+        List<List<String>> toks = new ArrayList<List<String>>(n);
+        for (int i = 0; i < n; i++) {
+            toks.add(EncyclopediaQA.words(sentences.get(i)));
+        }
+        Map<String, Integer> freq = new HashMap<String, Integer>();
+        Map<String, String> shown = new HashMap<String, String>();
+        for (List<String> ws : toks) {
+            for (String w : ws) {
+                if (skip(w)) {
                     continue;
                 }
                 String stem = EncyclopediaQA.stem(w);
-                if (!seen.add(stem)) {
-                    continue;
-                }
-                List<Integer> list = out.get(stem);
-                if (list == null) {
-                    list = new ArrayList<Integer>();
-                    out.put(stem, list);
-                }
-                list.add(i);
+                freq.merge(stem, 1, Integer::sum);
+                shown.putIfAbsent(stem, w);
             }
         }
-        return out;
-    }
-
-    /** The main verb of each sentence. A proper name is a subject, so "Ada left" is a verb even when the tagger would call "left" a noun. */
-    private static String[] verbs(List<String> sentences) {
-        String[] out = new String[sentences.size()];
-        for (int i = 0; i < sentences.size(); i++) {
-            out[i] = mainVerb(sentences.get(i));
+        Map<String, List<Integer>> where = new HashMap<String, List<Integer>>();
+        String[] verb = new String[n];
+        int[] mark = new int[n];
+        List<Set<String>> stems = new ArrayList<Set<String>>(n);
+        double[] score = new double[n];
+        boolean she = false, he = false;
+        for (int i = 0; i < n; i++) {
+            List<String> ws = toks.get(i);
+            Set<String> set = new HashSet<String>();
+            int bits = 0;
+            double sum = 0;
+            for (int k = 0; k < ws.size(); k++) {
+                String w = ws.get(k);
+                if ("she".equals(w) || "her".equals(w)) {
+                    bits |= M_SHE;
+                    she = true;
+                } else if ("he".equals(w) || "him".equals(w) || "his".equals(w)) {
+                    bits |= M_HE;
+                    he = true;
+                }
+                if ("because".equals(w) || "so".equals(w) && k + 1 < ws.size() && "that".equals(ws.get(k + 1))
+                        || "in".equals(w) && k + 2 < ws.size() && "order".equals(ws.get(k + 1)) && "to".equals(ws.get(k + 2))) {
+                    bits |= M_BECAUSE;
+                } else if ("wanted".equals(w) || "hoped".equals(w) || "wished".equals(w) || "needed".equals(w) || "tried".equals(w)) {
+                    bits |= M_WANT;
+                } else if ("accused".equals(w) || "stopped".equals(w) || "refused".equals(w) || "blocked".equals(w) || "opposed".equals(w)
+                        || "betrayed".equals(w)) {
+                    bits |= M_BLOCK;
+                } else if ("town".equals(w) || "city".equals(w) || "village".equals(w) || "lagos".equals(w) || "abuja".equals(w)
+                        || "enugu".equals(w) || "from".equals(w) || "into".equals(w)) {
+                    bits |= M_PLACE;
+                }
+                if (skip(w)) {
+                    continue;
+                }
+                String stem = EncyclopediaQA.stem(w);
+                if (set.add(stem)) {
+                    List<Integer> list = where.get(stem);
+                    if (list == null) {
+                        list = new ArrayList<Integer>();
+                        where.put(stem, list);
+                    }
+                    list.add(i);
+                }
+                Integer seen = freq.get(stem);
+                if (seen != null) {
+                    sum += seen;
+                }
+            }
+            String sentence = sentences.get(i);
+            if (TURN.matcher(sentence).find()) {
+                bits |= M_TURN;
+            }
+            if (TIME.matcher(sentence).find()) {
+                bits |= M_TIME;
+            }
+            Line line = scanLine(sentence);
+            verb[i] = line.verb;
+            if (line.quality) {
+                bits |= M_QUALITY;
+            }
+            mark[i] = bits;
+            stems.add(set);
+            double sc = sum / Math.sqrt(Math.max(4, ws.size()));
+            if (i == 0) {
+                sc += 2;
+            }
+            if (i == n - 1) {
+                sc += 1.15;
+            }
+            if ((bits & M_TURN) != 0) {
+                sc += 1.7;
+            }
+            if ((bits & M_TIME) != 0) {
+                sc += 0.5;
+            }
+            score[i] = sc;
         }
-        return out;
+        List<Map.Entry<String, Integer>> all = new ArrayList<Map.Entry<String, Integer>>(freq.entrySet());
+        all.sort((a, b) -> b.getValue() - a.getValue());
+        List<String> words = new ArrayList<String>();
+        for (Map.Entry<String, Integer> e : all) {
+            if (e.getValue() > 1 && words.size() < 6) {
+                words.add(shown.getOrDefault(e.getKey(), e.getKey()));
+            }
+        }
+        return new Read(where, verb, mark, stems, score, words, she, he);
     }
 
-    private static String mainVerb(String sentence) {
+    private static boolean skip(String w) {
+        return EncyclopediaQA.STOP.contains(w) || w.length() <= 2 || digits(w);
+    }
+
+    private static boolean digits(String w) {
+        for (int i = 0; i < w.length(); i++) {
+            if (!Character.isDigit(w.charAt(i))) {
+                return false;
+            }
+        }
+        return !w.isEmpty();
+    }
+
+    /** The main verb, and whether the sentence describes something ("was long", "was hot"). One tagging, both facts. */
+    private static final class Line {
+        final String verb;
+        final boolean quality;
+
+        Line(String verb, boolean quality) {
+            this.verb = verb;
+            this.quality = quality;
+        }
+    }
+
+    private static Line scanLine(String sentence) {
         List<ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word> words = ai.ibiko.ibiko1.formulas.PartsOfSpeech.tag(sentence, null);
-        for (int i = 0; i < words.size(); i++) {
+        String verb = "";
+        boolean quality = false;
+        for (int i = 0; i < words.size() && verb.isEmpty(); i++) {
             if (!subject(words.get(i), i)) {
                 continue;
             }
             for (int j = i + 1; j < words.size(); j++) {
                 ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word w = words.get(j);
                 if (closed(w.tag) || Character.isUpperCase(w.text.charAt(0))) {
-                    continue; // "was", or a second name ("Chiamaka Okafor")
+                    continue;
                 }
                 ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag t = w.tag;
                 if (t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.ADJECTIVE || t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.ADVERB
                         || t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.NUMERAL) {
                     continue;
                 }
-                return w.text.toLowerCase(Locale.ROOT);
+                verb = w.text.toLowerCase(Locale.ROOT);
+                break;
             }
         }
-        for (ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word w : words) {
-            if (w.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.VERB) {
-                return w.text.toLowerCase(Locale.ROOT);
+        if (verb.isEmpty()) {
+            for (ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word w : words) {
+                if (w.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.VERB) {
+                    verb = w.text.toLowerCase(Locale.ROOT);
+                    break;
+                }
             }
         }
-        return "";
+        for (int i = 0; i < words.size(); i++) {
+            ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word w = words.get(i);
+            if (w.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.ADJECTIVE) {
+                quality = true;
+                break;
+            }
+            if (i > 0 && be(words.get(i - 1).text) && !closed(w.tag) && !Character.isUpperCase(w.text.charAt(0))) {
+                quality = true;
+                break;
+            }
+        }
+        return new Line(verb, quality);
+    }
+
+    private static boolean be(String w) {
+        return "was".equalsIgnoreCase(w) || "were".equalsIgnoreCase(w) || "is".equalsIgnoreCase(w) || "are".equalsIgnoreCase(w);
     }
 
     private static boolean subject(ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word prev, int i) {
@@ -215,44 +374,18 @@ public final class Passage {
         boolean name = i == 0 && Character.isUpperCase(prev.text.charAt(0))
                 && prev.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.NOUN;
         return name || prev.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PROPER_NOUN
-                || prev.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PRONOUN && p.matches("i|you|he|she|it|we|they|who");
+                || prev.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PRONOUN && subjectPronoun(p);
+    }
+
+    private static boolean subjectPronoun(String p) {
+        return "i".equals(p) || "you".equals(p) || "he".equals(p) || "she".equals(p) || "it".equals(p) || "we".equals(p) || "they".equals(p)
+                || "who".equals(p);
     }
 
     private static boolean closed(ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag t) {
         return t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.DETERMINER || t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PREPOSITION
                 || t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.CONJUNCTION || t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PUNCTUATION
                 || t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.AUXILIARY || t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PRONOUN;
-    }
-
-    private static Map<String, Integer> frequencies(List<String> sentences) {
-        Map<String, Integer> f = new HashMap<String, Integer>();
-        for (String s : sentences) {
-            for (String w : EncyclopediaQA.words(s)) {
-                if (!EncyclopediaQA.STOP.contains(w) && w.length() > 2 && !w.matches("\\d+")) {
-                    f.merge(EncyclopediaQA.stem(w), 1, Integer::sum);
-                }
-            }
-        }
-        return f;
-    }
-
-    static List<String> mainWords(List<String> sentences) {
-        Map<String, Integer> f = frequencies(sentences);
-        Map<String, String> shown = new HashMap<String, String>();
-        for (String s : sentences) {
-            for (String w : EncyclopediaQA.words(s)) {
-                shown.putIfAbsent(EncyclopediaQA.stem(w), w);
-            }
-        }
-        List<Map.Entry<String, Integer>> all = new ArrayList<Map.Entry<String, Integer>>(f.entrySet());
-        all.sort((a, b) -> b.getValue() - a.getValue());
-        List<String> out = new ArrayList<String>();
-        for (Map.Entry<String, Integer> e : all) {
-            if (e.getValue() > 1 && out.size() < 6) {
-                out.add(shown.getOrDefault(e.getKey(), e.getKey()));
-            }
-        }
-        return out;
     }
 
     /** Words that mark a turn in a story: the sentence that changes what happens, not another line of the same scene. */
@@ -266,13 +399,6 @@ public final class Passage {
         List<String> out = new ArrayList<String>();
         if (n == 0 || most <= 0) {
             return out;
-        }
-        Map<String, Integer> f = frequencies(sentences);
-        double[] score = new double[n];
-        List<Set<String>> stems = new ArrayList<Set<String>>(n);
-        for (int i = 0; i < n; i++) {
-            stems.add(contentStems(sentences.get(i)));
-            score[i] = sentenceScore(sentences.get(i), i, n, f);
         }
         boolean[] taken = new boolean[n];
         List<Integer> chosen = new ArrayList<Integer>();
@@ -306,41 +432,6 @@ public final class Passage {
         chosen.sort(null);
         for (int i : chosen) {
             out.add(sentences.get(i));
-        }
-        return out;
-    }
-
-    /** How much a sentence carries the story: its words, a turn, a time, and whether it opens or closes the text. */
-    private static double sentenceScore(String sentence, int i, int n, Map<String, Integer> f) {
-        List<String> ws = EncyclopediaQA.words(sentence);
-        double sum = 0;
-        for (String w : ws) {
-            if (!EncyclopediaQA.STOP.contains(w) && w.length() > 2) {
-                sum += f.getOrDefault(EncyclopediaQA.stem(w), 0);
-            }
-        }
-        double score = sum / Math.sqrt(Math.max(4, ws.size()));
-        if (i == 0) {
-            score += 2;
-        }
-        if (i == n - 1) {
-            score += 1.15;
-        }
-        if (TURN.matcher(sentence).find()) {
-            score += 1.7;
-        }
-        if (TIME.matcher(sentence).find()) {
-            score += 0.5;
-        }
-        return score;
-    }
-
-    private static Set<String> contentStems(String sentence) {
-        Set<String> out = new HashSet<String>();
-        for (String w : EncyclopediaQA.words(sentence)) {
-            if (!EncyclopediaQA.STOP.contains(w) && w.length() > 2 && !w.matches("\\d+")) {
-                out.add(EncyclopediaQA.stem(w));
-            }
         }
         return out;
     }
@@ -485,27 +576,41 @@ public final class Passage {
             return null;
         }
         // a question that names nothing in the text isn't about it
+        List<String> words = EncyclopediaQA.words(q);
         int shared = 0;
-        for (String w : EncyclopediaQA.words(q)) {
-            if (!EncyclopediaQA.STOP.contains(w) && w.length() > 2 && where.containsKey(EncyclopediaQA.stem(w))) {
+        List<String> qStems = new ArrayList<String>();
+        for (String w : words) {
+            if (EncyclopediaQA.STOP.contains(w) || w.length() <= 2) {
+                continue;
+            }
+            String stem = EncyclopediaQA.stem(w);
+            qStems.add(stem);
+            if (where.containsKey(stem)) {
                 shared++;
             }
         }
         boolean named = false;
-        String low = q.toLowerCase(Locale.ROOT).replaceAll("[?.!]+$", "").trim();
+        String low = stripAsk(q);
         for (String n : names) {
             for (String part : n.toLowerCase(Locale.ROOT).split("\\s+")) {
-                named |= part.length() > 2 && low.matches("(?s).*\\b" + Pattern.quote(part) + "\\b.*");
+                named |= part.length() > 2 && hasWord(low, part);
             }
         }
-        boolean person = aboutPerson(low);
-        boolean bare = low.matches("why|why not");
+        boolean person = aboutPerson(words);
+        boolean bare = "why".equals(low) || "why not".equals(low);
+        int kind = kind(words);
+        if (kind == K_HOW) {
+            if (shared < 1) {
+                return null;
+            }
+            return narrative(kind, words, qStems);
+        }
         if (!named && !person && !bare && shared < 2) {
             return null; // a question about the world that shares a word with the text isn't about the text
         }
         // why, what they wanted, who stood in the way: the sentence that says it, or a plain gap
-        if (storyAsk(low) && (named || person || bare)) {
-            return narrative(low);
+        if (kind != 0 && (named || person || bare)) {
+            return narrative(kind, words, qStems);
         }
         // its roles first: "who started the company?" from "Ada Tunde started the company in 2019"
         List<String> said = named();
@@ -534,65 +639,130 @@ public final class Passage {
         if (near != null) {
             return near;
         }
-        if ((named || person) && !hits(low)) {
+        if ((named || person) && !anyHit(qStems, low)) {
             return NOT_SAID;
         }
         return null;
     }
 
-    /** A why, a want, or who stood in the way. Other questions stay on the sentence finder. */
-    private static boolean storyAsk(String low) {
-        return low.matches("(?s)why\\b.*")
-                || low.matches("(?s)(when|where)\\b.*")
-                || low.matches("(?s)what did .{0,80}\\b(want|hope|need|try|eat|drink|say|do)\\b.*")
-                || low.matches("(?s)who .{0,40}\\b(accus\\w*|stop\\w*|oppos\\w*|block\\w*|refus\\w*|betray\\w*)\\b.*");
+    /** Why, when, where, a want, who stood in the way, or what someone did. Zero for every other question. */
+    private static int kind(List<String> words) {
+        if (words.isEmpty()) {
+            return 0;
+        }
+        String a = words.get(0);
+        if ("why".equals(a)) {
+            return K_WHY;
+        }
+        if ("when".equals(a)) {
+            return K_WHEN;
+        }
+        if ("where".equals(a)) {
+            return K_WHERE;
+        }
+        if ("who".equals(a) || "whom".equals(a)) {
+            for (int i = 1; i < words.size() && i < 8; i++) {
+                if (blockWord(words.get(i))) {
+                    return K_BLOCK;
+                }
+            }
+            return 0;
+        }
+        if (!"what".equals(a)) {
+            if ("how".equals(a)) {
+                for (String w : words) {
+                    if ("was".equals(w) || "were".equals(w) || "is".equals(w) || "are".equals(w)) {
+                        return K_HOW;
+                    }
+                }
+            }
+            return 0;
+        }
+        boolean did = false;
+        String verb = null;
+        for (int i = 0; i + 1 < words.size(); i++) {
+            if ("what".equals(words.get(i)) && "did".equals(words.get(i + 1))) {
+                did = true;
+            }
+        }
+        if (!did) {
+            return 0;
+        }
+        for (String w : words) {
+            if ("want".equals(w) || "wanted".equals(w) || "hope".equals(w) || "hoped".equals(w) || "need".equals(w) || "needed".equals(w)
+                    || "try".equals(w) || "tried".equals(w)) {
+                return K_WANT;
+            }
+            if ("eat".equals(w) || "drink".equals(w) || "say".equals(w)) {
+                verb = w;
+            } else if ("do".equals(w)) {
+                verb = "do";
+            }
+        }
+        if ("do".equals(verb)) {
+            return K_DO;
+        }
+        return verb == null ? 0 : K_VERB;
+    }
+
+    private static boolean blockWord(String w) {
+        return w.startsWith("accus") || w.startsWith("stop") || w.startsWith("oppos") || w.startsWith("block") || w.startsWith("refus")
+                || w.startsWith("betray");
     }
 
     /** "She" or "he" in the question means the person this text already talks about. */
-    private boolean aboutPerson(String low) {
-        String t = " " + text.toLowerCase(Locale.ROOT).replaceAll("[^a-z' ]", " ") + " ";
-        if (low.matches("(?s).*\\b(she|her)\\b.*") && (t.contains(" she ") || t.contains(" her "))) {
-            return true;
+    private boolean aboutPerson(List<String> words) {
+        for (String w : words) {
+            if (("she".equals(w) || "her".equals(w)) && textShe) {
+                return true;
+            }
+            if (("he".equals(w) || "him".equals(w) || "his".equals(w)) && textHe) {
+                return true;
+            }
         }
-        return low.matches("(?s).*\\b(he|him|his)\\b.*") && (t.contains(" he ") || t.contains(" him ") || t.contains(" his "));
+        return false;
     }
 
     /**
      * The one section a story question uses. A want, a because, or the person who stood in the way, from the
      * sentence that says it. When none does, the gap is said. Nothing is filled in.
      */
-    private String narrative(String low) {
-        if (low.matches("(?s)why\\b.*")) {
-            int line = best(low, "(?i).*\\b(because|so that|in order to)\\b.*");
-            return line < 0 ? NOT_SAID : sentences.get(line);
+    private String narrative(int kind, List<String> words, List<String> qStems) {
+        switch (kind) {
+            case K_WHY:
+                return line(best(qStems, M_BECAUSE));
+            case K_WHEN:
+                return line(bestMarked(qStems, words, M_TIME, 1));
+            case K_WHERE:
+                return line(bestMarked(qStems, words, M_PLACE, -1));
+            case K_WANT:
+                return line(best(qStems, M_WANT));
+            case K_BLOCK:
+                return line(best(qStems, M_BLOCK));
+            case K_DO:
+                return actions();
+            case K_HOW:
+                return line(bestQuality(qStems));
+            default:
+                String verb = actionWord(words);
+                if (verb == null || !where.containsKey(EncyclopediaQA.stem(verb))) {
+                    return NOT_SAID;
+                }
+                return line(bestStem(qStems, EncyclopediaQA.stem(verb)));
         }
-        if (low.matches("(?s)when\\b.*")) {
-            int line = bestWhen(low);
-            return line < 0 ? NOT_SAID : sentences.get(line);
+    }
+
+    private String line(int i) {
+        return i < 0 ? NOT_SAID : sentences.get(i);
+    }
+
+    private static String actionWord(List<String> words) {
+        for (String w : words) {
+            if ("eat".equals(w) || "drink".equals(w) || "say".equals(w)) {
+                return w;
+            }
         }
-        if (low.matches("(?s)where\\b.*")) {
-            int line = bestPlace(low);
-            return line < 0 ? NOT_SAID : sentences.get(line);
-        }
-        if (low.matches("(?s)what did .{0,80}\\b(want|hope|need|try)\\b.*")) {
-            int line = best(low, "(?i).*\\b(wanted|hoped|wished|needed|tried)\\b.*");
-            return line < 0 ? NOT_SAID : sentences.get(line);
-        }
-        if (low.matches("(?s)who .{0,40}\\b(accus\\w*|stop\\w*|oppos\\w*|block\\w*|refus\\w*|betray\\w*)\\b.*")) {
-            int line = best(low, "(?i).*\\b(accused|stopped|refused|blocked|opposed|betrayed)\\b.*");
-            return line < 0 ? NOT_SAID : sentences.get(line);
-        }
-        // "what did she do?": the verbs the part-of-speech reading found, not a guess from the word "did"
-        if (low.matches("(?s)what did .{0,80}\\bdo\\b.*")) {
-            return actions();
-        }
-        // "what did she eat?": the name being in the text is not an answer. The verb has to be.
-        String verb = low.replaceFirst("(?s).*\\b(eat|drink|say|do)\\b.*", "$1");
-        if (verb.equals(low) || !where.containsKey(EncyclopediaQA.stem(verb))) {
-            return NOT_SAID;
-        }
-        int line = best(low, "(?i).*\\b" + verb + "\\w*\\b.*");
-        return line < 0 ? NOT_SAID : sentences.get(line);
+        return null;
     }
 
     /** What the person did, in order: the sentences whose main verb is about them. At most four. */
@@ -605,39 +775,29 @@ public final class Passage {
             if (verb[i].isEmpty()) {
                 continue;
             }
-            String s = sentences.get(i);
-            String low = s.toLowerCase(Locale.ROOT);
-            if (!low.matches("(?s).*\\b(she|he)\\b.*") && (whoLow.isEmpty() || !low.contains(whoLow))) {
+            boolean hers = (mark[i] & (M_SHE | M_HE)) != 0;
+            if (!hers && (whoLow.isEmpty() || !sentences.get(i).toLowerCase(Locale.ROOT).contains(whoLow))) {
                 continue;
             }
             if (b.length() > 0) {
                 b.append(' ');
             }
-            b.append(s);
+            b.append(sentences.get(i));
             n++;
         }
         return b.length() == 0 ? NOT_SAID : b.toString();
     }
 
-    /** The sentence that gives a time and shares the question. -1 when the text never says when. */
-    private int bestWhen(String low) {
+    /** The sentence of {@code flag} that shares the most of the question. {@code floor} is 0 for time (must share) and -1 for a place. */
+    private int bestMarked(List<String> qStems, List<String> words, int flag, int floor) {
         int best = -1;
-        int top = 0;
+        int top = floor;
         for (int i = 0; i < sentences.size(); i++) {
-            if (!TIME.matcher(sentences.get(i)).find()) {
+            if ((mark[i] & flag) == 0) {
                 continue;
             }
-            int n = 1;
-            for (String w : EncyclopediaQA.words(low)) {
-                if (EncyclopediaQA.STOP.contains(w) || w.length() <= 2) {
-                    continue;
-                }
-                List<Integer> at = where.get(EncyclopediaQA.stem(w));
-                if (at != null && at.contains(i)) {
-                    n++;
-                }
-            }
-            if (askedVerb(low, verb[i])) {
+            int n = (flag == M_TIME ? 1 : 0) + overlap(qStems, i);
+            if (askedVerb(words, verb[i])) {
                 n += 3;
             }
             if (n > top) {
@@ -648,27 +808,15 @@ public final class Passage {
         return best;
     }
 
-    /** A sentence that names a place. The one whose verb is the verb they asked about wins. */
-    private int bestPlace(String low) {
+    /** A describing sentence that actually names what was asked. A "was" with no shared word is not an answer. */
+    private int bestQuality(List<String> qStems) {
         int best = -1;
-        int top = -1;
+        int top = 0;
         for (int i = 0; i < sentences.size(); i++) {
-            if (!sentences.get(i).matches("(?i).*\\b(town|city|village|lagos|abuja|enugu|from|into)\\b.*")) {
+            if ((mark[i] & M_QUALITY) == 0) {
                 continue;
             }
-            int n = 0;
-            for (String w : EncyclopediaQA.words(low)) {
-                if (EncyclopediaQA.STOP.contains(w) || w.length() <= 2) {
-                    continue;
-                }
-                List<Integer> at = where.get(EncyclopediaQA.stem(w));
-                if (at != null && at.contains(i)) {
-                    n++;
-                }
-            }
-            if (askedVerb(low, verb[i])) {
-                n += 3;
-            }
+            int n = overlap(qStems, i);
             if (n > top) {
                 top = n;
                 best = i;
@@ -678,12 +826,12 @@ public final class Passage {
     }
 
     /** "leave" asks about "left", and "start" asks about "started". */
-    private static boolean askedVerb(String low, String verb) {
+    private static boolean askedVerb(List<String> words, String verb) {
         if (verb == null || verb.isEmpty()) {
             return false;
         }
         String vs = EncyclopediaQA.stem(verb);
-        for (String w : EncyclopediaQA.words(low)) {
+        for (String w : words) {
             if (w.equals(vs) || EncyclopediaQA.stem(w).equals(vs)) {
                 return true;
             }
@@ -694,25 +842,16 @@ public final class Passage {
         return false;
     }
 
-    /** The sentence matching {@code must} (or any sentence) that shares the most of the question's stems. -1 when none. */
-    private int best(String low, String must) {
+    /** The marked sentence that shares the most of the question's stems. -1 when none. A mark of 0 is any sentence. */
+    private int best(List<String> qStems, int flag) {
         int best = -1;
         int top = 0;
         for (int i = 0; i < sentences.size(); i++) {
-            if (must != null && !sentences.get(i).matches(must)) {
+            if (flag != 0 && (mark[i] & flag) == 0) {
                 continue;
             }
-            int n = 0;
-            for (String w : EncyclopediaQA.words(low)) {
-                if (EncyclopediaQA.STOP.contains(w) || w.length() <= 2) {
-                    continue;
-                }
-                List<Integer> at = where.get(EncyclopediaQA.stem(w));
-                if (at != null && at.contains(i)) {
-                    n++;
-                }
-            }
-            if (must != null) {
+            int n = overlap(qStems, i);
+            if (flag != 0) {
                 n++; // a sentence of the right kind beats one that merely shares a word
             }
             if (n > top) {
@@ -723,10 +862,38 @@ public final class Passage {
         return best;
     }
 
+    /** The sentence that uses {@code stem}, preferring the one that shares the most of the question. */
+    private int bestStem(List<String> qStems, String stem) {
+        int best = -1;
+        int top = 0;
+        for (int i = 0; i < sentences.size(); i++) {
+            if (!stems.get(i).contains(stem)) {
+                continue;
+            }
+            int n = overlap(qStems, i) + 1;
+            if (n > top) {
+                top = n;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    private int overlap(List<String> qStems, int i) {
+        int n = 0;
+        Set<String> have = stems.get(i);
+        for (int k = 0; k < qStems.size(); k++) {
+            if (have.contains(qStems.get(k))) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     /** Whether any content word of the question is in the text. */
-    private boolean hits(String low) {
-        for (String w : EncyclopediaQA.words(low)) {
-            if (!EncyclopediaQA.STOP.contains(w) && w.length() > 2 && where.containsKey(EncyclopediaQA.stem(w))) {
+    private boolean anyHit(List<String> qStems, String low) {
+        for (int i = 0; i < qStems.size(); i++) {
+            if (where.containsKey(qStems.get(i))) {
                 return true;
             }
         }
@@ -734,6 +901,39 @@ public final class Passage {
             if (low.contains(n.toLowerCase(Locale.ROOT))) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    private static String stripAsk(String q) {
+        String low = q.toLowerCase(Locale.ROOT).trim();
+        int end = low.length();
+        while (end > 0) {
+            char c = low.charAt(end - 1);
+            if (c == '?' || c == '.' || c == '!' || c == ' ') {
+                end--;
+            } else {
+                break;
+            }
+        }
+        return low.substring(0, end);
+    }
+
+    private static boolean hasWord(String low, String w) {
+        int from = 0;
+        int n = w.length();
+        while (from <= low.length() - n) {
+            int i = low.indexOf(w, from);
+            if (i < 0) {
+                return false;
+            }
+            boolean left = i == 0 || !Character.isLetterOrDigit(low.charAt(i - 1));
+            int end = i + n;
+            boolean right = end >= low.length() || !Character.isLetterOrDigit(low.charAt(end));
+            if (left && right) {
+                return true;
+            }
+            from = i + 1;
         }
         return false;
     }
