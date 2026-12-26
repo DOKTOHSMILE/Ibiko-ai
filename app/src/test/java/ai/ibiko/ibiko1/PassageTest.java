@@ -28,6 +28,8 @@ public class PassageTest {
         assertTrue(p.answer(p.question), p.answer(p.question).contains("2014"));
         assertTrue(Passage.asksWhole("Summarise it"));
         assertTrue(Passage.asksWhole("what is the text about?"));
+        assertTrue(Passage.asksWhole("What happened?"));
+        assertTrue(Passage.asksWhole("How does it end?"));
         assertFalse(Passage.asksWhole("What is a volcano?"));
         assertNull("not about the text", p.answer("What is the boiling point of water?"));
     }
