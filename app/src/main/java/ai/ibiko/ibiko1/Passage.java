@@ -185,21 +185,22 @@ public final class Passage {
 
     private static String mainVerb(String sentence) {
         List<ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word> words = ai.ibiko.ibiko1.formulas.PartsOfSpeech.tag(sentence, null);
-        for (int i = 0; i + 1 < words.size(); i++) {
-            ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word prev = words.get(i);
-            String p = prev.text.toLowerCase(Locale.ROOT);
-            boolean name = i == 0 && Character.isUpperCase(prev.text.charAt(0))
-                    && prev.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.NOUN;
-            boolean subject = name || prev.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PROPER_NOUN
-                    || prev.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PRONOUN && p.matches("i|you|he|she|it|we|they|who");
-            if (!subject) {
+        for (int i = 0; i < words.size(); i++) {
+            if (!subject(words.get(i), i)) {
                 continue;
             }
-            ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word w = words.get(i + 1);
-            if (closed(w.tag)) {
-                continue;
+            for (int j = i + 1; j < words.size(); j++) {
+                ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word w = words.get(j);
+                if (closed(w.tag) || Character.isUpperCase(w.text.charAt(0))) {
+                    continue; // "was", or a second name ("Chiamaka Okafor")
+                }
+                ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag t = w.tag;
+                if (t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.ADJECTIVE || t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.ADVERB
+                        || t == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.NUMERAL) {
+                    continue;
+                }
+                return w.text.toLowerCase(Locale.ROOT);
             }
-            return w.text.toLowerCase(Locale.ROOT);
         }
         for (ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word w : words) {
             if (w.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.VERB) {
@@ -207,6 +208,14 @@ public final class Passage {
             }
         }
         return "";
+    }
+
+    private static boolean subject(ai.ibiko.ibiko1.formulas.PartsOfSpeech.Word prev, int i) {
+        String p = prev.text.toLowerCase(Locale.ROOT);
+        boolean name = i == 0 && Character.isUpperCase(prev.text.charAt(0))
+                && prev.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.NOUN;
+        return name || prev.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PROPER_NOUN
+                || prev.tag == ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag.PRONOUN && p.matches("i|you|he|she|it|we|they|who");
     }
 
     private static boolean closed(ai.ibiko.ibiko1.formulas.PartsOfSpeech.Tag t) {
@@ -628,6 +637,9 @@ public final class Passage {
                     n++;
                 }
             }
+            if (askedVerb(low, verb[i])) {
+                n += 3;
+            }
             if (n > top) {
                 top = n;
                 best = i;
@@ -665,15 +677,21 @@ public final class Passage {
         return best;
     }
 
-    /** "leave" asks about "left". The stemmer keeps "left" as itself, so this is checked beside it. */
+    /** "leave" asks about "left", and "start" asks about "started". */
     private static boolean askedVerb(String low, String verb) {
         if (verb == null || verb.isEmpty()) {
             return false;
         }
-        if (low.matches("(?s).*\\b" + java.util.regex.Pattern.quote(verb) + "\\b.*")) {
-            return true;
+        String vs = EncyclopediaQA.stem(verb);
+        for (String w : EncyclopediaQA.words(low)) {
+            if (w.equals(vs) || EncyclopediaQA.stem(w).equals(vs)) {
+                return true;
+            }
+            if ("left".equals(verb) && "leave".equals(w)) {
+                return true;
+            }
         }
-        return "left".equals(verb) && low.matches("(?s).*\\bleave\\b.*") || "born".equals(verb) && low.matches("(?s).*\\bborn\\b.*");
+        return false;
     }
 
     /** The sentence matching {@code must} (or any sentence) that shares the most of the question's stems. -1 when none. */
