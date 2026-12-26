@@ -87,7 +87,7 @@ final class ComposerRow {
     }
 
     void bindQuickRow() {
-        android.view.View tools = a.findViewById(R.id.chip_tools),
+        android.view.View tools = a.findViewById(R.id.chip_tools), shell = a.findViewById(R.id.chip_code),
                 media = a.findViewById(R.id.chip_media), slash = a.findViewById(R.id.chip_slash);
         if (slash != null) {
             // a "/" in the box: the list of prompts Ibiko can run opens (ChatChrome), narrowed as more is typed
@@ -117,6 +117,10 @@ final class ComposerRow {
         }
         if (media != null) {
             media.setOnClickListener(a::showAttachMenu);
+        }
+        if (shell != null) {
+            // the Linux shell: the same screen Tools › Linux shell › Set up opens
+            shell.setOnClickListener(v -> a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.TerminalActivity.class)));
         }
     }
 }

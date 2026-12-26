@@ -273,6 +273,8 @@ final class ToolsMenu {
             case WEB:
                 return () -> a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.SettingsActivity.class)
                         .putExtra(ai.ibiko.chat.ui.SettingsActivity.EXTRA_SECTION, "Web and services"));
+            case SHELL:
+                return () -> a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.TerminalActivity.class));
             case SOCIAL:
                 return () -> ai.ibiko.chat.ui.BottomSheet.show(a, "Social accounts", new ai.ibiko.chat.ui.BottomSheet.Item[] {
                         new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_people, "Your accounts", "Sign in, switch or remove accounts"),
