@@ -68,7 +68,7 @@ final class IbikoTools {
         for (int i = 0; i < all.length; i++) {
             items[i] = new ai.ibiko.chat.ui.BottomSheet.Item(icons[i], all[i].label, all[i].about);
         }
-        ai.ibiko.chat.ui.BottomSheet.show(a, "Select mode", "Choose how Ibiko should work", items,
+        ai.ibiko.chat.ui.BottomSheet.show(a, "How Ibiko works", null, items,
                 ai.ibiko.agent.IbikoMode.of(a.prefs).ordinal(), which -> {
                     ai.ibiko.agent.IbikoMode.set(a.prefs, all[which]);
                     showIbikoMode("ibiko".equals(a.stage.agent()));

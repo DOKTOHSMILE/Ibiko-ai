@@ -18,11 +18,7 @@ final class ModelMenu {
         box.setOrientation(android.widget.LinearLayout.VERTICAL);
         box.setPadding(a.dp(20), a.dp(8), a.dp(20), 0);
         android.widget.TextView about = new android.widget.TextView(a);
-        about.setText("At the hours you choose (any time of day), " + a.IBIKO_OWN + " goes online and learns only from how you use"
-                + " it: the questions it couldn't answer or got wrong, what you asked about, what you're into, and the words in your"
-                + " messages it doesn't know yet. It reads what it finds with its language formulas: sentences into who did"
-                + " what to what, when and where, kept as facts it can answer from in its own sentences. Afterwards it tells you"
-                + " what it learned, and asks you to check each answer the first time it uses it.");
+        about.setText("Ibiko studies questions it missed, at the hours you set, and asks you to check a new answer the first time.");
         about.setTextColor(a.getColor(R.color.text_secondary));
         about.setTextSize(13.5f);
         about.setLineSpacing(a.dp(3), 1f); // airy: small explanations read easily
@@ -87,9 +83,8 @@ final class ModelMenu {
         int pad = a.dp(16);
         list.setPadding(pad, 0, pad, pad);
         final android.app.Dialog[] sheet = new android.app.Dialog[1];
-        list.addView(brainHeader("Ibiko"));
-        list.addView(brainRow(a.IBIKO_OWN, "Ibiko's own intelligence: built in, no download, instant. Exact sums, reading what"
-                + " you mean, and everything it learned from the models you used.", a.ibikoOwn(), () -> {
+        list.addView(brainHeader("On this phone"));
+        list.addView(brainRow(a.IBIKO_OWN, "Built in. Nothing to download.", a.ibikoOwn(), () -> {
                     a.prefs.edit().putString("brain_pick", "ibiko").apply();
                     a.applyProvider();
                     if (a.model != null) {
@@ -135,20 +130,16 @@ final class ModelMenu {
                     }
                     list.addView(row);
                 }
-                list.addView(brainLink("Add a " + p.title + " model", "Another model with the same key; switch to it here any time",
-                        () -> addModel(providers, p, sheet[0])));
             }
         }
-        list.addView(brainHeader("More"));
+        list.addView(brainHeader("Also"));
         ai.ibiko.ibiko1.LearningSchedule.Plan night = ai.ibiko.ibiko1.LearningJob.plan(a);
-        list.addView(brainLink("Learning schedule", night.on ? "On, " + night.words() : "Off. Let " + a.IBIKO_OWN + " learn at the hours you choose",
-                () -> {
+        list.addView(brainLink("Learning", night.on ? night.words() : "Off", () -> {
                     sheet[0].dismiss();
                     showNightLearning();
                 }));
-        list.addView(brainLink("Ibiko's own model", "It writes on this phone. Nothing is downloaded.", () -> { }));
-        list.addView(brainLink("AI providers", "API models and keys", a::openProviders));
-        sheet[0] = ai.ibiko.chat.ui.BottomSheet.showView(a, "Choose the brain", list);
+        list.addView(brainLink("API keys", "Add or change a provider", a::openProviders));
+        sheet[0] = ai.ibiko.chat.ui.BottomSheet.showView(a, "Brain", list);
     }
 
     android.widget.TextView brainHeader(String name) {

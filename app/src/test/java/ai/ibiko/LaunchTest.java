@@ -309,7 +309,7 @@ public class LaunchTest {
         c.get().findViewById(ai.ibiko.R.id.tv_header_sub).performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         android.app.Dialog sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog();
-        for (String name : new String[]{"Ibiko's own model", "AI providers"}) {
+        for (String name : new String[]{"Learning", "API keys"}) {
             java.util.ArrayList<android.view.View> found = new java.util.ArrayList<android.view.View>();
             sheet.getWindow().getDecorView().findViewsWithText(found, name, android.view.View.FIND_VIEWS_WITH_TEXT);
             org.junit.Assert.assertFalse(name, found.isEmpty());
@@ -662,7 +662,7 @@ public class LaunchTest {
         pill.performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         android.app.Dialog sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog();
-        for (String row : new String[]{"Select mode", "Choose how Ibiko should work", "Auto", "Accept edits", "Plan"}) {
+        for (String row : new String[]{"How Ibiko works", "Auto", "Accept edits", "Plan"}) {
             org.junit.Assert.assertNotNull(row, find(sheet.getWindow().getDecorView(), row));
         }
         tapRow(sheet, "Plan");
@@ -986,7 +986,7 @@ public class LaunchTest {
 
         c.get().findViewById(R.id.tv_header_sub).performClick();
         android.app.Dialog sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog();
-        assertNotNull(find(sheet.getWindow().getDecorView(), "Learning schedule"));
+        assertNotNull(find(sheet.getWindow().getDecorView(), "Learning"));
         ai.ibiko.ibiko1.LearningJob.setPlan(c.get(), new ai.ibiko.ibiko1.LearningSchedule.Plan(true, 23 * 60, 6 * 60, true, true, 40));
         android.app.job.JobScheduler js = c.get().getSystemService(android.app.job.JobScheduler.class);
         org.junit.Assert.assertEquals(1, js.getAllPendingJobs().size());
@@ -1274,7 +1274,7 @@ public class LaunchTest {
     public void theQuickChipsOpenWhatTheyName() throws Exception {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-        String[][] cases = { { "chip_tools", "on in this chat" }, { "chip_tools", "Agent mode" } };
+        String[][] cases = { { "chip_tools", "Workers" }, { "chip_tools", "Tap one to switch" } };
         for (String[] k : cases) {
             int id = c.get().getResources().getIdentifier(k[0], "id", c.get().getPackageName());
             android.view.View chip = c.get().findViewById(id);

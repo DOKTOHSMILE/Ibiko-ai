@@ -505,36 +505,13 @@ public class SettingsActivity extends AppCompatActivity {
         if (modelState == null) {
             return;
         }
-        LocalModel m = hub.model;
-        modelTitle.setText("On this device: " + hub.chosen().weights);
-        modelAbout.setText("Answers offline and when every API fails. " + hub.chosen().sizeWords() + ", best on Wi-Fi.");
-        boolean downloading = hub.downloading() || m.state() == LocalModel.State.DOWNLOADING;
-        boolean installed = m.installed();
-        String state;
-        switch (m.state()) {
-            case READY: state = "Ready and running"; break;
-            case LOADING: state = "Starting"; break;
-            case INSTALLED: state = "Downloaded"; break;
-            case UNSUPPORTED: state = "This device can't run it: " + m.problem(); break;
-            case FAILED: state = "Couldn't start: " + m.problem(); break;
-            default: state = downloading ? "Downloading" : hub.status.phase() == ai.ibiko.llm.DownloadStatus.Phase.PAUSED
-                    ? "Paused" : "Not downloaded";
-        }
-        if (downloading) {
-            state = "Downloading · " + hub.status.percent() + "%";
-        }
-        modelState.setText(state);
-        boolean showBar = downloading || (!installed && hub.status.percent() > 0);
-        bar.setVisibility(showBar ? View.VISIBLE : View.GONE);
-        bar.setProgress(hub.status.percent());
-        String detail = downloading || hub.status.phase() == ai.ibiko.llm.DownloadStatus.Phase.PAUSED
-                || hub.status.phase() == ai.ibiko.llm.DownloadStatus.Phase.FAILED ? hub.status.detail() : "";
-        modelDetail.setText(detail == null ? "" : detail);
-        modelDetail.setVisibility(detail == null || detail.isEmpty() ? View.GONE : View.VISIBLE);
-        boolean unsupported = m.state() == LocalModel.State.UNSUPPORTED;
-        modelAction.setVisibility(installed || unsupported ? View.GONE : View.VISIBLE);
-        modelAction.setText(downloading ? "Pause" : hub.status.percent() > 0 ? "Resume" : "Download");
-        modelRemove.setVisibility(installed || (!downloading && hub.status.percent() > 0) ? View.VISIBLE : View.GONE);
+        modelTitle.setText("Ibiko's own model");
+        modelAbout.setText("Writes on this phone. Nothing is downloaded.");
+        modelState.setText("Ready");
+        bar.setVisibility(View.GONE);
+        modelDetail.setVisibility(View.GONE);
+        modelAction.setVisibility(View.GONE);
+        modelRemove.setVisibility(View.GONE);
         fillOnPhone();
     }
 

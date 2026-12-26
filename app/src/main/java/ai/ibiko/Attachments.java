@@ -223,11 +223,11 @@ final class Attachments {
     void showAttachMenu(android.view.View anchor) {
         // no Speak here: the mic is already in the message box
         ai.ibiko.chat.ui.BottomSheet.Item[] items = {
-                new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_image, "Photo", "From your gallery"),
+                new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_image, "Photo", null),
                 new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_video, "Video", null),
                 new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_audio, "Audio", null),
-                new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_file, "Files", "Any kind, several at once") };
-        ai.ibiko.chat.ui.BottomSheet.show(a, "Add to the chat", items, which -> {
+                new ai.ibiko.chat.ui.BottomSheet.Item(R.drawable.ic_file, "File", null) };
+        ai.ibiko.chat.ui.BottomSheet.show(a, "Add", items, which -> {
             if (which == 0) {
                 a.openContentPicker("image", false);
             } else if (which == 1) {
