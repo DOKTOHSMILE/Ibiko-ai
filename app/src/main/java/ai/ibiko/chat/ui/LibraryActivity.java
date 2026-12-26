@@ -157,32 +157,39 @@ public class LibraryActivity extends TabsActivity {
             LinearLayout left = column(), right = column();
             // one card a column, six rows each, so the two sides line up instead of staggered stacks
             left.addView(group(
-                    tile("overview_posts", ai.ibiko.R.drawable.ic_file, "Posts", String.valueOf(s.posts), 0, v -> show(RESULTS)),
+                    tile("overview_posts", ai.ibiko.R.drawable.ic_file, "Posts", String.valueOf(s.posts), 0,
+                            v -> startActivity(ai.ibiko.MainActivity.report(this, "posting"))),
                     tile("overview_customers", ai.ibiko.R.drawable.ic_people, "Customers", String.valueOf(customers), 0,
-                            v -> startActivity(new Intent(this, InboxActivity.class))),
+                            v -> startActivity(ai.ibiko.MainActivity.report(this, "customers"))),
                     tile("overview_feedback", ai.ibiko.R.drawable.ic_tab_inbox, "Feedback", null, newTalk, v -> {
                         seen.edit().putInt("talk_seen", talk).apply();
                         show(RESULTS);
                     }),
                     tile("overview_performance", ai.ibiko.R.drawable.ic_usage, "Performance",
-                            s.views > 0 ? ai.ibiko.social.intel.Followers.shown(s.views) + " views" : null, 0, v -> show(RESULTS)),
+                            s.views > 0 ? ai.ibiko.social.intel.Followers.shown(s.views) + " views" : null, 0,
+                            v -> startActivity(ai.ibiko.MainActivity.report(this, "posting"))),
                     tile("overview_notifications", ai.ibiko.R.drawable.ic_notifications, "Notifications", null, unread,
                             v -> startActivity(new Intent(this, NotificationsActivity.class))),
                     tile("overview_followers", ai.ibiko.R.drawable.ic_follow_up, "Followers",
                             followers.isEmpty() ? null : ai.ibiko.social.intel.Followers.shown(followed), (int) Math.max(0, Math.min(gained, 9_999)),
-                            v -> readFollowers())));
+                            v -> {
+                                if (!readingFollowers) {
+                                    startReading();
+                                }
+                                startActivity(ai.ibiko.MainActivity.report(this, "followers"));
+                            }));
             right.addView(group(
                     tile("overview_campaigns", ai.ibiko.R.drawable.ic_calendar, "Campaigns", running + " running", 0, v -> show(CAMPAIGNS)),
                     tile("overview_sales", ai.ibiko.R.drawable.ic_payments, "Sales",
                             s.sales == 0 ? "none this month" : ai.ibiko.social.campaign.Sales.naira(s.salesTotal), 0,
-                            v -> startActivity(TabBar.intent(this, TabBar.HOME))),
+                            v -> startActivity(ai.ibiko.MainActivity.report(this, "sales"))),
                     tile("overview_media", ai.ibiko.R.drawable.ic_image, "Media", String.valueOf(files), 0, v -> show(MEDIA)),
                     tile("overview_accounts", ai.ibiko.R.drawable.ic_set_social, "Accounts", String.valueOf(connected), 0,
                             v -> startActivity(new Intent(this, SocialActivity.class))),
                     tile("overview_experiments", ai.ibiko.R.drawable.ic_branch, "Experiments", null, 0,
-                            v -> startActivity(new Intent(this, ExperimentsActivity.class))),
+                            v -> startActivity(ai.ibiko.MainActivity.report(this, "experiments"))),
                     tile("overview_advertise", ai.ibiko.R.drawable.ic_speed, "Advertise", null, 0,
-                            v -> startActivity(new Intent(this, AdvertiseActivity.class)))));
+                            v -> startActivity(ai.ibiko.MainActivity.report(this, "ads")))));
             LinearLayout grid = new LinearLayout(this);
             grid.setTag("activity_overview");
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
@@ -312,14 +319,6 @@ public class LibraryActivity extends TabsActivity {
                 }
             }
             body.addView(card, Ui.wide(this, 4));
-        }
-
-        /** Reads the followers again in the background, then redraws the overview if it is still showing. */
-        private void readFollowers() {
-            if (!readingFollowers) {
-                startReading();
-                show(OVERVIEW);
-            }
         }
 
         private void startReading() {
@@ -601,7 +600,7 @@ public class LibraryActivity extends TabsActivity {
             List<ai.ibiko.marketing.Customer> customers = ai.ibiko.marketing.CustomerStore.of(this).all();
             if (!customers.isEmpty()) {
                 LinearLayout funnel = Cards.actionCard(this, "Customer funnel", ai.ibiko.marketing.Prospector.funnel(customers),
-                        "Open the Inbox", v -> startActivity(new Intent(this, InboxActivity.class)));
+                        "Open the Inbox", v -> startActivity(ai.ibiko.MainActivity.report(this, "customers")));
                 funnel.setTag("results_funnel");
                 body.addView(funnel, Ui.wide(this, 8));
             }
@@ -618,7 +617,7 @@ public class LibraryActivity extends TabsActivity {
                         Cards.statTile(this, "Open", String.valueOf(ds.open),
                                 ds.held > 0 ? ai.ibiko.marketing.Deal.naira(ds.held) + " held" : "in progress"));
                 tiles.setTag("results_deals");
-                tiles.setOnClickListener(v -> startActivity(DealsActivity.intent(this)));
+                tiles.setOnClickListener(v -> startActivity(ai.ibiko.MainActivity.report(this, "deals")));
                 body.addView(tiles, Ui.wide(this, 8));
             }
             ai.ibiko.social.campaign.OnTime ot = ai.ibiko.social.campaign.OnTime.of(all, now - days * 86_400_000L, now);
@@ -642,11 +641,11 @@ public class LibraryActivity extends TabsActivity {
             TextView tests = Ui.button(this, "Experiments", false);
             tests.setTag("results_experiments");
             tests.setContentDescription("Experiments: which version sells");
-            tests.setOnClickListener(v -> startActivity(new Intent(this, ExperimentsActivity.class)));
+            tests.setOnClickListener(v -> startActivity(ai.ibiko.MainActivity.report(this, "experiments")));
             TextView ads = Ui.button(this, "Advertise", false);
             ads.setTag("results_ads");
             ads.setContentDescription("Advertise with a budget");
-            ads.setOnClickListener(v -> startActivity(new Intent(this, AdvertiseActivity.class)));
+            ads.setOnClickListener(v -> startActivity(ai.ibiko.MainActivity.report(this, "ads")));
             TextView local = Ui.button(this, "Google", false);
             local.setTag("results_local");
             local.setContentDescription("Google: listing, posts and reviews");

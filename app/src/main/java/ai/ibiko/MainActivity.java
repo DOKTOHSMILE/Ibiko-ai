@@ -2088,6 +2088,10 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             final String out = reply, newCampaign = made;
             runOnUiThread(() -> {
                 play(LocalTurn.speakAs(agent, out), null);
+                String report = ai.ibiko.chat.ui.Reports.forAsk(said);
+                if (report != null && chatPane != null) {
+                    chatPane.report(ai.ibiko.chat.ui.Reports.of(app, report));
+                }
                 if (newCampaign != null && origin != null) {
                     campaignRoom.adopt(newCampaign, origin);
                 }
@@ -3628,10 +3632,29 @@ public final class MainActivity extends AppCompatActivity implements StageListen
         setIntent(intent);
         handler.postDelayed(() -> campaignRoom.fromIntent(intent), 300); // a campaign's conversation, opened from elsewhere
         askFromHome(intent);
+        showReport(intent);
     }
 
     /** Extra: a question typed in Home's "Ask Ibiko" box, sent in the chat as if typed here. */
     public static final String ASK = "ai.ibiko.ASK";
+    /** Extra: a report to draw in the chat ("campaigns", "sales", "customers", …) instead of opening its screen. */
+    public static final String REPORT = "ai.ibiko.REPORT";
+
+    /** The chat, with {@code which} drawn as a report card. */
+    public static android.content.Intent report(android.content.Context c, String which) {
+        return new android.content.Intent(c, MainActivity.class).putExtra(REPORT, which)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
+    /** Draws a report card in the chat, once. */
+    private void showReport(android.content.Intent intent) {
+        final String which = intent == null ? null : intent.getStringExtra(REPORT);
+        if (which == null || which.isEmpty() || chatPane == null) {
+            return;
+        }
+        intent.removeExtra(REPORT);
+        chatPane.report(ai.ibiko.chat.ui.Reports.of(this, which));
+    }
 
     private void askFromHome(android.content.Intent intent) {
         final String words = intent == null ? null : intent.getStringExtra(ASK);
@@ -3729,6 +3752,7 @@ public final class MainActivity extends AppCompatActivity implements StageListen
             }
         }
         missedCampaignPosts();
+        showReport(getIntent());
         handler.postDelayed(() -> {
             campaignRoom.sync(); // a campaign chat on screen gets what happened while away, in order
             campaignRoom.watch();
