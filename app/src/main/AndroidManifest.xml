@@ -340,6 +340,11 @@
             android:name=".chat.ui.MyVoiceActivity"
             android:exported="false"
             android:theme="@style/Theme.Ibiko" />
+        <activity
+            android:name=".chat.ui.TerminalActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Ibiko"
+            android:windowSoftInputMode="adjustResize" />
         <!-- ibiko://run: the calendar events' link (and a due post, when allowed) opens Ibiko and posts what is due -->
         <activity
             android:name=".chat.ui.RunNowActivity"

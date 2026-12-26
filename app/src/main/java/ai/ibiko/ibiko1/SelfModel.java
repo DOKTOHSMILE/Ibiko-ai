@@ -46,6 +46,11 @@ public final class SelfModel {
     }
 
 
+    /** Articles in the built-in encyclopedia (as built: tools/build_encyclopedia.py). */
+    public static final int ARTICLES = 271_450;
+    /** Facts in its fact tables (tools/build_facts.py). */
+    public static final int FACTS = 588_317;
+
     private SelfModel() {
     }
 
@@ -56,6 +61,7 @@ public final class SelfModel {
     /** What it can do, from what is loaded now: one line each. */
     static List<String> abilities(State s) {
         List<String> out = new ArrayList<String>();
+        out.add("answer questions from my built-in encyclopedia (" + n(ARTICLES) + " articles) and fact tables (" + n(FACTS) + " facts), offline");
         out.add("answer common marketing questions offline: audiences, calls to action, posting times, ads budgets, reviews and more");
         out.add("follow our conversation: “he”, “it”, “what about Ghana?”");
         out.add("read a text you paste and answer questions about it");
@@ -115,7 +121,8 @@ public final class SelfModel {
             return "Here's what I can do right now:" + list(abilities(s)) + "\n\nWhat would you like to start with?";
         }
         if (q.matches("(what do you know|how much do you know|what do you know about the world)")) {
-            return "All on this phone: marketing know-how for small businesses, core facts, an English dictionary" + (s.words() > 0 ? " of " + n(s.words()) + " words" : "") + ", and " + n(s.factsRead()) + " facts I've read since,"
+            return "All on this phone: " + n(ARTICLES) + " encyclopedia articles, " + n(FACTS) + " facts about people, places,"
+                    + " companies and works, marketing know-how for small businesses, an English dictionary" + (s.words() > 0 ? " of " + n(s.words()) + " words" : "") + ", and " + n(s.factsRead()) + " facts I've read since,"
                     + (s.confirmed() > 0 ? " plus " + s.confirmed() + " answers you confirmed." : " and whatever you teach me.");
         }
         if (q.matches("(how do you work|how do you think|how does your (brain|mind) work|how do you (answer|understand)( me| questions)?)")) {

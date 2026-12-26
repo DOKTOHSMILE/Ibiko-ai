@@ -1251,7 +1251,7 @@ public class LaunchTest {
         assertNotNull("a tool with settings has its own Set up link", github);
         android.view.View githubCard = (android.view.View) github.getParent();
         String before = String.valueOf(githubCard.getStateDescription());
-        org.junit.Assert.assertNull("the Terminal is removed, so the shell has no settings to open",
+        org.junit.Assert.assertNotNull("Linux shell opens its own screen from Set up",
                 described(sheet.getWindow().getDecorView(), "Linux shell settings"));
         // every tool has its icon; one with settings of its own opens them from its name
         java.util.ArrayList<android.view.View> icons = new java.util.ArrayList<android.view.View>();
@@ -1326,10 +1326,13 @@ public class LaunchTest {
             org.junit.Assert.assertFalse(k[0] + " opens " + k[1], found.isEmpty());
             sheet.dismiss();
         }
-        // the Terminal is removed, and what Explore and More held is in the ☰ menu, so their chips are gone
-        for (String gone : new String[]{"chip_code", "chip_explore", "chip_more"}) {
+        // Explore and More live in the menu; the Shell chip opens the Linux terminal
+        for (String gone : new String[]{"chip_explore", "chip_more"}) {
             org.junit.Assert.assertEquals(gone, 0, c.get().getResources().getIdentifier(gone, "id", c.get().getPackageName()));
         }
+        c.get().findViewById(ai.ibiko.R.id.chip_code).performClick();
+        org.junit.Assert.assertEquals(ai.ibiko.chat.ui.TerminalActivity.class.getName(),
+                org.robolectric.Shadows.shadowOf(c.get()).getNextStartedActivity().getComponent().getClassName());
         android.widget.EditText field = c.get().findViewById(ai.ibiko.R.id.et_message);
         // the / button puts a slash in the box, which lists the prompts
         c.get().findViewById(ai.ibiko.R.id.chip_slash).performClick();
