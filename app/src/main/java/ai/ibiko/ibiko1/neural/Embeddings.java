@@ -24,6 +24,8 @@ public final class Embeddings {
     private final float[] scales;
     private final Map<String, Integer> index;
     private final Tokenizer tokenizer;
+    /** v2 word parts, set once the app's own tokenizer is built. Null keeps the BPE pieces only. */
+    private volatile IbikoTokenizer parts;
     /** Words already de-quantised. A sentence is mostly the same small words; they are not rebuilt each time. */
     private final Map<String, float[]> kept = java.util.Collections.synchronizedMap(
             new java.util.LinkedHashMap<String, float[]>(256, 0.75f, true) {
@@ -93,6 +95,12 @@ public final class Embeddings {
         return i != null && i < words ? i : words;
     }
 
+    /** Unknown words are then built from these v2 parts (un- + happiness) as well as the BPE pieces. */
+    void bind(IbikoTokenizer tokenizer) {
+        this.parts = tokenizer;
+        kept.clear();
+    }
+
     /** The word's vector, length 1; made from its pieces when it isn't in the vocabulary; null if nothing is known.
      *  The array is shared: do not write into it. */
     public float[] vector(String word) {
@@ -127,6 +135,23 @@ public final class Embeddings {
                 add(sum, row(j), 3f);
                 any = true;
                 break;
+            }
+        }
+        IbikoTokenizer v2 = parts;
+        if (v2 != null) {
+            List<String> split = v2.parts(word.toLowerCase(java.util.Locale.ROOT));
+            if (split != null) {
+                for (String p : split) {
+                    String root = p.endsWith("-") ? p.substring(0, p.length() - 1) : p.startsWith("-") ? p.substring(1) : p;
+                    if (root.length() < 2) {
+                        continue;
+                    }
+                    Integer j = index.get(root);
+                    if (j != null && j < words) {
+                        add(sum, row(j), root.length() * 2f);
+                        any = true;
+                    }
+                }
             }
         }
         // then its pieces, a longer piece saying more than a short one

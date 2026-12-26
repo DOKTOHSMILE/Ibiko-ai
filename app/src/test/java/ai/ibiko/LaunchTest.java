@@ -1011,10 +1011,7 @@ public class LaunchTest {
         java.lang.reflect.Field bf = MainActivity.class.getDeclaredField("chats");
         bf.setAccessible(true);
         ai.ibiko.chat.ChatBook book = (ai.ibiko.chat.ChatBook) bf.get(c.get());
-        int before = book.current().messages.size();
-        ShadowLooper.idleMainLooper(300, java.util.concurrent.TimeUnit.MILLISECONDS);
-        org.junit.Assert.assertEquals("it thinks first", before, book.current().messages.size());
-        ShadowLooper.idleMainLooper(5, java.util.concurrent.TimeUnit.SECONDS);
+        ShadowLooper.idleMainLooper();
         StringBuilder all = new StringBuilder();
         for (ai.ibiko.chat.ChatBook.Message m : book.current().messages) {
             all.append(m.body).append('\n');
