@@ -18,7 +18,8 @@ import java.util.regex.Pattern;
  * where it read it. Kept in the Ibiko v1 coded form (IBK1, {@code tools/encode_encyclopedia.py}): every word a number
  * from one shared vocabulary, most-used words the smallest, so the files are a fraction of the text's size; split by
  * title into {@link #SHARDS} files, so a lookup reads one, skips the entries it doesn't want by their length, and
- * decodes only the article it found. The files last read and the vocabulary are kept. Pure Java: the files come
+ * decodes only the article it found. A shard is indexed once from those lengths, and an article already decoded is kept,
+ * so a follow-up does not walk or decode it again. The files last read and the vocabulary are kept. Pure Java: the files come
  * through {@link Plug#asset}.
  */
 public final class Encyclopedia {
@@ -42,10 +43,22 @@ public final class Encyclopedia {
 
     private final java.util.function.Function<String, InputStream> files;
     /** Shards read, as their bytes (an entry is decoded only when it is the one asked for). */
+    private final Map<Integer, Map<String, int[]>> indexed = new java.util.HashMap<Integer, Map<String, int[]>>();
     private final LinkedHashMap<Integer, byte[]> cache = new LinkedHashMap<Integer, byte[]>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Integer, byte[]> eldest) {
-            return size() > KEEP;
+            boolean drop = size() > KEEP;
+            if (drop) {
+                indexed.remove(eldest.getKey());
+            }
+            return drop;
+        }
+    };
+    /** Articles already decoded this talk. A follow-up ("when?", "his wife") does not decode the same opening again. */
+    private final LinkedHashMap<String, Article> opened = new LinkedHashMap<String, Article>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Article> eldest) {
+            return size() > 48;
         }
     };
     /** The vocabulary: its words' bytes end to end, and where each starts (word n is at {@code at[n]}). */
@@ -75,15 +88,29 @@ public final class Encyclopedia {
 
     /** The article for {@code name} (redirects followed), or null. */
     public synchronized Article get(String name) {
-        String k = key(name);
+        String start = key(name);
+        String k = start;
         for (int hop = 0; hop <= HOPS && !k.isEmpty(); hop++) {
-            byte[] shard = load(shard(k));
-            int[] found = locate(shard, k.getBytes(StandardCharsets.UTF_8));
+            Article known = opened.get(k);
+            if (known != null) {
+                if (!k.equals(start)) {
+                    opened.put(start, known);
+                }
+                return known;
+            }
+            int sh = shard(k);
+            byte[] shard = load(sh);
+            int[] found = locate(sh, shard, k);
             if (found == null) {
                 return null;
             }
             if ((found[2] & 1) == 0) {
-                return new Article(title(shard, found, k), decode(shard, found[3], found[4]));
+                Article a = new Article(title(shard, found, k), decode(shard, found[3], found[4]));
+                opened.put(k, a);
+                if (!k.equals(start)) {
+                    opened.put(start, a);
+                }
+                return a;
             }
             k = key(new String(shard, found[3], found[4], StandardCharsets.UTF_8)); // another name for it
         }
@@ -171,10 +198,49 @@ public final class Encyclopedia {
     }
 
     /**
-     * Where the entry for {@code key} is in a shard: {title start, title length, kind, payload start, payload length},
-     * or null. Entries before it are skipped by their lengths, never decoded. The kind's bit 0 says a redirect; bits
-     * 1-2 how the title is made (0 written in the entry, 1 the key with its first letter capital, 2 each word capital).
+     * Where the entry for {@code key} is: {title start, title length, kind, payload start, payload length}, or null.
+     * The shard is indexed once, from the IBK lengths, so the next lookup in it does not walk every entry again.
      */
+    private int[] locate(int shardNumber, byte[] shard, String key) {
+        if (shard.length < 4 || shard[0] != 'I' || shard[1] != 'B' || shard[2] != 'K' || shard[3] != '1') {
+            return null;
+        }
+        Map<String, int[]> ix = indexed.get(shardNumber);
+        if (ix == null) {
+            ix = indexShard(shard);
+            indexed.put(shardNumber, ix);
+        }
+        return ix.get(key);
+    }
+
+    /** Every entry in a shard, keyed, without decoding the articles. One walk instead of one walk per question. */
+    private static Map<String, int[]> indexShard(byte[] shard) {
+        Map<String, int[]> m = new java.util.HashMap<String, int[]>();
+        int[] p = {4};
+        int count = varint(shard, p);
+        for (int e = 0; e < count && p[0] < shard.length; e++) {
+            int kl = varint(shard, p), ks = p[0];
+            p[0] += kl;
+            int kind = shard[p[0]++] & 0xff;
+            int tl = 0, ts = p[0];
+            if (((kind >> 1) & 3) == 0) {
+                tl = varint(shard, p);
+                ts = p[0];
+                p[0] += tl;
+            }
+            int pl = varint(shard, p), ps = p[0];
+            p[0] += pl;
+            if (kl > 0) {
+                String key = new String(shard, ks, kl, StandardCharsets.UTF_8);
+                if (!m.containsKey(key)) {
+                    m.put(key, new int[]{ts, tl, kind, ps, pl});
+                }
+            }
+        }
+        return m;
+    }
+
+    /** Where the entry for {@code key} is in a shard, or null. Kept for callers that already hold the bytes. */
     static int[] locate(byte[] shard, byte[] key) {
         if (shard.length < 4 || shard[0] != 'I' || shard[1] != 'B' || shard[2] != 'K' || shard[3] != '1') {
             return null;
@@ -422,10 +488,22 @@ public final class Encyclopedia {
     /** Where the fact tables are ({@code tools/build_facts.py}). */
     static final String FACTS = DIR + "facts/";
     /** Fact shards read, as their bytes. */
+    private final Map<Integer, Map<String, Integer>> factAt = new java.util.HashMap<Integer, Map<String, Integer>>();
     private final LinkedHashMap<Integer, byte[]> factCache = new LinkedHashMap<Integer, byte[]>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Integer, byte[]> eldest) {
-            return size() > KEEP;
+            boolean drop = size() > KEEP;
+            if (drop) {
+                factAt.remove(eldest.getKey());
+            }
+            return drop;
+        }
+    };
+    /** Decoded fact boxes, so "when?" after "who?" does not scan the shard again. */
+    private final LinkedHashMap<String, LinkedHashMap<String, String>> factOpened = new LinkedHashMap<String, LinkedHashMap<String, String>>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, LinkedHashMap<String, String>> eldest) {
+            return size() > 48;
         }
     };
     /** The relations' names, by number ({@code facts/relations.ibk}). */
@@ -440,6 +518,10 @@ public final class Encyclopedia {
         String k = key(title);
         if (k.isEmpty()) {
             return out;
+        }
+        LinkedHashMap<String, String> known = factOpened.get(k);
+        if (known != null) {
+            return new LinkedHashMap<String, String>(known);
         }
         if (relations == null) {
             byte[] r = readAll(files.apply(FACTS + "relations.ibk"));
@@ -464,27 +546,50 @@ public final class Encyclopedia {
         if (b.length < 5 || b[0] != 'I' || b[4] != 'F') {
             return out;
         }
-        byte[] want = k.getBytes(StandardCharsets.UTF_8);
+        Map<String, Integer> at = factAt.get(sh);
+        if (at == null) {
+            at = indexFacts(b);
+            factAt.put(sh, at);
+        }
+        Integer start = at.get(k);
+        if (start == null) {
+            factOpened.put(k, out);
+            return new LinkedHashMap<String, String>(out);
+        }
+        int[] p = {start};
+        int n = varint(b, p);
+        for (int f = 0; f < n && p[0] < b.length; f++) {
+            int rel = b[p[0]++] & 0xff;
+            int pl = varint(b, p), ps = p[0];
+            p[0] += pl;
+            if (rel < relations.length) {
+                out.put(relations[rel], decode(b, ps, pl));
+            }
+        }
+        factOpened.put(k, new LinkedHashMap<String, String>(out));
+        return out;
+    }
+
+    /** Where each article's fact list starts in a fact shard. One walk, then a lookup. */
+    private static Map<String, Integer> indexFacts(byte[] b) {
+        Map<String, Integer> m = new java.util.HashMap<String, Integer>();
         int[] p = {5};
         int count = varint(b, p);
         for (int e = 0; e < count && p[0] < b.length; e++) {
             int kl = varint(b, p), ks = p[0];
             p[0] += kl;
-            int n = varint(b, p);
-            boolean mine = kl == want.length && same(b, ks, want);
-            for (int f = 0; f < n && p[0] < b.length; f++) {
-                int rel = b[p[0]++] & 0xff;
-                int pl = varint(b, p), ps = p[0];
-                p[0] += pl;
-                if (mine && rel < relations.length) {
-                    out.put(relations[rel], decode(b, ps, pl));
-                }
+            String key = kl == 0 ? "" : new String(b, ks, kl, StandardCharsets.UTF_8);
+            if (!key.isEmpty() && !m.containsKey(key)) {
+                m.put(key, p[0]);
             }
-            if (mine) {
-                return out;
+            int n = varint(b, p);
+            for (int f = 0; f < n && p[0] < b.length; f++) {
+                p[0]++; // relation
+                int pl = varint(b, p);
+                p[0] += pl;
             }
         }
-        return out;
+        return m;
     }
 
     /** One shard's bytes (empty when the file isn't there). */

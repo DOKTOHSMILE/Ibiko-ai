@@ -352,8 +352,10 @@ public final class Passage {
         String best = null;
         double top = CLOSEST;
         ai.ibiko.ibiko1.neural.LiteFrame frame = ranker;
+        ai.ibiko.ibiko1.neural.Attention.Reading asked = n.attention.read(q);
         for (String s : sentences) {
-            double sim = (frame == null ? n.attention.match(q, s) : frame.score(q, s)) + kindFits(q, s);
+            ai.ibiko.ibiko1.neural.Attention.Reading line = n.attention.read(s);
+            double sim = (frame == null ? n.attention.match(asked, line) : frame.score(asked, line)) + kindFits(q, s);
             if (sim > top) {
                 top = sim;
                 best = s;

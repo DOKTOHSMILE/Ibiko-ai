@@ -147,6 +147,7 @@ public final class Context {
     private static final Pattern LEADS = Pattern.compile("(?i)^\\s*(?:and|also|so|then|but|ok(?:ay)?,?)\\s+"
             + "((?!what about|how about|what of)(?:what|who|whom|whose|where|when|why|how|which|is|are|was|were|do|does|did|can|could|will|would|should|has|have|had)\\b.+)$");
     private static final Pattern MORE = Pattern.compile("(?i)^\\s*(?:(?:please )?tell me more|more|go on|continue|say more|anything else|what else|more please|tell me more about (?:him|her|it|them|that))\\s*[?.!]*$");
+    private static final Pattern BARE = Pattern.compile("(?i)^\\s*(when|where|who|how)\\s*[?.!]*$");
     private static final Pattern HIS = Pattern.compile("(?i)^\\s*(?:and |so |what about |how about )?(his|her|its|their)\\s+([a-z][a-z ]{1,30}?)\\s*[?.!]*$");
 
     /** The message as it stands on its own, using what was talked about. */
@@ -163,6 +164,25 @@ public final class Context {
         if (MORE.matcher(t).matches()) {
             Resolved r = new Resolved("Tell me more about " + cur.name);
             r.put.put(t.replaceAll("[?.!]+$", "").toLowerCase(Locale.ROOT), "more about " + cur.name);
+            return r;
+        }
+        // "why?" "when?" "where?" after a subject: the same talk, not a question with nothing behind it
+        Matcher bare = BARE.matcher(t);
+        if (bare.matches()) {
+            String w = bare.group(1).toLowerCase(Locale.ROOT);
+            boolean person = cur.kind == Kind.MAN || cur.kind == Kind.WOMAN || cur.kind == Kind.PERSON;
+            String q;
+            if (w.equals("when")) {
+                q = person ? "When was " + cur.name + " born?" : "When was " + cur.name + " founded?";
+            } else if (w.equals("where")) {
+                q = person ? "Where was " + cur.name + " born?" : "Where is " + cur.name + "?";
+            } else if (w.equals("who")) {
+                q = person ? "Who is " + cur.name + "?" : "Who founded " + cur.name + "?";
+            } else {
+                q = person ? "How did " + cur.name + " become known?" : "How did " + cur.name + " begin?";
+            }
+            Resolved r = new Resolved(q);
+            r.put.put(w, cur.name);
             return r;
         }
         // "and his wife?" → "Who is Nelson Mandela's wife?"
