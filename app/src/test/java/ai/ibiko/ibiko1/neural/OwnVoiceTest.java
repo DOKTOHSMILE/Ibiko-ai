@@ -33,5 +33,7 @@ public class OwnVoiceTest {
         assertEquals("In 2014.", OwnVoice.write("When was 2014?", Arrays.asList("2014, and the road was long."), 8));
         assertEquals("At the market.", OwnVoice.write("Where is the market?", Arrays.asList("the market, and the road was long."), 8));
         assertEquals("The text does not say.", OwnVoice.speak("What did she eat?", "The text does not say."));
+        String husband = OwnVoice.speak("Who is her husband?", "She lives in Lagos with her husband, Tunde, and their two children.");
+        assertTrue(husband, husband.contains("Tunde") && !husband.toLowerCase().contains("children"));
     }
 }

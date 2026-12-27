@@ -822,6 +822,8 @@ public class LaunchTest {
                 int.class, int.class, int.class, int.class, int.class, boolean.class, long.class, long.class);
         k.setAccessible(true);
         model.usage.record(k.newInstance("test", 4096, 600, 2900, 100, 120, false, 1000L, System.currentTimeMillis()));
+        // this measures the device model's window, not Ibiko's own memory
+        c.get().getSharedPreferences("ibiko", android.content.Context.MODE_PRIVATE).edit().putString("brain_pick", "device").commit();
         java.lang.reflect.Method check = MainActivity.class.getDeclaredMethod("checkWorkload");
         check.setAccessible(true);
         check.invoke(c.get());
@@ -880,7 +882,11 @@ public class LaunchTest {
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         c.get().findViewById(R.id.tv_header_sub).performClick();
         android.app.Dialog sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog();
-        android.view.View row = described(sheet.getWindow().getDecorView(), MainActivity.IBIKO_OWN);
+        android.view.View root = sheet.getWindow().getDecorView();
+        android.view.View row = described(root, MainActivity.IBIKO_OWN);
+        if (row == null) {
+            row = described(root, MainActivity.IBIKO_OWN + ", in use"); // it is the brain the chat already uses
+        }
         assertNotNull("Ibiko's own brain is in the list", row);
         row.performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
@@ -1306,8 +1312,8 @@ public class LaunchTest {
         org.junit.Assert.assertEquals("Ask Ibiko anything", String.valueOf(field.getHint()));
         org.junit.Assert.assertNull("one tools button: the chip", c.get().findViewById(c.get().getResources().getIdentifier("btn_tools", "id",
                 c.get().getPackageName())));
-        org.junit.Assert.assertEquals("the line under the title names the model only", -1,
-                String.valueOf(((android.widget.TextView) c.get().findViewById(ai.ibiko.R.id.tv_header_sub)).getText()).indexOf("Ibiko"));
+        org.junit.Assert.assertEquals("the line under the title names Ibiko's own model", MainActivity.IBIKO_OWN,
+                String.valueOf(((android.widget.TextView) c.get().findViewById(ai.ibiko.R.id.tv_header_sub)).getText()));
         org.junit.Assert.assertEquals("I", String.valueOf(((android.widget.TextView) c.get().findViewById(ai.ibiko.R.id.empty_mark)).getText()));
         org.junit.Assert.assertEquals("no paperclip: Media attaches", 0, c.get().getResources().getIdentifier("btn_attach", "id",
                 c.get().getPackageName()));

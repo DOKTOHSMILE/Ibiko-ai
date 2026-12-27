@@ -89,6 +89,11 @@ public final class OwnVoice {
                 }
                 out.append(clause);
                 answered = true;
+            } else if (answered && nameAfter(w, clause.toString())) {
+                if (out.length() > 0) {
+                    out.append(' ');
+                }
+                out.append(clause); // "her husband, Tunde": the name is the answer
             } else if (answered) {
                 break; // a later clause does not answer, so it is not said
             }
@@ -101,6 +106,22 @@ public final class OwnVoice {
             return null;
         }
         return lead(question, out.toString());
+    }
+
+    /** The next comma-piece is a name ("Tunde"), not a new fact ("and the road was long"). */
+    private static boolean nameAfter(String word, String clause) {
+        if (word == null) {
+            return false;
+        }
+        if (!(word.endsWith(",") || word.endsWith(";") || word.endsWith("."))) {
+            return false;
+        }
+        String bare = clause.replaceAll("^[^A-Za-z0-9]+|[^A-Za-z0-9]+$", "");
+        if (bare.isEmpty() || bare.length() > 40 || bare.split("\\s+").length > 3) {
+            return false;
+        }
+        String low = bare.toLowerCase(Locale.ROOT);
+        return !low.startsWith("and ") && !low.startsWith("or ") && !low.startsWith("but ");
     }
 
     /**
