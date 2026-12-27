@@ -25,5 +25,7 @@ public class OwnVoiceTest {
     public void itStopsAtTheWordLimit() {
         String said = OwnVoice.write("Where is the market?", Arrays.asList("The market sits beside the river and the old bridge."), 3);
         assertEquals("The market sits", said);
+        String framed = OwnVoice.write("Why did the farm fail?", Arrays.asList("because the farm had failed."), 20);
+        assertEquals("Because the farm had failed.", framed);
     }
 }

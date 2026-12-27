@@ -1231,6 +1231,13 @@ public final class Ibiko1 {
                         "Taking what it says"), () -> saysPlain(who, fromText));
                 return;
             }
+            // the reader had no sentence for it: the own model may still write one from those sentences, and from nothing else
+            final String written = ai.ibiko.ibiko1.neural.OwnVoice.write(t, held.sentences, ai.ibiko.ibiko1.neural.OwnVoice.WORDS);
+            if (written != null) {
+                how = How.MEMORY;
+                think(Arrays.asList("Reading your question", "Writing it from the text you pasted"), () -> saysPlain(who, written));
+                return;
+            }
         }
         // "what about oil?" while talking about Nigeria: what links the two, from what it has read about the subject
         if (withContext.link != null) {

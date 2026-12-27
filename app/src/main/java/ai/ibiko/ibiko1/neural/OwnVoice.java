@@ -93,7 +93,27 @@ public final class OwnVoice {
         if (!answered || out.length() == 0) {
             return null;
         }
-        return out.toString();
+        return lead(question, out.toString());
+    }
+
+    /**
+     * A short frame of function words only, and only when the clause is not already a sentence. No new fact is added.
+     * "because the farm had failed" becomes "Because the farm had failed."
+     */
+    private static String lead(String question, String said) {
+        if (said.isEmpty() || Character.isUpperCase(said.charAt(0))) {
+            return said;
+        }
+        String q = question == null ? "" : question.toLowerCase(Locale.ROOT);
+        String frame = q.startsWith("why") ? "Because " : q.startsWith("where") ? "In " : q.startsWith("when") ? "In " : "";
+        String body = Character.toUpperCase(said.charAt(0)) + said.substring(1);
+        if (!frame.isEmpty() && !body.toLowerCase(Locale.ROOT).startsWith(frame.trim().toLowerCase(Locale.ROOT))) {
+            body = frame + said;
+        }
+        if (!body.endsWith(".") && !body.endsWith("!") && !body.endsWith("?")) {
+            body = body + ".";
+        }
+        return body;
     }
 
     private static int covers(List<String> want, String text) {
