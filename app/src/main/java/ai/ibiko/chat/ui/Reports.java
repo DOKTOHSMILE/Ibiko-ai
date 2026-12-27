@@ -264,7 +264,7 @@ public final class Reports {
                 }
             }
         }
-        items.sort((a, c) -> Long.compare(c.at, a.at));
+        items.sort((a, later) -> Long.compare(later.at, a.at));
         b.append("## Posts\n");
         if (items.isEmpty()) {
             b.append("- Nothing in the last 30 days.\n");
