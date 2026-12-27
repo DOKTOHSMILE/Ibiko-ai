@@ -27,5 +27,11 @@ public class OwnVoiceTest {
         assertEquals("The market sits", said);
         String framed = OwnVoice.write("Why did the farm fail?", Arrays.asList("because the farm had failed."), 20);
         assertEquals("Because the farm had failed.", framed);
+        String when = OwnVoice.write("When was FarmLink started?",
+                Arrays.asList("After working at a bank, she started FarmLink in 2014. The road was long."), 40);
+        assertTrue(when, when != null && when.contains("2014") && !when.toLowerCase().contains("bank"));
+        assertEquals("In 2014.", OwnVoice.write("When was 2014?", Arrays.asList("2014, and the road was long."), 8));
+        assertEquals("At the market.", OwnVoice.write("Where is the market?", Arrays.asList("the market, and the road was long."), 8));
+        assertEquals("The text does not say.", OwnVoice.speak("What did she eat?", "The text does not say."));
     }
 }

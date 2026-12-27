@@ -1208,7 +1208,13 @@ public final class Ibiko1 {
             }
             String asked = pasted.question == null ? null
                     : Passage.asksWhole(pasted.question) ? pasted.whole(pasted.question) : pasted.answer(pasted.question);
-            final String reply = asked != null ? asked : pasted.readReply();
+            String reply = asked != null ? asked : pasted.readReply();
+            if (asked != null && pasted.question != null && !Passage.asksWhole(pasted.question)) {
+                String spoken = ai.ibiko.ibiko1.neural.OwnVoice.speak(pasted.question, asked);
+                if (spoken != null) {
+                    reply = spoken;
+                }
+            }
             String about = pasted.about();
             List<String> reading = new ArrayList<String>(Arrays.asList("Reading what you pasted",
                     about.isEmpty() ? "Finding what it's about" : "Finding what it's about: " + about));
@@ -1227,8 +1233,11 @@ public final class Ibiko1 {
             final String fromText = Passage.asksWhole(message) || Passage.asksWhole(t) ? held.whole(message) : held.answer(t);
             if (fromText != null) {
                 how = How.MEMORY;
+                boolean whole = Passage.asksWhole(message) || Passage.asksWhole(t);
+                String spoken = whole ? fromText : ai.ibiko.ibiko1.neural.OwnVoice.speak(t, fromText);
+                final String say = spoken == null ? fromText : spoken;
                 think(Arrays.asList("Reading your question", "Looking in the text you pasted",
-                        "Taking what it says"), () -> saysPlain(who, fromText));
+                        "Writing what it says"), () -> saysPlain(who, say));
                 return;
             }
             // the reader had no sentence for it: the own model may still write one from those sentences, and from nothing else

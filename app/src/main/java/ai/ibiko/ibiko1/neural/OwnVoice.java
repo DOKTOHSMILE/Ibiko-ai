@@ -19,9 +19,16 @@ public final class OwnVoice {
     private OwnVoice() {
     }
 
-    /** A reply, or null when nothing it knows answers the question. */
-    public static String write(String question, List<String> known) {
-        return write(question, known, WORDS);
+    /** The reader's sentence, spoken. A refusal is kept word for word. Otherwise the answering clause is written from that sentence alone. */
+    public static String speak(String question, String chosen) {
+        if (chosen == null || chosen.isEmpty()) {
+            return null;
+        }
+        if (chosen.startsWith("The text does not say")) {
+            return chosen;
+        }
+        String written = write(question, java.util.Collections.singletonList(chosen), WORDS);
+        return written != null ? written : chosen;
     }
 
     /**
@@ -76,14 +83,14 @@ public final class OwnVoice {
                 continue;
             }
             boolean hit = covers(want, clause.toString()) > 0;
-            if (hit || !answered) {
+            if (hit) {
                 if (out.length() > 0) {
                     out.append(' ');
                 }
                 out.append(clause);
-                answered |= hit;
-            } else {
-                break; // the rest of the sentence does not answer, so it is not said
+                answered = true;
+            } else if (answered) {
+                break; // a later clause does not answer, so it is not said
             }
             clause.setLength(0);
             if (w.endsWith(".") || w.endsWith("!") || w.endsWith("?")) {
@@ -97,18 +104,25 @@ public final class OwnVoice {
     }
 
     /**
-     * A short frame of function words only, and only when the clause is not already a sentence. No new fact is added.
-     * "because the farm had failed" becomes "Because the farm had failed."
+     * A frame of function words only, and only on a fragment that is not already a sentence. No new fact is added.
+     * "because the farm had failed" becomes "Because the farm had failed." A year becomes "In 2014."
      */
     private static String lead(String question, String said) {
         if (said.isEmpty() || Character.isUpperCase(said.charAt(0))) {
             return said;
         }
-        String q = question == null ? "" : question.toLowerCase(Locale.ROOT);
-        String frame = q.startsWith("why") ? "Because " : q.startsWith("where") ? "In " : q.startsWith("when") ? "In " : "";
-        String body = Character.toUpperCase(said.charAt(0)) + said.substring(1);
-        if (!frame.isEmpty() && !body.toLowerCase(Locale.ROOT).startsWith(frame.trim().toLowerCase(Locale.ROOT))) {
-            body = frame + said;
+        said = said.replaceAll("[,;]+$", "");
+        String q = question == null ? "" : question.toLowerCase(Locale.ROOT).trim();
+        String first = said.split("\\s+", 2)[0].toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        String body;
+        if (q.startsWith("why") && "because".equals(first)) {
+            body = "Because" + said.substring(first.length());
+        } else if (q.startsWith("when") && first.matches("\\d{3,4}")) {
+            body = "In " + said;
+        } else if (q.startsWith("where") && ("the".equals(first) || "a".equals(first))) {
+            body = "At " + said;
+        } else {
+            body = Character.toUpperCase(said.charAt(0)) + said.substring(1);
         }
         if (!body.endsWith(".") && !body.endsWith("!") && !body.endsWith("?")) {
             body = body + ".";
