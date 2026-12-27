@@ -24,7 +24,7 @@ final class ModelWords {
                 a.startModelDownload();
             } else {
                 a.play(LocalTurn.speakAs(a.stage.agent(),
-                        "Okay, not now. You can download it from AI providers in the menu whenever you're ready."), null);
+                        "Okay. I write with my own model."), null);
             }
             return true;
         }
@@ -60,12 +60,11 @@ final class ModelWords {
                 if (!a.model.localReady()) {
                     a.loadModel(true);
                 }
-            } else if (a.model.state() == ai.ibiko.llm.LocalModel.State.DOWNLOADING) {
-                a.play(LocalTurn.speakAs(agent,
-                        "It's downloading now. I'll tell you when it's ready."), null);
             } else {
-                // a button, not a spoken yes: the setup screen has the download and its progress
-                a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.SetupActivity.class));
+                a.prefs.edit().putString("brain_pick", "ibiko").apply();
+                a.applyProvider();
+                a.play(LocalTurn.speakAs(agent,
+                        "I write with my own model, on this phone. Nothing is downloaded."), null);
             }
             return true;
         }
@@ -73,11 +72,7 @@ final class ModelWords {
             return false; // naming the download is not authorization to stop it
         }
         if (said.matches("^(continue|resume|restart|carry on with) (the |my )?download$")) {
-            if (a.model.installed()) {
-                a.play(LocalTurn.speakAs(agent, "It's already downloaded."), null);
-            } else {
-                a.startModelDownload();
-            }
+            a.play(LocalTurn.speakAs(agent, "Nothing is downloaded. I write with my own model."), null);
             return true;
         }
         String dl = "(the |my |your )?(download|downloading)( progress| bar| status)?";
@@ -107,16 +102,12 @@ final class ModelWords {
             if (a.downloadStrip != null) {
                 a.downloadStrip.model("", 0, false, "", false);
             }
-            a.play(LocalTurn.speakAs(agent,
-                    "Hidden. It keeps downloading; ask me how far it is any time."), null);
+            a.play(LocalTurn.speakAs(agent, "There is no download."), null);
             return true;
         }
         if (said.matches(
                 "^(how('s| is) (the |my )?download( going)?|how far (is|along is) (the |my )?download|(what('s| is) the )?download (progress|status)|is (the |my )?download (done|finished|complete))$")) {
-            a.play(LocalTurn.speakAs(agent,
-                    a.model.installed() ? "The download is finished. The model is installed."
-                            : a.hub.status.spoken()),
-                    null);
+            a.play(LocalTurn.speakAs(agent, "Nothing is downloading. I write with my own model."), null);
             return true;
         }
         if (said.matches("^(delete|remove|uninstall) " + thing + "$")) {
@@ -139,11 +130,9 @@ final class ModelWords {
             if (a.model.installed() && !a.model.localReady()) {
                 a.loadModel(true);
             } else {
-                a.play(LocalTurn
-                        .speakAs(agent,
-                                a.model.localReady() || a.model.remoteOn() ? "My model is on."
-                                        : "It isn't installed yet. Download it from AI providers in the menu."),
-                        null);
+                a.prefs.edit().putString("brain_pick", "ibiko").putBoolean("llm_on", true).apply();
+                a.applyProvider();
+                a.play(LocalTurn.speakAs(agent, "My own model is on."), null);
             }
             return true;
         }
@@ -170,7 +159,7 @@ final class ModelWords {
                     line = "It's installed but didn't start: " + a.model.problem() + ".";
                     break;
                 default:
-                    line = "Not installed yet: download it from AI providers in the menu.";
+                    line = "I write with my own model. Nothing is downloaded.";
             }
             a.play(LocalTurn.speakAs(agent, line), null);
             return true;

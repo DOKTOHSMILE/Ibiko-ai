@@ -1060,6 +1060,7 @@ public final class Ibiko1 {
         thinkingSince = System.currentTimeMillis(); // Stop shows until it answers, or is stopped
         understood = null; // worked out again for this message
         final String message = typosFixed(asQuestion(person().fillIn(typed))); // "the country I live in": the country they said // "capital of france", typed as a search: "What is the capital of france?"
+        turnAsk = message;
         final String who = host.mode();
         ai.ibiko.ibiko1.neural.LiteFrame heard = lite();
         if (heard != null && message != null) {
@@ -1097,6 +1098,7 @@ public final class Ibiko1 {
                 || ai.ibiko.ibiko1.formulas.Verify.check(withContext.text, this::fact) != null ? null
                 : ai.ibiko.ibiko1.formulas.Hops.resolve(withContext.text, this::fact);
         final String t = hops == null ? withContext.text : hops.text;
+        turnAsk = t;
         if (leadIn == null) {
             previous = current; // a message's own rest (after "I'm a man, …") isn't a new question
             current = message;
@@ -1206,7 +1208,9 @@ public final class Ibiko1 {
             }
             String asked = pasted.question == null ? null
                     : Passage.asksWhole(pasted.question) ? pasted.whole(pasted.question) : pasted.answer(pasted.question);
-            final String reply = asked != null ? asked : pasted.readReply();
+            String spoken = asked != null && pasted.question != null && !Passage.asksWhole(pasted.question)
+                    ? ai.ibiko.ibiko1.neural.OwnVoice.speak(pasted.question, asked) : null;
+            final String reply = spoken != null ? spoken : asked != null ? asked : pasted.readReply();
             String about = pasted.about();
             List<String> reading = new ArrayList<String>(Arrays.asList("Reading what you pasted",
                     about.isEmpty() ? "Finding what it's about" : "Finding what it's about: " + about));
@@ -1225,8 +1229,18 @@ public final class Ibiko1 {
             final String fromText = Passage.asksWhole(message) || Passage.asksWhole(t) ? held.whole(message) : held.answer(t);
             if (fromText != null) {
                 how = How.MEMORY;
+                boolean whole = Passage.asksWhole(message) || Passage.asksWhole(t);
+                String spoken = whole ? fromText : ai.ibiko.ibiko1.neural.OwnVoice.speak(t, fromText);
+                final String say = spoken == null ? fromText : spoken;
                 think(Arrays.asList("Reading your question", "Looking in the text you pasted",
-                        "Taking what it says"), () -> saysPlain(who, fromText));
+                        "Writing what it says"), () -> saysPlain(who, say));
+                return;
+            }
+            // the reader had no sentence for it: the own model may still write one from those sentences, and from nothing else
+            final String written = ai.ibiko.ibiko1.neural.OwnVoice.write(t, held.sentences, ai.ibiko.ibiko1.neural.OwnVoice.WORDS);
+            if (written != null) {
+                how = How.MEMORY;
+                think(Arrays.asList("Reading your question", "Writing it from the text you pasted"), () -> saysPlain(who, written));
                 return;
             }
         }
@@ -2315,7 +2329,11 @@ public final class Ibiko1 {
         if (fresh && critical != null && !critical.findings.isEmpty() && !steps.isEmpty() && steps.get(0).startsWith("Reading")) {
             steps.add(1, "Questioning what it takes for granted"); // critical reasoning, before any answer
         }
+        if (fresh) {
+            ground(steps);
+        }
         final int mine = fresh ? ++token : token;
+        // The chat shows each step as it is posted. The answer is already known, so there is no staged pause.
         for (int i = 0; i < steps.size(); i++) {
             final String step = steps.get(i);
             host.later(() -> {
@@ -2325,13 +2343,43 @@ public final class Ibiko1 {
                         Plug.workers.step(worker, step);
                     }
                 }
-            }, 120 + i * 650L);
+            }, 0);
         }
         host.later(() -> {
             if (mine == token) {
                 then.run();
             }
-        }, 120 + steps.size() * 650L + 250);
+        }, 0);
+    }
+
+    /** A line that was written in advance and says nothing about this message. */
+    private static boolean canned(String step) {
+        return "Reading your question".equals(step) || "Reading your message".equals(step) || "Working it out exactly".equals(step);
+    }
+
+    /** Puts the real reading of this turn in place of a canned line. A second canned line is dropped. */
+    private void ground(List<String> steps) {
+        String read = ai.ibiko.ibiko1.formulas.Asking.shown(turnAsk != null ? turnAsk : asking);
+        if (read == null) {
+            return;
+        }
+        boolean used = false;
+        for (int i = 0; i < steps.size();) {
+            if (!canned(steps.get(i))) {
+                i++;
+                continue;
+            }
+            if (!used) {
+                steps.set(i, read);
+                used = true;
+                i++;
+            } else {
+                steps.remove(i);
+            }
+        }
+        if (!used) {
+            steps.add(0, read);
+        }
     }
 
     /** How many times it has greeted the person since it started: the first time it says what it can do. */
@@ -3349,9 +3397,9 @@ public final class Ibiko1 {
                     steps.add("It matches my tested recipe to " + ai.ibiko.ibiko1.formulas.Recipes.titleOf(task));
                     steps.add("Taking the same recipe in " + ai.ibiko.ibiko1.formulas.Recipes.shown(f.lang));
                 } else {
-                    said = "I can't convert that one to " + ai.ibiko.ibiko1.formulas.Recipes.shown(f.lang) + " exactly on my own yet: it isn't one of my "
-                            + "tested recipes, and I won't guess at code. Choose a model from the menu at the top and the coding agent will convert it;"
-                            + " or ask me for a task (\"how do I sort a list in " + ai.ibiko.ibiko1.formulas.Recipes.shown(f.lang) + "?\").";
+                    said = "I can't convert that one to " + ai.ibiko.ibiko1.formulas.Recipes.shown(f.lang)
+                            + " exactly: it isn't one of my tested recipes, and I won't guess at code. Ask me for a task I know, such as how to sort a list in "
+                            + ai.ibiko.ibiko1.formulas.Recipes.shown(f.lang) + ".";
                     steps.add("It isn't one of my tested recipes");
                 }
                 break;
@@ -4557,6 +4605,8 @@ public final class Ibiko1 {
     private final Conversation talk = new Conversation();
     /** What the message being answered asks, as understood. */
     private volatile String asking;
+    /** The question this turn is actually reading, for the step the chat shows. */
+    private volatile String turnAsk;
 
     /** The conversation so far, for a host that starts a new chat. */
     public Conversation conversation() {
@@ -5088,6 +5138,15 @@ public final class Ibiko1 {
 
     /** The text the person pasted last, for questions about it ({@link Passage}). */
     private volatile Passage passage;
+
+    /** A reply written by Ibiko's own model from the text it is holding, or null when that text does not answer. */
+    public String generate(String question) {
+        Passage held = passage;
+        if (held == null) {
+            return null;
+        }
+        return ai.ibiko.ibiko1.neural.OwnVoice.write(question, held.sentences, ai.ibiko.ibiko1.neural.OwnVoice.WORDS);
+    }
 
     /** A question about the person asking it ("what's my…", "where do I…", "am I…"), not about the world. */
     static boolean aboutThePerson(String t) {

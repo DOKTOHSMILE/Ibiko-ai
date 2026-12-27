@@ -309,7 +309,7 @@ public class LaunchTest {
         c.get().findViewById(ai.ibiko.R.id.tv_header_sub).performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         android.app.Dialog sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog();
-        for (String name : new String[]{"All offline models", "AI providers"}) {
+        for (String name : new String[]{"Learning", "API keys"}) {
             java.util.ArrayList<android.view.View> found = new java.util.ArrayList<android.view.View>();
             sheet.getWindow().getDecorView().findViewsWithText(found, name, android.view.View.FIND_VIEWS_WITH_TEXT);
             org.junit.Assert.assertFalse(name, found.isEmpty());
@@ -341,44 +341,10 @@ public class LaunchTest {
             c = Robolectric.buildActivity(ai.ibiko.chat.ui.SettingsActivity.screen(page), page).create().start().resume().visible();
             ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
             found.clear();
-            // every offline model is listed, not folded: one not here has Download
-            assertNotNull(described(c.get().getWindow().getDecorView(), "Download Qwen3 8B"));
-            assertNotNull(described(c.get().getWindow().getDecorView(), "Download Phi-4 mini"));
-            // a downloaded one has Use and Test (a sparse file of the full size stands in for the download)
-            phi = new java.io.File(hub.model.file().getParentFile(), ai.ibiko.llm.ModelSpec.PHI_4_MINI.file);
-            phi.getParentFile().mkdirs();
-            try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(phi, "rw")) {
-                f.setLength(ai.ibiko.llm.ModelSpec.PHI_4_MINI.bytes);
-            }
-            c.pause().resume();
-            ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-            assertNotNull(described(c.get().getWindow().getDecorView(), "Test the speed of Phi-4 mini"));
-            described(c.get().getWindow().getDecorView(), "Use Phi-4 mini").performClick();
-            ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-            org.junit.Assert.assertSame(ai.ibiko.llm.ModelSpec.PHI_4_MINI, hub.chosen()); // shown at once
-            hub.worker.submit(() -> { }).get(5, java.util.concurrent.TimeUnit.SECONDS); // the switch itself, on the model's thread
-            org.junit.Assert.assertSame(ai.ibiko.llm.ModelSpec.PHI_4_MINI, hub.model.spec);
-            c.get().getWindow().getDecorView().findViewsWithText(found = new java.util.ArrayList<android.view.View>(), "On this device: Phi-4 mini",
-                    android.view.View.FIND_VIEWS_WITH_TEXT);
-            org.junit.Assert.assertEquals(1, found.size()); // the card names the model now in use
-            assertNotNull(described(c.get().getWindow().getDecorView(), "Phi-4 mini is in use"));
-            // a model on the phone is listed with Delete, to free the space
-            java.io.File kept = new java.io.File(hub.model.file().getParentFile(), ai.ibiko.llm.ModelSpec.QWEN3_4B.file);
-            kept.getParentFile().mkdirs();
-            java.nio.file.Files.write(kept.toPath(), new byte[2048]);
-            c.pause().resume(); // the card is filled again
-            ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-            // a part-download is listed with Delete, to free the space
-            android.view.View delete = described(c.get().getWindow().getDecorView(), "Delete Qwen3 4B");
-            assertNotNull(delete);
-            delete.performClick();
-            ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-            ((androidx.appcompat.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog()).getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
-            for (int i = 0; i < 20 && kept.exists(); i++) {
-                Thread.sleep(50);
-                ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS);
-            }
-            org.junit.Assert.assertFalse(kept.exists());
+            c.get().getWindow().getDecorView().findViewsWithText(found, "Ibiko's own model", android.view.View.FIND_VIEWS_WITH_TEXT);
+            org.junit.Assert.assertFalse(found.isEmpty());
+            org.junit.Assert.assertNull(described(c.get().getWindow().getDecorView(), "Download Qwen3 8B"));
+            org.junit.Assert.assertNull(described(c.get().getWindow().getDecorView(), "Download Phi-4 mini"));
         } finally {
             if (phi != null) {
                 phi.delete();
@@ -696,7 +662,7 @@ public class LaunchTest {
         pill.performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         android.app.Dialog sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog();
-        for (String row : new String[]{"Select mode", "Choose how Ibiko should work", "Auto", "Accept edits", "Plan"}) {
+        for (String row : new String[]{"How Ibiko works", "Auto", "Accept edits", "Plan"}) {
             org.junit.Assert.assertNotNull(row, find(sheet.getWindow().getDecorView(), row));
         }
         tapRow(sheet, "Plan");
@@ -856,6 +822,8 @@ public class LaunchTest {
                 int.class, int.class, int.class, int.class, int.class, boolean.class, long.class, long.class);
         k.setAccessible(true);
         model.usage.record(k.newInstance("test", 4096, 600, 2900, 100, 120, false, 1000L, System.currentTimeMillis()));
+        // this measures the device model's window, not Ibiko's own memory
+        c.get().getSharedPreferences("ibiko", android.content.Context.MODE_PRIVATE).edit().putString("brain_pick", "device").commit();
         java.lang.reflect.Method check = MainActivity.class.getDeclaredMethod("checkWorkload");
         check.setAccessible(true);
         check.invoke(c.get());
@@ -914,7 +882,11 @@ public class LaunchTest {
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         c.get().findViewById(R.id.tv_header_sub).performClick();
         android.app.Dialog sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog();
-        android.view.View row = described(sheet.getWindow().getDecorView(), MainActivity.IBIKO_OWN);
+        android.view.View root = sheet.getWindow().getDecorView();
+        android.view.View row = described(root, MainActivity.IBIKO_OWN);
+        if (row == null) {
+            row = described(root, MainActivity.IBIKO_OWN + ", in use"); // it is the brain the chat already uses
+        }
         assertNotNull("Ibiko's own brain is in the list", row);
         row.performClick();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
@@ -1011,10 +983,7 @@ public class LaunchTest {
         java.lang.reflect.Field bf = MainActivity.class.getDeclaredField("chats");
         bf.setAccessible(true);
         ai.ibiko.chat.ChatBook book = (ai.ibiko.chat.ChatBook) bf.get(c.get());
-        int before = book.current().messages.size();
-        ShadowLooper.idleMainLooper(300, java.util.concurrent.TimeUnit.MILLISECONDS);
-        org.junit.Assert.assertEquals("it thinks first", before, book.current().messages.size());
-        ShadowLooper.idleMainLooper(5, java.util.concurrent.TimeUnit.SECONDS);
+        ShadowLooper.idleMainLooper();
         StringBuilder all = new StringBuilder();
         for (ai.ibiko.chat.ChatBook.Message m : book.current().messages) {
             all.append(m.body).append('\n');
@@ -1023,7 +992,7 @@ public class LaunchTest {
 
         c.get().findViewById(R.id.tv_header_sub).performClick();
         android.app.Dialog sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog();
-        assertNotNull(find(sheet.getWindow().getDecorView(), "Learning schedule"));
+        assertNotNull(find(sheet.getWindow().getDecorView(), "Learning"));
         ai.ibiko.ibiko1.LearningJob.setPlan(c.get(), new ai.ibiko.ibiko1.LearningSchedule.Plan(true, 23 * 60, 6 * 60, true, true, 40));
         android.app.job.JobScheduler js = c.get().getSystemService(android.app.job.JobScheduler.class);
         org.junit.Assert.assertEquals(1, js.getAllPendingJobs().size());
@@ -1245,7 +1214,7 @@ public class LaunchTest {
         sheet.getWindow().getDecorView().findViewsWithText(found, "Images", android.view.View.FIND_VIEWS_WITH_TEXT);
         org.junit.Assert.assertFalse("every tool is offered", found.isEmpty());
         found.clear();
-        sheet.getWindow().getDecorView().findViewsWithText(found, "on in this chat", android.view.View.FIND_VIEWS_WITH_TEXT);
+        sheet.getWindow().getDecorView().findViewsWithText(found, "Tap one to switch", android.view.View.FIND_VIEWS_WITH_TEXT);
         org.junit.Assert.assertFalse("how many are on, at the top", found.isEmpty());
         android.view.View github = described(sheet.getWindow().getDecorView(), "GitHub settings");
         assertNotNull("a tool with settings has its own Set up link", github);
@@ -1311,7 +1280,7 @@ public class LaunchTest {
     public void theQuickChipsOpenWhatTheyName() throws Exception {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-        String[][] cases = { { "chip_tools", "on in this chat" }, { "chip_tools", "Agent mode" } };
+        String[][] cases = { { "chip_tools", "Workers" }, { "chip_tools", "Tap one to switch" } };
         for (String[] k : cases) {
             int id = c.get().getResources().getIdentifier(k[0], "id", c.get().getPackageName());
             android.view.View chip = c.get().findViewById(id);
@@ -1343,8 +1312,8 @@ public class LaunchTest {
         org.junit.Assert.assertEquals("Ask Ibiko anything", String.valueOf(field.getHint()));
         org.junit.Assert.assertNull("one tools button: the chip", c.get().findViewById(c.get().getResources().getIdentifier("btn_tools", "id",
                 c.get().getPackageName())));
-        org.junit.Assert.assertEquals("the line under the title names the model only", -1,
-                String.valueOf(((android.widget.TextView) c.get().findViewById(ai.ibiko.R.id.tv_header_sub)).getText()).indexOf("Ibiko"));
+        org.junit.Assert.assertEquals("the line under the title names Ibiko's own model", MainActivity.IBIKO_OWN,
+                String.valueOf(((android.widget.TextView) c.get().findViewById(ai.ibiko.R.id.tv_header_sub)).getText()));
         org.junit.Assert.assertEquals("I", String.valueOf(((android.widget.TextView) c.get().findViewById(ai.ibiko.R.id.empty_mark)).getText()));
         org.junit.Assert.assertEquals("no paperclip: Media attaches", 0, c.get().getResources().getIdentifier("btn_attach", "id",
                 c.get().getPackageName()));

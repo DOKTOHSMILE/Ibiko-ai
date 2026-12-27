@@ -290,6 +290,11 @@ final class BrainGate {
                         a.play(LocalTurn.speakAs(a.stage.agent(), alone), null);
                         return true;
                     }
+                    String written = a.ibiko1().generate(t);
+                    if (written != null) {
+                        a.play(LocalTurn.speakAs(a.stage.agent(), written), null);
+                        return true;
+                    }
                     a.carryOut(a.stage.agent(), t, null);
                     return true;
                 })

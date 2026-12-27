@@ -107,7 +107,7 @@ public final class AdsActivity extends AppCompatActivity {
         }
         final ai.ibiko.social.campaign.CampaignPlanner.Brain brain = CampaignStudio.brain(this);
         if (brain == null) {
-            Toast.makeText(this, "Writing ads needs a brain: choose an API model, or download one for the phone.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Writing ads needs an API key. Ibiko's own model answers the chat.", Toast.LENGTH_LONG).show();
             return;
         }
         go.setEnabled(false);

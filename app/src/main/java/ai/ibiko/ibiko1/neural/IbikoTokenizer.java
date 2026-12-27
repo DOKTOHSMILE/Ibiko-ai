@@ -135,6 +135,7 @@ public final class IbikoTokenizer {
                         // the vectors' words alone
                     }
                     shared = new IbikoTokenizer(words, ai.ibiko.ibiko1.language.PhrasalVerbs.TABLE_KEYS(), n.tokenizer);
+                    n.embeddings.bind(shared);
                 }
             }
         }

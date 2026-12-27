@@ -209,6 +209,65 @@ public final class Asking {
         return new Frame(wants, about(low), year, verb, past, winner);
     }
 
+    /**
+     * The reading shown while the answer is worked out: what the question asks, what it is about, its verb, and the
+     * content words with their parts of speech. Null when there is nothing to read. This is the step the chat shows,
+     * not a fixed line.
+     */
+    public static String shown(String question) {
+        if (question == null) {
+            return null;
+        }
+        String q = question.trim();
+        if (q.isEmpty()) {
+            return null;
+        }
+        if (q.length() > 180) {
+            q = q.substring(0, 180);
+        }
+        Frame f = of(q);
+        StringBuilder b = new StringBuilder("Read it");
+        if (f.wants != Wants.OTHER) {
+            b.append(": asks ").append(f.wants.name().toLowerCase(Locale.US).replace('_', ' '));
+        }
+        if (f.about != null && !f.about.isEmpty()) {
+            b.append(", about ").append(f.about);
+        }
+        if (f.verb != null && !f.verb.isEmpty()) {
+            b.append(", verb “").append(f.verb).append('”');
+        }
+        if (f.year != 0) {
+            b.append(", in ").append(f.year);
+        }
+        StringBuilder words = new StringBuilder();
+        int n = 0;
+        for (PartsOfSpeech.Word w : PartsOfSpeech.tag(q, null)) {
+            switch (w.tag) {
+                case DETERMINER:
+                case PREPOSITION:
+                case CONJUNCTION:
+                case PRONOUN:
+                case PUNCTUATION:
+                case AUXILIARY:
+                    continue;
+                default:
+                    break;
+            }
+            if (n == 6) {
+                break;
+            }
+            if (words.length() > 0) {
+                words.append(' ');
+            }
+            words.append(w);
+            n++;
+        }
+        if (n > 0) {
+            b.append(". ").append(words);
+        }
+        return b.toString();
+    }
+
     /** A1: the kind of answer a question wants, after any lead-in ("can you tell me why…", "explain how…"). */
     static Wants wants(String low) {
         String q = low.trim().replaceFirst("^(please\\s+)?((can|could|would) you\\s+)?(tell me|explain|show me|let me know|do you know|"

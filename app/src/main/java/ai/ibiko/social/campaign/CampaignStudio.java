@@ -294,8 +294,8 @@ public final class CampaignStudio {
         final CampaignChat chat = chat(app, c.id);
         final CampaignPlanner.Brain brain = brain(app);
         if (brain == null) {
-            chat.add(CampaignChat.STUDIO, "text", "Planning needs a brain: choose an API model, or download one for the phone,"
-                    + " in Ibiko's chat (the model name at the top). Then say “plan it” here.", System.currentTimeMillis());
+            chat.add(CampaignChat.STUDIO, "text", "Planning needs an API key. My own model answers the chat; it doesn't plan a campaign yet."
+                    + " Add a key in the chat, then say “plan it” here.", System.currentTimeMillis());
             return;
         }
         final String title = c.name;
@@ -544,8 +544,8 @@ public final class CampaignStudio {
         }
         final CampaignPlanner.Brain brain = brain(app);
         if (brain == null) {
-            chat.add(CampaignChat.STUDIO, "text", "I need a brain for that: choose an API model or download one for the phone in"
-                    + " Ibiko's chat.", System.currentTimeMillis());
+            chat.add(CampaignChat.STUDIO, "text", "That needs an API key. My own model answers the chat; it doesn't write this yet.",
+                    System.currentTimeMillis());
             if (done != null) {
                 done.run();
             }

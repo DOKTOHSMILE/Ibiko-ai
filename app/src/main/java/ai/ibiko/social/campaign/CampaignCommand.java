@@ -120,7 +120,7 @@ public final class CampaignCommand {
     public static String run(Context ctx, String said, CampaignPlanner.Brain brain, List<String> images, String earlier) {
         Context app = ctx.getApplicationContext();
         if (brain == null) {
-            return "I need a brain for that: choose an API model or download one for the phone.";
+            return "That needs an API key. My own model answers the chat; it doesn't plan a campaign yet.";
         }
         List<Campaign> all = CampaignRunner.store(app).all();
         List<Brand> brands = CampaignRunner.brands(app).all();

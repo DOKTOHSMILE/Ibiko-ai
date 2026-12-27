@@ -106,4 +106,12 @@ public class AskingTest {
         ResearchAnswer r = ResearchAnswer.from("Why is the sky blue?", research.replace("\\n", "\n"));
         assertTrue(String.valueOf(r == null ? null : r.text), r != null && r.text.contains("because") && !r.text.contains("clear days"));
     }
+
+    @Test
+    public void theStepIsTheReadingNotAFixedLine() {
+        String step = Asking.shown("Who wrote Things Fall Apart?");
+        assertTrue(step, step != null && step.contains("asks who") && step.contains("wrote") && step.contains("verb"));
+        assertTrue(step, step.contains("/"));
+        assertEquals(null, Asking.shown("  "));
+    }
 }

@@ -49,6 +49,10 @@ public final class Passage {
     private final double[] score;
     /** The text uses "she" or "her", and "he", "him" or "his". Checked once, not on every question. */
     private final boolean textShe, textHe;
+    /** A sentence already given as an answer. The next question uses another of the same kind when there is one. */
+    private final boolean[] claimed;
+    /** 0 not checked, 1 no vectors on this device, 2 the lightweight model is loaded. */
+    private byte neuralState;
     /** Said when the question is about this text and the text never says. */
     static final String NOT_SAID = "The text does not say.";
 
@@ -68,6 +72,7 @@ public final class Passage {
         this.score = read.score;
         this.textShe = read.she;
         this.textHe = read.he;
+        this.claimed = new boolean[this.sentences.size()];
         this.names = names(text);
         this.words = read.words;
     }
@@ -575,6 +580,8 @@ public final class Passage {
         if (q == null || !EncyclopediaQA.question(q)) {
             return null;
         }
+        ai.ibiko.ibiko1.neural.Neural layer = neural();
+        pending = layer == null ? null : layer.attention.read(q);
         // a question that names nothing in the text isn't about it
         List<String> words = EncyclopediaQA.words(q);
         int shared = 0;
@@ -599,18 +606,33 @@ public final class Passage {
         boolean person = aboutPerson(words);
         boolean bare = "why".equals(low) || "why not".equals(low);
         int kind = kind(words);
-        if (kind == K_HOW) {
-            if (shared < 1) {
-                return null;
-            }
-            return narrative(kind, words, qStems);
-        }
-        if (!named && !person && !bare && shared < 2) {
-            return null; // a question about the world that shares a word with the text isn't about the text
-        }
-        // why, what they wanted, who stood in the way: the sentence that says it, or a plain gap
-        if (kind != 0 && (named || person || bare)) {
-            return narrative(kind, words, qStems);
+        boolean about = named || person || bare;
+        // one router: why, when, where, how, a want, an obstacle, or what was done
+        switch (kind) {
+            case K_HOW:
+                if (shared < 1) {
+                    return null;
+                }
+                return narrative(kind, words, qStems);
+            case K_WHY:
+            case K_WHEN:
+            case K_WHERE:
+            case K_WANT:
+            case K_BLOCK:
+            case K_DO:
+            case K_VERB:
+                if (!about && shared < 2) {
+                    return null;
+                }
+                if (about) {
+                    return narrative(kind, words, qStems);
+                }
+                break;
+            default:
+                if (!about && shared < 2) {
+                    return null;
+                }
+                break;
         }
         // its roles first: "who started the company?" from "Ada Tunde started the company in 2019"
         List<String> said = named();
@@ -633,6 +655,7 @@ public final class Passage {
         }
         EncyclopediaQA.Found f = new EncyclopediaQA(null).from(as, nameWords, q);
         if (f != null) {
+            claimText(f.text);
             return f.text;
         }
         String near = closest(q);
@@ -753,7 +776,11 @@ public final class Passage {
     }
 
     private String line(int i) {
-        return i < 0 ? NOT_SAID : sentences.get(i);
+        if (i < 0) {
+            return NOT_SAID;
+        }
+        claimed[i] = true;
+        return sentences.get(i);
     }
 
     private static String actionWord(List<String> words) {
@@ -771,6 +798,7 @@ public final class Passage {
         int n = 0;
         String who = main();
         String whoLow = who == null ? "" : who.toLowerCase(Locale.ROOT);
+        List<Integer> used = new ArrayList<Integer>();
         for (int i = 0; i < sentences.size() && n < 4; i++) {
             if (verb[i].isEmpty()) {
                 continue;
@@ -783,46 +811,71 @@ public final class Passage {
                 b.append(' ');
             }
             b.append(sentences.get(i));
+            used.add(i);
             n++;
         }
-        return b.length() == 0 ? NOT_SAID : b.toString();
+        if (b.length() == 0) {
+            return NOT_SAID;
+        }
+        for (int i : used) {
+            claimed[i] = true;
+        }
+        return b.toString();
+    }
+
+    /** An unused sentence only when it answers at least as well as the best one. A weaker line is not said just because the best was already used. */
+    private static int prefer(int open, double openTop, int any, double anyTop) {
+        if (open >= 0 && openTop >= anyTop) {
+            return open;
+        }
+        return any;
     }
 
     /** The sentence of {@code flag} that shares the most of the question. {@code floor} is 0 for time (must share) and -1 for a place. */
     private int bestMarked(List<String> qStems, List<String> words, int flag, int floor) {
-        int best = -1;
-        int top = floor;
+        int best = -1, used = -1;
+        double top = floor, usedTop = floor;
+        ai.ibiko.ibiko1.neural.Attention.Reading asked = hearQuestion();
         for (int i = 0; i < sentences.size(); i++) {
             if ((mark[i] & flag) == 0) {
                 continue;
             }
-            int n = (flag == M_TIME ? 1 : 0) + overlap(qStems, i);
+            double n = (flag == M_TIME ? 1 : 0) + overlap(qStems, i) + sense(asked, i);
             if (askedVerb(words, verb[i])) {
                 n += 3;
             }
-            if (n > top) {
+            if (!claimed[i] && n > top) {
                 top = n;
                 best = i;
             }
+            if (n > usedTop) {
+                usedTop = n;
+                used = i;
+            }
         }
-        return best;
+        return prefer(best, top, used, usedTop);
     }
 
     /** A describing sentence that actually names what was asked. A "was" with no shared word is not an answer. */
     private int bestQuality(List<String> qStems) {
-        int best = -1;
-        int top = 0;
+        int best = -1, used = -1;
+        double top = 0, usedTop = 0;
+        ai.ibiko.ibiko1.neural.Attention.Reading asked = hearQuestion();
         for (int i = 0; i < sentences.size(); i++) {
             if ((mark[i] & M_QUALITY) == 0) {
                 continue;
             }
-            int n = overlap(qStems, i);
-            if (n > top) {
+            double n = overlap(qStems, i) + sense(asked, i);
+            if (!claimed[i] && n > top) {
                 top = n;
                 best = i;
             }
+            if (n > usedTop) {
+                usedTop = n;
+                used = i;
+            }
         }
-        return best;
+        return prefer(best, top, used, usedTop);
     }
 
     /** "leave" asks about "left", and "start" asks about "started". */
@@ -844,39 +897,91 @@ public final class Passage {
 
     /** The marked sentence that shares the most of the question's stems. -1 when none. A mark of 0 is any sentence. */
     private int best(List<String> qStems, int flag) {
-        int best = -1;
-        int top = 0;
+        int best = -1, used = -1;
+        double top = 0, usedTop = 0;
+        ai.ibiko.ibiko1.neural.Attention.Reading asked = hearQuestion();
         for (int i = 0; i < sentences.size(); i++) {
             if (flag != 0 && (mark[i] & flag) == 0) {
                 continue;
             }
-            int n = overlap(qStems, i);
+            double n = overlap(qStems, i) + sense(asked, i);
             if (flag != 0) {
                 n++; // a sentence of the right kind beats one that merely shares a word
             }
-            if (n > top) {
+            if (!claimed[i] && n > top) {
                 top = n;
                 best = i;
             }
+            if (n > usedTop) {
+                usedTop = n;
+                used = i;
+            }
         }
-        return best;
+        return prefer(best, top, used, usedTop);
     }
 
     /** The sentence that uses {@code stem}, preferring the one that shares the most of the question. */
     private int bestStem(List<String> qStems, String stem) {
-        int best = -1;
-        int top = 0;
+        int best = -1, used = -1;
+        double top = 0, usedTop = 0;
+        ai.ibiko.ibiko1.neural.Attention.Reading asked = hearQuestion();
         for (int i = 0; i < sentences.size(); i++) {
             if (!stems.get(i).contains(stem)) {
                 continue;
             }
-            int n = overlap(qStems, i) + 1;
-            if (n > top) {
+            double n = overlap(qStems, i) + 1 + sense(asked, i);
+            if (!claimed[i] && n > top) {
                 top = n;
                 best = i;
             }
+            if (n > usedTop) {
+                usedTop = n;
+                used = i;
+            }
         }
-        return best;
+        return prefer(best, top, used, usedTop);
+    }
+
+    /** The question as the lightweight model read it, for this answer only. */
+    private ai.ibiko.ibiko1.neural.Attention.Reading pending;
+
+    private ai.ibiko.ibiko1.neural.Attention.Reading hearQuestion() {
+        return pending;
+    }
+
+    /** The neural match of this sentence with the question, from 0 to just under 1. Zero when the phone has no vectors. */
+    private double sense(ai.ibiko.ibiko1.neural.Attention.Reading asked, int i) {
+        ai.ibiko.ibiko1.neural.Neural n = neural();
+        if (n == null || asked == null) {
+            return 0;
+        }
+        ai.ibiko.ibiko1.neural.Attention.Reading line = n.attention.read(sentences.get(i));
+        double sim = ranker == null ? n.attention.match(asked, line) : ranker.score(asked, line);
+        if (sim < 0) {
+            return 0;
+        }
+        return sim > 0.99 ? 0.99 : sim;
+    }
+
+    private ai.ibiko.ibiko1.neural.Neural neural() {
+        if (neuralState == 1) {
+            return null;
+        }
+        ai.ibiko.ibiko1.neural.Neural n = ai.ibiko.ibiko1.neural.Neural.get();
+        neuralState = n == null ? (byte) 1 : (byte) 2;
+        return n;
+    }
+
+    private void claimText(String said) {
+        if (said == null) {
+            return;
+        }
+        for (int i = 0; i < sentences.size(); i++) {
+            if (said.equals(sentences.get(i))) {
+                claimed[i] = true;
+                return;
+            }
+        }
     }
 
     private int overlap(List<String> qStems, int i) {
@@ -944,23 +1049,32 @@ public final class Passage {
      * earned two million dollars"). Null when no sentence is close enough, or the app carries no vectors.
      */
     String closest(String q) {
-        ai.ibiko.ibiko1.neural.Neural n = ai.ibiko.ibiko1.neural.Neural.get();
+        ai.ibiko.ibiko1.neural.Neural n = neural();
         if (n == null) {
             return null;
         }
-        String best = null;
-        double top = CLOSEST;
+        int pick = -1, used = -1;
+        double top = CLOSEST, usedTop = CLOSEST;
         ai.ibiko.ibiko1.neural.LiteFrame frame = ranker;
-        ai.ibiko.ibiko1.neural.Attention.Reading asked = n.attention.read(q);
-        for (String s : sentences) {
-            ai.ibiko.ibiko1.neural.Attention.Reading line = n.attention.read(s);
-            double sim = (frame == null ? n.attention.match(asked, line) : frame.score(asked, line)) + kindFits(q, s);
-            if (sim > top) {
+        ai.ibiko.ibiko1.neural.Attention.Reading asked = pending != null ? pending : n.attention.read(q);
+        for (int i = 0; i < sentences.size(); i++) {
+            ai.ibiko.ibiko1.neural.Attention.Reading line = n.attention.read(sentences.get(i));
+            double sim = (frame == null ? n.attention.match(asked, line) : frame.score(asked, line)) + kindFits(q, sentences.get(i));
+            if (!claimed[i] && sim > top) {
                 top = sim;
-                best = s;
+                pick = i;
+            }
+            if (sim > usedTop) {
+                usedTop = sim;
+                used = i;
             }
         }
-        return best;
+        int i = prefer(pick, top, used, usedTop);
+        if (i < 0) {
+            return null;
+        }
+        claimed[i] = true;
+        return sentences.get(i);
     }
 
     /** How close a sentence's meaning must be to a question to answer it. */

@@ -124,7 +124,9 @@ final class LocalAsk {
                 : null;
         final boolean online = act.prefs.getBoolean("fresh_facts", true) && act.connectivity != null
                 && act.connectivity.isOnline();
-        act.armThink("Thinking\u2026", "Thinking\u2026");
+        final String reading = ai.ibiko.ibiko1.formulas.Asking.shown(question);
+        act.armThink(reading != null ? reading : "Reading your words",
+                reading != null ? reading : "Reading your words");
         final String situation = act.situation(create);
         final String mindQuestion = question != null && question.trim().split("\\s+").length >= 3 ? question : "";
         ai.ibiko.main.LiveWork.began(act);
@@ -189,7 +191,6 @@ final class LocalAsk {
                     }
                 });
             }
-            act.armThink("Thinking\u2026", "Thinking\u2026");
             // the notes record: the exchanges older than the model's own memory (its last few turns), in short, so
             // the device's model with its short memory still knows what this chat said earlier
             // memory codes first: the question's tags pull only the earlier sentences about it, read back by their ids;

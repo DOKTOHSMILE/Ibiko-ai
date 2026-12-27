@@ -544,32 +544,11 @@ public final class ProvidersActivity extends AppCompatActivity {
         return card;
     }
 
-    /** The phone's own brain: whether it is here, and the download. */
+    /** The phone's own brain. Nothing is downloaded. */
     private void phoneBrain(LinearLayout card) {
-        final ModelHub hub = ModelHub.get(this);
-        final LocalModel m = hub.model;
-        String state;
-        switch (m.state()) {
-            case READY: state = "Installed and running."; break;
-            case INSTALLED: state = "Installed. It starts when the chat opens."; break;
-            case LOADING: state = "Starting…"; break;
-            case DOWNLOADING: state = "Downloading: " + hub.status.percent() + "%"; break;
-            case UNSUPPORTED: state = "Can't run on this device: " + m.problem() + "."; break;
-            case FAILED: state = "Couldn't start: " + m.problem() + "."; break;
-            default: state = "Not downloaded yet. " + m.spec.sizeWords() + ", best on Wi-Fi."; break;
-        }
-        card.addView(Ui.text(this, state, 14, Ui.TEXT, false), Ui.wide(this, 12));
-        if (m.state() == LocalModel.State.NOT_INSTALLED) {
-            TextView get = Ui.button(this, "Download the model", true);
-            get.setOnClickListener(v -> {
-                hub.startDownload(this);
-                get.setText("Downloading in the background…");
-                get.setEnabled(false);
-                get.setAlpha(0.6f);
-            });
-            card.addView(get, Ui.wide(this, 12));
-        }
-        card.addView(Ui.text(this, "With an API chosen, the device's model still answers when there is no connection.", 13, Ui.SUB, false),
+        card.addView(Ui.text(this, "Ibiko's own model is already on this phone. Nothing is downloaded.", 14, Ui.TEXT, false),
+                Ui.wide(this, 12));
+        card.addView(Ui.text(this, "An API key is optional. Ibiko still answers when there is no connection.", 13, Ui.SUB, false),
                 Ui.wide(this, 12));
     }
 

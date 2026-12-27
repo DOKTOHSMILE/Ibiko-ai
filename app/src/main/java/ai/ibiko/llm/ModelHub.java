@@ -1,7 +1,6 @@
 package ai.ibiko.llm;
 
 import android.content.Context;
-import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -110,16 +109,9 @@ public final class ModelHub {
         return running;
     }
 
-    /** Starts (or resumes) the download in the background service; it keeps going when the app is minimised. */
+    /** Ibiko writes with its own model. A file is never fetched, from the network or from another phone. */
     public void startDownload(Context c) {
-        if (c instanceof android.app.Activity) {
-            // the download's progress and its end are notifications: asked for when they are off
-            ai.ibiko.main.NotifyAsk.ask((android.app.Activity) c, "The model downloads in the background: a notification shows"
-                    + " how far it is and tells you when it's ready.");
-        }
-        cancel = false;
-        Intent i = new Intent(c, ModelDownloadService.class).setAction(ModelDownloadService.ACTION_START);
-        c.startForegroundService(i);
+        cancel = true;
     }
 
     /** Pauses the download; what has arrived is kept for a resume. */

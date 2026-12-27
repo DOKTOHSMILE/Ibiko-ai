@@ -119,4 +119,17 @@ public class StoryUseTest {
             }
         }
     }
+
+    @Test
+    public void aUsedSentenceIsLeftForTheNextQuestionWhenAnotherAnswers() {
+        String story = story("Ada", "a shop of her own", "the farm had failed", "ledger")
+                + " She left the market because the prices had fallen.";
+        Passage p = Passage.of(story, 1);
+        assertNotNull(p);
+        String first = p.answer("Why did she leave?");
+        String second = p.answer("Why did she leave?");
+        assertTrue(first, first != null && first.toLowerCase().contains("because"));
+        assertTrue(second, second != null && second.toLowerCase().contains("because") && !first.equals(second));
+        assertEquals(first, p.answer("Why did she leave?"));
+    }
 }

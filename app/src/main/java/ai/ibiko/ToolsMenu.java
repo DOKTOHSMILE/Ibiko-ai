@@ -32,61 +32,10 @@ final class ToolsMenu {
             for (ai.ibiko.suit.ChatTools.Tool t : all) {
                 on += tools.isOn(t) ? 1 : 0;
             }
-            summary.setText(on + " of " + all.size() + " on in this chat. Tap a card to turn it on or off (Workers always stay on).");
+            summary.setText(on == 0 ? "All tools are off." : on + " on. Tap one to switch it.");
         };
         count.run();
         box.addView(summary);
-        // how the agents work on real jobs (Auto, Accept edits, Plan): one row, opening the same choice as the header pill
-        ai.ibiko.agent.IbikoMode m = ai.ibiko.agent.IbikoMode.of(a.prefs);
-        android.widget.LinearLayout modeRow = new android.widget.LinearLayout(a);
-        modeRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        modeRow.setMinimumHeight(a.dp(56));
-        modeRow.setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8));
-        android.graphics.drawable.GradientDrawable mbg = new android.graphics.drawable.GradientDrawable();
-        mbg.setCornerRadius(a.dp(16));
-        mbg.setColor(a.getColor(R.color.card));
-        mbg.setStroke(a.dp(1), a.getColor(R.color.line));
-        modeRow.setBackground(mbg);
-        android.widget.ImageView mi = new android.widget.ImageView(a);
-        mi.setImageResource(m == ai.ibiko.agent.IbikoMode.AUTO ? R.drawable.ic_mode_auto : m == ai.ibiko.agent.IbikoMode.PLAN
-                ? R.drawable.ic_mode_plan : R.drawable.ic_mode_edits);
-        mi.setColorFilter(a.getColor(R.color.accent));
-        android.widget.LinearLayout.LayoutParams mip = new android.widget.LinearLayout.LayoutParams(a.dp(IconSize.INLINE), a.dp(IconSize.INLINE));
-        mip.rightMargin = a.dp(12);
-        modeRow.addView(mi, mip);
-        android.widget.LinearLayout mw = new android.widget.LinearLayout(a);
-        mw.setOrientation(android.widget.LinearLayout.VERTICAL);
-        android.widget.TextView mt = new android.widget.TextView(a);
-        mt.setText("Agent mode: " + m.label);
-        mt.setTextSize(14.5f);
-        mt.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        mt.setTextColor(a.getColor(R.color.text_primary));
-        mw.addView(mt);
-        android.widget.TextView ms = new android.widget.TextView(a);
-        ms.setText(m.about);
-        ms.setTextSize(12f);
-        ms.setMaxLines(2);
-        ms.setTextColor(a.getColor(R.color.text_secondary));
-        mw.addView(ms);
-        modeRow.addView(mw, new android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.TextView change = new android.widget.TextView(a);
-        change.setText("Change  \u203A");
-        change.setTextSize(12.5f);
-        change.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        change.setTextColor(a.getColor(R.color.accent));
-        modeRow.addView(change);
-        modeRow.setContentDescription("Agent mode: " + m.label + ". Tap to change.");
-        final android.app.Dialog[] modeSheet = new android.app.Dialog[1];
-        modeRow.setOnClickListener(v -> {
-            if (modeSheet[0] != null) {
-                modeSheet[0].dismiss();
-            }
-            a.chooseIbikoMode();
-        });
-        android.widget.LinearLayout.LayoutParams mlp = new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-        mlp.setMargins(a.dp(5), 0, a.dp(5), a.dp(10));
-        box.addView(modeRow, mlp);
         final int columns = 2;
         android.widget.LinearLayout line = null;
         for (int i = 0; i < all.size(); i++) {
@@ -107,7 +56,6 @@ final class ToolsMenu {
         }
         sheet[0] = ai.ibiko.chat.ui.BottomSheet.showView(a, "Tools", box);
         sheet[0].setOnDismissListener(d -> a.repaintThink()); // Deep thinking here and the Think button are one choice
-        modeSheet[0] = sheet[0];
     }
 
     /** A small on/off toggle drawn to fit a card's corner: a 36 by 20 dp track and a round thumb. */

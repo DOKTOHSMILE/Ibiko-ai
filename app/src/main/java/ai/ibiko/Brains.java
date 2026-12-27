@@ -209,13 +209,17 @@ final class Brains {
         if (!use.isEmpty() && "api".equals(brainPick())) {
             return providers.model(use.get(0)) + (use.size() > 1 ? " +" + (use.size() - 1) : "");
         }
-        return a.hub == null ? "Ibiko model" : a.hub.chosen().weights; // the offline model on the phone, by its own name
+        if (ibikoOwn() || a.hub == null || a.model == null || !a.model.installed()) {
+            return a.IBIKO_OWN;
+        }
+        return a.hub.chosen().weights;
     }
 
-    /** No brain on the phone and no API: the setup screen (download or API key) comes first. */
+    /** No downloaded file and no API key: use Ibiko's own model. The chat is never blocked on a download. */
     void askForBrainIfNone() {
-        if (a.model != null && ai.ibiko.chat.ui.SetupActivity.needed(a)) {
-            a.startActivity(new android.content.Intent(a, ai.ibiko.chat.ui.SetupActivity.class));
+        if (a.model != null && !a.model.installed() && !new ai.ibiko.llm.ProviderStore(a).hasApi() && !"ibiko".equals(brainPick())) {
+            a.prefs.edit().putString("brain_pick", "ibiko").apply();
+            applyProvider();
         }
     }
 
@@ -354,20 +358,7 @@ final class Brains {
     }
 
     void startModelDownload() {
-        if (a.connectivity == null || !a.connectivity.isOnline()) {
-            a.play(LocalTurn.speakAs(a.stage.agent(),
-                    "I'm offline right now. Connect to the internet, ideally Wi-Fi, and ask me again."),
-                    null);
-            return;
-        }
-        if (a.hub.downloading()) {
-            a.play(LocalTurn.speakAs(a.stage.agent(), a.hub.status.spoken()), null);
-            return;
-        }
-        a.downloadBarHidden = false;
-        a.hub.startDownload(a);
         a.play(LocalTurn.speakAs(a.stage.agent(),
-                "Downloading now, in the background. You can minimise me; the notification shows how far it is."),
-                null);
+                "I write with my own model, on this phone. Nothing is downloaded."), null);
     }
 }
