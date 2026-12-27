@@ -1208,13 +1208,9 @@ public final class Ibiko1 {
             }
             String asked = pasted.question == null ? null
                     : Passage.asksWhole(pasted.question) ? pasted.whole(pasted.question) : pasted.answer(pasted.question);
-            String reply = asked != null ? asked : pasted.readReply();
-            if (asked != null && pasted.question != null && !Passage.asksWhole(pasted.question)) {
-                String spoken = ai.ibiko.ibiko1.neural.OwnVoice.speak(pasted.question, asked);
-                if (spoken != null) {
-                    reply = spoken;
-                }
-            }
+            String spoken = asked != null && pasted.question != null && !Passage.asksWhole(pasted.question)
+                    ? ai.ibiko.ibiko1.neural.OwnVoice.speak(pasted.question, asked) : null;
+            final String reply = spoken != null ? spoken : asked != null ? asked : pasted.readReply();
             String about = pasted.about();
             List<String> reading = new ArrayList<String>(Arrays.asList("Reading what you pasted",
                     about.isEmpty() ? "Finding what it's about" : "Finding what it's about: " + about));
