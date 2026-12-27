@@ -678,7 +678,7 @@ public class SettingsActivity extends AppCompatActivity {
         hub.choose(this, next, deleteOld);
         refreshModel();
         toast(hub.model.has(next) ? next.weights + " is on the device: it starts when you go back to the chat."
-                : "Now tap Download to get " + next.weights + " (" + next.sizeWords() + ").");
+                : "Ibiko writes with its own model. Nothing is downloaded.");
     }
 
     /** The phone's memory, in whole gigabytes (0 when unknown). */
@@ -693,12 +693,7 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     protected void modelAction() {
-        if (hub.downloading()) {
-            hub.stopDownload();
-        } else {
-            hub.startDownload(this);
-        }
-        modelState.postDelayed(this::refreshModel, 300);
+        toast("Ibiko writes with its own model. Nothing is downloaded.");
     }
 
     @Override

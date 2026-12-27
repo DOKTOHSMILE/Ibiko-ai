@@ -304,9 +304,7 @@ final class MeshTurns {
         ai.ibiko.llm.LocalModel lm = a.model;
         java.util.List<String> chosen = lm == null ? null : who.get(lm.spec.file);
         if (lm != null && !lm.installed() && chosen != null && !chosen.isEmpty()) {
-            a.runOnUiThread(() -> ai.ibiko.llm.ModelHub.get(a).startDownload(a));
-            out += "\n\nGetting " + lm.spec.family + " " + lm.spec.size + " from them now over Wi-Fi Direct, with no data"
-                    + " used. It's checked (SHA-256) before it's used.";
+            out += "\n\nIbiko writes with its own model. A file is not fetched from them.";
         } else {
             out += "\n\nChoose one in Settings, Model, and it comes from them instead of the internet.";
         }

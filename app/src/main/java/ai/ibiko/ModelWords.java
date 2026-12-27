@@ -24,7 +24,7 @@ final class ModelWords {
                 a.startModelDownload();
             } else {
                 a.play(LocalTurn.speakAs(a.stage.agent(),
-                        "Okay, not now. You can download it from AI providers in the menu whenever you're ready."), null);
+                        "Okay. I write with my own model."), null);
             }
             return true;
         }

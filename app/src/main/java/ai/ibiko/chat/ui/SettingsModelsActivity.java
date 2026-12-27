@@ -47,13 +47,12 @@ public class SettingsModelsActivity extends SettingsActivity {
             modelDetail = Ui.text(this, "", 13, Ui.SUB, false);
             model.addView(modelDetail, Ui.wide(this, 4));
             LinearLayout buttons = new LinearLayout(this);
-            modelAction = Ui.button(this, "Download", true);
+            modelAction = Ui.button(this, "Ibiko", true);
             modelAction.setOnClickListener(v -> modelAction());
             buttons.addView(modelAction, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             modelRemove = Ui.button(this, "Remove", false);
             modelRemove.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
-                    .setMessage("Remove the model from this device? It frees " + hub.chosen().sizeWords()
-                            + ". Answers then need an API until you download it again.")
+                    .setMessage("Remove a leftover file from this device? Ibiko keeps answering with its own model.")
                     .setPositiveButton("Remove", (d, w) -> {
                         hub.stopDownload();
                         ai.ibiko.Background.job(() -> {
