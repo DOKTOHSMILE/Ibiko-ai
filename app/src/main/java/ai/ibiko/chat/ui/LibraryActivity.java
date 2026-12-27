@@ -177,7 +177,7 @@ public class LibraryActivity extends TabsActivity {
                                     startReading();
                                 }
                                 startActivity(ai.ibiko.MainActivity.report(this, "followers"));
-                            }));
+                            })));
             right.addView(group(
                     tile("overview_campaigns", ai.ibiko.R.drawable.ic_calendar, "Campaigns", running + " running", 0, v -> show(CAMPAIGNS)),
                     tile("overview_sales", ai.ibiko.R.drawable.ic_payments, "Sales",
