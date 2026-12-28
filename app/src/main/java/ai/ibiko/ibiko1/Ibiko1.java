@@ -1206,6 +1206,7 @@ public final class Ibiko1 {
                 // its main person or thing is who "he", "she" and "it" mean in the questions that follow
                 context.about("Tell me about " + main, main, main, pasted.kind(), heardAt);
             }
+            Study.of(dir).take(String.join(" ", pasted.sentences), Study.LOCAL);
             String asked = pasted.question == null ? null
                     : Passage.asksWhole(pasted.question) ? pasted.whole(pasted.question) : pasted.answer(pasted.question);
             String spoken = asked != null && pasted.question != null && !Passage.asksWhole(pasted.question)
@@ -1568,6 +1569,14 @@ public final class Ibiko1 {
             how = How.MEMORY;
             think(Arrays.asList("Reading your question", "Checking what I was taught", "Found it in what I was taught from a training file"),
                     () -> saysPlain(who, taughtAnswer));
+            return;
+        }
+        // a sentence it studied: from a page, a file on the phone, or a transcript that arrived with no internet
+        final String studied = Study.of(dir).recall(t);
+        if (studied != null && !studied.trim().isEmpty() && !knowledge().rejected(t, studied)) {
+            how = How.MEMORY;
+            think(Arrays.asList("Reading your question", "Looking through what I have studied", "Saying only the sentence that answers"),
+                    () -> saysPlain(who, studied));
             return;
         }
         final String mentioned = knowledge().mention(t);

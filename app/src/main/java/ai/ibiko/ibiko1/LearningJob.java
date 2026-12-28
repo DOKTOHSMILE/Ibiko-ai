@@ -242,6 +242,7 @@ public final class LearningJob extends JobService {
         final ai.ibiko.ibiko1.formulas.TruthLedger ledger = Store.truthLedger(dir(this));
         final Lexicon words = Store.lexicon(dir(this));
         final ai.ibiko.ibiko1.learner.Learner learner = Store.learner(dir(this));
+        Study.of(dir(this)).listen(new File(dir(this), "air")); // transcripts and notes already on the phone, no network
         List<String> unanswered = read(new File(dir(this), "to-learn.txt"));
         List<String> interests = new ArrayList<String>(Plug.interests.get()); // what the pilot is into, from the app
         // only what came from using Ibiko: no outside lists of topics
