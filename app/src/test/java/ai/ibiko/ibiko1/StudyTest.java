@@ -49,5 +49,12 @@ public class StudyTest {
         assertEquals(0, study.listen(air)); // the same file is not studied twice
         String why = study.recall("Why did the farm fail?");
         assertTrue(why, why != null && why.toLowerCase().contains("farm") && why.toLowerCase().contains("fail"));
+        String page = "Lagos is a city. The capital of Ghana is Accra. Accra is on the coast.";
+        assertNull(study.keep("What is the capital of Ghana?", "Lagos is a city on the coast."));
+        String fromWeb = study.keep("What is the capital of Ghana?", page);
+        assertTrue(fromWeb, fromWeb != null && fromWeb.contains("Accra") && !fromWeb.contains("Lagos"));
+        study.take("The capital of Ghana is Kumasi.", Study.USER);
+        String yours = study.recall("What is the capital of Ghana?");
+        assertTrue(yours, yours != null && yours.contains("Kumasi"));
     }
 }

@@ -1846,6 +1846,10 @@ public final class Ibiko1 {
                         }
                         if (r != null) {
                             long now = System.currentTimeMillis();
+                            String verified = Study.of(dir).keep(asked, r.text); // only a sentence that actually says it
+                            if (verified != null) {
+                                r = ResearchAnswer.of(verified, r.sources.isEmpty() ? null : r.sources.get(0));
+                            }
                             facts().learn(r.text, ResearchAnswer.subject(t), 2, now); // learning while being used
                             learner().read(r.text, Learner.Source.RESEARCH, now);
                         }
@@ -2029,6 +2033,13 @@ public final class Ibiko1 {
                 final Inquiry.Outcome o = Inquiry.compare(p.question, explanation, p.first, second);
                 final long now = System.currentTimeMillis();
                 learner().read(explanation, Learner.Source.PILOT, now); // the person's own words teach it too
+                Study.of(dir).take(explanation, Study.USER);
+                if (second != null) {
+                    String verified = Study.of(dir).keep(p.question, second.text);
+                    if (verified != null) {
+                        second = ResearchAnswer.of(verified, second.sources.isEmpty() ? null : second.sources.get(0));
+                    }
+                }
                 final List<Knowledge.Fact> rel = o == null ? new ArrayList<Knowledge.Fact>()
                         : Inquiry.related(p.question, o.text, knowledge().confirmed(), 2);
                 if (o != null) {

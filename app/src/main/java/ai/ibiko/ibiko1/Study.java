@@ -177,6 +177,58 @@ public final class Study {
         return ai.ibiko.ibiko1.neural.OwnVoice.speak(question, sentences.get(best));
     }
 
+    /**
+     * A page fetched from the internet. The one sentence that contains every content word of the question is kept
+     * as {@link #WEB}. A page that never says it is not kept. Returns that sentence, or null.
+     */
+    public synchronized String keep(String question, String page) {
+        String said = answering(question, page);
+        if (said == null) {
+            return null;
+        }
+        for (int i = 0; i < sentences.size(); i++) {
+            if (said.equals(sentences.get(i))) {
+                return said;
+            }
+        }
+        take(said, WEB);
+        return said;
+    }
+
+    /** The tightest sentence in {@code page} that still says every content word of the question. */
+    private static String answering(String question, String page) {
+        List<String> want = words(question);
+        if (want.isEmpty() || page == null) {
+            return null;
+        }
+        String best = null;
+        int tight = Integer.MAX_VALUE;
+        for (String sentence : page.split("(?<=[.!?])\\s+|\\n+")) {
+            String s = sentence.replaceAll("\\s+", " ").trim();
+            if (s.length() < 8) {
+                continue;
+            }
+            List<String> have = words(s);
+            if (!covers(want, have)) {
+                continue;
+            }
+            if (have.size() < tight) {
+                tight = have.size();
+                best = s;
+            }
+        }
+        return best;
+    }
+
+    private static boolean covers(List<String> want, List<String> have) {
+        for (int i = 0; i < want.size(); i++) {
+            if (!have.contains(want.get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public synchronized int size() {
         return sentences.size();
     }
