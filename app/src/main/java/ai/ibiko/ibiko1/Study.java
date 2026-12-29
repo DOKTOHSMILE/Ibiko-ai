@@ -15,8 +15,9 @@ import java.util.Set;
 /**
  * How Ibiko learns on a phone, with no training machine. A big model is taught by changing billions of weights, which
  * needs a room of GPUs. This does not change a weight. It keeps the sentence it was given, indexed by the words in it,
- * and answers a later question from that sentence alone. A correction the person gave outranks a page, a saved file,
- * or a transcript that arrived with no internet. Tens of thousands of sentences stay a map lookup, not a scan.
+ * and answers a later question from that sentence alone. Two pages that name different things are both kept and said
+ * as a disagreement, not a guess. A question about what is true now ignores a sentence older than {@link #FRESH}
+ * days, so the phone searches again. A correction the person gave outranks a page, a saved file, or a transcript.
  */
 public final class Study {
     /** The person said this. It wins over anything merely read. */
@@ -33,6 +34,8 @@ public final class Study {
 
     /** How many sentences one phone keeps. Older ones fall off the front. */
     public static final int MOST = 8000;
+    /** A "current" question will not use a sentence older than this. */
+    public static final int FRESH = 30;
 
     private static final String CLOSED = " a an the of in on at to for and or but if as by with from into over after before "
             + "is are was were be been being it its this that these those she he her his they their who what when where why how "
@@ -43,6 +46,7 @@ public final class Study {
     private final File file;
     private final List<String> sentences = new ArrayList<String>();
     private final List<String> sources = new ArrayList<String>();
+    private final List<Long> days = new ArrayList<Long>();
     private final Map<String, List<Integer>> where = new HashMap<String, List<Integer>>();
     private final Set<String> heard = new HashSet<String>();
 
@@ -76,7 +80,15 @@ public final class Study {
                 if (tab < 1) {
                     continue;
                 }
-                add(line.substring(0, tab), line.substring(tab + 1), false);
+                String rest = line.substring(tab + 1);
+                int tab2 = rest.indexOf('\t');
+                long day = -1;
+                String sentence = rest;
+                if (tab2 > 0 && rest.substring(0, tab2).matches("-?\\d+")) {
+                    day = Long.parseLong(rest.substring(0, tab2));
+                    sentence = rest.substring(tab2 + 1);
+                }
+                add(line.substring(0, tab), sentence, day, false);
             }
         } catch (IOException e) {
             // a book that cannot be read is an empty book; the next lesson starts it again
@@ -91,6 +103,7 @@ public final class Study {
             return 0;
         }
         String from = source == null || source.isEmpty() ? LOCAL : source;
+        long day = java.time.LocalDate.now().toEpochDay();
         int n = 0;
         StringBuilder kept = new StringBuilder();
         for (String sentence : text.split("(?<=[.!?])\\s+|\\n+")) {
@@ -98,8 +111,8 @@ public final class Study {
             if (s.length() < 8 || words(s).isEmpty()) {
                 continue;
             }
-            add(from, s, true);
-            kept.append(from).append('\t').append(s).append('\n');
+            add(from, s, day, true);
+            kept.append(from).append('\t').append(day).append('\t').append(s).append('\n');
             n++;
         }
         if (n > 0) {
@@ -144,15 +157,27 @@ public final class Study {
     }
 
     /**
-     * The sentence that says every content word of the question, spoken, or null when none does. A sentence the
-     * person supplied beats one that was only read.
+     * The sentence that says every content word of the question, or null when none does. A sentence the person
+     * supplied beats one that was only read. Two that name different things are both said. A question about what is
+     * current ignores a sentence older than {@link #FRESH} days.
      */
     public synchronized String recall(String question) {
+        return recall(question, java.time.LocalDate.now().toEpochDay());
+    }
+
+    synchronized String recall(String question, long today) {
         List<String> want = words(question);
+        if (asksNow(question)) {
+            want.remove("now");
+            want.remove("current");
+            want.remove("currently");
+            want.remove("today");
+            want.remove("latest");
+            want.remove("present");
+        }
         if (want.isEmpty()) {
             return null;
         }
-        int best = -1, bestHits = 0, bestRank = -1;
         Map<Integer, Integer> hits = new HashMap<Integer, Integer>();
         for (String w : want) {
             List<Integer> ids = where.get(w);
@@ -161,20 +186,81 @@ public final class Study {
             }
             for (int i = 0; i < ids.size(); i++) {
                 int id = ids.get(i);
-                int h = hits.containsKey(id) ? hits.get(id) + 1 : 1;
-                hits.put(id, h);
-                int rank = h * 10 + (USER.equals(sources.get(id)) ? 5 : 0);
-                if (h > bestHits || h == bestHits && rank > bestRank) {
-                    bestHits = h;
-                    bestRank = rank;
-                    best = id;
-                }
+                hits.put(id, hits.containsKey(id) ? hits.get(id) + 1 : 1);
             }
         }
-        if (best < 0 || bestHits < want.size()) {
-            return null; // a sentence that misses a word of the question is not an answer
+        List<Integer> full = new ArrayList<Integer>();
+        for (Map.Entry<Integer, Integer> e : hits.entrySet()) {
+            if (e.getValue() == want.size()) {
+                full.add(e.getKey());
+            }
         }
-        return ai.ibiko.ibiko1.neural.OwnVoice.speak(question, sentences.get(best));
+        if (asksNow(question)) {
+            List<Integer> fresh = new ArrayList<Integer>();
+            for (int i = 0; i < full.size(); i++) {
+                long day = days.get(full.get(i));
+                if (day >= 0 && today - day <= FRESH) {
+                    fresh.add(full.get(i));
+                }
+            }
+            full = fresh;
+        }
+        if (full.isEmpty()) {
+            return null;
+        }
+        boolean person = false;
+        for (int i = 0; i < full.size(); i++) {
+            if (USER.equals(sources.get(full.get(i)))) {
+                person = true;
+                break;
+            }
+        }
+        if (person) {
+            List<Integer> yours = new ArrayList<Integer>();
+            for (int i = 0; i < full.size(); i++) {
+                if (USER.equals(sources.get(full.get(i)))) {
+                    yours.add(full.get(i));
+                }
+            }
+            full = yours;
+        }
+        List<Integer> reps = new ArrayList<Integer>();
+        for (int i = 0; i < full.size(); i++) {
+            int id = full.get(i);
+            List<String> extra = extra(want, words(sentences.get(id)));
+            if (extra.isEmpty()) {
+                continue;
+            }
+            int join = -1;
+            for (int r = 0; r < reps.size(); r++) {
+                if (agrees(extra, extra(want, words(sentences.get(reps.get(r)))))) {
+                    join = r;
+                    break;
+                }
+            }
+            if (join < 0) {
+                reps.add(id);
+            } else if (extra.size() < extra(want, words(sentences.get(reps.get(join)))).size()) {
+                reps.set(join, id);
+            }
+        }
+        if (reps.size() >= 2) {
+            return "Two sources disagree. One says: " + sentences.get(reps.get(0))
+                    + " Another says: " + sentences.get(reps.get(1));
+        }
+        int best = reps.isEmpty() ? full.get(full.size() - 1) : reps.get(0);
+        String spoken = ai.ibiko.ibiko1.neural.OwnVoice.speak(question, sentences.get(best));
+        return spoken == null || spoken.isEmpty() ? sentences.get(best) : spoken;
+    }
+
+    /** A sentence kept on a chosen day, for a test of what goes stale. */
+    synchronized void studied(String sentence, String source, long day) {
+        if (sentence == null || sentence.trim().isEmpty()) {
+            return;
+        }
+        String s = sentence.replace('\t', ' ').trim();
+        add(source == null ? LOCAL : source, s, day, true);
+        append((source == null ? LOCAL : source) + "\t" + day + "\t" + s + "\n");
     }
 
     /**
@@ -233,13 +319,14 @@ public final class Study {
         return sentences.size();
     }
 
-    private void add(String source, String sentence, boolean trim) {
+    private void add(String source, String sentence, long day, boolean trim) {
         if (trim && sentences.size() >= MOST) {
             return;
         }
-        int id = sentences.size();
         sentences.add(sentence);
         sources.add(source);
+        days.add(day);
+        int id = sentences.size() - 1;
         for (String w : words(sentence)) {
             List<Integer> ids = where.get(w);
             if (ids == null) {
@@ -284,5 +371,26 @@ public final class Study {
             return w.substring(0, w.length() - (w.endsWith("es") ? 2 : 1));
         }
         return w;
+    }
+
+    private static boolean asksNow(String question) {
+        return question != null && question.toLowerCase(Locale.ROOT)
+                .matches(".*\\b(now|current|currently|today|latest|present)\\b.*");
+    }
+
+    private static List<String> extra(List<String> want, List<String> have) {
+        List<String> out = new ArrayList<String>();
+        for (int i = 0; i < have.size(); i++) {
+            if (!want.contains(have.get(i)) && !out.contains(have.get(i))) {
+                out.add(have.get(i));
+            }
+        }
+        java.util.Collections.sort(out);
+        return out;
+    }
+
+    /** One answer sits inside the other ("Accra" and "the city Accra"). Different names do not. */
+    private static boolean agrees(List<String> a, List<String> b) {
+        return a.containsAll(b) || b.containsAll(a);
     }
 }

@@ -57,4 +57,28 @@ public class StudyTest {
         String yours = study.recall("What is the capital of Ghana?");
         assertTrue(yours, yours != null && yours.contains("Kumasi"));
     }
+
+    @Test
+    public void twoPagesThatDisagreeAreBothSaidAndACurrentFactExpires() throws Exception {
+        File dir = Files.createTempDirectory("disagree").toFile();
+        Study study = Study.of(dir);
+        study.take("The capital of Ghana is Accra.", Study.WEB);
+        study.take("The capital of Ghana is Kumasi.", Study.WEB);
+        String both = study.recall("What is the capital of Ghana?");
+        assertTrue(both, both != null && both.contains("disagree") && both.contains("Accra") && both.contains("Kumasi"));
+        study.take("The capital of Ghana is Accra.", Study.USER);
+        String yours = study.recall("What is the capital of Ghana?");
+        assertTrue(yours, yours != null && yours.contains("Accra") && !yours.toLowerCase().contains("disagree"));
+
+        File oldDir = Files.createTempDirectory("stale").toFile();
+        Study old = Study.of(oldDir);
+        long today = java.time.LocalDate.now().toEpochDay();
+        old.studied("Bola Tinubu is the president of Nigeria.", Study.WEB, today - 400);
+        assertNull(old.recall("Who is the current president of Nigeria?", today));
+        String still = old.recall("Who is the president of Nigeria?", today);
+        assertTrue(still, still != null && still.toLowerCase().contains("tinubu"));
+        old.studied("Bola Tinubu is the president of Nigeria.", Study.WEB, today);
+        String fresh = old.recall("Who is the current president of Nigeria?", today);
+        assertTrue(fresh, fresh != null && fresh.toLowerCase().contains("tinubu"));
+    }
 }
