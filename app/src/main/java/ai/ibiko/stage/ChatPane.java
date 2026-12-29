@@ -2703,6 +2703,12 @@ public final class ChatPane extends LinearLayout {
         show();
     }
 
+    /** A report in the chat: the numbers that used to live on their own screen. */
+    public void report(String body) {
+        book.add("assistant", "report", body == null ? "" : body, writer());
+        show();
+    }
+
     /** Pictures being made in the background: a token to its chat id and words. Not kept: work in hand only. */
     private final java.util.LinkedHashMap<String, String> making = new java.util.LinkedHashMap<String, String>();
     private int makingSerial;
@@ -2961,6 +2967,9 @@ public final class ChatPane extends LinearLayout {
         if ("planning".equals(m.kind)) {
             // a campaign being planned: its progress and its pictures, shimmering until each is made
             return ai.ibiko.chat.ui.PlanningCard.make(getContext(), m.body == null ? "" : m.body.trim());
+        }
+        if ("report".equals(m.kind)) {
+            return ai.ibiko.chat.ui.ReportCard.make(getContext(), m.body);
         }
         if ("image".equals(m.kind)) {
             // the picture at its own shape on the sender's side (the user's on the right, as their messages), never
