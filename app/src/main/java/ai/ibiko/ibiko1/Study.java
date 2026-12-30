@@ -249,8 +249,35 @@ public final class Study {
                     + " Another says: " + sentences.get(reps.get(1));
         }
         int best = reps.isEmpty() ? full.get(full.size() - 1) : reps.get(0);
+        String more = asksReason(question) ? linked(best) : null;
+        if (more != null) {
+            return sentences.get(best) + " " + more; // the reason is the next sentence, not a guess
+        }
         String spoken = ai.ibiko.ibiko1.neural.OwnVoice.speak(question, sentences.get(best));
         return spoken == null || spoken.isEmpty() ? sentences.get(best) : spoken;
+    }
+
+    /** The next sentence, when it is about the same thing. A why or how question needs it. */
+    private String linked(int id) {
+        int next = id + 1;
+        if (next >= sentences.size() || !sources.get(next).equals(sources.get(id))) {
+            return null;
+        }
+        String first = sentences.get(id);
+        if (givesReason(first)) {
+            return null;
+        }
+        String second = sentences.get(next);
+        if (second.toLowerCase(Locale.ROOT).matches("^(this|that|it|she|he|they|so|because)\\b.*")) {
+            return second;
+        }
+        List<String> a = words(first);
+        for (String w : words(second)) {
+            if (a.contains(w)) {
+                return second;
+            }
+        }
+        return null;
     }
 
     /** A sentence kept on a chosen day, for a test of what goes stale. */
@@ -376,6 +403,23 @@ public final class Study {
     private static boolean asksNow(String question) {
         return question != null && question.toLowerCase(Locale.ROOT)
                 .matches(".*\\b(now|current|currently|today|latest|present)\\b.*");
+    }
+
+    /** Why, or how it happened. Not how many, how much, how old, how long, how far. */
+    private static boolean asksReason(String question) {
+        if (question == null) {
+            return false;
+        }
+        String q = question.toLowerCase(Locale.ROOT);
+        if (q.matches(".*\\bhow (many|much|old|long|far)\\b.*")) {
+            return false;
+        }
+        return q.matches(".*\\b(why|how)\\b.*");
+    }
+
+    private static boolean givesReason(String sentence) {
+        return sentence != null && sentence.toLowerCase(Locale.ROOT)
+                .matches(".*\\b(because|since|therefore|after|cause)\\b.*");
     }
 
     private static List<String> extra(List<String> want, List<String> have) {

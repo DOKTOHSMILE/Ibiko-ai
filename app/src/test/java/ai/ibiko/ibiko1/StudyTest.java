@@ -81,4 +81,21 @@ public class StudyTest {
         String fresh = old.recall("Who is the current president of Nigeria?", today);
         assertTrue(fresh, fresh != null && fresh.toLowerCase().contains("tinubu"));
     }
+
+    @Test
+    public void aReasonInTheNextSentenceIsKeptAndAnUnrelatedOneIsNot() throws Exception {
+        File dir = Files.createTempDirectory("reason").toFile();
+        Study study = Study.of(dir);
+        study.take("The harvest failed. The rain had stopped for that harvest.", Study.LOCAL);
+        String why = study.recall("Why did the harvest fail?");
+        assertTrue(why, why != null && why.toLowerCase().contains("rain") && why.toLowerCase().contains("harvest"));
+        String what = study.recall("What failed in the harvest?");
+        assertTrue(what, what != null && !what.toLowerCase().contains("rain"));
+
+        File other = Files.createTempDirectory("unrelated").toFile();
+        Study loose = Study.of(other);
+        loose.take("The harvest failed. Lagos is a coastal city.", Study.LOCAL);
+        String alone = loose.recall("Why did the harvest fail?");
+        assertTrue(alone, alone != null && alone.toLowerCase().contains("harvest") && !alone.toLowerCase().contains("lagos"));
+    }
 }

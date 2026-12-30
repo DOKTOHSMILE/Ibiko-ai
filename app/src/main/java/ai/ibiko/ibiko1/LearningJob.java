@@ -272,7 +272,9 @@ public final class LearningJob extends JobService {
             }
             facts.learn(ai.ibiko.ibiko1.formulas.Truth.trueOnly(pageChecked), ResearchAnswer.subject(q) == null ? topic : ResearchAnswer.subject(q), 2, System.currentTimeMillis());
             learner.read(r.text, ai.ibiko.ibiko1.learner.Learner.Source.RESEARCH, System.currentTimeMillis());
-            if (k.learnUnchecked(q, r.shown())) {
+            String verified = Study.of(dir(this)).keep(q, r.text); // the one sentence that says it, or nothing
+            String line = verified != null ? verified : r.shown();
+            if (k.learnUnchecked(q, line)) {
                 if (!asked && topic.matches("[A-Z][\\p{L}'-]+( [A-Z][\\p{L}'-]+)+")) {
                     k.learnUnchecked("Who is " + topic + "?", r.shown()); // a name: asked about with "who" too
                 }
